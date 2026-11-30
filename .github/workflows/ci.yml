@@ -69,6 +69,14 @@ jobs:
             exit 1
           fi
 
+      - name: API schema unchanged (backend/openapi.json)
+        run: |
+          uv run python ../tools/export_openapi.py --out "$RUNNER_TEMP/openapi.json"
+          if ! diff -u --strip-trailing-cr openapi.json "$RUNNER_TEMP/openapi.json"; then
+            echo "::error file=backend/openapi.json::API schema changed: regenerate backend/openapi.json and the web types (cd backend && uv run python ../tools/export_openapi.py --out openapi.json && cd ../web && pnpm codegen:api)"
+            exit 1
+          fi
+
   migration-check:
     name: Database Migration Check
     runs-on: ubuntu-latest
@@ -145,6 +153,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Web API types match backend/openapi.json (src/api/schema.d.ts)
+        run: |
+          pnpm exec openapi-typescript ../backend/openapi.json -o "$RUNNER_TEMP/schema.d.ts"
+          if ! diff -u --strip-trailing-cr src/api/schema.d.ts "$RUNNER_TEMP/schema.d.ts"; then
+            echo "::error file=web/src/api/schema.d.ts::web API types are out of date: regenerate them (cd web && pnpm codegen:api) and fix any type errors"
+            exit 1
+          fi
 
       - name: Type Check and UI Rules (lint)
         run: pnpm run lint

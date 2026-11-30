@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 30 Nov 2026, v1.34.0 (`feat/future-profile-changes`)._
+_Last updated: 30 Nov 2026, v1.35.0 (`chore/api-types-and-job-order`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -51,7 +51,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
 
-**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), #48 (docs clean-up), #49 (DEC-67, mobile CI), #50 (attended-hours costing), then the future-dated profile changes PR.
+**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), #48 (docs clean-up), #49 (DEC-67, mobile CI), #50 (attended-hours costing), #51 (future-dated profile changes), then the API types and job order PR.
 
 ## 3. What's left (the queue, in order)
 

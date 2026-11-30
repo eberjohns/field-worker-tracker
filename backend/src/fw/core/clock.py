@@ -48,6 +48,9 @@ _COUNTRY_TIMEZONES: dict[str, str] = {
     "SA": "Asia/Riyadh",
 }
 
+SITE_COUNTRIES: tuple[str, ...] = tuple(_COUNTRY_TIMEZONES)
+"""Countries with their own site day (each runs its daily jobs at its own midnight)."""
+
 _default_clock: Clock = SystemClock()
 
 

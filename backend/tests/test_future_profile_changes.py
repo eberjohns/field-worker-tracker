@@ -7,24 +7,32 @@ that date and audits it; a value no longer valid then is marked FAILED. Admin ca
 cancel pending changes; other roles get 403.
 """
 
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from fw.core.clock import site_today
+from fw.core.clock import FrozenClock, SystemClock, set_system_clock, site_today
 from fw.core.db import async_session_factory
 from fw.main import create_app
+from fw.modules.attendance import AttendanceService
 from fw.modules.audit.models import AuditLog
 from fw.modules.org import OrgService
 from fw.modules.org.models import Employee, EmployeeAttributeHistory, PendingProfileChange
+from fw.modules.scheduling.materialise import RosterMaterialiser
+from fw.worker import WorkerScheduler
 from tests.test_batch6_features import (
     create_user_with_token,
     db_required,
     get_admin_user_and_token,
 )
+from tests.test_day_close_absent import _calcs as _dc_calcs
+from tests.test_day_close_absent import _employee as _dc_employee
+from tests.test_day_close_absent import _item as _dc_item
+from tests.test_day_close_absent import _not_on
+from tests.test_day_close_absent import _plan as _dc_plan
 from tests.test_dec57_scope import _person
 
 pytestmark = [pytest.mark.asyncio, db_required]
@@ -262,3 +270,111 @@ async def test_pending_changes_are_admin_only(role: str) -> None:
             f"/api/v1/employees/{emp_id}/pending-profile-changes/{emp_id}", headers=headers
         )
         assert r.status_code == 403
+
+
+# --- Order on the day a change takes effect (owner follow-up on #51) --------------------------
+
+
+async def _due_today(emp_id: UUID, values: dict[str, str]) -> date:
+    """PENDING rows effective today (as if asked for earlier with a future date)."""
+    today = site_today("AE")
+    async with async_session_factory() as session:
+        admin, _ = await get_admin_user_and_token(session)
+        for attribute, value in values.items():
+            session.add(
+                PendingProfileChange(
+                    employee_id=emp_id,
+                    attribute_name=attribute,
+                    new_value=value,
+                    effective_from=today,
+                    status="PENDING",
+                    reason="Effective today",
+                    requested_by_user_id=admin.id,
+                    actor_role="ADMIN",
+                )
+            )
+        await session.commit()
+    return today
+
+
+async def test_change_due_today_is_in_force_for_todays_calculation(db_session) -> None:
+    """The worker hasn't ticked yet: today's calculation still sees the new grade and driver."""
+    today = site_today("AE")
+    item = await _dc_item(db_session)
+    emp = await _dc_employee(db_session, _not_on(today))
+    emp.grade_code = "G2A"
+    emp.is_driver = False
+    await db_session.commit()
+    await _dc_plan(db_session, emp, item, today)
+    await _due_today(emp.id, {"GRADE_CODE": "G3B", "IS_DRIVER": "true"})
+
+    record = await AttendanceService.recalculate_day(db_session, emp.id, today)
+    await db_session.commit()
+
+    refreshed = (
+        await db_session.execute(
+            select(Employee).where(Employee.id == emp.id).execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    assert refreshed.grade_code == "G3B" and refreshed.is_driver is True
+    assert record is not None
+    (calc,) = await _dc_calcs(db_session, record)
+    assert calc.inputs_snapshot["is_driver"] is True
+    assert {p.status for p in await _pending(emp.id)} == {"APPLIED"}
+
+
+async def test_roster_materialisation_applies_due_changes_first() -> None:
+    emp_id = await _worker()
+    await _due_today(emp_id, {"GRADE_CODE": "G3B"})
+    async with async_session_factory() as session:
+        await RosterMaterialiser.run(session, employee_ids=[emp_id])
+        await session.commit()
+    async with async_session_factory() as session:
+        emp = await session.get(Employee, emp_id)
+        assert emp is not None and emp.grade_code == "G3B"
+    assert {p.status for p in await _pending(emp_id)} == {"APPLIED"}
+
+
+async def test_worker_applies_changes_first_at_each_site_midnight(monkeypatch) -> None:
+    calls: list[str] = []
+    worker = WorkerScheduler()
+    for name in (
+        "run_profile_changes",
+        "run_watchdogs",
+        "run_day_close",
+        "run_pending_visits",
+        "run_roster_materialise",
+        "run_document_expiry",
+        "run_retention_purge",
+        "run_yearly_archive",
+    ):
+
+        async def record(*_args, _name=name, **_kwargs):
+            calls.append(_name)
+
+        monkeypatch.setattr(worker, name, record)
+
+    clock = FrozenClock(datetime(2026, 12, 1, 20, 30, tzinfo=UTC))  # 00:30 Dubai, 23:30 Riyadh
+    set_system_clock(clock)
+    try:
+        await worker.tick("AE")
+        assert calls[0] == "run_profile_changes"
+        assert calls.index("run_profile_changes") < min(
+            calls.index("run_day_close"), calls.index("run_roster_materialise")
+        )
+
+        calls.clear()
+        clock.set(datetime(2026, 12, 1, 20, 50, tzinfo=UTC))  # same day in both countries
+        await worker.tick("AE")
+        assert "run_profile_changes" not in calls
+
+        calls.clear()
+        clock.set(datetime(2026, 12, 1, 21, 1, tzinfo=UTC))  # 00:01 Riyadh: SA's new day
+        await worker.tick("AE")
+        assert "run_profile_changes" in calls and "run_day_close" not in calls
+
+        calls.clear()
+        await worker.run_all_once()
+        assert calls[0] == "run_profile_changes"
+    finally:
+        set_system_clock(SystemClock())

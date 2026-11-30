@@ -26,6 +26,7 @@ from fw.modules.attendance.schemas import (
 from fw.modules.events import MobileEventLog
 from fw.modules.identity.models import User
 from fw.modules.jobs.models import Worksite
+from fw.modules.org import OrgService
 from fw.modules.org.models import Accommodation, Employee, EmployeeReportingLine
 from fw.modules.scheduling.models import LeaveRequest, ScheduledWork
 from fw.modules.settings import SettingsService
@@ -63,6 +64,9 @@ class AttendanceService:
         reason: str = "NEW_EVENTS",
     ) -> AttendanceRecord | None:
         """Recompute attendance for an employee on a work date."""
+        # 0. A profile change effective today (or earlier) is in force first (DEC-68), so the
+        # calculation never reads yesterday's driver flag or grade.
+        await OrgService.apply_due_profile_changes(session, employee_ids=[employee_id])
         # 1. Fetch employee
         emp_q = select(Employee).where(Employee.id == employee_id)
         emp_res = await session.execute(emp_q)
