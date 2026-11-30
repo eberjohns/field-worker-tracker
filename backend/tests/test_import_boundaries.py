@@ -26,11 +26,12 @@ def test_deliberate_cross_module_import_fails_import_linter():
     backend_dir = Path(__file__).resolve().parent.parent
     settings_init = backend_dir / "src" / "fw" / "modules" / "settings" / "__init__.py"
 
-    original_content = settings_init.read_text(encoding="utf-8")
+    # Bytes, so the file is restored exactly (write_text would turn LF into CRLF on Windows).
+    original_content = settings_init.read_bytes()
     try:
         # Deliberately violate layers contract: settings (layer 8) imports attendance (layer 3)
-        illegal_import = "import fw.modules.attendance  # ILLEGAL UPWARD IMPORT\n"
-        settings_init.write_text(illegal_import + original_content, encoding="utf-8")
+        illegal_import = b"import fw.modules.attendance  # ILLEGAL UPWARD IMPORT\n"
+        settings_init.write_bytes(illegal_import + original_content)
 
         result = run_linter(backend_dir)
         assert result.returncode != 0, "import-linter should have failed on illegal upward import!"
@@ -41,4 +42,4 @@ def test_deliberate_cross_module_import_fails_import_linter():
         )
     finally:
         # Restore original content
-        settings_init.write_text(original_content, encoding="utf-8")
+        settings_init.write_bytes(original_content)

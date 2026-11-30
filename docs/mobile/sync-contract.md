@@ -63,7 +63,7 @@ The mobile app is strictly an **offline-first data collector and schedule/paysli
 | **Policy & Consent** | `GET /api/v1/mobile/policy/location` | No | Fetch active location tracking privacy notice |
 | **Policy & Consent** | `POST /api/v1/mobile/consent` | Bearer | Record worker acceptance of location policy |
 | **Policy & Consent** | `POST /api/v1/mobile/consent/withdraw` | Bearer | Withdraw tracking consent (halts ingestion & alerts Admin) |
-| **Device** | `PUT /api/v1/mobile/device` | Bearer | Update OS/app version or location permission state (`push_token` is accepted but unused in v1) |
+| **Device** | `PUT /api/v1/mobile/device` | Bearer | Update OS/app version or location permission state (`push_token`: **unused in v1, always null**) |
 | **Liveness** | `POST /api/v1/mobile/heartbeat` | Bearer | Report liveness, permission state & cursor; check for pending changes |
 | **Sync** | `GET /api/v1/mobile/sync/snapshot` | Bearer | Full 30-day offline state handshake / resync |
 | **Sync** | `GET /api/v1/mobile/sync/changes` | Bearer | Incremental coalesced delta pull since cursor |
@@ -95,7 +95,8 @@ Workers log in with **`tally_id`** (their employee ID) and a **password**. New w
 }
 ```
 - `device.platform`: `"ANDROID"` or `"IOS"`.
-- `device_model`, `app_version`, `os_version`, `push_token` are optional (`null` allowed). Push is not used in v1: send `null` or leave `push_token` out; a value is stored but never used.
+- `device_model`, `app_version`, `os_version` are optional (`null` allowed).
+- `push_token`: **unused in v1, always null.** Send `null` or leave it out. The field stays in the contract for a later version; no response returns it, and the server never sends push (DEC-64).
 
 **Response (`200 OK`):**
 ```json
@@ -279,7 +280,7 @@ Allows a worker to withdraw location tracking consent (privacy compliance).
 
 ### 6.1 `PUT /api/v1/mobile/device`
 
-Call whenever app version, OS version, or location permission state changes. All fields are optional; send only changed or current values. `push_token` is still accepted and stored, but push is not used in v1.
+Call whenever app version, OS version, or location permission state changes. All fields are optional; send only changed or current values. `push_token`: **unused in v1, always null** (send `null` or leave it out; DEC-64).
 
 **Headers:** `Authorization: Bearer <access_token>`
 

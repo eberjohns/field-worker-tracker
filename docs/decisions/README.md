@@ -38,7 +38,7 @@ One decision per file, numbered. Use the `write-adr` skill. Status: Proposed, Ac
 | 032 | [Base Planner templates materialised into scheduled work](032-roster-materialisation.md) | Accepted |
 | 033 | [Google Maps for the web map stack](033-google-maps-web-map-stack.md) | Accepted (Google Maps only) |
 
-Every ADR from 001 to 033 is listed above with its status (checked 25 Nov 2026); the next number is 034. Business decisions are in [decision-register.md](decision-register.md) (DEC-01 to DEC-66, with statuses and supersessions).
+Every ADR from 001 to 033 is listed above with its status (checked 25 Nov 2026); the next number is 034. Business decisions are in [decision-register.md](decision-register.md) (DEC-01 to DEC-67, with statuses and supersessions).
 
 ## Template
 ```

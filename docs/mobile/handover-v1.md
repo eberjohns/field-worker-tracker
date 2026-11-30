@@ -228,7 +228,7 @@ fun fitTo(map: GoogleMap, outer: List<LatLng>, paddingPx: Int = 64) {
 ---
 
 ## 4. Google Maps SDK for Android: key setup
-This is also in [runbook 08](../runbooks/08-google-maps-keys.md) §6.
+The full version, with who does what, what to send us and a release checklist, is [`google-maps-key.md`](google-maps-key.md) (also [runbook 08](../runbooks/08-google-maps-keys.md) §6).
 
 1. **Own key:** use a key from the **client's Google Cloud project**, created only for the Android app. It is separate from the web dashboard's browser key; never reuse that one.
 2. **Application restriction:** Android apps. Add:

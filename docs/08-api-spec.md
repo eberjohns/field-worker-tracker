@@ -155,14 +155,14 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET | /salary-revisions/{code} | A | revision detail with grade lines, planned hourly cost and `display_grade_code` (e.g. `G3C-2026`); also `GET /salary-revisions/{code}/export-template` (A) |
 | POST | /salary-revisions/diff | A | side-by-side diff comparing incoming revision lines against base revision |
 | GET | /settings?country=&as_of= | A (write), E (read) | settings resolved for a date (default today) |
-| PUT | /settings/{key} | A E | adds a new effective-dated value `{ value, country?, effective_from }` (never edits in place) |
-| GET | /settings/{key}/history | A E | all values with their effective ranges |
+| PUT | /settings/{key} | A | adds a new effective-dated value `{ value, country?, effective_from }` (never edits in place) |
+| GET | /settings/{key}/history | any signed-in | all values with their effective ranges |
 | GET | /settings/staff-grades | any signed-in role | deprecated: the staff type list (managed list plus values in use), used by the budget-only checklist (DEC-60) |
 | POST | /map-usage | any signed-in role | the browser reports one Google Maps use `{ kind: MAP_LOAD|GEOCODE, count: 1..50 }`; adds to this environment's monthly counter; 204 (ADR-033) |
 | GET | /map-usage?months=1..24 | A | `{ environment, months: [{ month, map_loads, geocodes }], soft_limits, warnings }`, newest month first, months with no use as zeros; a warning when this month reaches a soft limit (Settings > System) |
 | GET/POST/PATCH | /time-rules | A (all), E (their scope), others read | planned times, break, standard-hours change, season, scope (company / team / drivers / employee), applies to all/outdoor/indoor; `GET /time-rules/resolve?employee_id=&date=` shows the effective plan and which rule won |
-| GET/POST | /consent-policies | read: any signed-in; publish: A E | publish location consent notice versions (per language) |
-| GET/POST/DELETE | /public-holidays | read: any signed-in; write: A E | per country |
+| GET/POST | /consent-policies | read: any signed-in; publish: A (DEC-67) | publish location consent notice versions (per language) |
+| GET/POST/DELETE | /public-holidays | read: any signed-in; write: A (DEC-67) | per country |
 | POST | /payroll/runs | A | create or **re-run** a DRAFT for a month (increments `run_no`; auto-created `payroll_auto_run_delay_days` after month-end). Creating or re-running a draft generates the month-end draft reports once; viewing a run no longer regenerates them (v1.16.0). Each record's `snapshot.salary` stores the six salary components (`basic_salary`, `special_allowance`, `fixed_ot_amount`, `bonus`, `telephone_allowance`, `housing_transport_allowance`) that add up to `salary_portion`, and `snapshot.settings.currency` / `totals_snapshot.currency` the country's `currency` setting |
 | POST | /payroll/runs/jobs | A | the same draft as `POST /payroll/runs`, built in the background (Batch 9 step 4). `202` with the job (`BackgroundJobRead`); poll `GET /background-jobs/{id}`. When it succeeds, `result` is `{payroll_run_id, run_no}`. `409 JOB_ALREADY_RUNNING` (with `job_id`) while a draft for the same country and month is being built. The web uses this one; `POST /payroll/runs` stays for compatibility |
 | GET | /background-jobs/{id} | any | a background job's `status` (QUEUED, RUNNING, SUCCEEDED, FAILED, INTERRUPTED), `phase` (`employees`, then `reports`), `progress_done`/`progress_total`, `result`, `error_code`/`error_message`. Admins see every job, others only their own (404 otherwise). A QUEUED or RUNNING job with no heartbeat for 2 minutes (its server stopped) is reported and stored as INTERRUPTED |
@@ -302,7 +302,7 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | POST | `/api/v1/boundaries/import` | A | import boundaries |
 | GET | `/api/v1/boundary-queue` | A E | get boundary queue |
 | GET | `/api/v1/consent-policies` | any signed-in | list consent policies |
-| POST | `/api/v1/consent-policies` | A E | create consent policy |
+| POST | `/api/v1/consent-policies` | A | create consent policy |
 | GET | `/api/v1/dashboard/summary` | any signed-in | get dashboard summary |
 | GET | `/api/v1/devices` | A E S | list devices |
 | POST | `/api/v1/devices/{device_id}/reset` | A | reset device binding |
@@ -428,8 +428,8 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | POST | `/api/v1/pending-visits/{id}/explain` | A E V | explain pending visit |
 | POST | `/api/v1/pending-visits/{id}/reschedule` | A E | reschedule pending visit |
 | GET | `/api/v1/public-holidays` | any signed-in | list public holidays |
-| POST | `/api/v1/public-holidays` | A E | create public holiday |
-| DELETE | `/api/v1/public-holidays/{holiday_id}` | A E | delete public holiday |
+| POST | `/api/v1/public-holidays` | A | create public holiday |
+| DELETE | `/api/v1/public-holidays/{holiday_id}` | A | delete public holiday |
 | POST | `/api/v1/reassignment-batches/{batch_id}/approve` | A E S | approve reassignment batch |
 | POST | `/api/v1/reassignment-batches/{batch_id}/reject` | A E S | reject reassignment batch |
 | GET | `/api/v1/reassignment-requests` | any signed-in | list reassignment requests |
@@ -461,7 +461,7 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | GET | `/api/v1/settings` | any signed-in | list resolved settings |
 | POST | `/api/v1/settings/reset-database` | A | reset database |
 | GET | `/api/v1/settings/staff-grades` | any signed-in | list staff grades |
-| PUT | `/api/v1/settings/{key}` | A E | update setting |
+| PUT | `/api/v1/settings/{key}` | A | update setting |
 | GET | `/api/v1/settings/{key}/history` | any signed-in | get setting history |
 | GET | `/api/v1/staffing-gaps` | any signed-in | get staffing gaps |
 | GET | `/api/v1/standing-assignments` | any signed-in | list standing assignments |

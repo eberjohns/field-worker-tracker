@@ -4,7 +4,7 @@ This document is the definitive reference for all effective-dated company config
 
 ---
 
-Status column: SEEDED / GIVEN_BY_CLIENT / PROPOSED_DEFAULT rows are created by the migrations and are the rows of the import template's Company_Settings sheet (`DEFAULT_COMPANY_SETTINGS`). Rows marked **Not seeded** have no row until an Admin sets one; the code then uses the default shown. Checked against the code on 25 Nov 2026.
+Status column: SEEDED / GIVEN_BY_CLIENT / PROPOSED_DEFAULT rows are created by the migrations and are the rows of the import template's Company_Settings sheet (`DEFAULT_COMPANY_SETTINGS`). Rows marked **Not seeded** have no row until an Admin sets one; the code then uses the default shown. Checked against the code on 25 Nov 2026. **Only Admin changes settings** (new effective-dated values); every role can read them (DEC-67).
 
 ## 1. Architecture & Precedence
 

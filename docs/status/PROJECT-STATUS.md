@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 25 Nov 2026, docs batch v1.31.0 (`docs/v1.1-cleanup`)._
+_Last updated: 30 Nov 2026, v1.32.0 (`fix/admin-only-settings`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -14,6 +14,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Deductions | Missed hours at basic / 208 per hour; unpaid leave and approved ABSENT days are deducted | DEC-30 |
 | Salary and cost data | Admin only: salaries, payroll, budgets, cost reports | DEC-47 |
 | Roles | Supervisor: view only plus requests (leave, reassignment, explanations, comments). Superintendent: edits the plan, approves and rejects. Engineer: approves and rejects, manual attendance times in scope. Admin: everything; a standalone account (ADR-023) | DEC-10, DEC-57 |
+| Settings, holidays, consent notices | Admin only to change; everyone else reads (30 Nov) | DEC-67 |
 | Admin-only actions | Only Admin creates worksites and employees, runs imports, adds groups and zones, deactivates or reactivates anything (23 Nov) | DEC-61 |
 | Scope | Worksite-based: a supervisor sees their assigned worksites; superintendents and engineers see their supervisors' worksites; a site-day is visible to the supervisors of that site; reassignment destinations list all worksites | DEC-57 |
 | Crew structure | A worker has exactly one supervisor; superintendents and engineers attach to supervisors only | DEC-10 |
@@ -50,7 +51,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
 
-**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), then this docs batch.
+**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), #48 (docs clean-up), then the DEC-67 / mobile CI PR.
 
 ## 3. What's left (the queue, in order)
 
@@ -69,7 +70,6 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 - O3. A worker moved to a crew with no crew break keeps the old crew's break in their salary row: clear it so the time rule applies, or keep it?
 - O4. Confirm crews never nest (supervisor-to-supervisor links are rejected).
 - O5. Approving the October payroll on the demo server locks October: approve it in the demo or not?
-- O6. Engineers can add new effective-dated company settings, public holidays and consent notices in code; confirm, or make these Admin only.
 
 **For the client**
 - C1. Which provision values are current: the plan uses revision R2-2026's provisions (1,720 a month for most grades, 482 for G11A/G14A/G16A/G20A), payroll uses the settings (842). Is a transportation provision needed?
@@ -80,6 +80,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 **For the mobile team**
 - M1. Rev 1.2.0 (`mobile/handover-v1.md`): handle `403 ACCOUNT_LOCKED` with `locked_until`, stop expecting push and the scorecard, accept gzip. Forward it once #44 is deployed.
 - M2. The app's own 30-second login lock is in memory only; align it with the server lockout or drop it.
+- M3. Android Maps key: send us the package name and SHA-1s, and run the release checklist in `mobile/google-maps-key.md`.
 
 ## 5. Environments
 

@@ -11,11 +11,12 @@ Everything the mobile team (the separate team building the worker phone app) nee
 | [`sync-contract.md`](sync-contract.md) | The contract: auth, device binding, consent, sync (snapshot, changes, ack), event batches, error codes, security expectations, changelog (§14). **The source of truth.** |
 | [`openapi-mobile.json`](openapi-mobile.json) | Machine-readable OpenAPI for the `/api/v1/mobile/*` endpoints, generated from the backend. |
 | [`integration-guide.md`](integration-guide.md) | How to build against the contract step by step, with examples. |
+| [`google-maps-key.md`](google-maps-key.md) | The Android Maps key: why, cost (no Map ID = free), who does what, restrictions, the `MAPS_API_KEY` build variable, rules, what to send us, release checklist. |
 | [`handover-v1.md`](handover-v1.md) | Changes since the version the app was built against (rev 1.1.x → 1.2.0): lockout, push and scorecard removed, gzip, boundaries, and the Google Maps SDK setup for Android. |
 
-Send these four, from the same commit. Don't send anything from `docs/reference/client-files/` or `docs/archive/`.
+Send these five, from the same commit. Don't send anything from `docs/reference/client-files/` or `docs/archive/`.
 
-**Regenerating `openapi-mobile.json`:** from `backend/`, `uv run python ../tools/export_openapi.py --tag mobile --out ../docs/mobile/openapi-mobile.json`. CI runs the same export (it checks the export works; it doesn't compare with the committed file), so regenerate and commit it whenever a mobile endpoint changes.
+**Regenerating `openapi-mobile.json`:** from `backend/`, `uv run python ../tools/export_openapi.py --tag mobile --out ../docs/mobile/openapi-mobile.json`. CI regenerates it and **fails if it differs** from the committed file ("mobile contract changed: bump the contract revision and update docs/mobile"). Then bump the revision, add a row below and in §14, regenerate, and write a note for the team.
 
 ## Mobile proxy (a phone in the browser)
 

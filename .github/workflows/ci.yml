@@ -61,8 +61,13 @@ jobs:
           DATABASE_MIGRATOR_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/fw_test
         run: uv run pytest
 
-      - name: Export openapi-mobile.json Check
-        run: uv run python ../tools/export_openapi.py --tag mobile --out ../docs/mobile/openapi-mobile.json
+      - name: Mobile contract unchanged (docs/mobile/openapi-mobile.json)
+        run: |
+          uv run python ../tools/export_openapi.py --tag mobile --out "$RUNNER_TEMP/openapi-mobile.json"
+          if ! diff -u --strip-trailing-cr ../docs/mobile/openapi-mobile.json "$RUNNER_TEMP/openapi-mobile.json"; then
+            echo "::error file=docs/mobile/openapi-mobile.json::mobile contract changed: bump the contract revision and update docs/mobile (regenerate with: uv run python ../tools/export_openapi.py --tag mobile --out ../docs/mobile/openapi-mobile.json)"
+            exit 1
+          fi
 
   migration-check:
     name: Database Migration Check

@@ -75,7 +75,7 @@ They end up in the browser bundle. That is expected for a Maps JavaScript key, a
 4. Delete the old key.
 
 ## 6. Mobile app: Google Maps SDK for Android key
-The mobile app draws worksite and camp boundaries with the Google Maps SDK for Android. Its key is separate from the dashboard's. The full handover for the mobile team is in `docs/mobile/handover-v1.md` §3–4.
+The mobile app draws worksite and camp boundaries with the Google Maps SDK for Android. Its key is separate from the dashboard's. The mobile team's version of this section is [`docs/mobile/google-maps-key.md`](../mobile/google-maps-key.md); drawing boundaries is in `docs/mobile/handover-v1.md` §3.
 
 1. **Own key.** Use the client's Google Cloud project (the same project is fine). Create credentials → API key, named `fwt-android-app`. Never reuse the web key.
 2. **Application restriction:** Android apps. Add:
