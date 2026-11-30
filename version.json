@@ -1,9 +1,9 @@
 {
-  "version": "1.37.1",
+  "version": "1.38.0",
   "major": 1,
-  "minor": 37,
-  "patch": 1,
-  "last_branch": "feat/batch10c-designed-screens",
-  "last_commit": "d173d03",
-  "updated_at": "2026-11-30T15:51:55.329629+00:00"
+  "minor": 38,
+  "patch": 0,
+  "last_branch": "feat/holiday-sync",
+  "last_commit": "f8bc513",
+  "updated_at": "2026-11-30T16:03:18.311566+00:00"
 }

@@ -5,7 +5,7 @@ from uuid import UUID, uuid5
 
 import geoalchemy2.shape
 import structlog
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.adapters.push import get_push_provider
@@ -39,14 +39,12 @@ from fw.modules.settings import (
     ConsentPolicy,
     PublicHoliday,
     SettingsService,
-    TimeRule,
 )
+from fw.modules.sync.day_plans import country_time_rules, resolve_day_plan
 from fw.modules.sync.geo import compute_geofence_circle
 from fw.modules.sync.models import ConsentRecord, SyncChange
 from fw.modules.sync.schemas import (
     AccommodationPayload,
-    DayPlanPayload,
-    DayPlanPlannedTimes,
     DeviceStatusRead,
     GeofenceCircle,
     JobItemSummary,
@@ -870,104 +868,24 @@ class SyncService:
         holidays_res = await session.execute(holidays_query)
         holiday_dates = {h.holiday_date for h in holidays_res.scalars().all()}
 
-        # Load time rules for employee country
-        rules_query = select(TimeRule).where(
-            TimeRule.is_active.is_(True),
-            or_(TimeRule.country == employee.country, TimeRule.country.is_(None)),
-        )
-        rules_res = await session.execute(rules_query)
-        time_rules = list(rules_res.scalars().all())
+        # Time rules for the employee's country (and company-wide ones)
+        time_rules = await country_time_rules(session, employee.country)
 
         cur_date = today
         while cur_date <= to_date:
             day_str = cur_date.isoformat()
-            is_leave = any(
-                leave_req.from_date <= cur_date <= leave_req.to_date
-                for leave_req in approved_leaves
+            day_payload = resolve_day_plan(
+                cur_date,
+                is_leave=any(
+                    leave_req.from_date <= cur_date <= leave_req.to_date
+                    for leave_req in approved_leaves
+                ),
+                is_holiday=cur_date in holiday_dates,
+                is_scheduled=cur_date in working_dates,
+                weekly_off_day=employee.weekly_off_day,
+                time_rules=time_rules,
+                alarm_lead_minutes=alarm_lead_minutes,
             )
-            is_holiday = cur_date in holiday_dates
-            is_weekly_off = (
-                cur_date.strftime("%A").upper() == (employee.weekly_off_day or "FRIDAY").upper()
-            )
-            is_scheduled = cur_date in working_dates
-
-            if is_leave:
-                day_payload = DayPlanPayload(
-                    work_date=day_str,
-                    status="LEAVE",
-                    marker=None,
-                    planned=None,
-                    standard_hours=8,
-                    alarm_time=None,
-                )
-            elif is_holiday:
-                day_payload = DayPlanPayload(
-                    work_date=day_str,
-                    status="SKIPPED",
-                    marker="PUBLIC_HOLIDAY",
-                    planned=None,
-                    standard_hours=8,
-                    alarm_time=None,
-                )
-            elif is_scheduled:
-                # Find matching time rule
-                # Simple resolution: matching start_date/end_date if present
-                acc_start = "05:00"
-                site_start = "06:00"
-                break_mins = 30
-                site_end = "15:30"
-                acc_end = "17:00"
-                std_hours = 8
-
-                for r in time_rules:
-                    if r.start_date and r.end_date:
-                        if not (r.start_date <= cur_date <= r.end_date):
-                            continue
-                    if r.accommodation_start:
-                        acc_start = r.accommodation_start.strftime("%H:%M")
-                    if r.first_site_start:
-                        site_start = r.first_site_start.strftime("%H:%M")
-                    if r.break_minutes is not None:
-                        break_mins = r.break_minutes
-                    if r.last_site_end:
-                        site_end = r.last_site_end.strftime("%H:%M")
-                    if r.accommodation_end:
-                        acc_end = r.accommodation_end.strftime("%H:%M")
-                    break
-
-                alarm_time = _subtract_minutes_from_time_str(acc_start, alarm_lead_minutes)
-                day_payload = DayPlanPayload(
-                    work_date=day_str,
-                    status="WORKING",
-                    marker=None,
-                    planned=DayPlanPlannedTimes(
-                        accommodation_start=acc_start,
-                        first_site_start=site_start,
-                        break_minutes=break_mins,
-                        last_site_end=site_end,
-                        accommodation_end=acc_end,
-                    ),
-                    standard_hours=std_hours,
-                    alarm_time=alarm_time,
-                )
-            elif is_weekly_off:
-                day_payload = DayPlanPayload(
-                    work_date=day_str,
-                    status="OFF",
-                    marker="WEEKLY_OFF",
-                    planned=None,
-                    standard_hours=8,
-                    alarm_time=None,
-                )
-            else:
-                day_payload = DayPlanPayload(
-                    work_date=day_str,
-                    status="FREE",
-                    marker=None,
-                    planned=None,
-                    standard_hours=8,
-                    alarm_time=None,
-                )
 
             entities.append(
                 SnapshotEntity(

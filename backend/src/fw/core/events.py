@@ -42,8 +42,12 @@ class ScheduledWorkRemoved(DomainEvent):
 
 @dataclass
 class HolidayChanged(DomainEvent):
+    """Public holiday dates added, moved or removed (``dates``: every date whose holiday status
+    changed). ``holiday_date`` is the older single-date form."""
+
     country: str = "AE"
     holiday_date: Any = None
+    dates: list[Any] = field(default_factory=list)
 
 
 @dataclass

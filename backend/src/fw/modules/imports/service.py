@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
 from fw.core.errors import AppError
-from fw.core.events import event_bus
+from fw.core.events import HolidayChanged, event_bus
 from fw.modules.audit import AuditService
 from fw.modules.identity import User, hash_password
 from fw.modules.imports.models import ImportBatch, ImportRow
@@ -1896,6 +1896,7 @@ class ImportService:
         await session.flush()
 
         # 7. Public_Holidays
+        new_holidays: dict[str, list[date]] = defaultdict(list)
         for r in sheet_to_rows.get("Public_Holidays", []):
             h_date = to_date_obj(r.normalized.get("holiday_date"))
             h_country = r.normalized.get("country", "AE")
@@ -1921,8 +1922,14 @@ class ImportService:
                             created_by_user_id=user_id,
                         )
                     )
+                    new_holidays[h_country].append(h_date)
 
         await session.flush()
+        # New holiday dates reach the phones on their next incremental sync (O6).
+        for h_country, h_dates in new_holidays.items():
+            await event_bus.publish(
+                HolidayChanged(country=h_country, dates=h_dates), session=session
+            )
 
         # 7b. Leave: pending leave waits in the approvals inbox; approved leave takes the worker
         #     off the materialised roster and raises the usual cover-needed alert.

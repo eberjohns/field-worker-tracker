@@ -1,6 +1,18 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.38.0] - 2026-11-30
+### Added
+- **Holiday changes reach phones on the next incremental sync** (owner, O6; DEC-69). Adding, moving or removing a public holiday (web or import) writes a `DAY_PLAN` change for every active worker of the country, for each date whose holiday status changed, inside the sync window (today to today + 30). No push.
+  - The payload is what the snapshot sends for that date (`fw.modules.sync.day_plans`, now shared by the snapshot and the change log): approved leave, then the holiday (`SKIPPED` / `PUBLIC_HOLIDAY`), then scheduled work (`WORKING` with the time rule's planned times and alarm), then the weekly off (`OFF`), else `FREE`.
+  - Removing a holiday, or moving it by a day for moon sighting, gives the old date back as a normal day; nobody is marked off. Renaming or changing only the moon-sighting flag sends nothing.
+### Fixed
+- The old holiday listener (never wired) would have sent `SKIPPED` to every worker even when a holiday was removed. It now re-resolves the day.
+- `DAY_PLAN` changes written when a worker's schedule changes (including the daily roster job) always said `WORKING` with fixed times, even on a holiday, a leave day or under a time rule. They now carry the snapshot's day plan.
+### Notes
+- No contract revision: the payload shape is unchanged and `openapi-mobile.json` is unchanged. Note for the mobile team: `docs/mobile/note-2026-11-30-holiday-day-plans.md`.
+- No migration.
+
 ## [1.37.0] - 2026-11-30
 ### Added
 - **Worksite Schedule calendar** (Batch 10 C, mockup `docs/design/mockups/10c-worksite-calendar.png`). One "Schedule" tab replaces the Occurrences and Schedule views.
