@@ -65,6 +65,8 @@ from fw.rules.hierarchy import HierarchyRuleViolation, validate_reporting_link
 from fw.rules.imports import (
     detect_file_key_clashes,
     detect_reporting_issues,
+    header_messages,
+    map_headers,
     normalize_frequency_text,
     normalize_grade_code,
     normalize_sgd,
@@ -438,7 +440,12 @@ class ImportService:
                 continue
 
             # In-scope sheet processing
-            # 1. Parse raw rows
+            # 1. Parse raw rows: each column found by its header name in row 4, not its position.
+            header_map = map_headers(
+                ((c, ws.cell(4, c).value) for c in range(2, (ws.max_column or 1) + 1)),
+                [(col.name, col.required) for col in sheet_def.columns],
+            )
+            header_msgs = header_messages(header_map)
             raw_rows: list[tuple[int, dict[str, Any]]] = []
             for r_idx in range(5, ws.max_row + 1):
                 col_a = ws.cell(r_idx, 1).value
@@ -448,8 +455,10 @@ class ImportService:
                     continue
                 row_dict: dict[str, Any] = {}
                 has_any_val = False
-                for c_idx, col in enumerate(sheet_def.columns, start=2):
-                    cell_val = ws.cell(r_idx, c_idx).value
+                for col in sheet_def.columns:
+                    c_idx = header_map.index.get(col.name)
+                    # A missing optional column reads as blank (keeps the existing value).
+                    cell_val = ws.cell(r_idx, c_idx).value if c_idx is not None else None
                     row_dict[col.name] = cell_val
                     if cell_val is not None and str(cell_val).strip() != "":
                         has_any_val = True
@@ -474,6 +483,19 @@ class ImportService:
                 row_messages: list[dict[str, Any]] = []
                 row_action = "NEW"
                 row_status = "OK"
+
+                # Header problems: errors on every row, warnings once (first row).
+                for hmsg in header_msgs:
+                    if hmsg["status"] == "WARNING" and idx != 0:
+                        continue
+                    row_codes.append(hmsg["code"])
+                    row_messages.append(
+                        {"field": hmsg["field"], "code": hmsg["code"], "message": hmsg["message"]}
+                    )
+                    if hmsg["status"] == "ERROR":
+                        row_status = "ERROR"
+                    elif row_status != "ERROR":
+                        row_status = "WARNING"
 
                 # Check clashes
                 if idx in key_clashes:

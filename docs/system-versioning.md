@@ -84,3 +84,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.34.0** | 2026-11-30 | `feat/future-profile-changes` | `50a770b` | New branch 'feat/future-profile-changes' |
 | **v1.35.0** | 2026-11-30 | `chore/api-types-and-job-order` | `bba08bd` | New branch 'chore/api-types-and-job-order' |
 | **v1.35.1** | 2026-11-30 | `chore/api-types-and-job-order` | `36b0415` | Commit on 'chore/api-types-and-job-order' |
+| **v1.36.0** | 2026-11-30 | `feat/imports-by-header` | `6e24402` | New branch 'feat/imports-by-header' |

@@ -1,5 +1,14 @@
 """Pure import rules for normalization and validation."""
 
+from fw.rules.imports.headers import (
+    HEADER_DUPLICATE,
+    HEADER_MISSING,
+    UNKNOWN_COLUMN,
+    HeaderMap,
+    header_key,
+    header_messages,
+    map_headers,
+)
 from fw.rules.imports.normalizer import (
     SGD_ALIASES,
     normalize_frequency_text,
@@ -17,6 +26,13 @@ from fw.rules.imports.validator import (
 )
 
 __all__ = [
+    "HEADER_DUPLICATE",
+    "HEADER_MISSING",
+    "UNKNOWN_COLUMN",
+    "HeaderMap",
+    "header_key",
+    "header_messages",
+    "map_headers",
     "SGD_ALIASES",
     "check_date_range",
     "detect_file_key_clashes",
