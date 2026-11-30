@@ -55,7 +55,7 @@ C = create, R = read, U = update, D = delete (unused records only), A = approve/
 | Approvals inbox | all | leave, reassignments, attendance rows (scope) | leave, reassignments, attendance rows (scope) | X | X |
 | Passwords | reset any user to default | own | own | own | own |
 | Salary revisions | CRUD | R list only (codes, names, dates) | X | X | X |
-| Company settings, public holidays, consent notices | CRUD | CU (new effective-dated values) | R | R | X |
+| Company settings (incl. budget-only roles), public holidays, consent notices | CRUD | R (DEC-67) | R | R | X |
 | Payroll run (draft, re-run, approve), salaries, budget vs actual | CRUD, approve | X (DEC-47) | X | X | R self (approved) |
 | Reports | All | Scope, operational only (salary and cost reports are Admin only, DEC-47) | Scope, operational only | Scope, operational only | X |
 | Live map and dashboard | R all | R scope | R scope | R scope | X |
@@ -66,6 +66,7 @@ C = create, R = read, U = update, D = delete (unused records only), A = approve/
 
 Notes:
 - Supervisors cannot see salary/cost reports or payroll data.
+- Only Admin changes company settings, public holidays and consent notices; everyone else reads them (DEC-67, 30 Nov 2026). Engineers still edit time rules in their scope.
 - Only Admin creates worksites and employees, runs imports, adds groups and zones, and deactivates or reactivates anything (DEC-61, 23 Nov 2026). A worksite is visible to an Engineer once one of their supervisors is assigned to it (DEC-57).
 - Superintendents edit the plan (Base and Operational Planner), approve and reject leave, reassignments and attendance rows in scope; they don't edit jobs or master data (owner confirmation 18-19 Nov 2026).
 - Salary, payroll, budget and cost data and reports are Admin only (DEC-47). Engineers see the job item man-hours preview, without amounts.

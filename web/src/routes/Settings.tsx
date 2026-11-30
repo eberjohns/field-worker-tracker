@@ -1274,7 +1274,7 @@ export const Settings: React.FC = () => {
             const budgetSetting = settings.find((s) => s.setting_key === "budget_only_staff_types");
             const currentList = parseRoleList(budgetSetting?.value);
             const { notInList } = splitBudgetOnly(currentList, staffTypes);
-            const canEditBudget = user?.role === "ADMIN" || user?.role === "ENGINEER";
+            const canEditBudget = user?.role === "ADMIN"; // company settings are Admin only (DEC-67)
             const canAddToList = user?.role === "ADMIN"; // POST /lookups is Admin only (DEC-60)
 
             return (

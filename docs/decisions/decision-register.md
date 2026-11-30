@@ -67,9 +67,10 @@ All client questions are answered. **CONFIRMED** = the client decided; **PROPOSE
 | DEC-64 | Push notifications | No push in v1: the server sends none (`get_push_provider()` returns the null provider; the FCM provider and settings are removed); the app must not register for push and finds changes by heartbeat, batch replies and pulls. `push_token` is still accepted and stored, unused. Source: owner confirmation 19 Nov 2026, reconfirmed 25 Nov | 09 §7.4, 13, ADR-017 | CONFIRMED |
 | DEC-65 | Import template | The Master Data Import accepts the fixed template only; no worksheet or column mapping. Supersedes requirements §18 Import step 2. Source: owner confirmation 19 Nov 2026 | 19-import, requirements §18 | CONFIRMED |
 | DEC-66 | Login lockout | Web and mobile login: 5 wrong passwords in a row (setting `login_max_failed_attempts`) lock the account for 15 minutes (`login_lockout_minutes`); 403 `ACCOUNT_LOCKED` with the unlock time in site time; the lock is checked before the password; success resets the count; an unknown user gets the same reply and hashing work as a wrong password; Admin "Unlock account" on the Users page; every lock, unlock and reset is audited. A mobile `DEVICE_MISMATCH` raises an Admin alert (one per worker per day). No `429`. Source: owner confirmation 19 Nov 2026 | 08, 09 §4.1, 10 | CONFIRMED |
+| DEC-67 | Settings, holidays and consent notices | Only Admin creates, edits or removes company settings (including budget-only roles), public holidays and consent notices. Engineers and every other role read them. Time rules are unchanged (Engineers edit them in their scope). Source: owner, 30 Nov 2026 | 02, 08, 16, PROJECT-STATUS | CONFIRMED |
 
 ## Supersessions and numbering (checked 25 Nov 2026)
-- **Numbering gaps:** DEC-02, DEC-08 and DEC-20 were never assigned (no document refers to them). The next free number is DEC-67.
+- **Numbering gaps:** DEC-02, DEC-08 and DEC-20 were never assigned (no document refers to them). The next free number is DEC-68.
 - **DEC-22** (fixed staff type list) is replaced by **DEC-60** (managed lists).
 - **DEC-44** transport: DROPPED by the client; its design (D5) and phase (PHASE-10) are in `docs/archive/`.
 - **DEC-57** (worksite-based scope, ADR-027) amends the scoping part of ADR-026.

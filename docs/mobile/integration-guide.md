@@ -37,7 +37,7 @@ The mobile application:
       "device_model": "Samsung Galaxy A14",
       "app_version": "1.0.3",
       "os_version": "14",
-      "push_token": "fcm-device-push-token"
+      "push_token": null
     }
   }
   ```

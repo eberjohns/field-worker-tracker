@@ -1,6 +1,17 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.32.0] - 2026-11-30
+### Changed
+- **DEC-67: company settings, public holidays and consent notices are Admin only to change** (owner, 30 Nov). `PUT /settings/{key}`, `POST`/`DELETE /public-holidays` and `POST /consent-policies` now return 403 for Engineers (they were Admin and Engineer); every role still reads them. The Budget-Only Roles editor (a company setting) is read only for Engineers. Time rules are unchanged. Docs 02, 08, 16 and the register updated.
+### Added
+- **CI: mobile contract check.** CI regenerates `docs/mobile/openapi-mobile.json` and fails if it differs from the committed file: "mobile contract changed: bump the contract revision and update docs/mobile".
+- **`docs/mobile/google-maps-key.md`:** the Android Maps key for the mobile team (why, cost, who does what, restrictions, `MAPS_API_KEY`, rules, what to send us, release checklist), linked from `docs/mobile/README.md`, runbook 08 and handover-v1.
+- Tests: `tests/test_dec67_admin_only_settings.py` (403 for non-Admin writes, 200 for Engineer reads, Admin writes still work).
+### Notes
+- **Mobile:** `push_token` is now described as "unused in v1, always null" in the sync contract; no shape change, no new revision. The integration guide's example sends `null`.
+- **No migration.**
+
 ## [1.31.0] - 2026-11-25
 ### Changed (docs clean-up, v1.1 structure; docs and file moves only)
 - **One index:** `docs/README.md` rewritten (folders, precedence rule, start here for developers, the client and the mobile team). Root `README.md`: summary, quick start, links.
