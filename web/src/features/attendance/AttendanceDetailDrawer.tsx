@@ -20,7 +20,7 @@ import {
 } from "./formatters";
 import { useAuth } from "../../context/AuthContext";
 import { ManualTimesModal } from "./ManualTimesModal";
-import { problemFromBody } from "../../ui";
+import { EmptyState, problemFromBody, SkeletonTable, SkeletonText } from "../../ui";
 
 interface AttendanceDetailDrawerProps {
   record: AttendanceRecord | null;
@@ -390,9 +390,9 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
         {activeTab === "timeline" && (
           <div className="space-y-4">
             {timelineLoading ? (
-              <div className="p-8 text-center text-slate-400">Loading timeline...</div>
+              <SkeletonText lines={5} className="p-3" />
             ) : timelineItems.length === 0 ? (
-              <div className="p-8 text-center text-slate-400">No events or visits recorded for this day.</div>
+              <EmptyState compact title="No events or visits recorded for this day." />
             ) : (
               <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                 {timelineItems.map((item, idx) => {
@@ -455,9 +455,9 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
         {activeTab === "versions" && (
           <div className="space-y-3">
             {versionsLoading ? (
-              <div className="p-8 text-center text-slate-400">Loading versions...</div>
+              <SkeletonTable rows={3} columns={4} className="p-2" />
             ) : versions.length === 0 ? (
-              <div className="p-8 text-center text-slate-400">Only initial calculation recorded.</div>
+              <EmptyState compact title="Only initial calculation recorded." />
             ) : (
               versions.map((ver) => (
                 <div key={ver.id} className="p-3 rounded-lg border border-slate-200 bg-white space-y-2">
@@ -553,7 +553,7 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
             <div className="space-y-3">
               <h4 className="font-semibold text-slate-800 text-xs">Activity & Explanations</h4>
               {record.comments.length === 0 ? (
-                <div className="text-slate-400 italic">No comments or explanations submitted yet.</div>
+                <EmptyState compact title="No comments or explanations submitted yet." />
               ) : (
                 record.comments.map((c) => (
                   <div key={c.id} className="p-3 rounded-lg border border-slate-200 bg-white space-y-1">

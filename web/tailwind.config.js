@@ -25,6 +25,7 @@ export default {
           success: rgb("--fw-success"),
           "success-soft": rgb("--fw-success-soft"),
           "success-text": rgb("--fw-success-text"),
+          "success-muted": rgb("--fw-success-muted"),
           warning: rgb("--fw-warning"),
           "warning-soft": rgb("--fw-warning-soft"),
           "warning-text": rgb("--fw-warning-text"),

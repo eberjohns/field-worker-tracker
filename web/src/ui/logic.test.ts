@@ -56,10 +56,11 @@ describe("parseNumberInput", () => {
 
 describe("toasts", () => {
   const item = (id: number, title = `T${id}`): ToastItem => makeToast(id, { tone: "success", title });
-  it("leave on their own except errors with field lists", () => {
-    assert.equal(defaultDuration("success"), 4000);
-    assert.equal(defaultDuration("warning"), 6000);
-    assert.equal(defaultDuration("error"), 8000);
+  it("leave after 5 s except errors, which stay until closed", () => {
+    assert.equal(defaultDuration("success"), 5000);
+    assert.equal(defaultDuration("info"), 5000);
+    assert.equal(defaultDuration("warning"), 5000);
+    assert.equal(defaultDuration("error"), null);
     assert.equal(defaultDuration("error", true), null);
     assert.equal(makeToast(1, { tone: "info", title: "x", durationMs: null }).durationMs, null);
   });

@@ -11,6 +11,7 @@ from fw.modules.settings.models import CompanySettingValue, ConsentPolicy, Publi
 from fw.modules.settings.schemas import (
     ConsentPolicyCreate,
     PublicHolidayCreate,
+    PublicHolidayGroupUpdate,
     TimeRuleCreate,
     TimeRuleUpdate,
 )
@@ -22,6 +23,8 @@ from fw.rules.time_rules import (
 from fw.rules.time_rules import (
     resolve_time_schedule as domain_resolve_time_schedule,
 )
+
+MAX_HOLIDAY_RANGE_DAYS = 14
 
 
 class SettingsService:
@@ -437,32 +440,156 @@ class SettingsService:
         return list(res.scalars().all())
 
     @staticmethod
+    def holiday_dates(from_date: date, to_date: date | None) -> list[date]:
+        """The dates of a holiday range (one day when ``to_date`` is empty); at most 14."""
+        last = to_date or from_date
+        if last < from_date:
+            raise AppError(
+                code="VALIDATION_ERROR",
+                message="The last day is before the first.",
+                status_code=422,
+            )
+        if (last - from_date).days + 1 > MAX_HOLIDAY_RANGE_DAYS:
+            raise AppError(
+                code="VALIDATION_ERROR",
+                message=f"A holiday can span at most {MAX_HOLIDAY_RANGE_DAYS} days.",
+                status_code=422,
+            )
+        return [from_date + timedelta(days=i) for i in range((last - from_date).days + 1)]
+
+    @staticmethod
     async def create_public_holiday(
         session: AsyncSession,
         payload: PublicHolidayCreate,
         user_id: UUID | None = None,
-    ) -> PublicHoliday:
-        query = select(PublicHoliday).where(
-            PublicHoliday.holiday_date == payload.holiday_date,
-            PublicHoliday.country == payload.country.upper(),
+    ) -> list[PublicHoliday]:
+        """One row per date of the range (a single day without ``to_date``)."""
+        country = payload.country.upper()
+        dates = SettingsService.holiday_dates(payload.holiday_date, payload.to_date)
+        taken = (
+            (
+                await session.execute(
+                    select(PublicHoliday.holiday_date).where(
+                        PublicHoliday.country == country, PublicHoliday.holiday_date.in_(dates)
+                    )
+                )
+            )
+            .scalars()
+            .all()
         )
-        res = await session.execute(query)
-        if res.scalar_one_or_none():
+        if taken:
             raise AppError(
                 code="DUPLICATE_HOLIDAY",
-                message=f"Public holiday already exists on {payload.holiday_date} for {payload.country}.",
+                message=(
+                    "A public holiday already exists on "
+                    f"{', '.join(str(d) for d in sorted(taken))} for {country}."
+                ),
                 status_code=409,
             )
-
-        holiday = PublicHoliday(
-            holiday_date=payload.holiday_date,
-            name=payload.name,
-            country=payload.country.upper(),
-            created_by_user_id=user_id,
-        )
-        session.add(holiday)
+        name = payload.name.strip()
+        if not name:
+            raise AppError(code="VALIDATION_ERROR", message="A name is required.", status_code=422)
+        rows = [
+            PublicHoliday(
+                holiday_date=d,
+                name=name,
+                country=country,
+                is_tentative=payload.is_tentative,
+                created_by_user_id=user_id,
+            )
+            for d in dates
+        ]
+        session.add_all(rows)
         await session.flush()
-        return holiday
+        return rows
+
+    @staticmethod
+    async def update_public_holiday_group(
+        session: AsyncSession, payload: PublicHolidayGroupUpdate, user_id: UUID | None = None
+    ) -> tuple[list[PublicHoliday], list[date], list[date]]:
+        """Make the group's rows one per date of the new range, with the new name and flag.
+
+        Returns (rows now in the group, dates added, dates removed); the caller checks the
+        payroll lock on the added and removed dates before committing.
+        """
+        if not payload.ids:
+            raise AppError(code="VALIDATION_ERROR", message="No holiday given.", status_code=422)
+        existing = list(
+            (await session.execute(select(PublicHoliday).where(PublicHoliday.id.in_(payload.ids))))
+            .scalars()
+            .all()
+        )
+        if len(existing) != len(set(payload.ids)):
+            raise AppError(code="NOT_FOUND", message="Public holiday not found.", status_code=404)
+        countries = {h.country for h in existing}
+        if len(countries) != 1:
+            raise AppError(
+                code="VALIDATION_ERROR",
+                message="A holiday belongs to one country.",
+                status_code=422,
+            )
+        country = countries.pop()
+        name = payload.name.strip()
+        if not name:
+            raise AppError(code="VALIDATION_ERROR", message="A name is required.", status_code=422)
+        new_dates = SettingsService.holiday_dates(payload.from_date, payload.to_date)
+        old_by_date = {h.holiday_date: h for h in existing}
+        added = [d for d in new_dates if d not in old_by_date]
+        removed = [d for d in old_by_date if d not in new_dates]
+        if added:
+            clash = (
+                (
+                    await session.execute(
+                        select(PublicHoliday.holiday_date).where(
+                            PublicHoliday.country == country,
+                            PublicHoliday.holiday_date.in_(added),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            if clash:
+                raise AppError(
+                    code="DUPLICATE_HOLIDAY",
+                    message=(
+                        "Another public holiday already exists on "
+                        f"{', '.join(str(d) for d in sorted(clash))}."
+                    ),
+                    status_code=409,
+                )
+        for d in removed:
+            await session.delete(old_by_date[d])
+        kept = [old_by_date[d] for d in new_dates if d in old_by_date]
+        for h in kept:
+            h.name = name
+            h.is_tentative = payload.is_tentative
+        new_rows = [
+            PublicHoliday(
+                holiday_date=d,
+                name=name,
+                country=country,
+                is_tentative=payload.is_tentative,
+                created_by_user_id=user_id,
+            )
+            for d in added
+        ]
+        session.add_all(new_rows)
+        await session.flush()
+        return sorted(kept + new_rows, key=lambda h: h.holiday_date), added, removed
+
+    @staticmethod
+    async def get_public_holidays(
+        session: AsyncSession, holiday_ids: list[UUID]
+    ) -> list[PublicHoliday]:
+        rows = list(
+            (await session.execute(select(PublicHoliday).where(PublicHoliday.id.in_(holiday_ids))))
+            .scalars()
+            .all()
+        )
+        if not rows or len(rows) != len(set(holiday_ids)):
+            raise AppError(code="NOT_FOUND", message="Public holiday not found.", status_code=404)
+        return rows
 
     @staticmethod
     async def delete_public_holiday(session: AsyncSession, holiday_id: UUID) -> None:

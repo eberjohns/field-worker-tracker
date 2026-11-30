@@ -14,7 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { ApiError, problemFromBody, useDialogs, useToast } from "../ui";
+import { ApiError, EmptyState, problemFromBody, SkeletonTable, useDialogs, useToast } from "../ui";
 
 interface ImportRow {
   id: string;
@@ -83,7 +83,6 @@ export const Imports: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [sheetFilter, setSheetFilter] = useState<string>("ALL");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Commit / rollback state
   const [isCommitting, setIsCommitting] = useState(false);
@@ -125,7 +124,6 @@ export const Imports: React.FC = () => {
 
     setIsUploading(true);
     setErrorMessage(null);
-    setSuccessMessage(null);
 
     const formData = new FormData();
     formData.append("file", file);
@@ -168,13 +166,12 @@ export const Imports: React.FC = () => {
         previewData.filtered_total ?? previewData.summary?.total_rows ?? (previewData.rows || []).length
       );
       if ((previewData.summary?.total_rows ?? 0) > 0) {
-        setSuccessMessage(
+        toast.success(
           importScope === "SELECTED"
             ? `Parsed selected sheet(s) (${selectedSheets.join(", ")}) from '${previewData.filename}'. Review preview before committing.`
             : `Workbook '${previewData.filename}' parsed successfully. Review preview before committing.`
         );
       } else {
-        setSuccessMessage(null);
       }
     } catch (err: any) {
       setErrorMessage(err.message);
@@ -207,7 +204,7 @@ export const Imports: React.FC = () => {
 
       const commitRes = await res.json();
       setCurrentBatch((prev) => (prev ? { ...prev, status: "COMMITTED", committed_at: commitRes.committed_at } : null));
-      setSuccessMessage("Batch committed successfully! Master data and salary records have been saved.");
+      toast.success("Batch committed successfully! Master data and salary records have been saved.");
     } catch (err: any) {
       setErrorMessage(err.message);
     } finally {
@@ -225,7 +222,7 @@ export const Imports: React.FC = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        setSuccessMessage("Batch rolled back successfully.");
+        toast.success("Batch rolled back successfully.");
         fetchHistory();
       } else {
         const err = await res.json();
@@ -430,17 +427,6 @@ export const Imports: React.FC = () => {
             {errorMessage}
           </div>
           <button onClick={() => setErrorMessage(null)} className="text-red-500 hover:text-red-700">
-            Dismiss
-          </button>
-        </div>
-      )}
-      {successMessage && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            {successMessage}
-          </div>
-          <button onClick={() => setSuccessMessage(null)} className="text-emerald-500 hover:text-emerald-700">
             Dismiss
           </button>
         </div>
@@ -686,7 +672,6 @@ export const Imports: React.FC = () => {
                       setStatusFilter("ALL");
                       setSheetFilter("ALL");
                       setErrorMessage(null);
-                      setSuccessMessage(null);
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
@@ -779,16 +764,22 @@ export const Imports: React.FC = () => {
                     <tbody className="divide-y divide-slate-200 text-slate-700">
                       {rowsLoading ? (
                         <tr>
-                          <td colSpan={7} className="py-8 text-center text-slate-400">
-                            Loading preview rows...
+                          <td colSpan={7} className="p-2">
+                            <SkeletonTable rows={6} columns={6} />
                           </td>
                         </tr>
                       ) : previewRows.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="py-8 text-center text-slate-400">
-                            {(currentBatch.summary.total_rows ?? 0) === 0
-                              ? "No data rows parsed. Leave Column A blank on rows you want to import (rows marked EXAMPLE or # are skipped)."
-                              : "No rows matching selected filter."}
+                          <td colSpan={7}>
+                            {(currentBatch.summary.total_rows ?? 0) === 0 ? (
+                              <EmptyState
+                                compact
+                                title="No data rows parsed"
+                                description="Leave Column A blank on rows you want to import (rows marked EXAMPLE or # are skipped)."
+                              />
+                            ) : (
+                              <EmptyState compact title="No rows match the selected filter." />
+                            )}
                           </td>
                         </tr>
                       ) : (
@@ -946,9 +937,9 @@ export const Imports: React.FC = () => {
       {activeTab === "history" && (
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           {historyLoading ? (
-            <div className="p-8 text-center text-slate-400">Loading batch history...</div>
+            <SkeletonTable rows={5} columns={5} className="p-2" />
           ) : batchesHistory.length === 0 ? (
-            <div className="p-12 text-center text-slate-400">No import history found.</div>
+            <EmptyState compact title="No import history found." />
           ) : (
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
               <thead className="bg-slate-50 text-slate-600 font-medium text-xs">

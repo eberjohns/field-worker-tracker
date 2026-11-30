@@ -26,7 +26,7 @@ import {
   Banknote,
 } from "lucide-react";
 import { LookupSelect } from "../components/lookups/LookupSelect";
-import { ApiError, DatePicker, Modal, problemFromBody, useToast } from "../ui";
+import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SkeletonTable, useToast } from "../ui";
 
 interface Employee {
   id: string;
@@ -1125,9 +1125,9 @@ export const Employees: React.FC = () => {
       {/* Table */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
         {loading ? (
-          <div className="p-12 text-center text-slate-500 text-sm">Loading employees...</div>
+          <SkeletonTable rows={8} columns={6} className="p-2" />
         ) : employees.length === 0 ? (
-          <div className="p-12 text-center text-slate-500 text-sm">No employees found.</div>
+          <EmptyState compact title="No employees found." />
         ) : (
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
@@ -1349,8 +1349,8 @@ export const Employees: React.FC = () => {
                         {!isCollapsed &&
                           (sortedMembers.length === 0 ? (
                             <tr>
-                              <td colSpan={10} className="px-8 py-3 text-xs text-slate-400 italic">
-                                No matching team members in this supervisor group.
+                              <td colSpan={10}>
+                                <EmptyState compact title="No matching team members in this supervisor group." />
                               </td>
                             </tr>
                           ) : (

@@ -18,7 +18,7 @@ import {
 import { MapContainer, PolygonEditor, PlaceSearch } from "../features/map";
 import type { MapPort } from "../features/map/port";
 import { BoundaryThumbnail } from "../features/map/BoundaryThumbnail";
-import { ensureOk, Modal } from "../ui";
+import { EmptyState, ensureOk, Modal, SkeletonTable } from "../ui";
 
 interface QueueItem {
   id: string;
@@ -589,10 +589,12 @@ export const Boundaries: React.FC = () => {
             ))}
             {filteredItems.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
-                  {loading
-                    ? "Loading boundary data..."
-                    : "No matching items found for selected filters."}
+                <td colSpan={7} className="p-2">
+                  {loading ? (
+                    <SkeletonTable rows={6} columns={6} />
+                  ) : (
+                    <EmptyState compact title="No matching items" description="Nothing matches the selected filters." />
+                  )}
                 </td>
               </tr>
             )}

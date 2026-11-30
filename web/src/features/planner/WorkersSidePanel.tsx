@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { EmptyState } from "../../ui";
 import { RosterWorkerRow, CandidateRecommendation, WorkerAllocationResponse } from "./types";
 import { Search, ChevronDown, ChevronRight, X, User } from "lucide-react";
 
@@ -208,9 +209,7 @@ export const WorkersSidePanel: React.FC<WorkersSidePanelProps> = ({
       {/* Grouped Worker List */}
       <div className="flex-1 overflow-y-auto divide-y divide-slate-100 p-1.5 space-y-2">
         {groupedByCrew.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 text-xs">
-            No active staff found matching current search.
-          </div>
+          <EmptyState compact title="No active staff found matching current search." />
         ) : (
           groupedByCrew.map((group) => {
             const isCollapsed = collapsedGroups[group.crewName];

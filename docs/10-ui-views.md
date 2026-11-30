@@ -8,6 +8,14 @@ The scope and role rules in `02-roles-and-permissions.md` apply to every screen:
   - **Tokens:** colours, spacing, radii, type and shadows are in `ui/tokens.css` (`fw-*` in Tailwind).
   - **Gallery:** `/dev/ui` shows every component and state (development builds only).
   - **Confirmations and messages:** `useDialogs().confirm/prompt` and `useToast()`, never `window.alert/confirm/prompt`. An error toast shows the server's message, and for a 422 one line per field.
+  - **Dialogs, toasts, banners (Batch 10 C, `design/mockups/10c-dialogs-and-notifications.png`):**
+    - Three dialog variants, all centred with an icon in a soft circle: **success** (`dialogs.success`: green check, title, text, an optional secondary action and a green "Done"), **confirm** (`dialogs.confirm`: warning icon; the destructive action is red and Cancel has focus) and **error** (`dialogs.error(err)`: red cross, the server's message, the field errors of a 422 in a red box, and a red "Try again").
+    - **Type-to-confirm** only for irreversible actions: deactivating an employee, worksite, job item, time rule or reporting line (DEACTIVATE), the database reset (RESET), a Tally ID change (CHANGE), payroll approval (APPROVE) and the archive retention purge (PURGE). The action button stays disabled until the word is typed.
+    - **Toasts** (`useToast`): success, info, warning, error; stacked bottom-right; success, info and warning leave after 5 s, errors stay until closed. Every "saved" message is a toast; pages no longer show inline success text.
+    - **AlertBanner** for page-level messages that must stay: errors, read-only notices (for example Public holidays for non-Admins), the map usage limit.
+    - **EmptyState** (icon, title, one line, optional action) on every list, table and report that can be empty; **skeletons** (SkeletonTable, SkeletonText, or a skeleton of the calendar) while data loads, never "Loading..." text.
+    - **SidePanel**: a panel that slides in from the right (full width on a phone), used for a calendar day's details.
+    - Status colours follow the mockups: green `#267947`, amber `#F58014`, red `#E02D33` (`--fw-success`, `--fw-warning`, `--fw-danger`), plus `--fw-success-muted` for "Covered".
   - **Dates:** one DatePicker. Dates show as "25 Nov 2026"; typing is day-first ("25/11/2026"); values are ISO.
   - **Scrolling:** one scrolling region per panel, so panels never scroll twice. Every scroll area (ScrollArea, `.fw-scroll` and any `overflow-*-auto` container) has the thin scrollbar that shows on hover. Inside a Modal only the body scrolls. Maps embedded in a scrolling page use cooperative gestures: the wheel scrolls the page, Ctrl/Cmd+wheel or two fingers zoom the map. An empty list shows an EmptyState, not an empty scroll box.
   - **The check:** `pnpm run lint` refuses new browser dialogs, native date inputs, hand-made overlays and direct imports of libraries the ui layer wraps. Since Batch 10 B the baseline (`web/scripts/ui-rules-baseline.json`) is empty: there are no exceptions.
@@ -87,11 +95,26 @@ Each widget links to the filtered list.
 
 ### 3.4 Worksites and Jobs
 **Worksite list** (`/worksites`): search by job number/name; filters group, zone, country, has-boundary, active. Warning chips: "No boundary".
-**Worksite detail** (`/worksites/:id`) tabs: *Overview* (group, zone, dates, "Contract renewal no. (label only)" with a tooltip that it does not select the salary revision (BR-JB-08), **contract labour budget** (calculated from the job items, optional manual override) and a "boundary not set" warning), *Job Items* (table A/B/C...), *Boundary*, *Schedule* (this worksite's weeks; since v1.19.0 it loads one month at a time, when the tab is opened, and the month picker drives both the calendar and the table; the summary cards cover the whole schedule), *Cost* (if authorized), *History*.
+**Worksite detail** (`/worksites/:id`) tabs: *Overview* (group, zone, dates, "Contract renewal no. (label only)" with a tooltip that it does not select the salary revision (BR-JB-08), **contract labour budget** (calculated from the job items, optional manual override) and a "boundary not set" warning), *Job Items* (table A/B/C...), *Boundary*, *Schedule* (Batch 10 C, replaces the Occurrences and Schedule views; see below), *Cost* (if authorized), *History*.
 **Job Item editor**: structured frequency (unit + count + interval + weekday pattern), staff count, hours per worker, SGD (dropdown from the controlled list), planned grade, outdoor flag, break override. A **validation panel** shows declared vs computed activities/annual hours, expected occurrences count, and "N eligible employees for this SGD" (red if zero).
 **Boundary setup queue** (`/boundaries`, Admin and Engineer): after an import every worksite and accommodation shows **"boundary not set"**. The queue lists them with progress (n of m done); "Draw" opens the boundary editor and returns to the next item. New sites can also be created directly in the UI.
 **Boundary editor** (`/worksites/:id/boundary`): **search a place** (provider geocoding, query text only) to focus the map, then draw the polygon and save. search a job number, centre on the map (or current location), draw/edit a polygon, show area, validate (closed ring, no self-intersection), save -> sync fan-out notice ("will update N workers' phones").
 **Groups / Zones / Accommodations** (`/settings/org` or under Worksites): simple CRUD tables; accommodation has its own boundary editor.
+
+**Worksite Schedule tab** (Batch 10 C, `design/mockups/10c-worksite-calendar.png`). One request per month or week shown (`GET /worksites/{id}/calendar`), cached like other pages. No money.
+- **Header:** previous/next, a month picker and a Month | Week toggle.
+- **Cards** for the period in view: Required hours, Planned hours, Gaps (days), Done (approved attended hours).
+- **Month grid**, Mon–Sun; days outside the month are greyed. Each day shows its status (on a phone, a coloured dot):
+  - *Not applicable*: nothing is required that day.
+  - *Gap*: required, nothing planned.
+  - *Partly covered*: planned hours below required; or a past day whose approved attended hours are below required.
+  - *Covered*: planned ≥ required, today or later, or a past day without approved attendance yet.
+  - *Done*: a past day whose approved attended hours reach the requirement.
+  - Weekly-off and leave covers count as planned; people on approved leave do not.
+- **Monthly and longer items** with a window (8 days or more): once scheduled, the scheduled days carry the window's requirement (spread over them by planned hours). While a window is unscheduled, the days of the week it is due (the suggested due date, or today if later) get a small "due this week" marker; when the window has ended unscheduled, its last day is a Gap.
+- **Right side:** the legend and a Job Items filter (checkboxes, all on). Unticking items recomputes the statuses and the cards in the browser from the per-item figures (`web/src/features/schedule/calendar.ts`, the same rule as `fw.rules.scheduling.day_status`). Attended hours with no plan that day count only when all items are shown.
+- **Week view:** one row per job item with planned / required hours per day, coloured by status, and a row with the day's status.
+- **Clicking a day** opens a side panel: each job item due that day with required vs planned staff and hours, who is planned (covers marked "Covers <Tally ID>"), attended hours, a "due this week" note for unscheduled windows, and "Open Operational Planner" on that date (Admin, Engineer, Superintendent, Supervisor).
 
 ### 3.5 Planner (`/planner`)   (full design: `design/D1-rebuilt-planner-specification.md`, `design/D2-leave-and-reassignment.md`)
 - **Roster** (default): workers down, days across (Mon-Sat plus Sunday), each cell a list of **site chips with hours** or a marker (SKIPPED holiday, WEEKLY_OFF, ON_LEAVE, TO_BE_COVERED, FREE). Row totals show allocated vs standard hours; filters by supervisor, engineer, group, staff type; compact and expanded modes; **export to Excel in the client's layout**.
@@ -129,8 +152,16 @@ No-activity, stale device, sync lag, document expiry, staffing gaps. Resolve wit
 Hub listing the reports available to the role (15 reports: daily attendance, monthly attendance, employee movement, site visits, employee utilization, job costing, payroll, provisions and staff cost, transportation time, late arrival / early departure, project attendance summary, pending visits, staffing gaps, document expiry); each opens a filter bar, results table, chart where useful, and **Export to Excel** (CSV/PDF where defined). See `12-reports.md`.
 
 ### 3.10 Settings (`/settings`)
-Tabs: *Company* (settings by group, per-country values, every change effective-dated with history), **Time rules** (`design/D3-time-rules-and-attendance-report.md`: planned times and break for the company, a team, the drivers or one person, by season and outdoor/indoor), *Public holidays*, **Budget-only staff types** (tick the types found in job items), *Provision values*, **Default password**, **Consent notice** (versions per language).
+Tabs: *Company* (settings by group, per-country values, every change effective-dated with history), **Time rules** (`design/D3-time-rules-and-attendance-report.md`: planned times and break for the company, a team, the drivers or one person, by season and outdoor/indoor), **Public holidays** (see below), **Budget-only staff types** (tick the types found in job items), *Provision values*, **Default password**, **Consent notice** (versions per language).
 Banner on every change: "affects dates from <start date>; earlier days and approved payroll are unchanged".
+
+**Public holidays** (Batch 10 C, `design/mockups/10c-public-holidays.png`). The page's own Country select (the configured countries, AE and SA) and Year select replace the Settings header's filters on this tab, with a Year | Month toggle.
+- **Year view:** 12 mini month calendars with the holiday days highlighted (a lighter green when subject to moon sighting). Clicking a month name opens it in Month view.
+- **List** on the right: consecutive days with the same name are one holiday shown as a range ("20–22 Mar", "30 Mar – 1 Apr"); a moon icon marks "subject to moon sighting"; the footer shows the total number of holiday days. The top-right chip shows the same count.
+- **Month view:** one large month with the holiday names on the days.
+- **Admin** (DEC-67): click a day or "Add holiday" to add one (first and last day, name, moon flag); click a holiday in the list or on the calendar to edit its days, name or flag, or remove it. Others read the page, with a read-only banner.
+- A change on a date that has attendance inside an approved payroll is refused (`HOLIDAY_PAYROLL_LOCKED`), shown in the error dialog.
+- **Empty year:** an empty state with "Add holiday" (Admin).
 
 ### 3.11 Imports (`/imports`)
 Upload -> **Preview** (counts per sheet: create/update/unchanged, warnings, errors; filterable row table with stable codes) -> Commit -> Result summary; download error report; history of batches with rollback where allowed. Link to download the template.

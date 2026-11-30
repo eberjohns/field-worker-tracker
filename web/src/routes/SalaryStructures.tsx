@@ -12,7 +12,7 @@ import {
   Trash2,
   Banknote,
 } from "lucide-react";
-import { DatePicker, ensureOk, Modal, useDialogs, useToast } from "../ui";
+import { DatePicker, EmptyState, ensureOk, Modal, SkeletonTable, useDialogs, useToast } from "../ui";
 
 interface SalaryItem {
   employee_id: string;
@@ -358,11 +358,9 @@ export const SalaryStructures: React.FC = () => {
       {/* Salary Structures Table */}
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-slate-400">Loading worker salary structures...</div>
+          <SkeletonTable rows={8} columns={6} className="p-2" />
         ) : sortedAndFiltered.length === 0 ? (
-          <div className="p-12 text-center text-slate-400">
-            No salary records found. Upload the master data template to import salary structures.
-          </div>
+          <EmptyState compact title="No salary records found. Upload the master data template to import salary structures." />
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-left text-xs border-collapse">
@@ -561,9 +559,9 @@ export const SalaryStructures: React.FC = () => {
         >
           <div className="space-y-3">
             {historyLoading ? (
-              <div className="p-8 text-center text-slate-400">Loading history...</div>
+              <SkeletonTable rows={4} columns={4} className="p-2" />
             ) : historyList.length === 0 ? (
-              <div className="p-8 text-center text-slate-400">No revisions recorded.</div>
+              <EmptyState compact title="No revisions recorded." />
             ) : (
               <div className="space-y-3">
                 {historyList.map((rec) => {

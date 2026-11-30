@@ -1,4 +1,5 @@
 import React from "react";
+import { SkeletonTable } from "../../ui";
 import {
   formatDate,
   formatMinutes,
@@ -27,9 +28,8 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
 }) => {
   if (loading) {
     return (
-      <div className="p-12 text-center text-slate-500 bg-white rounded-xl border border-slate-200">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mx-auto mb-3" />
-        Loading attendance records...
+      <div className="bg-white rounded-xl border border-slate-200">
+        <SkeletonTable rows={8} columns={7} className="p-2" />
       </div>
     );
   }

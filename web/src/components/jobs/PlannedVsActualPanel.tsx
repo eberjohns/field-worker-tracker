@@ -10,7 +10,7 @@ import {
   monthLabel,
 } from "../../features/budget/budgetFormat";
 import type { PlannedActualFigures, WorksitePlannedVsActual } from "../../features/budget/budgetFormat";
-import { DatePicker } from "../../ui";
+import { DatePicker, SkeletonText } from "../../ui";
 
 interface Props {
   worksiteId: string;
@@ -149,7 +149,7 @@ export const PlannedVsActualPanel: React.FC<Props> = ({ worksiteId, isAdmin, tok
           {error}
         </div>
       )}
-      {loading && !data && <div className="text-xs text-slate-400">Loading…</div>}
+      {loading && !data && <SkeletonText lines={3} className="p-3" />}
 
       {data && (
         <>

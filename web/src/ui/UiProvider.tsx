@@ -16,12 +16,20 @@ import { ConfirmDialog, type ConfirmOptions } from "./ConfirmDialog";
 import { describeError } from "./errors";
 import { Toaster } from "./Toaster";
 import { makeToast, toastReducer, type ToastInput } from "./toastStore";
+import { StatusDialog, type StatusDialogChoice, type StatusDialogOptions, type StatusDialogTone } from "./StatusDialog";
 
 export interface Dialogs {
   /** Resolves true when confirmed, false when cancelled. */
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   /** Asks for text; resolves with it, or null when cancelled. Needs `input`. */
   prompt: (options: ConfirmOptions & { input: NonNullable<ConfirmOptions["input"]> }) => Promise<string | null>;
+  /** Something worth stopping for went well (an import committed, a payroll approved). */
+  success: (options: StatusDialogOptions) => Promise<StatusDialogChoice>;
+  /**
+   * An action failed: shows the server's message and the field errors of a 422, with
+   * "Try again" (resolves "primary") and an optional second button.
+   */
+  error: (error: unknown, options?: Partial<StatusDialogOptions>) => Promise<StatusDialogChoice>;
 }
 
 export interface Toasts {
@@ -37,10 +45,26 @@ export interface Toasts {
 const DialogsContext = createContext<Dialogs | null>(null);
 const ToastsContext = createContext<Toasts | null>(null);
 
-interface Pending {
-  id: number;
-  options: ConfirmOptions;
-  resolve: (text: string | null) => void;
+type Pending =
+  | { id: number; kind: "confirm"; options: ConfirmOptions; resolve: (text: string | null) => void }
+  | {
+      id: number;
+      kind: "status";
+      tone: StatusDialogTone;
+      options: StatusDialogOptions;
+      resolve: (choice: StatusDialogChoice) => void;
+    };
+
+/** What an error dialog shows for an error (pure, tested). */
+export function errorDialogOptions(error: unknown, options: Partial<StatusDialogOptions> = {}): StatusDialogOptions {
+  const info = describeError(error);
+  return {
+    title: options.title ?? (info.fields.length > 0 ? "Please check the highlighted fields" : "Something went wrong"),
+    message: options.message ?? info.message,
+    fields: options.fields ?? info.fields,
+    primaryLabel: options.primaryLabel,
+    secondaryLabel: options.secondaryLabel,
+  };
 }
 
 export const UiProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -55,7 +79,16 @@ export const UiProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       new Promise<string | null>((resolve) => {
         const id = nextDialogId.current;
         nextDialogId.current += 1;
-        setQueue((q) => [...q, { id, options, resolve }]);
+        setQueue((q) => [...q, { id, kind: "confirm", options, resolve }]);
+      }),
+    [],
+  );
+  const showStatus = useCallback(
+    (tone: StatusDialogTone, options: StatusDialogOptions) =>
+      new Promise<StatusDialogChoice>((resolve) => {
+        const id = nextDialogId.current;
+        nextDialogId.current += 1;
+        setQueue((q) => [...q, { id, kind: "status", tone, options, resolve }]);
       }),
     [],
   );
@@ -64,8 +97,10 @@ export const UiProvider: React.FC<{ children: React.ReactNode }> = ({ children }
     () => ({
       confirm: async (options) => (await ask(options)) !== null,
       prompt: (options) => ask(options),
+      success: (options) => showStatus("success", options),
+      error: (error, options) => showStatus("error", errorDialogOptions(error, options)),
     }),
-    [ask],
+    [ask, showStatus],
   );
 
   const dismiss = useCallback((id: number) => dispatch({ type: "dismiss", id }), []);
@@ -98,7 +133,19 @@ export const UiProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       <ToastsContext.Provider value={toastApi}>
         {children}
         <Toaster toasts={toasts} onDismiss={dismiss} />
-        {current && (
+        {current?.kind === "status" && (
+          <StatusDialog
+            key={current.id}
+            open
+            tone={current.tone}
+            {...current.options}
+            onChoose={(choice) => {
+              current.resolve(choice);
+              setQueue((q) => q.filter((p) => p.id !== current.id));
+            }}
+          />
+        )}
+        {current?.kind === "confirm" && (
           <ConfirmDialog
             key={current.id}
             open

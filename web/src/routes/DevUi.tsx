@@ -11,6 +11,9 @@ import {
   Button,
   Calendar,
   ConfirmDialog,
+  DialogIcon,
+  StatusDialog,
+  SidePanel,
   CountBadge,
   DatePicker,
   DateRangePicker,
@@ -43,6 +46,7 @@ export const GALLERY_SECTIONS = [
   "toast",
   "modal",
   "confirm-dialog",
+  "status-dialog",
   "text-field",
   "number-field",
   "select",
@@ -90,6 +94,7 @@ const FIELD_ERROR = new ApiError({
 export const DevUi: React.FC = () => {
   const toast = useToast();
   const dialogs = useDialogs();
+  const [panelOpen, setPanelOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -287,6 +292,55 @@ export const DevUi: React.FC = () => {
             }}
           />
           <span className="self-center text-fw-xs text-fw-text-muted">Answer: {lastAnswer || "-"}</span>
+        </Section>
+
+        <Section id="status-dialog" title="StatusDialog: success and error (useDialogs)">
+          <Button
+            onClick={async () =>
+              setLastAnswer(
+                String(
+                  await dialogs.success({
+                    title: "Payroll approved",
+                    message: "November payroll is approved and locked.",
+                    secondaryLabel: "View payroll",
+                  }),
+                ),
+              )
+            }
+          >
+            Success
+          </Button>
+          <Button
+            onClick={async () =>
+              setLastAnswer(
+                String(
+                  await dialogs.error(
+                    new ApiError({
+                      status: 422,
+                      code: "VALIDATION_ERROR",
+                      message: "The import has errors.",
+                      fields: [
+                        { field: "tally_id", reason: "is already used" },
+                        { field: "join_date", reason: "is not a date" },
+                      ],
+                    }),
+                  ),
+                ),
+              )
+            }
+          >
+            Error with field list
+          </Button>
+          <span className="flex items-center gap-2" aria-hidden="true">
+            <DialogIcon tone="success">✓</DialogIcon>
+            <DialogIcon tone="warning">!</DialogIcon>
+            <DialogIcon tone="danger">×</DialogIcon>
+          </span>
+          <StatusDialog open={false} tone="success" title="Closed" onChoose={() => undefined} />
+          <Button onClick={() => setPanelOpen(true)}>Side panel</Button>
+          <SidePanel open={panelOpen} onClose={() => setPanelOpen(false)} title="Tue 12 May" description="2 job items due">
+            <p className="text-fw-sm">A day&apos;s details slide in from the right.</p>
+          </SidePanel>
         </Section>
 
         <Section id="text-field" title="TextField and TextArea">

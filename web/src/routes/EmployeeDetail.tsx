@@ -29,7 +29,7 @@ import {
   Truck,
 } from "lucide-react";
 import { LookupSelect } from "../components/lookups/LookupSelect";
-import { ApiError, Button, DatePicker, ensureOk, Modal, problemFromBody, useDialogs, useToast } from "../ui";
+import { ApiError, Button, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, Skeleton, SkeletonTable, SkeletonText, useDialogs, useToast } from "../ui";
 
 interface AttributeHistoryItem {
   id: string;
@@ -79,7 +79,6 @@ export const EmployeeDetail: React.FC = () => {
   const [salaryHistory, setSalaryHistory] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<"profile" | "salary" | "hierarchy" | "documents" | "device" | "history">("profile");
   const [loading, setLoading] = useState(true);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Profile edit state
@@ -213,6 +212,17 @@ export const EmployeeDetail: React.FC = () => {
 
   const handleChangeTallyId = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Batch 10 C: a Tally ID change can't be undone, so the user types CHANGE first.
+    if (
+      !(await dialogs.confirm({
+        title: `Change Tally ID to ${newTallyId.trim()}?`,
+        message: "Payroll, imports and the mobile app use the new ID from now on. This cannot be undone.",
+        confirmLabel: "Change Tally ID",
+        variant: "destructive",
+        requireText: "CHANGE",
+      }))
+    )
+      return;
     setTallyModalError(null);
     setSubmittingTally(true);
     try {
@@ -236,7 +246,7 @@ export const EmployeeDetail: React.FC = () => {
       setNewTallyId("");
       setTallyReason("");
       setConfirmReuse(false);
-      setStatusMessage(
+      toast.success(
         `Tally ID updated to ${data.tally_id}. Employee login username has been updated automatically; please inform the worker to sign in with the new Tally ID on their next login.`
       );
       await fetchData();
@@ -273,7 +283,7 @@ export const EmployeeDetail: React.FC = () => {
       setDeactivateReason("");
       setDeactivateConfirmText("");
       setDeactivatePassword("");
-      setStatusMessage(data.message || "Employee deactivated cleanly.");
+      toast.success(data.message || "Employee deactivated cleanly.");
       await fetchData();
     } catch (err: any) {
       setDeactivateError(err.message || "Deactivation failed");
@@ -307,7 +317,7 @@ export const EmployeeDetail: React.FC = () => {
       setReactivateReason("");
       setReactivateConfirmText("");
       setReactivatePassword("");
-      setStatusMessage(data.message || "Employee reactivated cleanly (Option A — no past shifts restored).");
+      toast.success(data.message || "Employee reactivated cleanly (Option A — no past shifts restored).");
       await fetchData();
     } catch (err: any) {
       setReactivateError(err.message || "Reactivation failed");
@@ -332,7 +342,7 @@ export const EmployeeDetail: React.FC = () => {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      setStatusMessage("DSAR package exported successfully.");
+      toast.success("DSAR package exported successfully.");
     } catch (err: any) {
       setErrorMessage(err.message || "DSAR export failed");
     } finally {
@@ -354,7 +364,7 @@ export const EmployeeDetail: React.FC = () => {
         body: JSON.stringify({ reason }),
       });
       await ensureOk(res, "Failed to withdraw consent");
-      setStatusMessage("Consent withdrawn successfully. Mobile tracking events will now be rejected with HTTP 403.");
+      toast.success("Consent withdrawn successfully. Mobile tracking events will now be rejected with HTTP 403.");
       fetchData();
     } catch (err: any) {
       setErrorMessage(err.message || "Failed to record consent withdrawal");
@@ -435,7 +445,6 @@ export const EmployeeDetail: React.FC = () => {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusMessage(null);
     setErrorMessage(null);
 
     try {
@@ -464,7 +473,7 @@ export const EmployeeDetail: React.FC = () => {
 
       const updated = await res.json();
       setEmployee(updated);
-      setStatusMessage("Profile updated successfully!");
+      toast.success("Profile updated successfully!");
     } catch (err: any) {
       setErrorMessage(err.message);
     }
@@ -472,7 +481,6 @@ export const EmployeeDetail: React.FC = () => {
 
   const handleResetPassword = async () => {
     if (!(await dialogs.confirm({ title: "Reset password?", message: "Reset this worker's password to company default?", confirmLabel: "Reset password", variant: "destructive" }))) return;
-    setStatusMessage(null);
     setErrorMessage(null);
 
     try {
@@ -483,7 +491,7 @@ export const EmployeeDetail: React.FC = () => {
       const data = await res.json();
       if (!res.ok) throw new ApiError(problemFromBody(null, data, "Failed to reset password"));
 
-      setStatusMessage(data.message || "Password reset to company default successfully.");
+      toast.success(data.message || "Password reset to company default successfully.");
     } catch (err: any) {
       setErrorMessage(err.message);
     }
@@ -498,7 +506,7 @@ export const EmployeeDetail: React.FC = () => {
       });
       if (res.ok) {
         fetchData();
-        setStatusMessage("Device binding revoked.");
+        toast.success("Device binding revoked.");
       }
     } catch (err: any) {
       setErrorMessage(err.message);
@@ -516,7 +524,6 @@ export const EmployeeDetail: React.FC = () => {
     }
 
     setSavingHierarchy(true);
-    setStatusMessage(null);
     setErrorMessage(null);
     try {
       const headers = {
@@ -559,7 +566,7 @@ export const EmployeeDetail: React.FC = () => {
       }
 
       setNewManagerId("");
-      setStatusMessage("Reporting line updated successfully.");
+      toast.success("Reporting line updated successfully.");
       await fetchData();
     } catch (err: any) {
       setErrorMessage(err.message || "Failed to update hierarchy.");
@@ -621,7 +628,7 @@ export const EmployeeDetail: React.FC = () => {
       await ensureOk(res, "Failed to update profile details.");
       const todayIso = new Date().toLocaleDateString("en-CA");
       setEditDetailsModalOpen(false);
-      setStatusMessage(
+      toast.success(
         detailEffective && detailEffective > todayIso
           ? `Changes scheduled from ${detailEffective}; the daily job applies them on that day.`
           : "Employee designation, grade, and driver status updated.",
@@ -656,7 +663,6 @@ export const EmployeeDetail: React.FC = () => {
   const handleRemoveReportingLine = async (lineId: string, managerLabel: string) => {
     if (!(await dialogs.confirm({ title: "Remove reporting line?", message: `Remove direct reporting line to ${managerLabel}?`, confirmLabel: "Remove", variant: "destructive" }))) return;
     setSavingHierarchy(true);
-    setStatusMessage(null);
     setErrorMessage(null);
     try {
       const res = await fetch(`/api/v1/employees/${employeeId}/reporting-lines/${lineId}`, {
@@ -667,7 +673,7 @@ export const EmployeeDetail: React.FC = () => {
         const err = await res.json().catch(() => ({}));
         throw new ApiError(problemFromBody(null, err, "Failed to remove reporting line."));
       }
-      setStatusMessage("Reporting line removed.");
+      toast.success("Reporting line removed.");
       await fetchData();
     } catch (err: any) {
       setErrorMessage(err.message || "Failed to remove reporting line.");
@@ -693,7 +699,7 @@ export const EmployeeDetail: React.FC = () => {
   };
 
   const handleDeactivateViolation = async (lineId: string) => {
-    if (!(await dialogs.confirm({ title: "Deactivate reporting line?", message: "Are you sure you want to deactivate this reporting line?", confirmLabel: "Deactivate", variant: "destructive" }))) return;
+    if (!(await dialogs.confirm({ title: "Deactivate reporting line?", message: "Are you sure you want to deactivate this reporting line?", confirmLabel: "Deactivate", variant: "destructive", requireText: "DEACTIVATE" }))) return;
     setActionInProgress(lineId);
     try {
       const res = await fetch(`/api/v1/employees/hierarchy-violations/${lineId}/deactivate`, {
@@ -704,7 +710,7 @@ export const EmployeeDetail: React.FC = () => {
         const err = await res.json().catch(() => ({}));
         throw new ApiError(problemFromBody(null, err, "Failed to deactivate line"));
       }
-      setStatusMessage("Reporting line deactivated.");
+      toast.success("Reporting line deactivated.");
       await fetchHierarchyViolations();
       await fetchData();
     } catch (err: any) {
@@ -726,7 +732,7 @@ export const EmployeeDetail: React.FC = () => {
         const err = await res.json().catch(() => ({}));
         throw new ApiError(problemFromBody(null, err, "Failed to move line"));
       }
-      setStatusMessage("Reporting line moved to supervisor.");
+      toast.success("Reporting line moved to supervisor.");
       await fetchHierarchyViolations();
       await fetchData();
     } catch (err: any) {
@@ -773,7 +779,7 @@ export const EmployeeDetail: React.FC = () => {
       if (res.ok) {
         setNewDocExpiry("");
         fetchData();
-        setStatusMessage("Document added/updated.");
+        toast.success("Document added/updated.");
       }
     } catch (err: any) {
       setErrorMessage(err.message);
@@ -781,7 +787,17 @@ export const EmployeeDetail: React.FC = () => {
   };
 
   if (loading || !employee) {
-    return <div className="p-12 text-center text-slate-500">Loading employee details...</div>;
+    return (
+      <div className="space-y-4 p-6" aria-busy="true">
+        <Skeleton width={260} height={28} />
+        <Skeleton width={180} height={14} />
+        <div className="grid gap-4 md:grid-cols-3">
+          <SkeletonText lines={6} className="rounded-fw-xl border border-fw-border bg-fw-surface p-4" />
+          <SkeletonText lines={6} className="rounded-fw-xl border border-fw-border bg-fw-surface p-4" />
+          <SkeletonText lines={6} className="rounded-fw-xl border border-fw-border bg-fw-surface p-4" />
+        </div>
+      </div>
+    );
   }
 
   const renderDiff = (diff: Record<string, any>, labels: Record<string, string> = {}) => {
@@ -993,12 +1009,6 @@ export const EmployeeDetail: React.FC = () => {
         </div>
       </div>
 
-      {statusMessage && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-700 flex items-center gap-2">
-          <CheckCircle className="h-4 w-4" />
-          {statusMessage}
-        </div>
-      )}
       {errorMessage && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 flex items-center gap-2">
           <AlertCircle className="h-4 w-4" />
@@ -1381,7 +1391,7 @@ export const EmployeeDetail: React.FC = () => {
                   Admin accounts are system superusers and do not belong to the employee reporting hierarchy.
                 </div>
               ) : reportingLines.length === 0 ? (
-                <p className="text-xs text-slate-500">No managers assigned.</p>
+                <EmptyState compact title="No managers assigned." />
               ) : (
                 <div className="space-y-2.5">
                   {reportingLines.map((line) => {
@@ -1653,7 +1663,7 @@ export const EmployeeDetail: React.FC = () => {
             </h4>
 
             {devices.length === 0 ? (
-              <p className="text-xs text-slate-500">No active device bound to this worker.</p>
+              <EmptyState compact title="No active device bound to this worker." />
             ) : (
               <div className="space-y-3">
                 {devices.map((dev) => (
@@ -1699,7 +1709,7 @@ export const EmployeeDetail: React.FC = () => {
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm max-w-3xl space-y-4">
           <h3 className="text-sm font-semibold text-slate-900">Audit Trail for Employee</h3>
           {auditLogs.length === 0 ? (
-            <p className="text-xs text-slate-500">No audit records found.</p>
+            <EmptyState compact title="No audit records found." />
           ) : (
             <div className="space-y-3">
               {auditLogs.map((log) => (
@@ -2128,15 +2138,7 @@ export const EmployeeDetail: React.FC = () => {
                 Scanning active reporting lines...
               </div>
             ) : hierarchyViolations.length === 0 ? (
-              <div className="p-8 text-center bg-emerald-50/50 border border-emerald-100 rounded-xl space-y-2">
-                <CheckCircle className="h-8 w-8 text-emerald-600 mx-auto" />
-                <p className="text-sm font-semibold text-emerald-900">
-                  No Hierarchy Violations Found
-                </p>
-                <p className="text-xs text-emerald-700">
-                  All active reporting lines cleanly adhere to the fixed crew hierarchy structure.
-                </p>
-              </div>
+              <EmptyState icon={<CheckCircle className="h-6 w-6" />} title="No Hierarchy Violations Found" description="All active reporting lines cleanly adhere to the fixed crew hierarchy structure." />
             ) : (
               <div className="border border-slate-200 rounded-xl overflow-hidden">
                 <table className="w-full text-left text-xs">
@@ -2359,14 +2361,9 @@ export const EmployeeDetail: React.FC = () => {
         >
           <div>
             {historyLoading ? (
-              <div className="flex items-center justify-center py-12 text-slate-500 text-xs gap-2">
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                Loading history logs...
-              </div>
+              <SkeletonTable rows={5} columns={4} className="p-2" />
             ) : attributeHistory.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 border border-slate-200 rounded-xl text-slate-500 text-xs">
-                No attribute changes recorded for this employee yet.
-              </div>
+              <EmptyState compact title="No attribute changes recorded for this employee yet." />
             ) : (
               <div className="border border-slate-200 rounded-xl overflow-hidden">
                 <table className="w-full text-left text-xs">

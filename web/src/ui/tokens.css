@@ -26,18 +26,20 @@
   --fw-primary-text: 67 56 202;
   --fw-focus: 99 102 241;
 
-  --fw-success: 5 150 105;
-  --fw-success-soft: 236 253 245;
-  --fw-success-text: 4 120 87;
+  /* Green, amber and red follow the Batch 10 C mockups (docs/design/mockups/10c-*.png). */
+  --fw-success: 38 121 71;
+  --fw-success-soft: 230 246 236;
+  --fw-success-text: 31 102 59;
+  --fw-success-muted: 176 224 191;
 
-  --fw-warning: 217 119 6;
-  --fw-warning-soft: 255 251 235;
-  --fw-warning-text: 146 64 14;
+  --fw-warning: 245 128 20;
+  --fw-warning-soft: 254 247 237;
+  --fw-warning-text: 154 70 9;
 
-  --fw-danger: 220 38 38;
-  --fw-danger-hover: 185 28 28;
-  --fw-danger-soft: 254 242 242;
-  --fw-danger-text: 185 28 28;
+  --fw-danger: 224 45 51;
+  --fw-danger-hover: 190 28 36;
+  --fw-danger-soft: 252 237 237;
+  --fw-danger-text: 185 28 33;
 
   --fw-info: 2 132 199;
   --fw-info-soft: 240 249 255;

@@ -8,7 +8,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { EmptyState, useToast } from "../../ui";
+import { EmptyState, SkeletonTable, useToast } from "../../ui";
 import {
   GeneratedReportItem,
   GeneratedReportFilters,
@@ -195,10 +195,7 @@ export const GeneratedReports: React.FC = () => {
 
         <div className={filteredItems.length > 0 && !loading ? "overflow-x-auto fw-scroll" : undefined}>
           {loading ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-2 text-slate-400">
-              <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-              <span className="text-xs">Loading generated report records...</span>
-            </div>
+            <SkeletonTable rows={6} columns={5} className="p-2" />
           ) : filteredItems.length === 0 ? (
             <EmptyState
               icon={<FileSpreadsheet className="h-5 w-5" />}

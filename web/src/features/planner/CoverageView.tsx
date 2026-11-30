@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { EmptyState } from "../../ui";
 import { CoverageResponse, CoverageItemRow, CoverageDayCell } from "./types";
 import { Building2, Search, Users, CheckCircle2, Plus, ArrowUpDown } from "lucide-react";
 
@@ -108,9 +109,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ coverage, onSlotClic
       {/* Main Table Container with Sticky Persistent Header */}
       <div className="flex-1 overflow-auto relative bg-slate-50">
         {filteredWorksites.length === 0 ? (
-          <div className="m-6 p-12 text-center text-slate-400 text-xs bg-white rounded-xl border border-slate-200 shadow-2xs">
-            No job items found matching your filters.
-          </div>
+          <EmptyState compact title="No job items found matching your filters." />
         ) : (
           <table className="w-full text-left text-xs border-separate border-spacing-0 bg-white">
             <thead className="sticky top-0 z-20 shadow-xs">

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { EmptyState, SkeletonTable } from "../ui";
 import { useAuth } from "../context/AuthContext";
 import { RefreshCw } from "lucide-react";
 
@@ -139,9 +140,9 @@ export const AuditLogs: React.FC = () => {
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
         {loading ? (
-          <div className="p-12 text-center text-slate-500 text-sm">Loading audit logs...</div>
+          <SkeletonTable rows={8} columns={5} className="p-2" />
         ) : logs.length === 0 ? (
-          <div className="p-12 text-center text-slate-500 text-sm">No audit logs recorded yet.</div>
+          <EmptyState compact title="No audit logs recorded yet." />
         ) : (
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">

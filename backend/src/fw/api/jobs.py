@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fw.core.clock import site_today
 from fw.core.db import get_db
 from fw.core.errors import AppError
+from fw.modules.attendance import MAX_CALENDAR_DAYS, WorksiteCalendarResponse, worksite_calendar
 from fw.modules.audit import AuditService
 from fw.modules.budget import BudgetService
 from fw.modules.identity import User, get_current_user, require_role, verify_password
@@ -1137,6 +1138,32 @@ async def list_worksite_occurrences(
     return OccurrenceRangeResponse(
         from_date=from_date, to_date=to_date, occurrences=occurrences, summary=summary
     )
+
+
+@router.get("/worksites/{worksite_id}/calendar", response_model=WorksiteCalendarResponse)
+async def get_worksite_calendar(
+    worksite_id: UUID,
+    from_date: date = Query(..., description="First day shown"),
+    to_date: date = Query(..., description="Last day shown (at most 42 days: a month grid)"),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> WorksiteCalendarResponse:
+    """Schedule calendar of one worksite: per-day and per-item required, planned and attended
+    hours, the day statuses and the period's totals (Batch 10 C). Scoped like worksite detail
+    (DEC-57: 404 outside scope). Hours only, no money."""
+    if to_date < from_date:
+        raise AppError("VALIDATION_ERROR", "to_date is before from_date.", status_code=422)
+    if (to_date - from_date).days + 1 > MAX_CALENDAR_DAYS:
+        raise AppError(
+            "VALIDATION_ERROR",
+            f"The calendar shows at most {MAX_CALENDAR_DAYS} days.",
+            status_code=422,
+        )
+    await _worksite_in_scope_or_404(session, current_user, worksite_id)
+    worksite = await session.get(Worksite, worksite_id)
+    if worksite is None:
+        raise AppError(code="NOT_FOUND", message="Worksite not found.", status_code=404)
+    return await worksite_calendar(session, worksite, from_date, to_date)
 
 
 @router.get("/job-items/{job_item_id}/occurrences", response_model=OccurrenceRangeResponse)

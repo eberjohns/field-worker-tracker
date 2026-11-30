@@ -19,6 +19,7 @@ from fw.modules.identity import (
 )
 from fw.modules.lookups import LookupService
 from fw.modules.org import OrgService, ScopeService
+from fw.modules.payroll.locks import locked_attendance_dates
 from fw.modules.settings import (
     CompanySettingRead,
     CompanySettingUpdate,
@@ -29,6 +30,7 @@ from fw.modules.settings import (
     MapUsageSummary,
     MatchedRuleExplanationRead,
     PublicHolidayCreate,
+    PublicHolidayGroupUpdate,
     PublicHolidayRead,
     SettingsService,
     TimeRuleCreate,
@@ -362,32 +364,113 @@ async def list_public_holidays(
     return [PublicHolidayRead.model_validate(h) for h in holidays]
 
 
+async def _refuse_if_payroll_locked(session: AsyncSession, country: str, dates: list[date]) -> None:
+    """A holiday date decides OT2: dates with attendance in an approved payroll can't change."""
+    locked = await locked_attendance_dates(session, country, dates)
+    if locked:
+        raise AppError(
+            code="HOLIDAY_PAYROLL_LOCKED",
+            message=(
+                "Payroll is approved for "
+                f"{', '.join(d.isoformat() for d in sorted(locked))} and there is attendance on "
+                "that date, so the holiday can't be added, moved or removed there."
+            ),
+            status_code=409,
+        )
+
+
+def _holiday_diff(rows: list) -> dict:
+    return {
+        "dates": [str(h.holiday_date) for h in rows],
+        "name": rows[0].name if rows else None,
+        "country": rows[0].country if rows else None,
+        "is_tentative": rows[0].is_tentative if rows else None,
+    }
+
+
 @router.post(
-    "/public-holidays", response_model=PublicHolidayRead, status_code=status.HTTP_201_CREATED
+    "/public-holidays",
+    response_model=list[PublicHolidayRead],
+    status_code=status.HTTP_201_CREATED,
 )
 async def create_public_holiday(
     payload: PublicHolidayCreate,
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
-) -> PublicHolidayRead:
-    holiday = await SettingsService.create_public_holiday(
+) -> list[PublicHolidayRead]:
+    """Add a holiday: one day, or one row per day up to ``to_date`` (DEC-67: Admin only)."""
+    dates = SettingsService.holiday_dates(payload.holiday_date, payload.to_date)
+    await _refuse_if_payroll_locked(session, payload.country, dates)
+    rows = await SettingsService.create_public_holiday(
         session=session, payload=payload, user_id=current_user.id
     )
     await AuditService.log_action(
         session=session,
         action="CREATE_PUBLIC_HOLIDAY",
         entity_type="public_holiday",
-        entity_id=str(holiday.id),
+        entity_id=str(rows[0].id),
+        diff=_holiday_diff(rows),
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+    )
+    await session.commit()
+    return [PublicHolidayRead.model_validate(h) for h in rows]
+
+
+@router.put("/public-holidays/group", response_model=list[PublicHolidayRead])
+async def update_public_holiday_group(
+    payload: PublicHolidayGroupUpdate,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> list[PublicHolidayRead]:
+    """Edit one holiday (its days, name and moon-sighting flag) in one step."""
+    before = await SettingsService.get_public_holidays(session, payload.ids)
+    rows, added, removed = await SettingsService.update_public_holiday_group(
+        session=session, payload=payload, user_id=current_user.id
+    )
+    await _refuse_if_payroll_locked(session, before[0].country, added + removed)
+    await AuditService.log_action(
+        session=session,
+        action="UPDATE_PUBLIC_HOLIDAY",
+        entity_type="public_holiday",
+        entity_id=str(rows[0].id),
         diff={
-            "holiday_date": str(holiday.holiday_date),
-            "name": holiday.name,
-            "country": holiday.country,
+            **_holiday_diff(rows),
+            "added": [str(d) for d in added],
+            "removed": [str(d) for d in removed],
         },
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )
     await session.commit()
-    return PublicHolidayRead.model_validate(holiday)
+    return [PublicHolidayRead.model_validate(h) for h in rows]
+
+
+@router.delete("/public-holidays", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_public_holiday_group(
+    ids: list[UUID] = Query(..., description="The holiday rows to remove (one holiday's days)"),
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> None:
+    """Remove one holiday shown as a range (all its days) in one step."""
+    rows = await SettingsService.get_public_holidays(session, ids)
+    for country in {h.country for h in rows}:
+        await _refuse_if_payroll_locked(
+            session, country, [h.holiday_date for h in rows if h.country == country]
+        )
+    diff = _holiday_diff(rows)
+    for h in rows:
+        await session.delete(h)
+    await AuditService.log_action(
+        session=session,
+        action="DELETE_PUBLIC_HOLIDAY",
+        entity_type="public_holiday",
+        entity_id=str(rows[0].id),
+        diff=diff,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+    )
+    await session.commit()
 
 
 @router.delete("/public-holidays/{holiday_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -396,13 +479,16 @@ async def delete_public_holiday(
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> None:
+    (holiday,) = await SettingsService.get_public_holidays(session, [holiday_id])
+    await _refuse_if_payroll_locked(session, holiday.country, [holiday.holiday_date])
+    diff = _holiday_diff([holiday])
     await SettingsService.delete_public_holiday(session=session, holiday_id=holiday_id)
     await AuditService.log_action(
         session=session,
         action="DELETE_PUBLIC_HOLIDAY",
         entity_type="public_holiday",
         entity_id=str(holiday_id),
-        diff={"deleted": True},
+        diff=diff,
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )

@@ -10,7 +10,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { CoverageItemRow, CoverageDayCell, CandidateRecommendation } from "./types";
-import { ensureOk, Modal, problemFromBody, ScrollArea } from "../../ui";
+import { EmptyState, ensureOk, Modal, problemFromBody, ScrollArea, SkeletonTable } from "../../ui";
 
 interface StagedWorker {
   employee_id: string;
@@ -618,14 +618,9 @@ export const AssignModal: React.FC<AssignModalProps> = ({
               </div>
   
               {loadingCandidates ? (
-                <div className="p-12 text-center text-xs text-blue-700 flex flex-col items-center justify-center space-y-2">
-                  <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
-                  <span>Loading eligible candidates and crew recommendations...</span>
-                </div>
+                <SkeletonTable rows={5} columns={3} className="p-2" />
               ) : availableCandidates.length === 0 && blockedCandidates.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-slate-200">
-                  No workers found matching grade group {activeJobItem?.planned_grade_code}.
-                </div>
+                <EmptyState compact title={`No workers found matching grade group ${activeJobItem?.planned_grade_code ?? ""}.`} />
               ) : (
                 <div className="space-y-3">
                   {/* Available Candidates */}

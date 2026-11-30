@@ -10,7 +10,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { ensureOk, useDialogs } from "../ui";
+import { EmptyState, ensureOk, SkeletonTable, useDialogs } from "../ui";
 
 interface DeviceStatus {
   device_id: string;
@@ -224,14 +224,14 @@ export const Devices: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={isAdmin ? 9 : 8} className="py-10 text-center text-slate-400">
-                    Loading registered devices...
+                  <td colSpan={8} className="p-2">
+                    <SkeletonTable rows={6} columns={6} />
                   </td>
                 </tr>
               ) : filteredDevices.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin ? 9 : 8} className="py-10 text-center text-slate-400">
-                    No devices found matching your criteria.
+                  <td colSpan={isAdmin ? 9 : 8}>
+                    <EmptyState compact title="No devices found matching your criteria." />
                   </td>
                 </tr>
               ) : (

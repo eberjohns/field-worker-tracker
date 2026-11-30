@@ -1,4 +1,5 @@
 import React from "react";
+import { EmptyState } from "../../ui";
 import { RosterResponse, RosterWorkerRow, RosterDayCell } from "./types";
 import {
   AlertCircle,
@@ -82,8 +83,8 @@ export const RosterView: React.FC<RosterViewProps> = ({
           <tbody className="divide-y divide-slate-200">
             {roster.workers.length === 0 ? (
               <tr>
-                <td colSpan={10} className="p-12 text-center text-slate-400">
-                  No workers match the selected criteria or filters.
+                <td colSpan={10}>
+                  <EmptyState compact title="No workers match the selected criteria or filters." />
                 </td>
               </tr>
             ) : (

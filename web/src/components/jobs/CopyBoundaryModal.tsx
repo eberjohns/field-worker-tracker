@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { Copy, Search } from "lucide-react";
-import { AlertBanner, Button, Modal, ScrollArea, describeError, ensureOk, type FieldError } from "../../ui";
+import { AlertBanner, Button, describeError, EmptyState, ensureOk, Modal, ScrollArea, SkeletonTable, type FieldError } from "../../ui";
 
 interface WorksiteOption {
   id: string;
@@ -244,7 +244,7 @@ export const CopyBoundaryModal: React.FC<CopyBoundaryModalProps> = ({
           </div>
 
           {fetching ? (
-            <div className="py-8 text-center text-slate-400">Loading worksites...</div>
+            <SkeletonTable rows={5} columns={3} className="p-2" />
           ) : mode === "COPY_FROM" ? (
             /* Radio list for source */
             <ScrollArea maxHeight={240} className="space-y-1.5 border border-slate-200 rounded-lg p-2">
@@ -279,9 +279,7 @@ export const CopyBoundaryModal: React.FC<CopyBoundaryModalProps> = ({
                   </label>
                 ))}
               {filtered.filter((w) => w.has_boundary).length === 0 && (
-                <div className="py-6 text-center text-slate-400">
-                  No other worksites with boundaries found.
-                </div>
+                <EmptyState compact title="No other worksites with boundaries found." />
               )}
             </ScrollArea>
           ) : (

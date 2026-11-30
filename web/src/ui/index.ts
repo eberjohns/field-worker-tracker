@@ -9,7 +9,7 @@ export { Badge, CountBadge, type BadgeProps, type BadgeTone } from "./Badge";
 export { Button, IconButton, type ButtonProps, type ButtonSize, type ButtonVariant, type IconButtonProps } from "./Button";
 export { Calendar, type CalendarProps, type DayTone } from "./Calendar";
 export { cn } from "./cn";
-export { ConfirmDialog, canConfirm, type ConfirmDialogProps, type ConfirmOptions, type ConfirmVariant } from "./ConfirmDialog";
+export { ConfirmDialog, DialogIcon, canConfirm, type ConfirmDialogProps, type ConfirmOptions, type ConfirmVariant } from "./ConfirmDialog";
 export { DatePicker, dateInputError, type DatePickerProps } from "./DatePicker";
 export { DateRangePicker, type DateRangePickerProps, type DateRangePreset, type DateRangeValue } from "./DateRangePicker";
 export * as dates from "./dates";
@@ -33,8 +33,17 @@ export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { Popover, type PopoverProps } from "./Popover";
 export { ScrollArea, type ScrollAreaProps } from "./ScrollArea";
 export { Select, type SelectOption, type SelectProps } from "./Select";
+export { SidePanel, type SidePanelProps } from "./SidePanel";
 export { Skeleton, SkeletonTable, SkeletonText, type SkeletonProps } from "./Skeleton";
 export { TabPanel, Tabs, tabPanelId, type TabItem, type TabsProps } from "./Tabs";
 export { TextArea, TextField, type TextAreaProps, type TextFieldProps } from "./TextField";
 export { Tooltip, type TooltipProps } from "./Tooltip";
-export { UiProvider, useDialogs, useToast, type Dialogs, type Toasts } from "./UiProvider";
+export { UiProvider, errorDialogOptions, useDialogs, useToast, type Dialogs, type Toasts } from "./UiProvider";
+export {
+  StatusDialog,
+  statusDialogLabels,
+  type StatusDialogChoice,
+  type StatusDialogOptions,
+  type StatusDialogProps,
+  type StatusDialogTone,
+} from "./StatusDialog";

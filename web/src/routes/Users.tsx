@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { describeError, ensureOk, useDialogs } from "../ui";
-import { KeyRound, CheckCircle, AlertCircle, RefreshCw, LockOpen } from "lucide-react";
+import { describeError, ensureOk, SkeletonTable, useDialogs, useToast } from "../ui";
+import { KeyRound, AlertCircle, RefreshCw, LockOpen } from "lucide-react";
 
 interface UserItem {
   id: string;
@@ -20,9 +20,9 @@ interface UserItem {
 export const UsersAdmin: React.FC = () => {
   const { token, user } = useAuth();
   const dialogs = useDialogs();
+  const toast = useToast();
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fetchUsers = async () => {
@@ -56,7 +56,6 @@ export const UsersAdmin: React.FC = () => {
       variant: "destructive",
     });
     if (!ok) return;
-    setStatusMessage(null);
     setErrorMessage(null);
 
     try {
@@ -65,7 +64,7 @@ export const UsersAdmin: React.FC = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       await ensureOk(res, "Failed to reset password");
-      setStatusMessage(`Password for user '${username}' has been reset to company default.`);
+      toast.success(`Password for user '${username}' has been reset to company default.`);
       fetchUsers();
     } catch (err: any) {
       setErrorMessage(describeError(err, "Failed to reset password").message);
@@ -73,7 +72,6 @@ export const UsersAdmin: React.FC = () => {
   };
 
   const handleUnlock = async (userId: string, username: string) => {
-    setStatusMessage(null);
     setErrorMessage(null);
     try {
       const res = await fetch(`/api/v1/users/${userId}/unlock`, {
@@ -81,7 +79,7 @@ export const UsersAdmin: React.FC = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       await ensureOk(res, "Failed to unlock account");
-      setStatusMessage(`Account '${username}' unlocked.`);
+      toast.success(`Account '${username}' unlocked.`);
       fetchUsers();
     } catch (err: any) {
       setErrorMessage(describeError(err, "Failed to unlock account").message);
@@ -110,12 +108,6 @@ export const UsersAdmin: React.FC = () => {
         </button>
       </div>
 
-      {statusMessage && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-700 flex items-center gap-2">
-          <CheckCircle className="h-4 w-4" />
-          {statusMessage}
-        </div>
-      )}
       {errorMessage && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 flex items-center gap-2">
           <AlertCircle className="h-4 w-4" />
@@ -125,7 +117,7 @@ export const UsersAdmin: React.FC = () => {
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
         {loading ? (
-          <div className="p-12 text-center text-slate-500 text-sm">Loading users...</div>
+          <SkeletonTable rows={6} columns={5} className="p-2" />
         ) : (
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">

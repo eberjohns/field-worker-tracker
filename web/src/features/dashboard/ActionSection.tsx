@@ -1,4 +1,5 @@
 import React from "react";
+import { EmptyState } from "../../ui";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 
@@ -56,7 +57,7 @@ export const ActionSection: React.FC<ActionSectionProps> = ({
       </span>
     </header>
     {rows.length === 0 ? (
-      <p className="mt-3 text-2xs italic text-slate-400">{emptyText}</p>
+      <EmptyState compact title={emptyText} className="mt-3" />
     ) : (
       <ul className="mt-3 divide-y divide-slate-100">
         {rows.map((r) => (

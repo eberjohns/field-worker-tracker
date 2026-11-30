@@ -9,7 +9,7 @@ import {
   FileKey,
   Users,
 } from "lucide-react";
-import { Modal, useDialogs } from "../../ui";
+import { EmptyState, Modal, useDialogs, useToast } from "../../ui";
 
 interface ArchiveRecord {
   id: string;
@@ -29,10 +29,10 @@ interface ArchiveRecord {
 
 export const ArchiveSettings: React.FC = () => {
   const dialogs = useDialogs();
+  const toast = useToast();
   const [archives, setArchives] = useState<ArchiveRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Modal for new archive
@@ -65,7 +65,6 @@ export const ArchiveSettings: React.FC = () => {
   const handleGenerateArchive = async (e: React.FormEvent) => {
     e.preventDefault();
     setActionLoading("generate");
-    setStatusMessage(null);
     setErrorMessage(null);
 
     try {
@@ -87,7 +86,7 @@ export const ArchiveSettings: React.FC = () => {
       }
 
       const record: ArchiveRecord = await res.json();
-      setStatusMessage(
+      toast.success(
         `Archive for ${record.year} generated successfully (${record.record_count} events encrypted with AES-256-GCM).`
       );
       setShowGenerateModal(false);
@@ -101,7 +100,6 @@ export const ArchiveSettings: React.FC = () => {
 
   const handleVerifyArchive = async (archiveId: string, year: number) => {
     setActionLoading(`verify-${archiveId}`);
-    setStatusMessage(null);
     setErrorMessage(null);
 
     try {
@@ -116,7 +114,7 @@ export const ArchiveSettings: React.FC = () => {
       }
 
       await res.json();
-      setStatusMessage(`Integrity verified for ${year} archive. SHA-256 checksum matched and sample decrypted.`);
+      toast.success(`Integrity verified for ${year} archive. SHA-256 checksum matched and sample decrypted.`);
       fetchArchives();
     } catch (err: any) {
       setErrorMessage(err.message || "Integrity verification failed.");
@@ -147,12 +145,11 @@ export const ArchiveSettings: React.FC = () => {
   };
 
   const handleRunRetentionPurge = async () => {
-    if (!(await dialogs.confirm({ title: "Run retention cleanup now?", message: "Run retention cleanup now? This will permanently purge sync changes older than 60 days and resolved alerts older than 6 months.", confirmLabel: "Run cleanup", variant: "destructive" }))) {
+    if (!(await dialogs.confirm({ title: "Run retention cleanup now?", message: "Run retention cleanup now? This will permanently purge sync changes older than 60 days and resolved alerts older than 6 months.", confirmLabel: "Run cleanup", variant: "destructive", requireText: "PURGE" }))) {
       return;
     }
 
     setActionLoading("retention");
-    setStatusMessage(null);
     setErrorMessage(null);
 
     try {
@@ -174,7 +171,7 @@ export const ArchiveSettings: React.FC = () => {
       }
 
       const data = await res.json();
-      setStatusMessage(
+      toast.success(
         `Retention purge complete: purged ${data.sync_changes_purged} sync changes and ${data.notification_logs_purged} notification logs.`
       );
     } catch (err: any) {
@@ -190,7 +187,6 @@ export const ArchiveSettings: React.FC = () => {
     }
 
     setActionLoading("anonymise");
-    setStatusMessage(null);
     setErrorMessage(null);
 
     try {
@@ -209,7 +205,7 @@ export const ArchiveSettings: React.FC = () => {
       }
 
       const data = await res.json();
-      setStatusMessage(
+      toast.success(
         `Anonymisation complete: ${data.anonymised_employees_count} terminated employee(s) anonymised.`
       );
     } catch (err: any) {
@@ -229,12 +225,6 @@ export const ArchiveSettings: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {statusMessage && (
-        <div className="flex items-center gap-2 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-lg">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{statusMessage}</span>
-        </div>
-      )}
 
       {errorMessage && (
         <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 text-rose-800 text-sm rounded-lg">
@@ -327,8 +317,8 @@ export const ArchiveSettings: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {archives.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
-                    No yearly archives generated yet. Click "Run Yearly Archive" to create the first package.
+                  <td colSpan={9}>
+                    <EmptyState compact title={"No yearly archives generated yet. Click \"Run Yearly Archive\" to create the first package."} />
                   </td>
                 </tr>
               ) : (

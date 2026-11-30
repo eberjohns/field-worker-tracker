@@ -29,7 +29,7 @@ import {
   BaseRosterTemplateCreate,
   CandidateRecommendation,
 } from "../features/planner/types";
-import { ensureOk, Modal, useToast } from "../ui";
+import { EmptyState, ensureOk, Modal, SkeletonTable, useToast } from "../ui";
 
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
 
@@ -718,20 +718,13 @@ export const BasePlanner: React.FC = () => {
       {/* Main Grid Content */}
       <main className="flex-1 overflow-auto p-6 space-y-6">
         {loading ? (
-          <div className="flex flex-col items-center justify-center h-64 text-slate-400">
-            <Loader2 className="h-8 w-8 animate-spin mb-2" />
-            <p className="text-sm font-medium">Loading Base Planner Worksites...</p>
-          </div>
+          <SkeletonTable rows={8} columns={6} className="p-2" />
         ) : error ? (
           <div className="p-4 rounded-lg bg-red-50 text-red-700 border border-red-200 text-sm">
             {error}
           </div>
         ) : filteredWorksites.length === 0 ? (
-          <div className="text-center py-16 text-slate-400 bg-white rounded-xl border border-slate-200">
-            <Building2 className="h-12 w-12 mx-auto mb-3 opacity-30" />
-            <p className="text-base font-semibold text-slate-700">No worksites found</p>
-            <p className="text-sm mt-1">Try adjusting your search criteria</p>
-          </div>
+          <EmptyState icon={<Building2 className="h-6 w-6" />} title="No worksites found" description="Try adjusting your search criteria" />
         ) : (
           <div className="space-y-6">
             {filteredWorksites.map((ws) => {
@@ -1154,9 +1147,7 @@ export const BasePlanner: React.FC = () => {
               )}
 
               {slotEntries.length === 0 ? (
-                <p className="text-xs text-slate-400 italic py-2">
-                  No workers assigned to this slot yet. Choose from the recommended candidates below.
-                </p>
+                <EmptyState compact title="No workers assigned to this slot yet. Choose from the recommended candidates below." />
               ) : (
                 <div className="space-y-1.5">
                   {slotEntries.map((e, idx) => {
@@ -1266,13 +1257,9 @@ export const BasePlanner: React.FC = () => {
 
               {/* Candidate List */}
               {loadingCandidates ? (
-                <div className="text-center py-6 text-slate-400 text-xs flex items-center justify-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Loading candidate pool...
-                </div>
+                <SkeletonTable rows={4} columns={3} className="p-2" />
               ) : filteredCandidates.length === 0 ? (
-                <p className="text-xs text-slate-400 py-3 text-center">
-                  No matching candidates found. Try unchecking the crew filter or clearing the search.
-                </p>
+                <EmptyState compact title="No matching candidates found. Try unchecking the crew filter or clearing the search." />
               ) : (
                 <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                   {filteredCandidates.map((cand) => {

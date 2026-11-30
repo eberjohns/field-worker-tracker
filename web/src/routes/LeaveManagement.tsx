@@ -13,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { DatePicker, Modal, problemFromBody, useDialogs, useToast } from "../ui";
+import { DatePicker, EmptyState, Modal, problemFromBody, SkeletonTable, useDialogs, useToast } from "../ui";
 
 interface LeaveRequestItem {
   id: string;
@@ -579,16 +579,9 @@ export const LeaveManagement: React.FC = () => {
       {/* Leave Requests Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-slate-500 flex items-center justify-center gap-2">
-            <RefreshCw className="h-5 w-5 animate-spin" />
-            Loading leaves...
-          </div>
+          <SkeletonTable rows={6} columns={6} className="p-2" />
         ) : filteredLeaves.length === 0 ? (
-          <div className="p-12 text-center text-slate-400 space-y-2">
-            <Calendar className="h-10 w-10 text-slate-300 mx-auto" />
-            <div className="text-base font-semibold text-slate-700">No leave records found</div>
-            <p className="text-xs text-slate-400">Click "Record Leave" to submit a leave request for a worker.</p>
-          </div>
+          <EmptyState icon={<Calendar className="h-6 w-6" />} title="No leave records found" description={"Click \"Record Leave\" to submit a leave request for a worker."} />
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">

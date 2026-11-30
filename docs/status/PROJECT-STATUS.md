@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 30 Nov 2026, v1.36.0 (`feat/imports-by-header`)._
+_Last updated: 30 Nov 2026, v1.37.0 (`feat/batch10c-designed-screens`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -32,12 +32,12 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 
 | Area | What works | References |
 |---|---|---|
-| Foundation | FastAPI modular monolith, PostgreSQL/PostGIS, Alembic (head `0029_login_lockout`), import boundaries, CI | PR #1, ADR-001/002/010 |
+| Foundation | FastAPI modular monolith, PostgreSQL/PostGIS, Alembic (head `0031_holiday_tentative`), import boundaries, CI | PR #1, ADR-001/002/010 |
 | Access and people | Fixed roles, one login per person (username = Tally ID), standalone Admin, default password with forced change and expiry, Admin reset (re-locks the expiry window), login lockout 5 tries / 15 min with Admin unlock, Users page with names | PR #2, #19, #44, #47; DEC-53, DEC-66, ADR-023 |
 | Crews and scope | Fixed crew hierarchy; worksite-based scope applied to every list, planner and report | PR #18, #23, #25, #36; DEC-10, DEC-57, ADR-024/027 |
-| Settings and time rules | Effective-dated company settings, time rules with resolver and check tool, public holidays, managed lists (staff types, grade codes), consent notices | PR #3, #29, #30; DEC-03, DEC-60, ADR-008/012/030; [`16-company-settings.md`](../16-company-settings.md) |
+| Settings and time rules | Effective-dated company settings, time rules with resolver and check tool, public holidays (year and month views, ranges, moon-sighting flag, payroll-lock check; PR for Batch 10 C), managed lists (staff types, grade codes), consent notices | PR #3, #29, #30; DEC-03, DEC-60, ADR-008/012/030; [`16-company-settings.md`](../16-company-settings.md) |
 | Import | Master Data Import from the fixed template (15 sheets, preview, commit, rollback), Leave sheet, Worksite_Supervisors, salary revisions | PR #4, #25, #39; ADR-013; [`11-import-pipeline.md`](../11-import-pipeline.md) |
-| Worksites and jobs | Add Worksite wizard, job items with frequencies and occurrences, boundaries on Google Maps with usage counter and soft limits, boundary queue | PR #5, #22, #32, #43; ADR-029, ADR-033 |
+| Worksites and jobs | Add Worksite wizard, job items with frequencies and occurrences, boundaries on Google Maps with usage counter and soft limits, boundary queue, Schedule calendar tab with day statuses (Batch 10 C) | PR #5, #22, #32, #43; ADR-029, ADR-033 |
 | Budgets | One budget rule, live man-hours (and cost for Admin), worksite totals, planned vs actual per item and month | PR #28; DEC-59 |
 | Planning | Base Planner templates materialised 4 weeks ahead, Operational Planner, staffing gaps with extra-staff rows, assignments export/import (add only) | PR #6, #39, #47; ADR-014/015/032 |
 | Leave and approvals | Leave with cover, temporary reassignments, approvals inbox with counts and paging, cover availability | PR #7, #36, #47; ADR-016 |
@@ -47,16 +47,15 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Payroll | Month-end draft as a background job, OT1/OT2, deductions, provisions, approval lock, job cost allocated by approved attended hours (shared with planned vs actual), budget vs actual, worker payslips | PR #13, #33, #34, #42, attended-hours PR; ADR-020 |
 | Reports | 15 reports in SQL with Excel export, month-end package (11 reports), generated history | PR #14, #42; ADR-021; [`12-reports.md`](../12-reports.md) |
 | Hardening | Archive and retention tools, anonymisation, audit log, backup/restore drill, performance work (gzip, caching, code splitting) | PR #15, #35, #36, #41; ADR-022 |
-| Web UI | Component layer `web/src/ui`, one date picker, dialogs and toasts, `/dev/ui` gallery | PR #38, #40; ADR-031 |
+| Web UI | Component layer `web/src/ui`, one date picker, dialogs and toasts, `/dev/ui` gallery; Batch 10 C: success/confirm/error dialogs, type-to-confirm on irreversible actions, 5 s toasts, side panel, empty states and skeletons on every list, status colours from the mockups | PR #38, #40, Batch 10 C; ADR-031 |
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
 
-**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), #48 (docs clean-up), #49 (DEC-67, mobile CI), #50 (attended-hours costing), #51 (future-dated profile changes), #52 (API types, job order), then the imports-by-header PR.
+**Open PRs, merge in this order:** #53 (imports by header name), then the Batch 10 C PR (designed screens).
 
 ## 3. What's left (the queue, in order)
 
-1. **Batch 10 C, designed screens** (owner, 30 Nov; mockups `docs/design/mockups/10c-*.png`): worksite Schedule calendar tab, app-wide dialogs, toasts, banners, empty states and skeletons, public holidays year/month view with a moon-sighting flag.
-2. **v1.1 of the SRS, Database Schema and Architecture documents**, matching section 1, then a **full audit** (requirements vs code, jobs, multi-process, time zones, permissions on every route, web calling only existing routes): findings only.
+1. **v1.1 of the SRS, Database Schema and Architecture documents**, matching section 1, then a **full audit** (requirements vs code, jobs, multi-process, time zones, permissions on every route, web calling only existing routes): findings only.
 
 **On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 
@@ -68,6 +67,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 - O3. A worker moved to a crew with no crew break keeps the old crew's break in their salary row: clear it so the time rule applies, or keep it?
 - O4. Confirm crews never nest (supervisor-to-supervisor links are rejected).
 - O5. Approving the October payroll on the demo server locks October: approve it in the demo or not?
+- O6. Holiday changes reach the phones only at their next full sync: the day-plan update on a holiday change (`HolidayChanged`) was never wired, and its listener would mark the day SKIPPED for every worker even when a holiday is removed. Wire it properly (rebuild the day plan for the affected date), with a note to the mobile team, or leave it? (Batch 10 C)
 
 **For the client**
 - C1. Which provision values are current: the plan uses revision R2-2026's provisions (1,720 a month for most grades, 482 for G11A/G14A/G16A/G20A), payroll uses the settings (842). Is a transportation provision needed?

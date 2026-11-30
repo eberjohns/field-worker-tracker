@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertBanner, Button, Modal } from "../../ui";
+import { AlertBanner, Button, EmptyState, Modal, SkeletonTable } from "../../ui";
 import { useAuth } from "../../context/AuthContext";
 import { formatApiError } from "./jobItemUtils";
 
@@ -132,10 +132,10 @@ export default function SupervisorProposalsModal({ isOpen, onClose, onAssigned }
         <div className="space-y-4">
           {error && <AlertBanner tone="error">{error}</AlertBanner>}
           {result && <AlertBanner tone="success">{result}</AlertBanner>}
-          {loading && <p className="text-sm text-slate-500">Loading suggestions…</p>}
+          {loading && <SkeletonTable rows={4} columns={3} className="p-2" />}
 
           {!loading && withProposals.length === 0 && !error && (
-            <p className="text-sm text-slate-500">No new suggestions from current crews.</p>
+            <EmptyState compact title="No new suggestions from current crews." />
           )}
 
           {withProposals.length > 0 && (

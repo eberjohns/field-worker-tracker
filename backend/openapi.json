@@ -5322,6 +5322,7 @@
           "settings"
         ],
         "summary": "Create Public Holiday",
+        "description": "Add a holiday: one day, or one row per day up to ``to_date`` (DEC-67: Admin only).",
         "operationId": "create_public_holiday_api_v1_public_holidays_post",
         "parameters": [
           {
@@ -5357,7 +5358,131 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicHolidayRead"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicHolidayRead"
+                  },
+                  "title": "Response Create Public Holiday Api V1 Public Holidays Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Delete Public Holiday Group",
+        "description": "Remove one holiday shown as a range (all its days) in one step.",
+        "operationId": "delete_public_holiday_group_api_v1_public_holidays_delete",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "description": "The holiday rows to remove (one holiday's days)",
+              "title": "Ids"
+            },
+            "description": "The holiday rows to remove (one holiday's days)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public-holidays/group": {
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Update Public Holiday Group",
+        "description": "Edit one holiday (its days, name and moon-sighting flag) in one step.",
+        "operationId": "update_public_holiday_group_api_v1_public_holidays_group_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicHolidayGroupUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicHolidayRead"
+                  },
+                  "title": "Response Update Public Holiday Group Api V1 Public Holidays Group Put"
                 }
               }
             }
@@ -10672,6 +10797,90 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OccurrenceRangeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worksites/{worksite_id}/calendar": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Get Worksite Calendar",
+        "description": "Schedule calendar of one worksite: per-day and per-item required, planned and attended\nhours, the day statuses and the period's totals (Batch 10 C). Scoped like worksite detail\n(DEC-57: 404 outside scope). Hours only, no money.",
+        "operationId": "get_worksite_calendar_api_v1_worksites__worksite_id__calendar_get",
+        "parameters": [
+          {
+            "name": "worksite_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Worksite Id"
+            }
+          },
+          {
+            "name": "from_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First day shown",
+              "title": "From Date"
+            },
+            "description": "First day shown"
+          },
+          {
+            "name": "to_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day shown (at most 42 days: a month grid)",
+              "title": "To Date"
+            },
+            "description": "Last day shown (at most 42 days: a month grid)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorksiteCalendarResponse"
                 }
               }
             }
@@ -20225,6 +20434,255 @@
         "title": "BudgetWarning",
         "description": "MISSING_GRADE_RATE, PROVISIONS_DIFFER_FROM_PAYROLL or SETTING_MISSING."
       },
+      "CalendarDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "required_hours": {
+            "type": "string",
+            "title": "Required Hours",
+            "default": "0"
+          },
+          "planned_hours": {
+            "type": "string",
+            "title": "Planned Hours",
+            "default": "0"
+          },
+          "attended_hours": {
+            "type": "string",
+            "title": "Attended Hours",
+            "default": "0"
+          },
+          "unassigned_attended_hours": {
+            "type": "string",
+            "title": "Unassigned Attended Hours",
+            "default": "0"
+          },
+          "due_marker": {
+            "type": "boolean",
+            "title": "Due Marker",
+            "default": false
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarItemDay"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "status"
+        ],
+        "title": "CalendarDay"
+      },
+      "CalendarDueWindow": {
+        "properties": {
+          "window_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Window Start"
+          },
+          "window_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Window End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "window_start",
+          "window_end"
+        ],
+        "title": "CalendarDueWindow"
+      },
+      "CalendarItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "sub_item_code": {
+            "type": "string",
+            "title": "Sub Item Code"
+          },
+          "staff_grade_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Grade Description"
+          },
+          "frequency_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequency Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sub_item_code"
+        ],
+        "title": "CalendarItem"
+      },
+      "CalendarItemDay": {
+        "properties": {
+          "job_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Item Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "required_staff": {
+            "type": "integer",
+            "title": "Required Staff",
+            "default": 0
+          },
+          "planned_staff": {
+            "type": "integer",
+            "title": "Planned Staff",
+            "default": 0
+          },
+          "required_hours": {
+            "type": "string",
+            "title": "Required Hours",
+            "default": "0"
+          },
+          "planned_hours": {
+            "type": "string",
+            "title": "Planned Hours",
+            "default": "0"
+          },
+          "attended_hours": {
+            "type": "string",
+            "title": "Attended Hours",
+            "default": "0"
+          },
+          "due_windows": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarDueWindow"
+            },
+            "type": "array",
+            "title": "Due Windows",
+            "default": []
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarPerson"
+            },
+            "type": "array",
+            "title": "People",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_item_id",
+          "status"
+        ],
+        "title": "CalendarItemDay"
+      },
+      "CalendarPerson": {
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Employee Id"
+          },
+          "tally_id": {
+            "type": "string",
+            "title": "Tally Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "hours": {
+            "type": "string",
+            "title": "Hours"
+          },
+          "is_cover": {
+            "type": "boolean",
+            "title": "Is Cover",
+            "default": false
+          },
+          "covers_for_tally_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covers For Tally Id"
+          },
+          "attended_hours": {
+            "type": "string",
+            "title": "Attended Hours",
+            "default": "0"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "tally_id",
+          "name",
+          "hours"
+        ],
+        "title": "CalendarPerson"
+      },
+      "CalendarTotals": {
+        "properties": {
+          "required_hours": {
+            "type": "string",
+            "title": "Required Hours",
+            "default": "0"
+          },
+          "planned_hours": {
+            "type": "string",
+            "title": "Planned Hours",
+            "default": "0"
+          },
+          "gap_days": {
+            "type": "integer",
+            "title": "Gap Days",
+            "default": 0
+          },
+          "done_hours": {
+            "type": "string",
+            "title": "Done Hours",
+            "default": "0"
+          }
+        },
+        "type": "object",
+        "title": "CalendarTotals"
+      },
       "CandidateRecommendationRead": {
         "properties": {
           "employee_id": {
@@ -28373,6 +28831,23 @@
           "country": {
             "type": "string",
             "title": "Country"
+          },
+          "is_tentative": {
+            "type": "boolean",
+            "title": "Is Tentative",
+            "default": false
+          },
+          "to_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Date"
           }
         },
         "type": "object",
@@ -28382,6 +28857,46 @@
           "country"
         ],
         "title": "PublicHolidayCreate"
+      },
+      "PublicHolidayGroupUpdate": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Ids"
+          },
+          "from_date": {
+            "type": "string",
+            "format": "date",
+            "title": "From Date"
+          },
+          "to_date": {
+            "type": "string",
+            "format": "date",
+            "title": "To Date"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_tentative": {
+            "type": "boolean",
+            "title": "Is Tentative",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids",
+          "from_date",
+          "to_date",
+          "name"
+        ],
+        "title": "PublicHolidayGroupUpdate",
+        "description": "Edit one holiday shown as a range: its rows become one per date from_date..to_date."
       },
       "PublicHolidayRead": {
         "properties": {
@@ -28402,6 +28917,11 @@
           "country": {
             "type": "string",
             "title": "Country"
+          },
+          "is_tentative": {
+            "type": "boolean",
+            "title": "Is Tentative",
+            "default": false
           },
           "created_at": {
             "type": "string",
@@ -33473,6 +33993,58 @@
         ],
         "title": "WorksiteBudgetVsActualItem",
         "description": "One worksite: planned vs actual for a period, per item and per month.\n\nThe fields after ``months`` keep the shape the Payroll Budget tab and the Job Costing report\nalready read; ``prorated_budget`` is now the planned cost for the period (no days / 365 cap)."
+      },
+      "WorksiteCalendarResponse": {
+        "properties": {
+          "worksite_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Worksite Id"
+          },
+          "from_date": {
+            "type": "string",
+            "format": "date",
+            "title": "From Date"
+          },
+          "to_date": {
+            "type": "string",
+            "format": "date",
+            "title": "To Date"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CalendarTotals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "worksite_id",
+          "from_date",
+          "to_date",
+          "today",
+          "items",
+          "days",
+          "totals"
+        ],
+        "title": "WorksiteCalendarResponse"
       },
       "WorksiteCreate": {
         "properties": {
