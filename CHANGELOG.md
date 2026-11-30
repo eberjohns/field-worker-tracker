@@ -12,6 +12,7 @@ All notable changes. Format: Keep a Changelog. Mobile-contract changes are also 
   - **API schema unchanged:** the backend job regenerates `backend/openapi.json` and fails if it differs from the committed file.
   - **Web API types match:** the web job regenerates `src/api/schema.d.ts` from the committed `openapi.json` and fails if it differs.
   - Both print the command that fixes them, like the mobile contract check.
+  - To make the schema check deterministic, the health routes (`/health`, `/health/liveness`, `/health/ready`, `/health/readiness`) register HEAD separately and out of the schema. A route with both GET and HEAD got its operationId from a set, so it changed between runs. GET and HEAD both still answer.
 ### Notes
 - No migration, no mobile contract change.
 
