@@ -80,3 +80,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.31.0** | 2026-11-30 | `docs/v1.1-cleanup` | `2fd35a8` | New branch 'docs/v1.1-cleanup' |
 | **v1.31.1** | 2026-11-30 | `docs/v1.1-cleanup` | `a22aa0c` | Commit on 'docs/v1.1-cleanup' |
 | **v1.32.0** | 2026-11-30 | `fix/admin-only-settings` | `2594767` | New branch 'fix/admin-only-settings' |
+| **v1.33.0** | 2026-11-30 | `feat/payroll-attended-hours` | `dcf1e1a` | New branch 'feat/payroll-attended-hours' |

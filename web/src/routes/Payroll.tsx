@@ -100,8 +100,16 @@ interface RunIssuesData {
   unapproved_overtime_count: number;
   pending_absence_count?: number;
   missing_salary_structure_count: number;
+  cost_by_schedule_count?: number;
+  cost_not_allocated_count?: number;
   issues: Array<{
-    issue_type: "UNAPPROVED_OVERTIME" | "PENDING_ABSENCE" | "MISSING_SALARY_STRUCTURE" | "MISSING_STANDARD_HOURS";
+    issue_type:
+      | "UNAPPROVED_OVERTIME"
+      | "PENDING_ABSENCE"
+      | "MISSING_SALARY_STRUCTURE"
+      | "MISSING_STANDARD_HOURS"
+      | "COST_BY_SCHEDULE"
+      | "COST_NOT_ALLOCATED";
     employee_id: string;
     employee_name: string;
     tally_id: string;
@@ -981,7 +989,7 @@ export const Payroll: React.FC = () => {
                 </div>
 
                 {/* Issues Notification Panel */}
-                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0) && (
+                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0) && (
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-amber-900 font-bold">
@@ -989,7 +997,9 @@ export const Payroll: React.FC = () => {
                         <span>
                           Payroll Draft Issues ({runIssues.unapproved_overtime_count} unapproved overtime,{" "}
                           {runIssues.pending_absence_count ?? 0} absences pending review,{" "}
-                          {runIssues.missing_salary_structure_count} missing salary structure)
+                          {runIssues.missing_salary_structure_count} missing salary structure
+                          {(runIssues.cost_by_schedule_count ?? 0) > 0 && `, ${runIssues.cost_by_schedule_count} costed by schedule`}
+                          {(runIssues.cost_not_allocated_count ?? 0) > 0 && `, ${runIssues.cost_not_allocated_count} cost not allocated`})
                         </span>
                       </div>
                       <button
@@ -1005,6 +1015,8 @@ export const Payroll: React.FC = () => {
                       Unapproved overtime is held back and not included in pay until approved in the Attendance Approvals inbox.
                       Approving the draft with pending overtime will exclude those overtime hours from this month's slip.
                       Absent days are deducted only once approved in the same inbox.
+                      Job costs are allocated by approved attended hours; a worker with none approved yet is
+                      allocated by scheduled hours until the draft is recalculated.
                     </p>
 
                     {issuesOpen && (

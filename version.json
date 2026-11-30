@@ -1,9 +1,9 @@
 {
-  "version": "1.32.0",
+  "version": "1.33.0",
   "major": 1,
-  "minor": 32,
+  "minor": 33,
   "patch": 0,
-  "last_branch": "fix/admin-only-settings",
-  "last_commit": "2594767",
-  "updated_at": "2026-11-30T01:42:46.190622+00:00"
+  "last_branch": "feat/payroll-attended-hours",
+  "last_commit": "dcf1e1a",
+  "updated_at": "2026-11-30T01:56:22.985651+00:00"
 }

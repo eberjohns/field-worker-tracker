@@ -4,11 +4,11 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from fw.modules.attendance import AttendanceCalculation, AttendanceRecord, SiteVisit
+from fw.modules.attendance import approved_attended_minutes
 from fw.modules.jobs import Worksite
 from fw.modules.payroll import JobCostAllocation, PayrollRecord, PayrollRun, SalaryRevision
 from fw.modules.scheduling import ScheduledWork
@@ -50,50 +50,14 @@ class BudgetRepository:
     async def approved_visit_minutes(
         session: AsyncSession, worksite_ids: list[UUID], date_from: date, date_to: date
     ) -> list[tuple[UUID, UUID, date, int]]:
-        """(employee_id, worksite_id, work_date, minutes) for site visits on approved days.
+        """(employee_id, worksite_id, work_date, minutes) attended on approved days.
 
-        "Approved" is payroll's rule: review APPROVED, or not REJECTED with no review reasons.
+        The same definition as the payroll cost allocation (``approved_attended_minutes``),
+        including days calculated from manual times.
         """
-        if not worksite_ids:
-            return []
-        calc = AttendanceCalculation
-        stmt = (
-            select(
-                SiteVisit.employee_id,
-                SiteVisit.worksite_id,
-                SiteVisit.work_date,
-                func.sum(SiteVisit.duration_minutes),
-            )
-            .join(
-                AttendanceRecord,
-                and_(
-                    AttendanceRecord.employee_id == SiteVisit.employee_id,
-                    AttendanceRecord.work_date == SiteVisit.work_date,
-                ),
-            )
-            .outerjoin(calc, calc.id == AttendanceRecord.current_calculation_id)
-            .where(
-                SiteVisit.place_type == "SITE",
-                SiteVisit.worksite_id.in_(worksite_ids),
-                SiteVisit.work_date >= date_from,
-                SiteVisit.work_date <= date_to,
-                or_(
-                    AttendanceRecord.review_status == "APPROVED",
-                    and_(
-                        AttendanceRecord.review_status != "REJECTED",
-                        calc.id.is_not(None),
-                        func.coalesce(func.cardinality(calc.review_reasons), 0) == 0,
-                    ),
-                ),
-            )
-            .group_by(SiteVisit.employee_id, SiteVisit.worksite_id, SiteVisit.work_date)
+        return await approved_attended_minutes(
+            session, date_from, date_to, worksite_ids=worksite_ids
         )
-        rows = (await session.execute(stmt)).all()
-        out: list[tuple[UUID, UUID, date, int]] = []
-        for emp, ws_id, work_date, minutes in rows:
-            if ws_id is not None:
-                out.append((emp, ws_id, work_date, int(minutes or 0)))
-        return out
 
     @staticmethod
     async def scheduled_hours(

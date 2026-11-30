@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.33.0] - 2026-11-30
+### Changed
+- **Payroll job cost allocation by attended hours** (owner, 25 Nov 2026). A draft splits each worker's final staff cost over the worksites by **approved attended minutes** (site visits on approved days, including days calculated from manual times), instead of scheduled hours. The parts now add up to the final cost exactly (the rounding remainder goes to the largest share).
+  - **Fallback:** a worker with no approved attended minutes in the month is allocated by scheduled hours, recorded as `snapshot.cost_allocation_basis = SCHEDULED` and listed in the run issues as `COST_BY_SCHEDULE`. A worker with neither is listed as `COST_NOT_ALLOCATED`. The issues response has `cost_by_schedule_count` and `cost_not_allocated_count`, and the Payroll page shows both.
+  - **One definition:** `fw.modules.attendance.approved_attended_minutes` is used by both payroll and planned vs actual (and so job costing). Planned vs actual now also counts days calculated from manual times, which keep no `site_visits` rows and were missed before.
+  - **Budget-only lines** stay actual = planned.
+- **Existing runs:** approved runs are never recalculated and keep their allocations. **Draft runs change when they are recalculated** (Re-run draft), because their allocation weights move from scheduled to attended hours.
+### Notes
+- **No migration, no mobile contract change.** Docs 06, 07 and `modules/payroll.md` are updated; 06 no longer says Engineers review payroll drafts (DEC-47).
+
 ## [1.32.0] - 2026-11-30
 ### Changed
 - **DEC-67: company settings, public holidays and consent notices are Admin only to change** (owner, 30 Nov). `PUT /settings/{key}`, `POST`/`DELETE /public-holidays` and `POST /consent-policies` now return 403 for Engineers (they were Admin and Engineer); every role still reads them. The Budget-Only Roles editor (a company setting) is read only for Engineers. Time rules are unchanged. Docs 02, 08, 16 and the register updated.

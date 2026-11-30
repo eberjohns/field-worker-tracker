@@ -1,5 +1,6 @@
 """Pure payroll and salary business rules."""
 
+from fw.rules.payroll.allocation import ATTENDED, NONE, SCHEDULED, allocation_minutes
 from fw.rules.payroll.formulas import (
     DEFAULT_HR_OH_RATE,
     DEFAULT_OT1_MULTIPLIER,
@@ -24,6 +25,10 @@ from fw.rules.payroll.salary import (
 )
 
 __all__ = [
+    "ATTENDED",
+    "NONE",
+    "SCHEDULED",
+    "allocation_minutes",
     "DEFAULT_HR_OH_RATE",
     "DEFAULT_OT1_MULTIPLIER",
     "DEFAULT_OT2_MULTIPLIER",

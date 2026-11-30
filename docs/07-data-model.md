@@ -386,7 +386,7 @@ _All columns (payroll_runs, schema at migration 0029):_ `id`, `period_start`, `p
 _All columns (payroll_records, schema at migration 0029):_ `id`, `payroll_run_id`, `employee_id`, `salary_id`, `standard_hours`, `scheduled_hours`, `worked_hours`, `paid_leave_hours`, `unpaid_leave_hours`, `shortfall_hours`, `missed_hours_deduction`, `ot1_hours`, `ot2_hours`, `salary_portion`, `ot1_amount`, `ot2_amount`, `gross_pay`, `net_pay`, `gratuity`, `leave_salary`, `provisions`, `per_month_provision`, `total_staff_cost`, `hr_oh_amount`, `final_total_staff_cost`, `snapshot`, `created_at`, `updated_at`.
 
 ### job_cost_allocations
-`payroll_record_id`, `worksite_id`, `worked_minutes`, `allocated_amount`.
+`payroll_record_id`, `worksite_id`, `worked_minutes` (approved attended minutes at the worksite in the month; scheduled minutes when the record's `snapshot.cost_allocation_basis` is SCHEDULED), `allocated_amount`.
 
 _All columns (job_cost_allocations, schema at migration 0029):_ `id`, `payroll_record_id`, `worksite_id`, `worked_minutes`, `allocated_amount`, `created_at`.
 
