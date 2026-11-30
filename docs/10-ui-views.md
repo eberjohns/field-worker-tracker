@@ -106,10 +106,11 @@ Each widget links to the filtered list.
 - **Cards** for the period in view: Required hours, Planned hours, Gaps (days), Done (approved attended hours).
 - **Month grid**, Mon–Sun; days outside the month are greyed. Each day shows its status (on a phone, a coloured dot):
   - *Not applicable*: nothing is required that day.
-  - *Gap*: required, nothing planned.
-  - *Partly covered*: planned hours below required; or a past day whose approved attended hours are below required.
+  - *Gap*: required, nothing planned; or a past day whose approved attendance has no hours (for example an approved ABSENT).
+  - *Partly covered*: planned hours below required; or a past day whose approved attended hours are above 0 but below required.
   - *Covered*: planned ≥ required, today or later, or a past day without approved attendance yet.
   - *Done*: a past day whose approved attended hours reach the requirement.
+  - A past day with approved attendance is judged by that attendance alone, not by the plan (owner, on PR #54). Each legend entry has a tooltip with its rule.
   - Weekly-off and leave covers count as planned; people on approved leave do not.
 - **Monthly and longer items** with a window (8 days or more): once scheduled, the scheduled days carry the window's requirement (spread over them by planned hours). While a window is unscheduled, the days of the week it is due (the suggested due date, or today if later) get a small "due this week" marker; when the window has ended unscheduled, its last day is a Gap.
 - **Right side:** the legend and a Job Items filter (checkboxes, all on). Unticking items recomputes the statuses and the cards in the browser from the per-item figures (`web/src/features/schedule/calendar.ts`, the same rule as `fw.rules.scheduling.day_status`). Attended hours with no plan that day count only when all items are shown.

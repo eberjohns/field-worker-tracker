@@ -21,6 +21,7 @@ from sqlalchemy import and_, any_, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.modules.attendance.models import AttendanceCalculation, AttendanceRecord, SiteVisit
+from fw.modules.scheduling.models import ScheduledWork
 from fw.rules.attendance import MANUAL_TIMES_FLAG
 
 _ID_CHUNK = 5000
@@ -135,3 +136,36 @@ def minutes_per_employee_worksite(
     for emp, ws_id, _d, minutes in rows:
         out[emp][ws_id] = out[emp].get(ws_id, 0) + minutes
     return dict(out)
+
+
+async def approved_attendance_days(
+    session: AsyncSession, worksite_id: UUID, date_from: date, date_to: date
+) -> set[tuple[UUID, date]]:
+    """(employee_id, work_date) of approved attendance records, hours or not, of the people
+    planned at the worksite that day (ACTIVE scheduled work there).
+
+    The same approval test as ``approved_attended_minutes``; an approved ABSENT day is included.
+    One query whatever the number of people.
+    """
+    calc = AttendanceCalculation
+    planned_here = (
+        select(ScheduledWork.id)
+        .where(
+            ScheduledWork.employee_id == AttendanceRecord.employee_id,
+            ScheduledWork.work_date == AttendanceRecord.work_date,
+            ScheduledWork.worksite_id == worksite_id,
+            ScheduledWork.status == "ACTIVE",
+        )
+        .exists()
+    )
+    stmt = (
+        select(AttendanceRecord.employee_id, AttendanceRecord.work_date)
+        .outerjoin(calc, calc.id == AttendanceRecord.current_calculation_id)
+        .where(
+            AttendanceRecord.work_date >= date_from,
+            AttendanceRecord.work_date <= date_to,
+            planned_here,
+            _approved(calc),
+        )
+    )
+    return {(e, d) for e, d in (await session.execute(stmt)).all()}

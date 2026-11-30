@@ -25,16 +25,39 @@ export const STATUS_LABEL: Record<DayStatus, string> = {
   NOT_APPLICABLE: "Not applicable",
 };
 
+/** What each status means: the legend's tooltips (same rule as the backend). */
+export const STATUS_HELP: Record<DayStatus, string> = {
+  DONE: "A past day whose approved attended hours reach the required hours.",
+  COVERED:
+    "Planned hours reach the required hours. A past day stays Covered until its attendance is approved.",
+  PARTLY_COVERED:
+    "Planned hours below the required hours, or a past day whose approved attended hours are below the required hours.",
+  GAP: "Hours are required and nobody is planned, or a past day whose approved attendance has no hours (for example an approved absence).",
+  NOT_APPLICABLE: "Nothing is required on this day.",
+};
+
 const EPS = 0.005;
 
 /**
  * Mirror of fw.rules.scheduling.day_status: nothing required → not applicable; a past day with
- * approved attendance → done when it reaches the requirement, else partly covered; otherwise by
- * planned hours (none → gap, less → partly covered, enough → covered).
+ * approved attendance is judged by it alone (enough → done, some → partly covered, none, as an
+ * approved absence → gap); otherwise by planned hours (none → gap, less → partly covered,
+ * enough → covered). `approved`: a planned person has an approved attendance record that day,
+ * with hours or not; approved hours always count as approved attendance.
  */
-export function dayStatus(day: string, today: string, required: number, planned: number, attended: number): DayStatus {
+export function dayStatus(
+  day: string,
+  today: string,
+  required: number,
+  planned: number,
+  attended: number,
+  approved = false,
+): DayStatus {
   if (required <= EPS) return "NOT_APPLICABLE";
-  if (day < today && attended > EPS) return attended + EPS >= required ? "DONE" : "PARTLY_COVERED";
+  if (day < today && (approved || attended > EPS)) {
+    if (attended + EPS >= required) return "DONE";
+    return attended > EPS ? "PARTLY_COVERED" : "GAP";
+  }
   if (planned <= EPS) return "GAP";
   if (planned + EPS < required) return "PARTLY_COVERED";
   return "COVERED";
@@ -46,6 +69,7 @@ export interface DayView {
   required: number;
   planned: number;
   attended: number;
+  approved: boolean;
   dueMarker: boolean;
   items: CalendarItemDay[];
 }
@@ -68,19 +92,22 @@ export function filterDay(day: CalendarDay, today: string, selected: ReadonlySet
   let required = 0;
   let planned = 0;
   let attended = selected === null ? num(day.unassigned_attended_hours) : 0;
+  let approved = selected === null ? Boolean(day.has_approved_attendance) : false;
   let dueMarker = false;
   for (const i of items) {
     required += num(i.required_hours);
     planned += num(i.planned_hours);
     attended += num(i.attended_hours);
+    approved = approved || Boolean(i.has_approved_attendance);
     dueMarker = dueMarker || (i.due_windows?.length ?? 0) > 0;
   }
   return {
     date: day.date,
-    status: dayStatus(day.date, today, required, planned, attended),
+    status: dayStatus(day.date, today, required, planned, attended, approved),
     required,
     planned,
     attended,
+    approved,
     dueMarker,
     items,
   };

@@ -23,12 +23,22 @@ describe("dayStatus (mirror of fw.rules.scheduling.day_status)", () => {
     assert.equal(dayStatus("2026-03-20", TODAY, 8, 8, 0), "COVERED");
     assert.equal(dayStatus("2026-03-02", TODAY, 8, 8, 8), "DONE");
   });
-  it("judges past days by approved attendance once there is some", () => {
+  it("judges past days by approved attendance alone once there is some", () => {
+    assert.equal(dayStatus("2026-03-02", TODAY, 8, 8, 8, true), "DONE");
+    assert.equal(dayStatus("2026-03-02", TODAY, 8, 8, 4, true), "PARTLY_COVERED");
+    // Approved with no hours (an approved absence): a gap, whatever was planned.
+    assert.equal(dayStatus("2026-03-02", TODAY, 8, 8, 0, true), "GAP");
+    // Approved hours count as approved attendance even without the flag.
     assert.equal(dayStatus("2026-03-02", TODAY, 8, 8, 4), "PARTLY_COVERED");
-    // No approved attendance yet: still by plan.
+  });
+  it("judges past days without approved attendance by plan", () => {
     assert.equal(dayStatus("2026-03-02", TODAY, 8, 8, 0), "COVERED");
-    // Today is not past: attendance does not make it Done yet.
-    assert.equal(dayStatus(TODAY, TODAY, 8, 8, 8), "COVERED");
+    assert.equal(dayStatus("2026-03-02", TODAY, 8, 4, 0), "PARTLY_COVERED");
+    assert.equal(dayStatus("2026-03-02", TODAY, 8, 0, 0), "GAP");
+  });
+  it("never judges today by attendance", () => {
+    assert.equal(dayStatus(TODAY, TODAY, 8, 8, 8, true), "COVERED");
+    assert.equal(dayStatus(TODAY, TODAY, 8, 8, 0, true), "COVERED");
   });
 });
 
@@ -83,6 +93,21 @@ describe("Job Items filter", () => {
     assert.deepEqual([b.status, b.attended, b.dueMarker], ["PARTLY_COVERED", 4, true]);
     const none = filterDay(day(), TODAY, new Set());
     assert.equal(none.status, "NOT_APPLICABLE");
+  });
+  it("carries approved attendance per item (an approved absence is a gap)", () => {
+    const [a, b] = day().items;
+    const absent = day({
+      unassigned_attended_hours: "0",
+      has_approved_attendance: true,
+      items: [
+        { ...a, attended_hours: "0", has_approved_attendance: true },
+        { ...b, attended_hours: "0", has_approved_attendance: false },
+      ],
+    });
+    assert.equal(filterDay(absent, TODAY, new Set(["A"])).status, "GAP");
+    assert.equal(filterDay(absent, TODAY, new Set(["B"])).status, "COVERED"); // not approved yet
+    const all = filterDay(absent, TODAY, null);
+    assert.deepEqual([all.status, all.approved], ["GAP", true]);
   });
   it("totals the cards over the days in view", () => {
     const future = day({ date: "2026-03-20", unassigned_attended_hours: "0" });

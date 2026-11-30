@@ -5526,6 +5526,11 @@ export interface components {
              */
             unassigned_attended_hours: string;
             /**
+             * Has Approved Attendance
+             * @default false
+             */
+            has_approved_attendance: boolean;
+            /**
              * Due Marker
              * @default false
              */
@@ -5597,6 +5602,11 @@ export interface components {
              * @default 0
              */
             attended_hours: string;
+            /**
+             * Has Approved Attendance
+             * @default false
+             */
+            has_approved_attendance: boolean;
             /**
              * Due Windows
              * @default []

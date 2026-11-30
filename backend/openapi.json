@@ -20465,6 +20465,11 @@
             "title": "Unassigned Attended Hours",
             "default": "0"
           },
+          "has_approved_attendance": {
+            "type": "boolean",
+            "title": "Has Approved Attendance",
+            "default": false
+          },
           "due_marker": {
             "type": "boolean",
             "title": "Due Marker",
@@ -20582,6 +20587,11 @@
             "type": "string",
             "title": "Attended Hours",
             "default": "0"
+          },
+          "has_approved_attendance": {
+            "type": "boolean",
+            "title": "Has Approved Attendance",
+            "default": false
           },
           "due_windows": {
             "items": {

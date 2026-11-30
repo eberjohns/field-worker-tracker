@@ -9,7 +9,7 @@ from httpx import ASGITransport, AsyncClient
 
 from fw.core.db import async_session_factory
 from fw.main import create_app
-from fw.modules.attendance import worksite_calendar
+from fw.modules.attendance import AttendanceRecord, worksite_calendar
 from fw.modules.jobs import JobItem, JobOccurrence, Worksite, WorksiteSupervisor
 from fw.modules.scheduling import LeaveRequest, ScheduledWork
 from fw.rules.scheduling.day_status import (
@@ -36,24 +36,35 @@ TODAY = date(2026, 3, 15)  # a Sunday
 # --- Pure rule --------------------------------------------------------------------------------
 
 
+PAST = date(2026, 3, 2)
+
+
 @pytest.mark.parametrize(
-    ("day", "required", "planned", "attended", "expected"),
+    ("day", "required", "planned", "attended", "approved", "expected"),
     [
-        (date(2026, 3, 20), "0", "8", "0", NOT_APPLICABLE),
-        (date(2026, 3, 20), "8", "0", "0", GAP),
-        (date(2026, 3, 20), "8", "4", "0", PARTLY_COVERED),
-        (date(2026, 3, 20), "8", "8", "0", COVERED),
-        (TODAY, "8", "9", "0", COVERED),
-        (date(2026, 3, 2), "8", "8", "0", COVERED),  # past, nothing approved yet
-        (date(2026, 3, 2), "8", "8", "8", DONE),
-        (date(2026, 3, 2), "8", "0", "9", DONE),
-        (date(2026, 3, 2), "8", "8", "4", PARTLY_COVERED),  # attendance is final
-        (date(2026, 3, 2), "8", "0", "0", GAP),
-        (TODAY, "8", "8", "8", COVERED),  # today never DONE
+        (date(2026, 3, 20), "0", "8", "0", False, NOT_APPLICABLE),
+        (date(2026, 3, 20), "8", "0", "0", False, GAP),
+        (date(2026, 3, 20), "8", "4", "0", False, PARTLY_COVERED),
+        (date(2026, 3, 20), "8", "8", "0", False, COVERED),
+        (TODAY, "8", "9", "0", False, COVERED),
+        # Past days without approved attendance yet: still by plan.
+        (PAST, "8", "8", "0", False, COVERED),
+        (PAST, "8", "4", "0", False, PARTLY_COVERED),
+        (PAST, "8", "0", "0", False, GAP),
+        # Past days with approved attendance: by attendance alone (owner, on PR #54).
+        (PAST, "8", "8", "8", True, DONE),
+        (PAST, "8", "0", "9", True, DONE),
+        (PAST, "8", "8", "4", True, PARTLY_COVERED),
+        (PAST, "8", "8", "0", True, GAP),  # approved ABSENT: the plan no longer counts
+        (PAST, "8", "8", "4", None, PARTLY_COVERED),  # flag not given: hours mean approved
+        (PAST, "0", "8", "0", True, NOT_APPLICABLE),
+        # Today is never judged by attendance.
+        (TODAY, "8", "8", "8", True, COVERED),
+        (TODAY, "8", "8", "0", True, COVERED),
     ],
 )
-def test_day_status(day, required, planned, attended, expected) -> None:
-    assert day_status(day, TODAY, H(required), H(planned), H(attended)) == expected
+def test_day_status(day, required, planned, attended, approved, expected) -> None:
+    assert day_status(day, TODAY, H(required), H(planned), H(attended), approved) == expected
 
 
 def test_windows() -> None:
@@ -143,7 +154,7 @@ async def _scenario():
         w2, _ = await _person(session, "WORKER", "Cal Two")
         dev = await _device(session, w1.id)
 
-        days = [date(2026, 3, d) for d in (2, 3, 4, 5, 16, 17, 18)]
+        days = [date(2026, 3, d) for d in (2, 3, 4, 5, 6, 16, 17, 18)]
         session.add_all(
             [_occ(weekly, d - timedelta(days=d.weekday()), d, d, slot=d.weekday()) for d in days]
         )
@@ -152,6 +163,7 @@ async def _scenario():
                 _sw(w1.id, weekly, date(2026, 3, 2), "8"),
                 _sw(w1.id, weekly, date(2026, 3, 3), "8"),
                 _sw(w1.id, weekly, date(2026, 3, 4), "8"),
+                _sw(w1.id, weekly, date(2026, 3, 6), "8"),
                 _sw(w1.id, weekly, date(2026, 3, 16), "4"),
                 _sw(w1.id, weekly, date(2026, 3, 17), "8"),
                 _sw(w2.id, weekly, date(2026, 3, 17), "8", original=w1.id),  # leave cover
@@ -171,6 +183,16 @@ async def _scenario():
         )
         await _attended(session, w1.id, dev.id, ws.id, date(2026, 3, 2), 480, approved=True)
         await _attended(session, w1.id, dev.id, ws.id, date(2026, 3, 3), 240, approved=True)
+        # 4th: attendance still pending review (doesn't count); 6th: an approved ABSENT.
+        await _attended(session, w1.id, dev.id, ws.id, date(2026, 3, 4), 480, approved=False)
+        session.add(
+            AttendanceRecord(
+                employee_id=w1.id,
+                work_date=date(2026, 3, 6),
+                business_status="ABSENT",
+                review_status="APPROVED",
+            )
+        )
 
         # Windowed: open and unscheduled; ended and unscheduled; scheduled on two days.
         session.add(_occ(open_item, date(2026, 3, 1), date(2026, 3, 31), date(2026, 3, 2), staff=2))
@@ -203,8 +225,13 @@ async def test_month_statuses_windows_and_covers() -> None:
 
     assert status(2) == DONE
     assert status(3) == PARTLY_COVERED  # 4 h attended of 8
-    assert status(4) == COVERED  # past, nothing approved yet
+    assert status(4) == COVERED  # past, attendance not approved yet
     assert status(5) == GAP
+    assert status(6) == GAP  # planned, but the approved attendance is ABSENT
+    d6 = by_day[date(2026, 3, 6)]
+    assert d6.has_approved_attendance and d6.items[0].has_approved_attendance
+    assert d6.planned_hours == H("8.00") and d6.attended_hours == 0
+    assert not by_day[date(2026, 3, 4)].has_approved_attendance
     assert status(16) == PARTLY_COVERED
     assert status(17) == COVERED  # the cover counts, the person on leave doesn't
     assert status(18) == GAP  # on leave, no cover
@@ -233,11 +260,11 @@ async def test_month_statuses_windows_and_covers() -> None:
     d10 = by_day[date(2026, 3, 10)]
     assert [(i.job_item_id, i.status) for i in d10.items if i.required_hours] == [(ended_item, GAP)]
 
-    # Totals: required 7 weekly days x 8 + ended 8 + scheduled 8 = 72; planned excludes leave.
-    assert cal.totals.required_hours == H("72.00")
-    assert cal.totals.planned_hours == H("44.00")  # 8+8+8+4, cover 8, window 4+4; leave out
+    # Totals: required 8 weekly days x 8 + ended 8 + scheduled 8 = 80; planned excludes leave.
+    assert cal.totals.required_hours == H("80.00")
+    assert cal.totals.planned_hours == H("52.00")  # 8+8+8+8+4, cover 8, window 4+4; leave out
     assert cal.totals.done_hours == H("12.00")
-    assert cal.totals.gap_days == 3  # 5th, 10th, 18th
+    assert cal.totals.gap_days == 4  # 5th, 6th (approved absent), 10th, 18th
 
 
 @db_required

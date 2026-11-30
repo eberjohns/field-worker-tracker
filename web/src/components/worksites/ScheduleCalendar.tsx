@@ -9,8 +9,9 @@ import React, { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CalendarCheck2, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import { useApi } from "../../api/apiCache";
-import { AlertBanner, Badge, cn, describeError, EmptyState, IconButton, Select, SidePanel, Skeleton } from "../../ui";
+import { AlertBanner, Badge, cn, describeError, EmptyState, IconButton, Select, SidePanel, Skeleton, Tooltip } from "../../ui";
 import {
+  STATUS_HELP,
   STATUS_LABEL,
   STATUS_ORDER,
   addDays,
@@ -193,9 +194,16 @@ export const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ worksiteId, 
             <h4 className="mb-2 text-fw-sm font-semibold text-fw-text">Legend</h4>
             <ul className="space-y-1.5 text-fw-sm text-fw-text-muted">
               {STATUS_ORDER.map((s) => (
-                <li key={s} className="flex items-center gap-2">
-                  <span className={cn("h-2.5 w-2.5 rounded-full", TONE[s].dot)} aria-hidden="true" />
-                  {STATUS_LABEL[s]}
+                <li key={s}>
+                  <Tooltip content={STATUS_HELP[s]} side="bottom">
+                    <span
+                      tabIndex={0}
+                      className="flex cursor-help items-center gap-2 rounded-fw-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fw-primary"
+                    >
+                      <span className={cn("h-2.5 w-2.5 rounded-full", TONE[s].dot)} aria-hidden="true" />
+                      {STATUS_LABEL[s]}
+                    </span>
+                  </Tooltip>
                 </li>
               ))}
               <li className="flex items-center gap-2">

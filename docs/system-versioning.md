@@ -86,3 +86,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.35.1** | 2026-11-30 | `chore/api-types-and-job-order` | `36b0415` | Commit on 'chore/api-types-and-job-order' |
 | **v1.36.0** | 2026-11-30 | `feat/imports-by-header` | `6e24402` | New branch 'feat/imports-by-header' |
 | **v1.37.0** | 2026-11-30 | `feat/batch10c-designed-screens` | `5c63156` | New branch 'feat/batch10c-designed-screens' |
+| **v1.37.1** | 2026-11-30 | `feat/batch10c-designed-screens` | `d173d03` | Commit on 'feat/batch10c-designed-screens' |

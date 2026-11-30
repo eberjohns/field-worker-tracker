@@ -7,9 +7,11 @@ Statuses (owner, 30 Nov 2026):
 - COVERED: planned >= required (today or later, or a past day without approved attendance yet).
 - DONE: a past day whose approved attended hours >= required.
 
-A past day that has approved attendance but less than required is PARTLY_COVERED: the
-attendance is final, so the plan no longer counts. Weekly-off and leave covers count as planned
-(the caller adds cover rows and leaves out the absent person's own row).
+A past day with approved attendance is judged by it alone, since it is final and the plan no
+longer counts (owner, 30 Nov 2026, on PR #54): DONE when attended >= required, PARTLY_COVERED
+when 0 < attended < required, GAP when attended = 0 (for example an approved ABSENT). A past day
+without approved attendance yet is still judged by its plan. Weekly-off and leave covers count
+as planned (the caller adds cover rows and leaves out the absent person's own row).
 
 Windowed items (monthly and longer):
 - a scheduled window puts its requirement on the scheduled days, in proportion to the hours
@@ -44,12 +46,20 @@ def day_status(
     required_hours: Decimal,
     planned_hours: Decimal,
     attended_hours: Decimal,
+    has_approved_attendance: bool | None = None,
 ) -> str:
-    """The status of a day from its required, planned and approved attended hours."""
+    """The status of a day from its required, planned and approved attended hours.
+
+    ``has_approved_attendance``: a planned person has an approved attendance record that day,
+    even with no hours (an approved ABSENT). When not given, any approved hours count as it.
+    """
     if required_hours <= _ZERO:
         return NOT_APPLICABLE
-    if day < today and attended_hours > _ZERO:
-        return DONE if attended_hours >= required_hours else PARTLY_COVERED
+    approved = bool(has_approved_attendance) or attended_hours > _ZERO
+    if day < today and approved:
+        if attended_hours >= required_hours:
+            return DONE
+        return PARTLY_COVERED if attended_hours > _ZERO else GAP
     if planned_hours <= _ZERO:
         return GAP
     if planned_hours < required_hours:

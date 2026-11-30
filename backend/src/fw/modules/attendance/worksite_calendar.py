@@ -3,7 +3,8 @@
 One call per worksite and range (a month or a week shown). The figures come from a fixed number
 of SQL queries, whatever the size of the worksite or the range:
 items, budget-only staff types, occurrences, scheduled work (with names), approved leave, and
-the approved attended minutes (two queries, shared with payroll and planned vs actual).
+the approved attended minutes (two queries, shared with payroll and planned vs actual), and the
+planned people's approved attendance days (an approved ABSENT has no minutes but is final).
 
 - **Required** staff-hours: each occurrence's snapshot (required staff x hours per staff), on its
   due date for weekly items; for windowed items (monthly and longer) on the days it is scheduled,
@@ -14,6 +15,8 @@ the approved attended minutes (two queries, shared with payroll and planned vs a
 - **Attended**: approved attended minutes at the worksite that day (``approved_attended_minutes``),
   split over the worker's planned items there that day by planned hours. Minutes with no plan that
   day are returned per day as ``unassigned_attended_hours`` and count only when every item is shown.
+- ``has_approved_attendance``: a person planned on the item that day has an approved attendance
+  record, with hours or not. A past day with it is judged by attendance alone (0 hours = GAP).
 
 No money: hours and staff counts only.
 """
@@ -30,7 +33,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
-from fw.modules.attendance.attended import approved_attended_minutes
+from fw.modules.attendance.attended import approved_attendance_days, approved_attended_minutes
 from fw.modules.jobs import JobItem, JobOccurrence, Worksite
 from fw.modules.org.models import Employee
 from fw.modules.scheduling import LeaveRequest, ScheduledWork, SchedulingService
@@ -77,6 +80,7 @@ class CalendarItemDay(BaseModel):
     required_hours: Decimal = _ZERO
     planned_hours: Decimal = _ZERO
     attended_hours: Decimal = _ZERO
+    has_approved_attendance: bool = False
     due_windows: list[CalendarDueWindow] = []
     people: list[CalendarPerson] = []
 
@@ -88,6 +92,7 @@ class CalendarDay(BaseModel):
     planned_hours: Decimal = _ZERO
     attended_hours: Decimal = _ZERO
     unassigned_attended_hours: Decimal = _ZERO
+    has_approved_attendance: bool = False
     due_marker: bool = False
     items: list[CalendarItemDay] = []
 
@@ -110,13 +115,23 @@ class WorksiteCalendarResponse(BaseModel):
 
 
 class _Cell:
-    __slots__ = ("required", "req_staff", "planned", "attended", "due", "people", "staff")
+    __slots__ = (
+        "required",
+        "req_staff",
+        "planned",
+        "attended",
+        "approved",
+        "due",
+        "people",
+        "staff",
+    )
 
     def __init__(self) -> None:
         self.required = _ZERO
         self.req_staff = 0
         self.planned = _ZERO
         self.attended = _ZERO
+        self.approved = False
         self.due: list[CalendarDueWindow] = []
         self.people: dict[UUID, CalendarPerson] = {}
         self.staff: set[UUID] = set()
@@ -224,6 +239,9 @@ async def worksite_calendar(
     attended = await approved_attended_minutes(
         session, from_date, min(to_date, today), worksite_ids=[worksite.id]
     )
+    approved_days = await approved_attendance_days(
+        session, worksite.id, from_date, min(to_date, today - timedelta(days=1))
+    )
 
     cells: dict[tuple[date, UUID], _Cell] = defaultdict(_Cell)
 
@@ -240,6 +258,8 @@ async def worksite_calendar(
         c = cell(r.work_date, r.job_item_id)
         c.planned += hours
         c.staff.add(r.employee_id)
+        if (r.employee_id, r.work_date) in approved_days:
+            c.approved = True
         person = c.people.get(r.employee_id)
         if person is None:
             c.people[r.employee_id] = CalendarPerson(
@@ -320,7 +340,7 @@ async def worksite_calendar(
     while d <= to_date:
         item_days: list[CalendarItemDay] = []
         req = plan_h = att = _ZERO
-        due_marker = False
+        due_marker = approved = False
         for item in items:
             c = cells.get((d, item.id))
             if c is None:
@@ -328,12 +348,13 @@ async def worksite_calendar(
             item_days.append(
                 CalendarItemDay(
                     job_item_id=item.id,
-                    status=day_status(d, today, c.required, c.planned, c.attended),
+                    status=day_status(d, today, c.required, c.planned, c.attended, c.approved),
                     required_staff=c.req_staff,
                     planned_staff=len(c.staff),
                     required_hours=_q(c.required),
                     planned_hours=_q(c.planned),
                     attended_hours=_q(c.attended),
+                    has_approved_attendance=c.approved,
                     due_windows=c.due,
                     people=sorted(
                         (
@@ -352,9 +373,11 @@ async def worksite_calendar(
             req += c.required
             plan_h += c.planned
             att += c.attended
+            approved = approved or c.approved
             due_marker = due_marker or bool(c.due)
         un = unassigned.get(d, _ZERO)
-        status = day_status(d, today, req, plan_h, att + un)
+        approved = approved or un > _ZERO
+        status = day_status(d, today, req, plan_h, att + un, approved)
         days.append(
             CalendarDay(
                 date=d,
@@ -363,6 +386,7 @@ async def worksite_calendar(
                 planned_hours=_q(plan_h),
                 attended_hours=_q(att),
                 unassigned_attended_hours=_q(un),
+                has_approved_attendance=approved,
                 due_marker=due_marker,
                 items=item_days,
             )
