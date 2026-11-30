@@ -1,3 +1,5 @@
+> **Superseded by `AGENTS.md`, `docs/15-dev-process.md` and `docs/status/PROJECT-STATUS.md` (work now runs as batch PRs) on 25 Nov 2026.** Kept for history; don't use it for current behaviour.
+
 # Prompts for the agent (Antigravity)
 
 Open the project folder (containing `AGENTS.md`, `.agents/`, `docs/`) and start a **new conversation for every phase**.

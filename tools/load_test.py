@@ -363,7 +363,7 @@ async def run_benchmark(base_url: str | None = None, worker_count: int = 300):
         "overall_status": "PASSED" if all_passed else "FAILED",
     }
 
-    with open("docs/runbooks/load_test_results.json", "w", encoding="utf-8") as f:
+    with open("docs/reviews/results/load_test_results.json", "w", encoding="utf-8") as f:
         json.dump(results_data, f, indent=2)
 
     return all_passed

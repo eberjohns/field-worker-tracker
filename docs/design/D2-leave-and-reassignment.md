@@ -22,7 +22,7 @@ Edge cases: overlapping leave is rejected; leave in the past can be recorded by 
 | CANCEL | No work that day (customer closed, weather) | rows CANCELLED, shown as such |
 **Request**: requested by Supervisor, Superintendent, Engineer or Admin; must be **at least 3 days ahead** (setting); fields: type, date or range, original worker/slot, new worker or site, reason category and note. A live preview shows the worker hours after the change and warnings (over standard hours, grade group, PERMANENT conflict, leave).
 **Approval**: an Engineer (scope) approves or rejects; an Engineer/Admin request can be approved by the same person. Status: PENDING -> APPROVED / REJECTED / CANCELLED / EXPIRED (not decided by the work date).
-**Effect on approval**: rows written, originals kept in history, sync to both workers' phones, notifications to the requester, both workers' supervisors, and the driver if a transport run changes. If approval arrives too late (less than the notice period) it is still allowed but flagged `LATE_APPROVAL`.
+**Effect on approval**: rows written, originals kept in history, sync to both workers' phones, in-app notices to the requester and both workers' supervisors. If approval arrives too late (less than the notice period) it is still allowed but flagged `LATE_APPROVAL`.
 **Representation in the UI**: a coloured corner badge on the roster cell ("Cover: B for A - leave", hover shows requester, approver, reason); the original assignment stays visible struck through in history. The Coverage view shows covered slots in green with the cover worker, uncovered ones in red.
 
 ## TO BE COVERED slots and alerts
@@ -35,7 +35,7 @@ Approvals (12)   [Leave 3] [Reassignments 4] [Overtime / variation 5]   Filter: 
  Reassign REPLACE Y -> W  Wed 4 Nov  12A14301 A  reason: leave   requested by Salman  hours: W 9/8  [Approve] [Reject]
  Attendance rows needing review (variation / flags / overtime)   [Select all] [Approve selected]
 ```
-Engineers see only their scope; Admin sees all. Approving or rejecting records user, time and note. Bulk approve for attendance rows. Notification badge in the top bar; email/push optional through adapters.
+Engineers see only their scope; Admin sees all. Approving or rejecting records user, time and note. Bulk approve for attendance rows. Notification badge in the top bar (no email or push, DEC-62, DEC-64)al through adapters.
 
 ## Acceptance
 Leave created -> approved -> slots appear -> reassignment requested at least 3 days ahead -> approved -> phone syncs; a request under 3 days is refused; rejection needs a reason; history keeps originals; leave-taken count correct.

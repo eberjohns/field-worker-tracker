@@ -187,7 +187,7 @@ def main():
         "overall_status": "PASSED" if overall_success else "FAILED",
     }
 
-    with open("docs/runbooks/restore_drill_record.json", "w", encoding="utf-8") as f:
+    with open("docs/reviews/results/restore_drill_record.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
 
     if not overall_success:

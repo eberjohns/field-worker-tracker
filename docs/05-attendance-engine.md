@@ -61,7 +61,7 @@ The same logic runs for accommodation polygons to produce accommodation departur
 
 ## 5. Tracking gaps
 `LOCATION_DISABLED` opens a gap (location = last polled location, `location_captured_at` = when it was read). The next `LOCATION_ENABLED` closes it (location = resume location). Stored in `tracking_gaps` with duration, both locations, distance between them, and whether each end is inside a worksite.
-- Accepting a `LOCATION_DISABLED` event raises a `TRACKING_INTERRUPTED` alert to the worker's in-scope Supervisors/Engineers (in-app, push/email via adapters); the matching `LOCATION_ENABLED` clears it. Mobile apps therefore upload these two events immediately when online.
+- Accepting a `LOCATION_DISABLED` event raises a `TRACKING_INTERRUPTED` alert to the worker's in-scope Supervisors/Engineers (in-app on the dashboard; no push or email, DEC-62, DEC-64); the matching `LOCATION_ENABLED` clears it. Mobile apps therefore upload these two events immediately when online.
 - Open gap at end of day: closed at the day's last event, `is_inferred = true`.
 - **Unaccounted time** = total tracking-off minutes inside the shift span minus `break_minutes_used` (never below 0), so location switched off during the break is not penalised. If unaccounted time exceeds `gap_flag_minutes` the day gets flag `TRACKING_GAP` and is routed to review. **No automatic deduction** **[DEC-04]**. The report shows the unaccounted hours.
 - If a visit is open across a gap and the resume location is inside the same polygon, the visit continues (gap still flagged). If outside, the visit is closed at the disabled time as INFERRED.
@@ -115,7 +115,7 @@ else:                                ot1 = max(0, worked_min - standard_minutes)
 A day that is both a public holiday and a weekly off day is OT2. Days with no assignment but worked time also carry flag `UNSCHEDULED_WORK`. If a worker's `weekly_off_day` is not configured, the engine does not default to Sunday; it raises the `NO_WEEKLY_OFF_DAY` flag instead. Overtime is reviewed by the Engineer before it is paid (see 7).
 
 ## 6b. Movement segments: productive, transit, idle   [DEC-28]
-Computed once per calculation and stored (used by the utilization and transportation reports).
+Computed once per calculation and stored (used by the utilization and transportation-time reports).
 ```
 shift_span_minutes = accommodation_return - accommodation_departure      # fallback: last_site_exit - first_site_entry (labelled)
 productive_minutes = max(0, sum(counted visit minutes at assigned worksites) - break_minutes_used)

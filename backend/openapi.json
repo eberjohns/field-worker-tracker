@@ -12,7 +12,7 @@
           "Health"
         ],
         "summary": "Liveness check alias",
-        "operationId": "health_health_liveness_get",
+        "operationId": "health_health_liveness_head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -31,7 +31,7 @@
           "Health"
         ],
         "summary": "Liveness check alias",
-        "operationId": "health_health_liveness_get",
+        "operationId": "health_health_liveness_head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -52,7 +52,7 @@
           "Health"
         ],
         "summary": "Liveness check",
-        "operationId": "health_health_get",
+        "operationId": "health_health_head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -71,7 +71,7 @@
           "Health"
         ],
         "summary": "Liveness check",
-        "operationId": "health_health_get",
+        "operationId": "health_health_head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -92,7 +92,7 @@
           "Health"
         ],
         "summary": "Readiness check alias",
-        "operationId": "health_ready_health_readiness_get",
+        "operationId": "health_ready_health_readiness_head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -114,7 +114,7 @@
           "Health"
         ],
         "summary": "Readiness check alias",
-        "operationId": "health_ready_health_readiness_get",
+        "operationId": "health_ready_health_readiness_head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -138,7 +138,7 @@
           "Health"
         ],
         "summary": "Readiness check",
-        "operationId": "health_ready_health_ready_get",
+        "operationId": "health_ready_health_ready_head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -160,7 +160,7 @@
           "Health"
         ],
         "summary": "Readiness check",
-        "operationId": "health_ready_health_ready_get",
+        "operationId": "health_ready_health_ready_head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2619,6 +2619,66 @@
         }
       }
     },
+    "/api/v1/users/{user_id}/unlock": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Unlock User",
+        "description": "Clear a sign-in lock and the failed-attempt count (Batch 7, DEC-66).",
+        "operationId": "unlock_user_api_v1_users__user_id__unlock_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/{user_id}/reset-password": {
       "post": {
         "tags": [
@@ -4341,6 +4401,119 @@
                     "$ref": "#/components/schemas/AuditLogRead"
                   },
                   "title": "Response List Audit Logs Api V1 Audit Logs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/map-usage": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Record Map Usage",
+        "description": "The browser reports a Google map it created or a place search it sent.",
+        "operationId": "record_map_usage_api_v1_map_usage_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapUsageIncrement"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Map Usage",
+        "description": "Map loads and place searches per month for this environment, with the soft limits.",
+        "operationId": "get_map_usage_api_v1_map_usage_get",
+        "parameters": [
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 24,
+              "minimum": 1,
+              "default": 6,
+              "title": "Months"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapUsageSummary"
                 }
               }
             }
@@ -6578,6 +6751,66 @@
                     "$ref": "#/components/schemas/PayrollRunRead"
                   },
                   "title": "Response List Payroll Runs Api V1 Payroll Runs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payroll/runs/jobs": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "Start Payroll Run Job",
+        "description": "Generate the DRAFT run (and its month-end reports) in the background (Batch 9 step 4).\n\nReturns the job at once; poll ``GET /background-jobs/{id}``. When it succeeds, ``result``\nholds ``payroll_run_id`` and ``run_no``. 409 while a draft for the same country and month is\nbeing generated.",
+        "operationId": "start_payroll_run_job_api_v1_payroll_runs_jobs_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayrollRunCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundJobRead"
                 }
               }
             }
@@ -12403,6 +12636,102 @@
         }
       }
     },
+    "/api/v1/leave-requests/cover-availability": {
+      "get": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Get Cover Availability",
+        "description": "Workers who can't be picked as cover for these dates: `{unavailable: {employee_id: reason}}`.\n\nReasons: ON_LEAVE, ALREADY_COVERING, ASSIGNED (a PERMANENT job on a date in the range).",
+        "operationId": "get_cover_availability_api_v1_leave_requests_cover_availability_get",
+        "parameters": [
+          {
+            "name": "from_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "From Date"
+            }
+          },
+          {
+            "name": "to_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "To Date"
+            }
+          },
+          {
+            "name": "exclude_leave_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The leave being covered, so its own cover worker isn't excluded",
+              "title": "Exclude Leave Id"
+            },
+            "description": "The leave being covered, so its own cover worker isn't excluded"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "title": "Response Get Cover Availability Api V1 Leave Requests Cover Availability Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/leave-requests/template.xlsx": {
       "get": {
         "tags": [
@@ -12486,6 +12815,138 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Import Leaves Excel Api V1 Leave Requests Import Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operational-planner/assignments.xlsx": {
+      "get": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Export Planner Assignments",
+        "description": "Job item assignments in the range (at most 92 days), on the user's worksites (DEC-57).\n\nThe same layout is accepted by the import below (19 Nov meeting item 6).",
+        "operationId": "export_planner_assignments_api_v1_operational_planner_assignments_xlsx_get",
+        "parameters": [
+          {
+            "name": "from_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "From Date"
+            }
+          },
+          {
+            "name": "to_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "To Date"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operational-planner/assignments/import": {
+      "post": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Import Planner Assignments",
+        "description": "Add the sheet's assignments that don't exist yet, as planner shifts (DIRECT).\n\nExisting assignments are never changed or removed. Each row is validated like a planner\nedit; rows with errors are skipped and listed. Run with `dry_run=true` first.",
+        "operationId": "import_planner_assignments_api_v1_operational_planner_assignments_import_post",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Check only; nothing is written",
+              "default": true,
+              "title": "Dry Run"
+            },
+            "description": "Check only; nothing is written"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Import Planner Assignments Api V1 Operational Planner Assignments Import Post"
                 }
               }
             }
@@ -14376,6 +14837,66 @@
         }
       }
     },
+    "/api/v1/attendance/manual-times": {
+      "post": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "Set Attendance Manual Times",
+        "description": "Enter the times for a day the phone did not record (Admin; Engineer for their crew).\n\nA reason is required. The day gets a new calculation version flagged MANUAL_TIMES and goes\nto review; earlier versions are kept. Audited. Refused once payroll for the day is approved.",
+        "operationId": "set_attendance_manual_times_api_v1_attendance_manual_times_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceManualTimesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRecordResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/attendance/recalculate": {
       "post": {
         "tags": [
@@ -14970,6 +15491,26 @@
               "title": "Employee Id"
             },
             "description": "Filter by employee"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return at most this many items; counts cover all",
+              "title": "Limit"
+            },
+            "description": "Return at most this many items; counts cover all"
           },
           {
             "name": "authorization",
@@ -16846,6 +17387,160 @@
           }
         }
       }
+    },
+    "/api/v1/background-jobs": {
+      "get": {
+        "tags": [
+          "background-jobs"
+        ],
+        "summary": "List Background Jobs",
+        "description": "Recent jobs, newest first: all of them for an Admin, otherwise the caller's own.",
+        "operationId": "list_background_jobs_api_v1_background_jobs_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only QUEUED or RUNNING jobs",
+              "default": false,
+              "title": "Active"
+            },
+            "description": "Only QUEUED or RUNNING jobs"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BackgroundJobRead"
+                  },
+                  "title": "Response List Background Jobs Api V1 Background Jobs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/background-jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "background-jobs"
+        ],
+        "summary": "Get Background Job",
+        "description": "One job's status and progress. An Admin sees any job; others only their own.",
+        "operationId": "get_background_job_api_v1_background_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundJobRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -18052,6 +18747,70 @@
         ],
         "title": "AttendanceListResponse"
       },
+      "AttendanceManualTimesRequest": {
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Employee Id"
+          },
+          "work_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Work Date"
+          },
+          "first_site_entry": {
+            "type": "string",
+            "format": "time",
+            "title": "First Site Entry"
+          },
+          "last_site_exit": {
+            "type": "string",
+            "format": "time",
+            "title": "Last Site Exit"
+          },
+          "accommodation_departure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accommodation Departure"
+          },
+          "accommodation_return": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accommodation Return"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "work_date",
+          "first_site_entry",
+          "last_site_exit",
+          "reason"
+        ],
+        "title": "AttendanceManualTimesRequest",
+        "description": "Times for a day the phone did not record (site-local, HH:MM), with a required reason."
+      },
       "AttendanceRecalculateRequest": {
         "properties": {
           "employee_id": {
@@ -18467,6 +19226,140 @@
           "created_at"
         ],
         "title": "AuditLogRead"
+      },
+      "BackgroundJobRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "progress_done": {
+            "type": "integer",
+            "title": "Progress Done"
+          },
+          "progress_total": {
+            "type": "integer",
+            "title": "Progress Total"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "params",
+          "phase",
+          "progress_done",
+          "progress_total",
+          "result",
+          "error_code",
+          "error_message",
+          "created_by_user_id",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "BackgroundJobRead"
       },
       "BasePlannerItemRow": {
         "properties": {
@@ -24216,6 +25109,90 @@
         ],
         "title": "LookupValueUpdate"
       },
+      "MapUsageIncrement": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MAP_LOAD",
+              "GEOCODE"
+            ],
+            "title": "Kind"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "MapUsageIncrement"
+      },
+      "MapUsageMonth": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "map_loads": {
+            "type": "integer",
+            "title": "Map Loads"
+          },
+          "geocodes": {
+            "type": "integer",
+            "title": "Geocodes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "map_loads",
+          "geocodes"
+        ],
+        "title": "MapUsageMonth"
+      },
+      "MapUsageSummary": {
+        "properties": {
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MapUsageMonth"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "soft_limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Soft Limits"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "environment",
+          "months",
+          "soft_limits",
+          "warnings"
+        ],
+        "title": "MapUsageSummary"
+      },
       "MatchedRuleExplanationRead": {
         "properties": {
           "rule_id": {
@@ -26355,6 +27332,11 @@
           "unapproved_overtime_count": {
             "type": "integer",
             "title": "Unapproved Overtime Count"
+          },
+          "pending_absence_count": {
+            "type": "integer",
+            "title": "Pending Absence Count",
+            "default": 0
           },
           "missing_salary_structure_count": {
             "type": "integer",
@@ -31459,6 +32441,34 @@
               }
             ],
             "title": "Last Login At"
+          },
+          "locked_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked Until"
+          },
+          "failed_attempts": {
+            "type": "integer",
+            "title": "Failed Attempts",
+            "default": 0
+          },
+          "employee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Name"
           },
           "version": {
             "type": "integer",

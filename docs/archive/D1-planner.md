@@ -1,3 +1,5 @@
+> **Superseded by `docs/design/D1-rebuilt-planner-specification.md` (ADR-015; still-valid parts merged into its section 13) on 25 Nov 2026.** Kept for history; don't use it for current behaviour.
+
 # D1 - Planner (yearly plan, weekly roster, hours panel)
 
 Users: Admin, Engineer (build and edit); Superintendent, Supervisor (view, request changes). Rules: `04-scheduling-engine.md`. API: `08-api-spec.md` (roster, standing-assignments, allocation).

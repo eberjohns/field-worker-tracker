@@ -10,7 +10,7 @@ Admin and Engineers build the year plan with standing assignments and see/adjust
 - `.agents/rules/*`
 - `docs/decisions/decision-register.md` (the rows named below)
 - `docs/04-scheduling-engine.md`
-- `docs/design/D1-planner.md`
+- `docs/design/D1-planner.md` (now `docs/archive/D1-planner.md`)
 - `docs/07-data-model.md` (standing_assignments, scheduled_work)
 - `docs/08-api-spec.md` (roster, coverage, standing assignments, allocation)
 - `docs/10-ui-views.md` (3.5)

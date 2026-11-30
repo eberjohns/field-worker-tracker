@@ -4,7 +4,7 @@ Status: Accepted
 Date: 2026-11-08  
 
 ## Context
-Phase 07 implements the backend synchronization contract, authentication, and location event ingestion for the field worker mobile application (`docs/09-mobile-sync-contract.md`). The mobile app is developed by an independent team.
+Phase 07 implements the backend synchronization contract, authentication, and location event ingestion for the field worker mobile application (`docs/mobile/sync-contract.md`). The mobile app is developed by an independent team.
 Key architectural requirements and client decisions (DEC-13, DEC-14, DEC-15, DEC-53, ADR-003):
 1. **Worker Authentication & Device Binding**: Workers log in using their Employee ID (`tally_id`) and a default password (`Welcome123!`). First login enforces mandatory password change before accessing data. Workers are bound to a single mobile device on first login; subsequent logins from another device return HTTP 409 `DEVICE_MISMATCH` until an Admin resets the binding via `/devices`.
 2. **Synchronized Entities**: The mobile app requires offline access to:
@@ -74,5 +74,5 @@ Key architectural requirements and client decisions (DEC-13, DEC-14, DEC-15, DEC
 ## Consequences
 - Database migration `0009_mobile_sync.py` adds `sync_changes`, `consent_records`, and `mobile_event_logs`.
 - Web dashboard adds dedicated `/devices` route with Admin-restricted reset binding.
-- Mobile team receives published contract (`docs/09-mobile-sync-contract.md`), onboarding guide (`docs/18-mobile-integration-guide.md`), `openapi-mobile.json`, and `tools/mobile-proxy/`.
+- Mobile team receives published contract (`docs/mobile/sync-contract.md`), onboarding guide (`docs/mobile/integration-guide.md`), `openapi-mobile.json`, and `tools/mobile-proxy/`.
 

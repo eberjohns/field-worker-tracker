@@ -1,3 +1,5 @@
+> **Superseded by the client dropping transport (owner, 18-19 Nov 2026; `docs/01-product-overview.md` scope). Driver hours stay in `docs/05-attendance-engine.md` on 25 Nov 2026.** Kept for history; don't use it for current behaviour.
+
 # D5 - Drivers section and daily transport runs
 
 Users: Admin, Engineer (all in scope), Supervisor (create and edit in scope), Superintendent (read), Drivers and workers (see their own run in the app). Data: `07-data-model.md` (Transport). Mobile entity: TRANSPORT_RUN.

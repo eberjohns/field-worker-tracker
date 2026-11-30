@@ -1,39 +1,75 @@
-# Field Worker Tracker - Documentation Index
+# Field Worker Tracker: documentation
 
-Start with `phases/README.md` to build. Reference documents are numbered; design documents describe the screens and flows; phase files tell the agent what to read and build for each step.
+The single index of the docs. Where things stand today, and what's next: [`status/PROJECT-STATUS.md`](status/PROJECT-STATUS.md).
+
+## Start here
+
+**New developer**
+1. Root [`README.md`](../README.md): run it locally.
+2. [`status/PROJECT-STATUS.md`](status/PROJECT-STATUS.md): owner confirmations, what's built, the queue, open questions.
+3. `AGENTS.md` and `.agents/rules/` (conventions), then [15 dev-process](15-dev-process.md) (batches, PRs, checks).
+4. [01 product overview](01-product-overview.md), [13 architecture](13-architecture.md), [07 data model](07-data-model.md), [08 API](08-api-spec.md).
+5. [`decisions/`](decisions/README.md): ADRs and the decision register.
+
+**Client**
+1. [01 product overview](01-product-overview.md): scope, including what was removed.
+2. [02 roles and permissions](02-roles-and-permissions.md), [03 business rules](03-business-rules.md), [12 reports](12-reports.md).
+3. [`import-templates/`](import-templates/README.md): the workbook to fill in, column by column.
+4. [`testing/manual-testing-guide.md`](testing/manual-testing-guide.md) and [`demo/demo-flow.md`](demo/demo-flow.md).
+5. [`legal/`](legal/01-human-actions.md): items awaiting the client and counsel.
+
+**Mobile team**
+- [`mobile/README.md`](mobile/README.md): the files to send, the current contract revision (1.2.0), the mobile proxy and the revision history.
+
+## Precedence when documents disagree
+1. **Owner confirmations** (since 18–19 Nov 2026), recorded in [`status/PROJECT-STATUS.md`](status/PROJECT-STATUS.md) §1 and the decision register. They win over the requirements doc and the v1.0 PDFs.
+2. The client requirements (`reference/`) and the [decision register](decisions/decision-register.md), with accepted ADRs.
+3. The numbered and design docs in this folder.
+4. Code comments.
+
+If two documents still disagree, stop and ask the owner. Archived files (`archive/`) never count.
+
+## Numbered reference docs
 
 | # | File | What it answers |
 |---|------|-----------------|
-| 01 | [product-overview](01-product-overview.md) | What we are building, scope, actors, glossary |
-| 02 | [roles-and-permissions](02-roles-and-permissions.md) | Who can do what; accounts and passwords; reporting scope |
-| 03 | [business-rules](03-business-rules.md) | Rules, conventions, settings catalog |
-| 04 | [scheduling-engine](04-scheduling-engine.md) | Yearly plan, assignments, roster markers, suggestions |
-| 05 | [attendance-engine](05-attendance-engine.md) | Events to visits to attendance, overtime, review |
-| 06 | [payroll-and-cost](06-payroll-and-cost.md) | Salary structure, month-end draft/approve, budget |
-| 07 | [data-model](07-data-model.md) | Tables, fields, constraints |
-| 08 | [api-spec](08-api-spec.md) | Web API |
-| 09 | [mobile-sync-contract](09-mobile-sync-contract.md) | **Shared with the mobile team** |
+| 01 | [product-overview](01-product-overview.md) | What we're building, scope, actors, glossary |
+| 02 | [roles-and-permissions](02-roles-and-permissions.md) | Who can do what; accounts and passwords; scope |
+| 03 | [business-rules](03-business-rules.md) | Rules and conventions |
+| 04 | [scheduling-engine](04-scheduling-engine.md) | Plan, assignments, roster markers, suggestions |
+| 05 | [attendance-engine](05-attendance-engine.md) | Events → visits → attendance, overtime, review |
+| 06 | [payroll-and-cost](06-payroll-and-cost.md) | Salary structure, month-end draft and approval, budget |
+| 07 | [data-model](07-data-model.md) | Every table and column (checked against migration 0029) |
+| 08 | [api-spec](08-api-spec.md) | Web API; Appendix A lists every endpoint with its roles |
+| 09 | → [mobile/sync-contract](mobile/sync-contract.md) | Moved; the old path is a pointer |
 | 10 | [ui-views](10-ui-views.md) | Screens by role |
-| 11 | [import-pipeline](11-import-pipeline.md) | Excel import: keys, preview, rules |
-| 12 | [reports](12-reports.md) | 15 reports, live monitoring, alerts, generated history |
-| 13 | [architecture](13-architecture.md) | Stack, modules, deployment |
+| 11 | [import-pipeline](11-import-pipeline.md) | Excel import: keys, order, preview, validation |
+| 12 | [reports](12-reports.md) | 15 reports, alerts, month-end package, generated history |
+| 13 | [architecture](13-architecture.md) | Stack, modules, ports, jobs, deployment |
 | 14 | [nonfunctional](14-nonfunctional.md) | Security, retention, backup, hosting |
 | 15 | [dev-process](15-dev-process.md) | Working method, git, definition of done |
+| 16 | [company-settings](16-company-settings.md) | Every company setting with its default |
 | 17 | [dependencies](17-dependencies.md) | Dependency register |
-| 18 | [company-settings](18-company-settings.md) | Effective-dated company settings, defaults & catalog |
-| 18b | [mobile-integration-guide](18-mobile-integration-guide.md) | **Shared with the mobile team** — onboarding, geofencing & Mobile Proxy QA walkthrough |
-| 19 | [tally-id-and-lifecycle-guide](19-tally-id-and-lifecycle-guide.md) | Tally ID changes, reuse guardrail, Admin-only Deactivation & Option A Clean Reactivation SOP |
+| 18 | → [mobile/integration-guide](mobile/integration-guide.md) | Moved; the old path is a pointer |
+| 19 | [tally-id-and-lifecycle-guide](19-tally-id-and-lifecycle-guide.md) | Tally ID changes, deactivation and reactivation |
 
-## Design documents (`design/`)
-[D1 planner](design/D1-planner.md) | [D2 leave and reassignment](design/D2-leave-and-reassignment.md) | [D3 time rules and attendance table](design/D3-time-rules-and-attendance-report.md) | [D4 month-end and reports](design/D4-month-end-and-reports.md) | [D5 transport](design/D5-transport-and-drivers.md) | [D6 import and setup](design/D6-import-and-setup.md)
+Also: [system-versioning.md](system-versioning.md) (how versions are bumped).
 
-## Other folders
-- [phases/](phases/README.md): the build plan, one file per phase with context list, deliverables and checklist
-- [decisions/](decisions/README.md): ADRs and the [decision register](decisions/decision-register.md)
-- [legal/](legal/01-human-actions.md): compliance review, draft worker notice, data inventory/DPIA, breach runbook, human actions
-- [import-templates/](import-templates/README.md): the client import workbook (v1.0)
-- [reference/](reference/): client requirements, client documents, answers log, data findings
-- [KICKOFF_PROMPT](KICKOFF_PROMPT.md): prompts for the agent
+## Folders
 
-## Precedence when documents disagree
-1. Client requirements (`reference/`) 2. Decision register and accepted ADRs 3. Numbered and design docs 4. Code comments
+| Folder | What it's for |
+|---|---|
+| [`status/`](status/PROJECT-STATUS.md) | The living project status; updated in every batch PR |
+| [`mobile/`](mobile/README.md) | Everything for the mobile team: contract, OpenAPI, integration guide, handover |
+| [`design/`](design/D1-rebuilt-planner-specification.md) | Screen and flow designs: D1 planner, [D2 leave and reassignment](design/D2-leave-and-reassignment.md), [D3 time rules and attendance](design/D3-time-rules-and-attendance-report.md), [D4 month-end and reports](design/D4-month-end-and-reports.md), [D6 import and setup](design/D6-import-and-setup.md) |
+| [`decisions/`](decisions/README.md) | ADRs 001–033 and the [decision register](decisions/decision-register.md) (DEC-01 to DEC-66) |
+| [`modules/`](modules/) | Notes per backend module (budget, lookups, payroll, tasks) |
+| [`import-templates/`](import-templates/README.md) | The client import workbook and its column reference |
+| [`runbooks/`](runbooks/) | Operations: deployment, backup and restore, incidents, sync recovery, admin, performance, demo data, Google Maps keys, Render, archive and retention |
+| [`testing/`](testing/manual-testing-guide.md) | The manual test checklist |
+| [`demo/`](demo/demo-flow.md) | The 75-minute client demo run sheet |
+| [`reviews/`](reviews/) | Audits and performance reports; machine results in `reviews/results/` |
+| [`legal/`](legal/01-human-actions.md) | Compliance review, worker notice draft, data inventory and DPIA, breach runbook |
+| [`phases/`](phases/README.md) | The original phase plan (historical; work now runs in batches) |
+| [`reference/`](reference/) | Client requirements, answers and meeting notes. `reference/client-files/` is git-ignored and never committed |
+| [`archive/`](archive/README.md) | Superseded documents, kept for history |

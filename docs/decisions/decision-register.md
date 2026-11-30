@@ -44,7 +44,7 @@ All client questions are answered. **CONFIRMED** = the client decided; **PROPOSE
 | DEC-41 | Time rules | Five-point planned schedule (accommodation start, first site, break, last site, accommodation end); break resolves salary break -> time rule -> company default; engineers manage within scope (Owner confirmation 19 Nov 2026) | 05, D3, ADR-012 | CONFIRMED |
 | DEC-42 | Planner | Yearly standing assignments, weekly roster as main view, allocated hours vs standard hours in a side panel, markers for skipped/off/leave/to-be-covered | 04, D1, ADR-014 | CONFIRMED |
 | DEC-43 | Approvals | Engineer approves leave, temporary reassignments (3 days notice) and attendance rows with variation, flags or overtime; clean rows are automatic | 04, 05, D2, ADR-016, ADR-018 | CONFIRMED |
-| DEC-44 | Transport | Drivers section and daily vehicle runs omitted by client in later meetings | D5 | DROPPED |
+| DEC-44 | Transport | Drivers section and daily vehicle runs omitted by client in later meetings; never built. Driver hours (camp to camp, DEC-49) stay | archive/D5, 01 | DROPPED |
 | DEC-45 | Month-end | Auto draft 5 days after month-end (`payroll_auto_run_delay_days`); Admin re-runs (increments run_no) and approves; approval locks attendance and creates immutable snapshots | 06, D4, ADR-020 | CONFIRMED |
 | DEC-46 | Reports history | Month-end reports auto-generated and every file kept, named `<Company>_<Report>_<Country>_<Period>_generated-<datetime>.xlsx`; versioned and immutable; re-downloads verified | 12, D4, ADR-021 | CONFIRMED |
 | DEC-47 | Report & cost visibility | Operational reports: Admin, Engineers, Superintendents, Supervisors; salary/cost reports, worksite budgets, and price-related figures: strictly ADMIN only (403/masked for other roles) (Owner confirmation 19 Nov 2026, Batch 6). Batch 5.3b: payroll runs/records and revision lines Admin only; Engineers' imports skip salary sheets, money settings and default_password; worker's own payslip unchanged | 12, ADR-021, ADR-026, ADR-028 | CONFIRMED |
@@ -67,3 +67,13 @@ All client questions are answered. **CONFIRMED** = the client decided; **PROPOSE
 | DEC-64 | Push notifications | No push in v1: the server sends none (`get_push_provider()` returns the null provider; the FCM provider and settings are removed); the app must not register for push and finds changes by heartbeat, batch replies and pulls. `push_token` is still accepted and stored, unused. Source: owner confirmation 19 Nov 2026, reconfirmed 25 Nov | 09 §7.4, 13, ADR-017 | CONFIRMED |
 | DEC-65 | Import template | The Master Data Import accepts the fixed template only; no worksheet or column mapping. Supersedes requirements §18 Import step 2. Source: owner confirmation 19 Nov 2026 | 19-import, requirements §18 | CONFIRMED |
 | DEC-66 | Login lockout | Web and mobile login: 5 wrong passwords in a row (setting `login_max_failed_attempts`) lock the account for 15 minutes (`login_lockout_minutes`); 403 `ACCOUNT_LOCKED` with the unlock time in site time; the lock is checked before the password; success resets the count; an unknown user gets the same reply and hashing work as a wrong password; Admin "Unlock account" on the Users page; every lock, unlock and reset is audited. A mobile `DEVICE_MISMATCH` raises an Admin alert (one per worker per day). No `429`. Source: owner confirmation 19 Nov 2026 | 08, 09 §4.1, 10 | CONFIRMED |
+
+## Supersessions and numbering (checked 25 Nov 2026)
+- **Numbering gaps:** DEC-02, DEC-08 and DEC-20 were never assigned (no document refers to them). The next free number is DEC-67.
+- **DEC-22** (fixed staff type list) is replaced by **DEC-60** (managed lists).
+- **DEC-44** transport: DROPPED by the client; its design (D5) and phase (PHASE-10) are in `docs/archive/`.
+- **DEC-57** (worksite-based scope, ADR-027) amends the scoping part of ADR-026.
+- **DEC-62 to DEC-65** supersede parts of the client requirements: email (§16), the weekly scorecard (§11), push in v1 (§20, DEC-64) and column mapping on import (§18 step 2). The requirement text is unchanged; "Superseded" notes point here.
+- **DEC-66** (login lockout) replaces the earlier rate-limit idea (`RATE_LIMITED` 429), which was never built.
+- **Map stack:** ADR-033 (Google Maps only) supersedes the map parts of ADR-006; no DEC row.
+- Owner confirmations of 18-19 Nov 2026 are recorded in the rows above (DEC-01, DEC-03, DEC-10, DEC-30, DEC-41, DEC-47, DEC-49) and summarised in `../status/PROJECT-STATUS.md`.

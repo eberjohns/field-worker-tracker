@@ -62,7 +62,7 @@ jobs:
         run: uv run pytest
 
       - name: Export openapi-mobile.json Check
-        run: uv run python ../tools/export_openapi.py --tag mobile --out ../openapi-mobile.json
+        run: uv run python ../tools/export_openapi.py --tag mobile --out ../docs/mobile/openapi-mobile.json
 
   migration-check:
     name: Database Migration Check

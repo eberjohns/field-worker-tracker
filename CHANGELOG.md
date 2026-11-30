@@ -1,5 +1,28 @@
 # Changelog
-All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/09-mobile-sync-contract.md`.
+All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
+
+## [1.31.0] - 2026-11-25
+### Changed (docs clean-up, v1.1 structure; docs and file moves only)
+- **One index:** `docs/README.md` rewritten (folders, precedence rule, start here for developers, the client and the mobile team). Root `README.md`: summary, quick start, links.
+- **`docs/status/PROJECT-STATUS.md`** replaces the two handover docs: owner confirmations, what's built (PR/DEC references), the queue, open questions, environments, how to run things. Updated in every batch PR from now on; `CLAUDE.md` points to it.
+- **`docs/mobile/`:** `sync-contract.md`, `integration-guide.md`, `handover-v1.md` and `openapi-mobile.json` (moved from the repo root; CI exports to the new path), plus `README.md` (files to send, rev 1.2.0, the proxy, the revisions table). One-line pointers stay at `docs/09-mobile-sync-contract.md` and `docs/18-mobile-integration-guide.md`.
+- **Renamed** `18-company-settings.md` → `16-company-settings.md`; `archive-backup-retention-lifecycle.md` → `runbooks/10-archive-and-retention.md`; load test and restore drill results → `docs/reviews/results/` (the two tools write there).
+- **`docs/archive/`** (with a README and "Superseded by" lines): both handover docs, the 19 Nov mobile notes, `KICKOFF_PROMPT`, D5 transport, PHASE-10 transport, the old D1 planner (its still-valid parts merged into the rebuilt D1 §13), the PR 22–23 review and the root `reports-briefing.md`.
+- **Split** the manual testing guide: `docs/testing/manual-testing-guide.md` (a full checklist on the mock demo people) and `tools/mobile-proxy/README.md` (the proxy parts). The dev blank-login note moved into `backend/README.md`.
+- **Deleted** `infra/docker-compose.yml` and `infra/docker-compose.prod.yml`: the repo-root files are the ones used (the infra copy used an older PostGIS image). `infra/init-db.sql`, Caddy and nginx configs stay.
+### Fixed (spec now matches the code)
+- **07 data model:** every table and column checked against migrations 0001–0029; payroll hour columns, `attendance_manual_times`, `archive_records` added; transport tables and `notification_logs` removed.
+- **08 API:** Appendix A lists every endpoint with methods and roles from the generated OpenAPI; pagination, idempotency and error codes corrected; stale and transport rows removed; `backend/openapi.json` regenerated.
+- **16 company settings:** nine seeded settings added; keys the code reads but doesn't seed marked "Not seeded" with the code's real defaults.
+- **11 import / import-templates README:** a sheet reference for every column, generated from the import registry (the committed template matches it).
+- **02 roles:** the matrix follows the role checks, DEC-47, DEC-57, DEC-61 and the owner's role confirmations.
+- **12 reports:** provisions report is Admin only; transportation time is client report #7 (not the dropped transport feature); alert list matches the code.
+- **Decisions:** ADR index complete with statuses (ADR-006 superseded by 033); the register notes supersessions and the unused numbers DEC-02, DEC-08, DEC-20.
+- **Dropped features removed** from current docs: transport (one scope line in 01, DEC-44), push/FCM, email/SMTP, MapLibre/MapTiler/Nominatim, the weekly scorecard; the process in 15 is now Claude Code with batch PRs merged by the owner; a role description replaces a person's name in D3.
+### Added
+- `docs/demo/demo-flow.md`: the 75-minute client demo run sheet.
+### Notes
+- **No app code change** (only the CI and tool output paths), **no migration, no mobile contract change.**
 
 ## [1.30.0] - 2026-11-25
 ### Fixed (19 Nov meeting items)

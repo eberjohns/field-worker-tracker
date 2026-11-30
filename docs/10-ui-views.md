@@ -31,7 +31,6 @@ The scope and role rules in `02-roles-and-permissions.md` apply to every screen:
 | Documents (expiry) | yes | read (scope) | read (scope) | read (scope) |
 | Live Map | yes | yes (scope) | yes (scope) | yes (scope) |
 | Approvals inbox | yes | yes | - | - |
-| Drivers and Transport | yes | yes | read | yes (scope) |
 | Generated Reports | yes | yes | operational only | operational only |
 | Pending Visits | yes | yes (manage) | read | read + explain |
 | Employees | yes | yes (scope) | yes (scope) | yes (scope) |
@@ -49,7 +48,7 @@ The scope and role rules in `02-roles-and-permissions.md` apply to every screen:
 ## 3. Screens
 
 ### 3.1 Auth
-Login (email + password), invite acceptance (set password), forgot/reset. Session expiry returns to login with the return URL.
+Login with username (the Tally ID; `ADMIN001` for the Admin) and password. New accounts start on the company default password and must change it at first login; an Admin can reset a password to the default or unlock a locked account (DEC-53, DEC-66). There are no invite or reset emails (DEC-62). Session expiry returns to login with the return URL.
 
 ### 3.2 Overview (`/`)
 Role-aware widgets (derived or cached, never editable):
@@ -94,7 +93,7 @@ Each widget links to the filtered list.
 **Boundary editor** (`/worksites/:id/boundary`): **search a place** (provider geocoding, query text only) to focus the map, then draw the polygon and save. search a job number, centre on the map (or current location), draw/edit a polygon, show area, validate (closed ring, no self-intersection), save -> sync fan-out notice ("will update N workers' phones").
 **Groups / Zones / Accommodations** (`/settings/org` or under Worksites): simple CRUD tables; accommodation has its own boundary editor.
 
-### 3.5 Planner (`/planner`)   (full design: `design/D1-planner.md`, `design/D2-leave-and-reassignment.md`)
+### 3.5 Planner (`/planner`)   (full design: `design/D1-rebuilt-planner-specification.md`, `design/D2-leave-and-reassignment.md`)
 - **Roster** (default): workers down, days across (Mon-Sat plus Sunday), each cell a list of **site chips with hours** or a marker (SKIPPED holiday, WEEKLY_OFF, ON_LEAVE, TO_BE_COVERED, FREE). Row totals show allocated vs standard hours; filters by supervisor, engineer, group, staff type; compact and expanded modes; **export to Excel in the client's layout**.
 - **Coverage** view: job-centred (worksite > item > day cells with assigned/required, TO_BE_COVERED slots).
 - **Extra staff on leave** (19 Nov meeting item 5): a worker added in the Operational Planner (not from a template) who is on approved leave shows the same **TO_BE_COVERED / Leave Gap** label as a base-planned worker, tagged "Extra Staff", and appears in Staffing Gaps until covered. The cover picker leaves out workers on leave and workers already on a conflicting job that day.
@@ -127,7 +126,7 @@ No-activity, stale device, sync lag, document expiry, staffing gaps. Resolve wit
 - **Job budget** (revision file) with budget vs actual per job.
 
 ### 3.9 Reports (`/reports`)
-Hub listing the reports available to the role (14 reports: daily attendance, monthly attendance, employee movement, site visits, employee utilization, job costing, payroll, provisions and staff cost, transportation time, late arrival / early departure, project attendance summary, pending visits, staffing gaps, document expiry); each opens a filter bar, results table, chart where useful, and **Export to Excel** (CSV/PDF where defined). See `12-reports.md`.
+Hub listing the reports available to the role (15 reports: daily attendance, monthly attendance, employee movement, site visits, employee utilization, job costing, payroll, provisions and staff cost, transportation time, late arrival / early departure, project attendance summary, pending visits, staffing gaps, document expiry); each opens a filter bar, results table, chart where useful, and **Export to Excel** (CSV/PDF where defined). See `12-reports.md`.
 
 ### 3.10 Settings (`/settings`)
 Tabs: *Company* (settings by group, per-country values, every change effective-dated with history), **Time rules** (`design/D3-time-rules-and-attendance-report.md`: planned times and break for the company, a team, the drivers or one person, by season and outdoor/indoor), *Public holidays*, **Budget-only staff types** (tick the types found in job items), *Provision values*, **Default password**, **Consent notice** (versions per language).
@@ -158,8 +157,8 @@ The follow-up list from `12-reports.md` 3.10: filters by status, date, worksite,
 One list for Engineers (Admin sees all): **leave requests**, **temporary reassignment requests**, **overtime and variation rows** from attendance. Tabs with counts, bulk approve for attendance rows, reason required to reject, links to the cell or the attendance timeline. Badge in the top bar.
 Since v1.19.0 the page fetches only the open tab, 50 rows at a time, with Prev/Next and "1–50 of N"; a new tab or status starts at page 1. The top-bar badge and the Dashboard read `GET /approvals/counts` (polled every 30 s) and never load the list; the Dashboard previews show the first 4 pending leave and reassignment requests, with the real counts in their headers.
 
-### 3.17 Drivers and Transport (`/transport`)   (design: D5)
-Drivers section: driver list (with vehicle label), a day/week view of **runs** (morning and evening), each run with ordered stops and passengers per stop; suggest from schedule, copy last week, publish to the driver and workers' phones.
+### 3.17 Drivers and Transport
+Removed: the client dropped transport (DEC-44). Drivers are ordinary employees with `is_driver`; their hours are measured camp to camp (DEC-49).
 
 ### 3.18 Generated Reports (`/reports/generated`)   (design: D4)
 Every month-end and on-demand file with its name, period, country, version and generated time; filter and download again; shows who may see it. Month-end files appear automatically after the draft run.
