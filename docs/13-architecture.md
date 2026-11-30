@@ -126,7 +126,7 @@ Selected by configuration (`FILE_STORAGE_BACKEND`). There is no email adapter (n
 | `sync_compaction` | nightly | compact `sync_changes`, advance the cursor floor |
 | `watchdog_no_activity`, `watchdog_stale_devices`, `watchdog_sync_lag` | every 5 min | alerts |
 | `document_expiry_notifications` | daily | alerts and notifications |
-| `profile_changes` | daily (after pending visits) | apply future-dated grade, staff type and driver changes whose date has come (DEC-68) |
+| `profile_changes` | first, at the start of each site country's day (Asia/Dubai for AE, Asia/Riyadh for SA), before day close and roster materialisation | apply future-dated grade, staff type and driver changes whose date has come (DEC-68). Attendance recalculation and roster materialisation also apply due changes for their employees first, so the order holds between worker ticks and without a worker |
 | `detect_pending_visits` | every 15 min (acts after each site's day close) | create pending visits |
 | `pending_visit_reminders` | hourly | remind while OPEN |
 | `import_commit`, `report_export`, `payroll_preview` | on demand | long operations |

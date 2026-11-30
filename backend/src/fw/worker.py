@@ -9,7 +9,7 @@ from typing import Any
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fw.core.clock import site_today
+from fw.core.clock import SITE_COUNTRIES, site_today
 from fw.core.config import get_settings
 from fw.core.db import async_session_factory
 from fw.core.logging import setup_logging
@@ -32,6 +32,7 @@ class WorkerScheduler:
     def __init__(self) -> None:
         self._stop_event = asyncio.Event()
         self._daily_jobs_run: dict[str, date] = {}
+        self._profile_changes_run: dict[str, date] = {}
         self._last_watchdog_run: datetime | None = None
 
     async def _execute_job(
@@ -205,14 +206,51 @@ class WorkerScheduler:
         """Execute all scheduled jobs once (useful for tests and manual invocations)."""
         settings = get_settings()
         country = settings.DEPLOYMENT_COUNTRY
+        # Profile changes first: everything after reads the profile in force today (DEC-68).
+        await self.run_profile_changes()
         await self.run_watchdogs()
         await self.run_day_close(country)
         await self.run_pending_visits(country)
-        await self.run_profile_changes()
         await self.run_roster_materialise()
         await self.run_document_expiry()
         await self.run_retention_purge()
         await self.run_yearly_archive()
+
+    async def tick(self, country: str) -> None:
+        """One pass of the loop (every 60 s).
+
+        Order on a new site day: future-dated profile changes are applied first, at the
+        midnight of every site country (Asia/Dubai for AE, Asia/Riyadh for SA), so the
+        day's roster materialisation, day close and attendance calculations read the profile
+        in force that day (DEC-68). Attendance recalculation and materialisation also apply
+        any due change for their employees themselves, so the order holds between ticks and
+        on hosting that runs no worker.
+        """
+        now_utc = datetime.now(UTC)
+
+        new_day = {c: site_today(c) for c in SITE_COUNTRIES}
+        if any(self._profile_changes_run.get(c) != d for c, d in new_day.items()):
+            await self.run_profile_changes()
+            self._profile_changes_run.update(new_day)
+
+        # Periodic watchdogs every 15 minutes
+        if (
+            self._last_watchdog_run is None
+            or (now_utc - self._last_watchdog_run).total_seconds() >= 900
+        ):
+            await self.run_watchdogs()
+            self._last_watchdog_run = now_utc
+
+        # Daily jobs run once per site local date
+        today_site = site_today(country)
+        if self._daily_jobs_run.get(country) != today_site:
+            await self.run_day_close(country)
+            await self.run_pending_visits(country)
+            await self.run_roster_materialise()
+            await self.run_document_expiry()
+            await self.run_retention_purge()
+            await self.run_yearly_archive()
+            self._daily_jobs_run[country] = today_site
 
     async def start(self) -> None:
         """Start scheduler background loop."""
@@ -223,32 +261,13 @@ class WorkerScheduler:
         # Run once on startup
         try:
             await self.run_all_once()
+            self._profile_changes_run = {c: site_today(c) for c in SITE_COUNTRIES}
         except Exception as exc:
             logger.error("startup_jobs_failed", error=str(exc))
 
         while not self._stop_event.is_set():
             try:
-                now_utc = datetime.now(UTC)
-                today_site = site_today(country)
-
-                # Periodic watchdogs every 15 minutes
-                if (
-                    self._last_watchdog_run is None
-                    or (now_utc - self._last_watchdog_run).total_seconds() >= 900
-                ):
-                    await self.run_watchdogs()
-                    self._last_watchdog_run = now_utc
-
-                # Daily jobs run once per site local date
-                if self._daily_jobs_run.get(country) != today_site:
-                    await self.run_day_close(country)
-                    await self.run_pending_visits(country)
-                    await self.run_profile_changes()
-                    await self.run_roster_materialise()
-                    await self.run_document_expiry()
-                    await self.run_retention_purge()
-                    await self.run_yearly_archive()
-                    self._daily_jobs_run[country] = today_site
+                await self.tick(country)
 
                 # Sleep 60s before next tick
                 try:

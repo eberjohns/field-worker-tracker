@@ -529,6 +529,46 @@ export interface paths {
         patch: operations["update_employee_profile_details_api_v1_employees__employee_id__profile_details_patch"];
         trace?: never;
     };
+    "/api/v1/employees/{employee_id}/pending-profile-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pending Profile Changes
+         * @description Future-dated grade code, staff type and driver changes (PENDING; all with include_resolved).
+         */
+        get: operations["list_pending_profile_changes_api_v1_employees__employee_id__pending_profile_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{employee_id}/pending-profile-changes/{change_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel Pending Profile Change
+         * @description Cancel a PENDING future-dated profile change (audited).
+         */
+        delete: operations["cancel_pending_profile_change_api_v1_employees__employee_id__pending_profile_changes__change_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{employee_id}/attribute-history": {
         parameters: {
             query?: never;
@@ -651,6 +691,26 @@ export interface paths {
         head?: never;
         /** Update User */
         patch: operations["update_user_api_v1_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock User
+         * @description Clear a sign-in lock and the failed-attempt count (Batch 7, DEC-66).
+         */
+        post: operations["unlock_user_api_v1_users__user_id__unlock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/users/{user_id}/reset-password": {
@@ -1073,6 +1133,30 @@ export interface paths {
         get: operations["list_audit_logs_api_v1_audit_logs_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Map Usage
+         * @description Map loads and place searches per month for this environment, with the soft limits.
+         */
+        get: operations["get_map_usage_api_v1_map_usage_get"];
+        put?: never;
+        /**
+         * Record Map Usage
+         * @description The browser reports a Google map it created or a place search it sent.
+         */
+        post: operations["record_map_usage_api_v1_map_usage_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1543,6 +1627,30 @@ export interface paths {
          * @description Generate or re-run a DRAFT payroll run for a month.
          */
         post: operations["generate_payroll_run_api_v1_payroll_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payroll/runs/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Payroll Run Job
+         * @description Generate the DRAFT run (and its month-end reports) in the background (Batch 9 step 4).
+         *
+         *     Returns the job at once; poll ``GET /background-jobs/{id}``. When it succeeds, ``result``
+         *     holds ``payroll_run_id`` and ``run_no``. 409 while a draft for the same country and month is
+         *     being generated.
+         */
+        post: operations["start_payroll_run_job_api_v1_payroll_runs_jobs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2993,6 +3101,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-requests/cover-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cover Availability
+         * @description Workers who can't be picked as cover for these dates: `{unavailable: {employee_id: reason}}`.
+         *
+         *     Reasons: ON_LEAVE, ALREADY_COVERING, ASSIGNED (a PERMANENT job on a date in the range).
+         */
+        get: operations["get_cover_availability_api_v1_leave_requests_cover_availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leave-requests/template.xlsx": {
         parameters: {
             query?: never;
@@ -3027,6 +3157,51 @@ export interface paths {
          * @description Import leaves from Excel spreadsheet (Admin only).
          */
         post: operations["import_leaves_excel_api_v1_leave_requests_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operational-planner/assignments.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Planner Assignments
+         * @description Job item assignments in the range (at most 92 days), on the user's worksites (DEC-57).
+         *
+         *     The same layout is accepted by the import below (19 Nov meeting item 6).
+         */
+        get: operations["export_planner_assignments_api_v1_operational_planner_assignments_xlsx_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operational-planner/assignments/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Planner Assignments
+         * @description Add the sheet's assignments that don't exist yet, as planner shifts (DIRECT).
+         *
+         *     Existing assignments are never changed or removed. Each row is validated like a planner
+         *     edit; rows with errors are skipped and listed. Run with `dry_run=true` first.
+         */
+        post: operations["import_planner_assignments_api_v1_operational_planner_assignments_import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3514,6 +3689,29 @@ export interface paths {
          * @description Record an Engineer or Admin approval/rejection decision on an attendance record.
          */
         post: operations["record_attendance_decision_api_v1_attendance__attendance_id__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/manual-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Attendance Manual Times
+         * @description Enter the times for a day the phone did not record (Admin; Engineer for their crew).
+         *
+         *     A reason is required. The day gets a new calculation version flagged MANUAL_TIMES and goes
+         *     to review; earlier versions are kept. Audited. Refused once payroll for the day is approved.
+         */
+        post: operations["set_attendance_manual_times_api_v1_attendance_manual_times_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4123,6 +4321,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/background-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Background Jobs
+         * @description Recent jobs, newest first: all of them for an Admin, otherwise the caller's own.
+         */
+        get: operations["list_background_jobs_api_v1_background_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/background-jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Background Job
+         * @description One job's status and progress. An Admin sees any job; others only their own.
+         */
+        get: operations["get_background_job_api_v1_background_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4619,6 +4857,38 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * AttendanceManualTimesRequest
+         * @description Times for a day the phone did not record (site-local, HH:MM), with a required reason.
+         */
+        AttendanceManualTimesRequest: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+            /**
+             * First Site Entry
+             * Format: time
+             */
+            first_site_entry: string;
+            /**
+             * Last Site Exit
+             * Format: time
+             */
+            last_site_exit: string;
+            /** Accommodation Departure */
+            accommodation_departure?: string | null;
+            /** Accommodation Return */
+            accommodation_return?: string | null;
+            /** Reason */
+            reason: string;
+        };
         /** AttendanceRecalculateRequest */
         AttendanceRecalculateRequest: {
             /** Employee Id */
@@ -4809,6 +5079,47 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** BackgroundJobRead */
+        BackgroundJobRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Phase */
+            phase: string | null;
+            /** Progress Done */
+            progress_done: number;
+            /** Progress Total */
+            progress_total: number;
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /** Created By User Id */
+            created_by_user_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
         };
         /** BasePlannerItemRow */
         BasePlannerItemRow: {
@@ -7003,6 +7314,41 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** MapUsageIncrement */
+        MapUsageIncrement: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "MAP_LOAD" | "GEOCODE";
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+        };
+        /** MapUsageMonth */
+        MapUsageMonth: {
+            /** Month */
+            month: string;
+            /** Map Loads */
+            map_loads: number;
+            /** Geocodes */
+            geocodes: number;
+        };
+        /** MapUsageSummary */
+        MapUsageSummary: {
+            /** Environment */
+            environment: string;
+            /** Months */
+            months: components["schemas"]["MapUsageMonth"][];
+            /** Soft Limits */
+            soft_limits: {
+                [key: string]: number;
+            };
+            /** Warnings */
+            warnings: string[];
+        };
         /** MatchedRuleExplanationRead */
         MatchedRuleExplanationRead: {
             /** Rule Id */
@@ -7801,10 +8147,25 @@ export interface components {
             total_issues: number;
             /** Unapproved Overtime Count */
             unapproved_overtime_count: number;
+            /**
+             * Pending Absence Count
+             * @default 0
+             */
+            pending_absence_count: number;
             /** Missing Salary Structure Count */
             missing_salary_structure_count: number;
             /** Missing Standard Hours Count */
             missing_standard_hours_count: number;
+            /**
+             * Cost By Schedule Count
+             * @default 0
+             */
+            cost_by_schedule_count: number;
+            /**
+             * Cost Not Allocated Count
+             * @default 0
+             */
+            cost_not_allocated_count: number;
             /** Issues */
             issues?: components["schemas"]["PayrollIssueItem"][];
         };
@@ -7934,6 +8295,51 @@ export interface components {
             treat_leaves_as_paid: boolean;
             /** Currency */
             currency?: string | null;
+        };
+        /**
+         * PendingProfileChangeRead
+         * @description A future-dated profile change waiting for the daily job (or its outcome).
+         */
+        PendingProfileChangeRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /** Attribute Name */
+            attribute_name: string;
+            /** New Value */
+            new_value: string;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Status */
+            status: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Requested By User Id
+             * Format: uuid
+             */
+            requested_by_user_id: string;
+            /** Actor Role */
+            actor_role?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Resolved At */
+            resolved_at?: string | null;
+            /** Failure Reason */
+            failure_reason?: string | null;
         };
         /** PendingVisitCloseRequest */
         PendingVisitCloseRequest: {
@@ -9864,6 +10270,15 @@ export interface components {
             must_change_password: boolean;
             /** Last Login At */
             last_login_at?: string | null;
+            /** Locked Until */
+            locked_until?: string | null;
+            /**
+             * Failed Attempts
+             * @default 0
+             */
+            failed_attempts: number;
+            /** Employee Name */
+            employee_name?: string | null;
             /** Version */
             version: number;
         };
@@ -11622,6 +12037,75 @@ export interface operations {
             };
         };
     };
+    list_pending_profile_changes_api_v1_employees__employee_id__pending_profile_changes_get: {
+        parameters: {
+            query?: {
+                include_resolved?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingProfileChangeRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_pending_profile_change_api_v1_employees__employee_id__pending_profile_changes__change_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                employee_id: string;
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingProfileChangeRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_employee_attribute_history_api_v1_employees__employee_id__attribute_history_get: {
         parameters: {
             query?: never;
@@ -11916,6 +12400,39 @@ export interface operations {
                 "application/json": components["schemas"]["UserUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlock_user_api_v1_users__user_id__unlock_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -12872,6 +13389,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuditLogRead"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_map_usage_api_v1_map_usage_get: {
+        parameters: {
+            query?: {
+                months?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapUsageSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_map_usage_api_v1_map_usage_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapUsageIncrement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -13977,6 +14560,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayrollRunDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_payroll_run_job_api_v1_payroll_runs_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollRunCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundJobRead"];
                 };
             };
             /** @description Validation Error */
@@ -16704,6 +17322,46 @@ export interface operations {
             };
         };
     };
+    get_cover_availability_api_v1_leave_requests_cover_availability_get: {
+        parameters: {
+            query: {
+                from_date: string;
+                to_date: string;
+                /** @description The leave being covered, so its own cover worker isn't excluded */
+                exclude_leave_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     download_leave_template_api_v1_leave_requests_template_xlsx_get: {
         parameters: {
             query?: never;
@@ -16738,6 +17396,76 @@ export interface operations {
     import_leaves_excel_api_v1_leave_requests_import_post: {
         parameters: {
             query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_planner_assignments_api_v1_operational_planner_assignments_xlsx_get: {
+        parameters: {
+            query: {
+                from_date: string;
+                to_date: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_planner_assignments_api_v1_operational_planner_assignments_import_post: {
+        parameters: {
+            query?: {
+                /** @description Check only; nothing is written */
+                dry_run?: boolean;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -17650,6 +18378,41 @@ export interface operations {
             };
         };
     };
+    set_attendance_manual_times_api_v1_attendance_manual_times_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceManualTimesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRecordResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     recalculate_attendance_api_v1_attendance_recalculate_post: {
         parameters: {
             query?: never;
@@ -17876,6 +18639,8 @@ export interface operations {
                 supervisor_id?: string | null;
                 /** @description Filter by employee */
                 employee_id?: string | null;
+                /** @description Return at most this many items; counts cover all */
+                limit?: number | null;
             };
             header?: {
                 authorization?: string | null;
@@ -18708,6 +19473,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnonymisationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_background_jobs_api_v1_background_jobs_get: {
+        parameters: {
+            query?: {
+                kind?: string | null;
+                /** @description Only QUEUED or RUNNING jobs */
+                active?: boolean;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundJobRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_background_job_api_v1_background_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundJobRead"];
                 };
             };
             /** @description Validation Error */

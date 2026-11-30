@@ -1,6 +1,20 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.35.0] - 2026-11-30
+### Changed
+- **Profile changes apply before the day's work** (owner follow-up on #51, DEC-68). The worker now runs `profile_changes` **first**, at the start of each site country's day (Asia/Dubai for AE, Asia/Riyadh for SA; before it ran once at the deployment country's day, after day close and pending visits). Attendance recalculation (`AttendanceService.recalculate_day`) and roster materialisation also apply due changes for their employees before reading the profile, so a change effective today is in force for today's calculations even between worker ticks or on hosting with no worker. Pending rows are locked with `FOR UPDATE SKIP LOCKED`, so a change is never applied twice.
+- The worker loop body is now `WorkerScheduler.tick()` (testable); behaviour is otherwise unchanged.
+### Fixed
+- **`web/src/api/schema.d.ts` regenerated** from `backend/openapi.json`. It was about 845 lines behind. No web type errors came out of it: only `System.tsx` imports the generated types.
+### Added
+- **CI checks:**
+  - **API schema unchanged:** the backend job regenerates `backend/openapi.json` and fails if it differs from the committed file.
+  - **Web API types match:** the web job regenerates `src/api/schema.d.ts` from the committed `openapi.json` and fails if it differs.
+  - Both print the command that fixes them, like the mobile contract check.
+### Notes
+- No migration, no mobile contract change.
+
 ## [1.34.0] - 2026-11-30
 ### Added
 - **Future-dated profile changes** (DEC-68, queue item from 25 Nov 2026). Profile details (grade code, staff grade description, driver) accept a future `effective_from`. The change is stored as **pending** in the new `pending_profile_changes` table and the employee is unchanged until then; the daily job (`profile_changes`, after pending visits) applies it on that date (each employee's site date), writes the attribute history dated on that day and audits it (`APPLY_PROFILE_CHANGE`, role SYSTEM, on behalf of the requesting Admin).

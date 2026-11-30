@@ -175,23 +175,20 @@ async def test_planner_coverage_and_excess_integrity():
         test_user = await UserService.get_or_create_system_admin(session)
         current_user_id = test_user.id
 
-        # Pick any active employee
-        emp_stmt = (
-            select(Employee).where(Employee.is_active.is_(True), Employee.role != "ADMIN").limit(1)
+        # A fresh worker of its own: "any active employee" (LIMIT 1, no order) picked whichever
+        # row came first in the table, which other tests change, and it could already hold a
+        # PERMANENT assignment in the test week.
+        test_emp = Employee(
+            id=uuid4(),
+            tally_id=f"PL{uuid4().hex[:8]}",
+            name="Planner Scenario Worker",
+            role="WORKER",
+            country="AE",
+            is_active=True,
+            weekly_off_day="FRIDAY",
         )
-        test_emp = (await session.execute(emp_stmt)).scalars().first()
-        if not test_emp:
-            test_emp = Employee(
-                id=uuid4(),
-                tally_id="EMP001",
-                name="Test Employee",
-                role="WORKER",
-                country="AE",
-                is_active=True,
-                weekly_off_day="FRIDAY",
-            )
-            session.add(test_emp)
-            await session.flush()
+        session.add(test_emp)
+        await session.flush()
 
         # Create Thursday assignment (Shift 1)
         sw_thu = await sched_svc.create_scheduled_work(

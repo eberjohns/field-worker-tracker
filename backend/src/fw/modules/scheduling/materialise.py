@@ -41,7 +41,7 @@ from sqlalchemy.orm import selectinload
 from fw.core.clock import site_today
 from fw.core.events import ScheduledWorkChanged, ScheduledWorkRemoved, event_bus
 from fw.modules.jobs import JobItem, Worksite
-from fw.modules.org import Employee
+from fw.modules.org import Employee, OrgService
 from fw.modules.scheduling.models import (
     BaseRosterEntry,
     BaseRosterTemplate,
@@ -151,6 +151,8 @@ class RosterMaterialiser:
         await session.execute(
             text("SELECT pg_advisory_xact_lock(:key)"), {"key": _ADVISORY_LOCK_KEY}
         )
+        # Profile changes due today are in force before the window is filled (DEC-68).
+        await OrgService.apply_due_profile_changes(session)
         weeks = await materialise_weeks(session)
         summary = MaterialiseSummary(weeks=weeks)
         today_cache: dict[str, date] = {}

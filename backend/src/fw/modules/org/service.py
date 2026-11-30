@@ -1,4 +1,5 @@
 from collections import defaultdict
+from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -7,7 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fw.core.clock import site_today
+from fw.core.clock import get_system_clock, site_today
 from fw.core.errors import AppError
 from fw.core.events import EmployeeProfileChanged, event_bus
 from fw.modules.audit import AuditLog, AuditService
@@ -860,7 +861,9 @@ class OrgService:
 
     @staticmethod
     async def apply_due_profile_changes(
-        session: AsyncSession, today: date | None = None
+        session: AsyncSession,
+        today: date | None = None,
+        employee_ids: Collection[UUID] | None = None,
     ) -> dict[str, int]:
         """Daily job: apply PENDING changes whose date has come (each employee's site date).
 
@@ -868,21 +871,29 @@ class OrgService:
         APPLY_PROFILE_CHANGE (actor: the Admin who asked for it, role SYSTEM). A value that is
         no longer valid on the day (an inactive grade code or staff type, a staff type now
         locked by the role) marks the change FAILED with the reason; the employee is unchanged.
-        ``today`` overrides the site date (tests).
+        ``today`` overrides the site date (tests). ``employee_ids`` limits it to those
+        employees: attendance recalculation and roster materialisation call it first, so a
+        change effective today is in force before they read the profile, even when the
+        worker hasn't ticked yet or the hosting runs no worker. Rows are locked with SKIP
+        LOCKED, so the worker and a request never apply the same change twice.
         """
-        # Site dates are at most one day ahead of the server's UTC date.
-        horizon = today or (datetime.now(UTC).date() + timedelta(days=1))
-        due_rows = (
-            await session.execute(
-                select(PendingProfileChange, Employee)
-                .join(Employee, PendingProfileChange.employee_id == Employee.id)
-                .where(
-                    PendingProfileChange.status == "PENDING",
-                    PendingProfileChange.effective_from <= horizon,
-                )
-                .order_by(PendingProfileChange.effective_from, PendingProfileChange.created_at)
+        if employee_ids is not None and not employee_ids:
+            return {"applied": 0, "failed": 0}
+        # Site dates are at most one day ahead of the UTC date.
+        horizon = today or (get_system_clock().now().date() + timedelta(days=1))
+        stmt = (
+            select(PendingProfileChange, Employee)
+            .join(Employee, PendingProfileChange.employee_id == Employee.id)
+            .where(
+                PendingProfileChange.status == "PENDING",
+                PendingProfileChange.effective_from <= horizon,
             )
-        ).all()
+            .order_by(PendingProfileChange.effective_from, PendingProfileChange.created_at)
+            .with_for_update(of=PendingProfileChange, skip_locked=True)
+        )
+        if employee_ids is not None:
+            stmt = stmt.where(PendingProfileChange.employee_id.in_(list(employee_ids)))
+        due_rows = (await session.execute(stmt)).all()
         applied = failed = 0
         for change, employee in due_rows:
             site_day = today or site_today(employee.country)
