@@ -142,7 +142,8 @@ async def test_add_move_by_a_day_and_remove_reach_the_change_log() -> None:
     headers, d1, d2, scheduled, on_leave, free, _ = await _setup()
 
     async with _client() as c:
-        # Add: SKIPPED / PUBLIC_HOLIDAY; approved leave still wins.
+        # Add (contract 1.3.0): the scheduled worker keeps a working day with the holiday flag
+        # and name; a worker with no work gets SKIPPED / PUBLIC_HOLIDAY; leave still wins.
         r = await c.post(
             "/api/v1/public-holidays",
             headers=headers,
@@ -150,14 +151,21 @@ async def test_add_move_by_a_day_and_remove_reach_the_change_log() -> None:
         )
         assert r.status_code == 201, r.text
         ids = [h["id"] for h in r.json()]
-        for emp in (scheduled, free):
-            plan = await _latest_plan(emp, d1)
-            assert plan is not None
-            assert (plan["status"], plan["marker"]) == ("SKIPPED", "PUBLIC_HOLIDAY")
-            assert plan == await _snapshot_plan(emp, d1)
-        assert (await _latest_plan(on_leave, d1) or {}).get("status") == "LEAVE"
+        plan = await _latest_plan(scheduled, d1)
+        assert plan is not None
+        assert plan["status"] == "WORKING" and plan["alarm_time"] and plan["planned"]
+        assert (plan["is_public_holiday"], plan["holiday_name"]) == (True, "Eid")
+        plan = await _latest_plan(free, d1)
+        assert plan is not None
+        assert (plan["status"], plan["marker"]) == ("SKIPPED", "PUBLIC_HOLIDAY")
+        assert (plan["is_public_holiday"], plan["holiday_name"]) == (True, "Eid")
+        leave_plan = await _latest_plan(on_leave, d1)
+        assert leave_plan is not None and leave_plan["status"] == "LEAVE"
+        assert leave_plan["is_public_holiday"] is True
+        for emp in (scheduled, free, on_leave):
+            assert await _latest_plan(emp, d1) == await _snapshot_plan(emp, d1)
 
-        # Rename only: the day plan doesn't change, so nothing is sent.
+        # Rename: the name is in the day plan, so it is re-sent.
         before = await _plan_count(scheduled)
         r = await c.put(
             "/api/v1/public-holidays/group",
@@ -168,6 +176,23 @@ async def test_add_move_by_a_day_and_remove_reach_the_change_log() -> None:
                 "to_date": str(d1),
                 "name": "Eid Al Fitr",
                 "is_tentative": True,
+            },
+        )
+        assert r.status_code == 200, r.text
+        assert await _plan_count(scheduled) == before + 1
+        assert (await _latest_plan(scheduled, d1) or {}).get("holiday_name") == "Eid Al Fitr"
+
+        # The moon-sighting flag alone is not in the day plan: nothing is sent.
+        before = await _plan_count(scheduled)
+        r = await c.put(
+            "/api/v1/public-holidays/group",
+            headers=headers,
+            json={
+                "ids": ids,
+                "from_date": str(d1),
+                "to_date": str(d1),
+                "name": "Eid Al Fitr",
+                "is_tentative": False,
             },
         )
         assert r.status_code == 200, r.text
@@ -189,9 +214,10 @@ async def test_add_move_by_a_day_and_remove_reach_the_change_log() -> None:
         ids = [h["id"] for h in r.json()]
         p1, p2 = await _latest_plan(scheduled, d1), await _latest_plan(scheduled, d2)
         assert p1 is not None and p2 is not None
-        assert p1["status"] == "WORKING" and p1["alarm_time"] and p1["planned"]
-        assert p2["status"] == "SKIPPED"
+        assert p1["status"] == "WORKING" and p1["is_public_holiday"] is False
+        assert p2["status"] == "WORKING" and p2["is_public_holiday"] is True
         assert (await _latest_plan(free, d1) or {}).get("status") == "FREE"
+        assert (await _latest_plan(free, d2) or {}).get("status") == "SKIPPED"
         for emp in (scheduled, free, on_leave):
             for d in (d1, d2):
                 assert await _latest_plan(emp, d) == await _snapshot_plan(emp, d)
@@ -202,7 +228,7 @@ async def test_add_move_by_a_day_and_remove_reach_the_change_log() -> None:
         )
         assert r.status_code == 204, r.text
         p2 = await _latest_plan(scheduled, d2)
-        assert p2 is not None and p2["status"] == "WORKING" and p2["marker"] is None
+        assert p2 is not None and p2["status"] == "WORKING" and p2["is_public_holiday"] is False
         p2_free = await _latest_plan(free, d2)
         assert p2_free is not None and p2_free["status"] == "FREE"
         assert (await _latest_plan(on_leave, d2) or {}).get("status") == "LEAVE"
@@ -211,7 +237,7 @@ async def test_add_move_by_a_day_and_remove_reach_the_change_log() -> None:
 
 
 async def test_a_schedule_change_on_a_holiday_keeps_the_holiday() -> None:
-    """The roster job's targeted change on a holiday sends SKIPPED, not WORKING (as the snapshot)."""
+    """The roster job's change on a holiday keeps the holiday flag on the working day."""
     headers, d1, _d2, scheduled, _leave, _free, sw_id = await _setup()
     async with _client() as c:
         r = await c.post(
@@ -227,7 +253,8 @@ async def test_a_schedule_change_on_a_holiday_keeps_the_holiday() -> None:
         )
         await session.commit()
     plan = await _latest_plan(scheduled, d1)
-    assert plan is not None and plan["status"] == "SKIPPED"
+    assert plan is not None and plan["status"] == "WORKING"
+    assert (plan["is_public_holiday"], plan["holiday_name"]) == (True, "National Day")
     assert plan == await _snapshot_plan(scheduled, d1)
 
 
@@ -245,3 +272,105 @@ async def test_single_day_delete_restores_the_day() -> None:
         ).status_code == 204
     plan = await _latest_plan(scheduled, d1)
     assert plan is not None and plan["status"] == "WORKING"
+
+
+async def test_time_rules_and_crew_break_reach_the_phone() -> None:
+    """The day plan uses attendance's resolution: a summer midday-break rule for the team, and a
+    crew break in the salary row that wins over it (DEC-03, DEC-41), on a full sync and through
+    the change log."""
+    from datetime import time
+
+    from fw.core.events import HolidayChanged
+    from fw.modules.org.models import EmployeeReportingLine
+    from fw.modules.payroll.models import EmployeeSalary
+    from fw.modules.settings.models import TimeRule
+
+    _headers, d1, _d2, scheduled, _leave, _free, _sw = await _setup()
+    async with async_session_factory() as session:
+        sup = Employee(
+            tally_id=f"S{uuid4().hex[:7]}",
+            name=f"Sup {uuid4().hex[:4]}",
+            role="SUPERVISOR",
+            is_active=True,
+            country=COUNTRY,
+        )
+        crew = await session.get(Employee, scheduled)
+        assert crew is not None
+        crewed = Employee(
+            tally_id=f"H{uuid4().hex[:7]}",
+            name=f"Crew {uuid4().hex[:4]}",
+            role="WORKER",
+            is_active=True,
+            country=COUNTRY,
+            weekly_off_day=crew.weekly_off_day,
+        )
+        session.add_all([sup, crewed])
+        await session.flush()
+        item_row = (
+            await session.execute(select(ScheduledWork).where(ScheduledWork.id == _sw))
+        ).scalar_one()
+        session.add(
+            ScheduledWork(
+                employee_id=crewed.id,
+                job_item_id=item_row.job_item_id,
+                worksite_id=item_row.worksite_id,
+                work_date=d1,
+                assigned_hours=8,
+                sequence=1,
+                status="ACTIVE",
+                source="DIRECT",
+            )
+        )
+        for emp_id in (scheduled, crewed.id):
+            session.add(
+                EmployeeReportingLine(
+                    employee_id=emp_id, manager_id=sup.id, relationship="SUPERVISOR"
+                )
+            )
+        # Summer midday break for the supervisor's team: 06:00-18:00 with a 3-hour break.
+        session.add(
+            TimeRule(
+                name=f"Summer {uuid4().hex[:4]}",
+                country=COUNTRY,
+                scope_type="TEAM",
+                scope_employee_id=sup.id,
+                applies_to="ALL",
+                start_date=d1 - timedelta(days=3),
+                end_date=d1 + timedelta(days=3),
+                first_site_start=time(6, 0),
+                break_minutes=180,
+                last_site_end=time(18, 0),
+                is_active=True,
+            )
+        )
+        # The crew break in the second worker's salary row wins over the rule's break.
+        session.add(
+            EmployeeSalary(
+                employee_id=crewed.id,
+                effective_from=d1 - timedelta(days=30),
+                standard_hours=8,
+                basic_salary=1000,
+                break_minutes=45,
+            )
+        )
+        await session.commit()
+        crewed_id = crewed.id
+
+    expected = {scheduled: 180, crewed_id: 45}
+    for emp_id, brk in expected.items():
+        snap = await _snapshot_plan(emp_id, d1)
+        assert snap["status"] == "WORKING"
+        assert snap["planned"]["break_minutes"] == brk
+        assert (snap["planned"]["first_site_start"], snap["planned"]["last_site_end"]) == (
+            "06:00",
+            "18:00",
+        )
+
+    # Through the change log: any change to the date re-sends the same day plan.
+    async with async_session_factory() as session:
+        await event_bus.publish(HolidayChanged(country=COUNTRY, dates=[d1]), session=session)
+        await session.commit()
+    for emp_id, brk in expected.items():
+        plan = await _latest_plan(emp_id, d1)
+        assert plan is not None and plan["planned"]["break_minutes"] == brk
+        assert plan == await _snapshot_plan(emp_id, d1)

@@ -1,4 +1,5 @@
-from datetime import UTC, date, datetime, timedelta
+from collections.abc import Sequence
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from fw.modules.settings.schemas import (
     TimeRuleUpdate,
 )
 from fw.rules.time_rules import (
+    DefaultTimes,
     ResolvedTimeSchedule,
     TimeRuleDefinition,
     WorkerContext,
@@ -25,6 +27,69 @@ from fw.rules.time_rules import (
 )
 
 MAX_HOLIDAY_RANGE_DAYS = 14
+
+
+def time_rule_definitions(rows: Sequence[TimeRule]) -> list[TimeRuleDefinition]:
+    """Time rule rows as the pure resolver's definitions (``fw.rules.time_rules``)."""
+    return [
+        TimeRuleDefinition(
+            id=r.id,
+            name=r.name,
+            country=r.country,
+            scope_type=r.scope_type,
+            scope_employee_id=r.scope_employee_id,
+            applies_to=r.applies_to,
+            start_date=r.start_date,
+            end_date=r.end_date,
+            accommodation_start=r.accommodation_start,
+            first_site_start=r.first_site_start,
+            break_minutes=r.break_minutes,
+            last_site_end=r.last_site_end,
+            accommodation_end=r.accommodation_end,
+            standard_hours_change_minutes=r.standard_hours_change_minutes,
+            notes=r.notes,
+            is_active=r.is_active,
+        )
+        for r in rows
+    ]
+
+
+def _setting_time(value: Any, default: time) -> time:
+    if isinstance(value, time):
+        return value
+    if isinstance(value, str):
+        try:
+            parts = value.strip().split(":")
+            return time(int(parts[0]), int(parts[1]))
+        except Exception:
+            pass
+    return default
+
+
+async def load_default_times(session: AsyncSession, country: str) -> DefaultTimes:
+    """The company default planned times for a country (``default_*`` settings, current value)."""
+
+    async def get(key: str) -> Any:
+        return await SettingsService.get_setting(session, key, country=country)
+
+    raw_break = await get("default_break_minutes") or 30
+    try:
+        break_minutes = int(raw_break)
+    except Exception:
+        break_minutes = 30
+    return DefaultTimes(
+        accommodation_start=_setting_time(
+            await get("default_accommodation_start") or "05:00", time(5, 0)
+        ),
+        first_site_start=_setting_time(
+            await get("default_first_site_start") or "06:00", time(6, 0)
+        ),
+        break_minutes=break_minutes,
+        last_site_end=_setting_time(await get("default_last_site_end") or "15:30", time(15, 30)),
+        accommodation_end=_setting_time(
+            await get("default_accommodation_end") or "17:00", time(17, 0)
+        ),
+    )
 
 
 class SettingsService:

@@ -985,6 +985,23 @@
             ],
             "default": null,
             "title": "Alarm Time"
+          },
+          "is_public_holiday": {
+            "default": false,
+            "title": "Is Public Holiday",
+            "type": "boolean"
+          },
+          "holiday_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Holiday Name"
           }
         },
         "required": [

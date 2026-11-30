@@ -437,6 +437,7 @@ async def update_public_holiday_group(
 ) -> list[PublicHolidayRead]:
     """Edit one holiday (its days, name and moon-sighting flag) in one step."""
     before = await SettingsService.get_public_holidays(session, payload.ids)
+    old_names = {h.name for h in before}
     rows, added, removed = await SettingsService.update_public_holiday_group(
         session=session, payload=payload, user_id=current_user.id
     )
@@ -454,7 +455,10 @@ async def update_public_holiday_group(
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )
-    await _publish_holiday_change(session, before[0].country, added + removed)
+    # The day plan carries the holiday's name (contract 1.3.0): a rename re-sends every date.
+    renamed = old_names != {h.name for h in rows}
+    changed = added + removed + ([h.holiday_date for h in rows] if renamed else [])
+    await _publish_holiday_change(session, rows[0].country, changed)
     await session.commit()
     return [PublicHolidayRead.model_validate(h) for h in rows]
 

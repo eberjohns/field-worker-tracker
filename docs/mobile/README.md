@@ -2,7 +2,7 @@
 
 Everything the mobile team (the separate team building the worker phone app) needs from this repo. The app itself is not in this repo and is never changed here; changes on our side reach the team as notes and contract revisions.
 
-**Current contract:** API contract version `1` (`X-Contract-Version: 1`), document **revision 1.2.0** (25 Nov 2026).
+**Current contract:** API contract version `1` (`X-Contract-Version: 1`), document **revision 1.3.0** (30 Nov 2026).
 
 ## Files to send the mobile team
 
@@ -38,6 +38,7 @@ Then open http://localhost:8085 with the backend on :8000 (the backend must allo
 | 2026-11-17 | 1.1.0 | Voluntary password change; all payslips when `period` is omitted | — |
 | 2026-11-18 | 1.1.1 | Contract audit: schemas aligned with the backend, examples for every endpoint | — |
 | 2026-11-25 | 1.2.0 | Lockout `403 ACCOUNT_LOCKED` (5 tries, 15 min), `429 RATE_LIMITED` removed; no silent push in v1; weekly scorecard removed; gzip; boundaries documented (DEC-62 to DEC-66) | [`handover-v1.md`](handover-v1.md) |
+| 2026-11-30 | 1.3.0 | `DAY_PLAN.is_public_holiday` and `holiday_name`; scheduled work on a holiday is `WORKING`; planned times and break resolve like attendance (DEC-70) | [`note-2026-11-30-contract-1.3.0.md`](note-2026-11-30-contract-1.3.0.md) |
 
 Full details per revision: [`sync-contract.md` §14](sync-contract.md#14-contract-changelog). A change to the contract always needs the owner's approval, a new row here and in §14, and a note for the team.
 
@@ -45,4 +46,4 @@ Full details per revision: [`sync-contract.md` §14](sync-contract.md#14-contrac
 
 | Date | Note | What it is |
 |---|---|---|
-| 2026-11-30 | [`note-2026-11-30-holiday-day-plans.md`](note-2026-11-30-holiday-day-plans.md) | Public holiday add, move and remove now send `DAY_PLAN` changes on the next incremental sync, with the same payload as the snapshot; schedule-change day plans corrected the same way. Same revision (1.2.0), no app change needed. |
+| 2026-11-30 | [`note-2026-11-30-holiday-day-plans.md`](note-2026-11-30-holiday-day-plans.md) | Public holiday add, move and remove now send `DAY_PLAN` changes on the next incremental sync, with the same payload as the snapshot; schedule-change day plans corrected the same way. Sent with 1.2.0; its scheduled-holiday rows are superseded by 1.3.0. |
