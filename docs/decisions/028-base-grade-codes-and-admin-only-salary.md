@@ -41,8 +41,9 @@ and fell back to constants. Engineers could read revision lines, payroll runs an
   (`/mobile/me/payroll`, `/payroll/my-records`) is unchanged (mobile contract).
 - `GET /grades` returns the base codes in use (codes only) for all dropdowns.
 - profile-details: grade validated; `staff_grade_description` must be on the controlled list and is locked
-  for Supervisors, Superintendents and Engineers (meeting 19 Nov); a future `effective_from` is rejected
-  (`FUTURE_PROFILE_CHANGE_NOT_SUPPORTED`); `actor_role` is stored.
+  for Supervisors, Superintendents and Engineers (meeting 19 Nov); a future `effective_from` was rejected
+  (`FUTURE_PROFILE_CHANGE_NOT_SUPPORTED`) until v1.34.0, when future changes became pending changes
+  applied by the daily job (DEC-68); `actor_role` is stored.
 
 ## Why
 One stored form removes every string-matching special case and makes the budget correct by construction.

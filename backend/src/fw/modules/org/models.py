@@ -239,6 +239,69 @@ class EmployeeAttributeHistory(Base):
     )
 
 
+class PendingProfileChange(Base):
+    """A future-dated profile change (grade code, staff type, driver), applied by the daily job.
+
+    Requested through ``PATCH /employees/{id}/profile-details`` with a future ``effective_from``.
+    The daily job applies every PENDING row whose date has come (site time of the employee's
+    country), through the same path as an immediate change, and marks it APPLIED; a value no
+    longer valid on that day marks it FAILED with the reason. An Admin can cancel a PENDING row.
+    One PENDING row per employee, attribute and date: a new request for the same day replaces it.
+    """
+
+    __tablename__ = "pending_profile_changes"
+    __table_args__ = (
+        CheckConstraint(
+            "attribute_name IN ('GRADE_CODE', 'STAFF_GRADE_DESCRIPTION', 'IS_DRIVER')",
+            name="ck_pending_profile_changes_attribute",
+        ),
+        CheckConstraint(
+            "status IN ('PENDING', 'APPLIED', 'CANCELLED', 'FAILED')",
+            name="ck_pending_profile_changes_status",
+        ),
+        Index("ix_pending_profile_changes_employee", "employee_id"),
+        Index("ix_pending_profile_changes_due", "status", "effective_from"),
+        Index(
+            "uq_pending_profile_changes_pending",
+            "employee_id",
+            "attribute_name",
+            "effective_from",
+            unique=True,
+            postgresql_where=text("status = 'PENDING'"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    employee_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("employees.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    attribute_name: Mapped[str] = mapped_column(String(50), nullable=False)
+    new_value: Mapped[str] = mapped_column(String(255), nullable=False)
+    effective_from: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING")
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    requested_by_user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    actor_role: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    failure_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
 class EmployeeDocument(Base):
     """Employee document validity records (Visa, Passport, Emirates ID, etc.)."""
 

@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 30 Nov 2026, v1.33.0 (`feat/payroll-attended-hours`)._
+_Last updated: 30 Nov 2026, v1.34.0 (`feat/future-profile-changes`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -51,13 +51,12 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
 
-**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), #48 (docs clean-up), #49 (DEC-67, mobile CI), then the attended-hours costing PR.
+**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), #48 (docs clean-up), #49 (DEC-67, mobile CI), #50 (attended-hours costing), then the future-dated profile changes PR.
 
 ## 3. What's left (the queue, in order)
 
-1. **Future-dated profile changes** (grade, staff type, driver): pending changes applied by the daily job, audited. Today a future date is rejected (`FUTURE_PROFILE_CHANGE_NOT_SUPPORTED`).
-2. **Small items:** imports read columns by header name instead of position.
-3. **v1.1 of the SRS, Database Schema and Architecture documents**, matching section 1, then a **full audit** (requirements vs code, jobs, multi-process, time zones, permissions on every route, web calling only existing routes): findings only.
+1. **Small items:** imports read columns by header name instead of position.
+2. **v1.1 of the SRS, Database Schema and Architecture documents**, matching section 1, then a **full audit** (requirements vs code, jobs, multi-process, time zones, permissions on every route, web calling only existing routes): findings only.
 
 **On hold:** Batch 10 C (holidays calendar, planner calendar, job day tiles) waits for the owner's mockups; provisions from the grade's revision line waits for confirmation (question C1).
 

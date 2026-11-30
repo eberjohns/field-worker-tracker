@@ -373,6 +373,25 @@ class EmployeeAttributeHistoryRead(BaseModel):
     created_at: datetime
 
 
+class PendingProfileChangeRead(BaseModel):
+    """A future-dated profile change waiting for the daily job (or its outcome)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    employee_id: UUID
+    attribute_name: str
+    new_value: str
+    effective_from: date
+    status: str
+    reason: str
+    requested_by_user_id: UUID
+    actor_role: str | None = None
+    created_at: datetime
+    resolved_at: datetime | None = None
+    failure_reason: str | None = None
+
+
 class EmployeeProfileDetailsUpdate(BaseModel):
     staff_grade_description: str | None = None
     grade_code: str | None = None

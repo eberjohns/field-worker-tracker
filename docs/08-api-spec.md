@@ -41,7 +41,9 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | PATCH | /employees/{id} | A (all), E (weekly_off_day, accommodation_id, break_override_minutes) | update with `version` |
 | POST | /employees/bulk-update | A, E (scope) | set accommodation / break / weekly off for many; body `{ employee_ids, changes }` |
 | POST | /employees/{id}/grade-change | A | change Grade Code with reason and effective date |
-| PATCH | /employees/{id}/profile-details | A | change `staff_grade_description` (controlled list; locked for Supervisor/Superintendent/Engineer: `STAFF_GRADE_DESCRIPTION_LOCKED`), `grade_code` (base code, `INVALID_GRADE_CODE`) or `is_driver`; `effective_from` today or past only (`FUTURE_PROFILE_CHANGE_NOT_SUPPORTED`); history stores `actor_role` |
+| PATCH | /employees/{id}/profile-details | A | change `staff_grade_description` (controlled list; locked for Supervisor/Superintendent/Engineer: `STAFF_GRADE_DESCRIPTION_LOCKED`), `grade_code` (base code, `INVALID_GRADE_CODE`) or `is_driver`; `effective_from` today or past applies now; a future date stores PENDING changes that the daily job applies on that date, and the employee is returned unchanged (DEC-68); values are validated at request time either way; history stores `actor_role` |
+| GET | /employees/{id}/pending-profile-changes?include_resolved= | A | future-dated changes of the employee (PENDING by default; with `include_resolved=true` also APPLIED, CANCELLED and FAILED, with `failure_reason`) |
+| DELETE | /employees/{id}/pending-profile-changes/{change_id} | A | cancel a PENDING change (audited `CANCEL_PROFILE_CHANGE`); 409 when it is no longer pending |
 | POST | /employees/{id}/deactivate, /reactivate | A | |
 | DELETE | /employees/{id} | A | only if unreferenced |
 | GET | /employees/hierarchy | scope | tree grouped by supervisor |
@@ -322,6 +324,8 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | GET | `/api/v1/employees/{employee_id}` | any signed-in | get employee |
 | PATCH | `/api/v1/employees/{employee_id}` | any signed-in | update employee |
 | GET | `/api/v1/employees/{employee_id}/attribute-history` | any signed-in | list employee attribute history |
+| GET | `/api/v1/employees/{employee_id}/pending-profile-changes` | ADMIN | list pending profile changes |
+| DELETE | `/api/v1/employees/{employee_id}/pending-profile-changes/{change_id}` | ADMIN | cancel pending profile change |
 | POST | `/api/v1/employees/{employee_id}/change-tally-id` | A | change employee tally id |
 | POST | `/api/v1/employees/{employee_id}/deactivate` | A | deactivate employee |
 | GET | `/api/v1/employees/{employee_id}/deactivation-impact` | A | get employee deactivation impact |

@@ -126,6 +126,7 @@ Selected by configuration (`FILE_STORAGE_BACKEND`). There is no email adapter (n
 | `sync_compaction` | nightly | compact `sync_changes`, advance the cursor floor |
 | `watchdog_no_activity`, `watchdog_stale_devices`, `watchdog_sync_lag` | every 5 min | alerts |
 | `document_expiry_notifications` | daily | alerts and notifications |
+| `profile_changes` | daily (after pending visits) | apply future-dated grade, staff type and driver changes whose date has come (DEC-68) |
 | `detect_pending_visits` | every 15 min (acts after each site's day close) | create pending visits |
 | `pending_visit_reminders` | hourly | remind while OPEN |
 | `import_commit`, `report_export`, `payroll_preview` | on demand | long operations |

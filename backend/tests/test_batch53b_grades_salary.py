@@ -378,7 +378,9 @@ async def test_profile_details_validation_and_actor_role() -> None:
         r = await patch(
             worker_id, {"grade_code": "G2B", "effective_from": str(today + timedelta(days=1))}
         )
-        assert r.status_code == 422 and r.json()["code"] == "FUTURE_PROFILE_CHANGE_NOT_SUPPORTED"
+        # Future dates are now stored as pending changes; the employee is unchanged until then.
+        assert r.status_code == 200, r.text
+        assert r.json()["grade_code"] != "G2B"
         r = await patch(worker_id, {"grade_code": "G2B26"})
         assert r.status_code == 422 and r.json()["code"] == "INVALID_GRADE_CODE"
         r = await patch(worker_id, {"staff_grade_description": "Mason"})
