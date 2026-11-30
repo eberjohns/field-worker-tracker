@@ -1,3 +1,5 @@
+> **Superseded by `docs/12-reports.md` on 25 Nov 2026** (the registry has 15 reports: transport was dropped, and salary and cost reports are Admin only, DEC-47). Kept for history.
+
 # Field Worker Tracker — Reports Architecture & Specifications
 
 This document details all 16 reports for the Field Worker Tracker system, their contents, data dependencies, generation schedules (on-demand vs. automated month-end), calculation logic, and role-based access boundaries.

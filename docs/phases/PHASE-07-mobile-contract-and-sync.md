@@ -21,7 +21,7 @@ The mobile team can build against a working contract: login, device binding, sna
 - Mobile auth (employee ID + password, forced change, device binding, mismatch handling), consent endpoints, policy text endpoint
 - Change log module `sync`: domain-event handlers writing `sync_changes` in the same transaction; snapshot, changes, ack, heartbeat, resync floor, nightly window extension
 - Entities: PROFILE, SETTINGS, DAY_PLAN (resolved planned times, alarm time, markers), SCHEDULE_ITEM, JOB, SITE_BOUNDARY (with geofence circle), ACCOMMODATION
-- Push adapter (FCM + null) for the nudge
+- Push adapter (FCM + null) for the nudge *(historical: FCM removed, push not used in v1, DEC-64)*
 - Device status in the web (last seen, sync lag, bindings, reset)
 - `openapi-mobile.json` export and GPS **event simulator** (tools/); sample sites and test accounts
 - Events batch endpoint accepting and validating events (processing in Phase 08)

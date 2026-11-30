@@ -1,6 +1,6 @@
 # Field Worker Tracker (FWT)
 
-Backend (FastAPI + PostgreSQL/PostGIS) and a web dashboard (React) that plan field work, collect location events from workers' phones, calculate attendance and payroll, and produce reports. The worker **mobile app is built by another team**; it only collects location events and shows data we sync. We publish its contract (`docs/09-mobile-sync-contract.md`).
+Backend (FastAPI + PostgreSQL/PostGIS) and a web dashboard (React) that plan field work, collect location events from workers' phones, calculate attendance and payroll, and produce reports. The worker **mobile app is built by another team**; it only collects location events and shows data we sync. We publish its contract (`docs/mobile/sync-contract.md`).
 
 ## How to work
 1. The system is built **phase by phase** (`docs/phases/README.md`). One phase per conversation. Use the `start-phase` skill.
@@ -28,6 +28,6 @@ backend/   FastAPI app (src/fw/...), Alembic migrations
 web/       React dashboard
 docs/      all documentation (start at docs/README.md)
 .agents/   rules and skills for the AI agent
-infra/     docker-compose, deployment files
+infra/     init-db.sql, Caddy and nginx configs (the compose files are at the repo root)
 tools/     GPS event simulator, template generator
 ```

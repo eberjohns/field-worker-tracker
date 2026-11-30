@@ -30,7 +30,7 @@ Detailed schedule and the legal rationale: `legal/04-data-inventory-retention-DP
 - **Raw location events**: 13 months in the live database, then an **encrypted yearly archive** kept for a fixed period decided with counsel (proposal 5 years), then deletion. (The client asked to keep location and attendance records permanently; this needs legal agreement, see `legal/01-human-actions.md`.)
 - **Attendance, payroll, reports, approvals, audit**: kept live for 7 years (small tables), then anonymised. Generated reports are kept with them.
 - **Yearly clean-up**: after the year's payroll is approved, an Admin runs the archive: export the year's raw events and derived detail to encrypted files with checksums, **download an encrypted copy to a local machine and store a second copy in cloud storage**, verify by restoring a sample, then purge from the live database. Archives are never deleted without a legal decision.
-- `sync_changes`: 60 days. `notification_logs`: 6 months.
+- `sync_changes`: 60 days.
 - Employees leaving: kept at least 2 years after end of service (UAE labour law), then anonymised.
 
 ## 5. Backup and recovery

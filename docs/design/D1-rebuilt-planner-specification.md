@@ -342,3 +342,14 @@ The Operational Planner modal functions as an atomic staging workspace:
 │  └─ Run ruff check src, lint-imports, and pytest suites                                                │
 └────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+## 13. Carried over from the original D1 (still valid)
+Merged on 25 Nov 2026 from the first planner design (now `docs/archive/D1-planner.md`). The rest of that document described standing assignments and a year-plan timeline, which this rebuild replaced (ADR-015).
+- **Roster cells explain themselves.** A cell is a list of site chips (job number, item, hours) or one marker: SKIPPED (public holiday), WEEKLY_OFF, ON_LEAVE, TO_BE_COVERED, FREE. The day total turns red over the standard hours (planned overtime) and amber under them.
+- **Row totals:** the week total against standard hours × working days.
+- **Roster export** reproduces the client's weekly sheet: one row per worker, site and hours per day, remarks ("Export Roster"). Job item assignments have their own round-trip sheet ("Export / Import Assignments", 19 Nov meeting item 6).
+- **Choosing a worker shows availability:** hours allocated today and this week against standard hours, and why a worker isn't available (leave, weekly off, already on a PERMANENT job). Ranking: same grade group eligible; exact staff type first, then recent at this site, same supervisor, most free hours. Workers on leave and workers blocked by another job aren't offered.
+- **Warnings vs blocks:** over standard hours, weekly off, public holiday and grade-group mismatch are warnings; a PERMANENT conflict and approved leave block.
+- **Publishing:** there is nothing to publish. Saved changes reach the phones through sync; changes inside the notice period go through leave and reassignment (D2).
+- **Acceptance:** the roster matches the client's sheet for a sample week; markers appear for holiday, off, leave and uncovered; PERMANENT exclusivity is enforced; the export opens in Excel with the same rows.
+

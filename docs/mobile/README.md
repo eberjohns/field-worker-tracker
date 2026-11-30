@@ -1,0 +1,41 @@
+# Mobile team pack
+
+Everything the mobile team (the separate team building the worker phone app) needs from this repo. The app itself is not in this repo and is never changed here; changes on our side reach the team as notes and contract revisions.
+
+**Current contract:** API contract version `1` (`X-Contract-Version: 1`), document **revision 1.2.0** (25 Nov 2026).
+
+## Files to send the mobile team
+
+| File | What it is |
+|---|---|
+| [`sync-contract.md`](sync-contract.md) | The contract: auth, device binding, consent, sync (snapshot, changes, ack), event batches, error codes, security expectations, changelog (§14). **The source of truth.** |
+| [`openapi-mobile.json`](openapi-mobile.json) | Machine-readable OpenAPI for the `/api/v1/mobile/*` endpoints, generated from the backend. |
+| [`integration-guide.md`](integration-guide.md) | How to build against the contract step by step, with examples. |
+| [`handover-v1.md`](handover-v1.md) | Changes since the version the app was built against (rev 1.1.x → 1.2.0): lockout, push and scorecard removed, gzip, boundaries, and the Google Maps SDK setup for Android. |
+
+Send these four, from the same commit. Don't send anything from `docs/reference/client-files/` or `docs/archive/`.
+
+**Regenerating `openapi-mobile.json`:** from `backend/`, `uv run python ../tools/export_openapi.py --tag mobile --out ../docs/mobile/openapi-mobile.json`. CI runs the same export (it checks the export works; it doesn't compare with the committed file), so regenerate and commit it whenever a mobile endpoint changes.
+
+## Mobile proxy (a phone in the browser)
+
+`tools/mobile-proxy/` simulates a worker's phone against the real API: login, forced password change, consent, snapshot and delta sync, route playback, ENTRY/PING/EXIT, location off/on, offline batches and a network log. Use it to check server behaviour before raising an app bug.
+
+```bash
+python -m http.server 8085 --directory tools/mobile-proxy
+```
+
+Then open http://localhost:8085 with the backend on :8000 (the backend must allow that origin; see [`tools/mobile-proxy/README.md`](../../tools/mobile-proxy/README.md), which also covers the demo routes and freeing a worker's device binding).
+
+## Contract revisions
+
+| Date | Revision | Change | Note sent to the team |
+|---|---|---|---|
+| 2026-11-08 | 1.0.0 | Baseline (Phase 07): auth, device binding, consent, sync, event batches | — |
+| 2026-11-15 | 1.0.1 | `GET /mobile/me/payroll` (approved payslip) | — |
+| 2026-11-16 | 1.0.2 | `POST /mobile/consent/withdraw`; `403 CONSENT_WITHDRAWN` on uploads | — |
+| 2026-11-17 | 1.1.0 | Voluntary password change; all payslips when `period` is omitted | — |
+| 2026-11-18 | 1.1.1 | Contract audit: schemas aligned with the backend, examples for every endpoint | — |
+| 2026-11-25 | 1.2.0 | Lockout `403 ACCOUNT_LOCKED` (5 tries, 15 min), `429 RATE_LIMITED` removed; no silent push in v1; weekly scorecard removed; gzip; boundaries documented (DEC-62 to DEC-66) | [`handover-v1.md`](handover-v1.md) |
+
+Full details per revision: [`sync-contract.md` §14](sync-contract.md#14-contract-changelog). A change to the contract always needs the owner's approval, a new row here and in §14, and a note for the team.

@@ -1,0 +1,106 @@
+# Project status
+
+**The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
+
+_Last updated: 25 Nov 2026, docs batch v1.31.0 (`docs/v1.1-cleanup`)._
+
+## 1. Owner confirmations (18–19 Nov 2026 and later)
+
+These win over `docs/reference/field_workforce_system_requirements.md` and the v1.0 PDFs wherever they disagree (CLAUDE.md, "Source of truth"). Each is also a row in [`decision-register.md`](../decisions/decision-register.md).
+
+| Topic | Confirmed rule | DEC |
+|---|---|---|
+| Overtime | OT2 = all hours on a public holiday or the worker's own weekly off, nothing else. OT1 = hours past standard hours on any other day, including stacked remote work; a day worked with no planned job is all OT1. OT is reviewed before payment | DEC-01 |
+| Deductions | Missed hours at basic / 208 per hour; unpaid leave and approved ABSENT days are deducted | DEC-30 |
+| Salary and cost data | Admin only: salaries, payroll, budgets, cost reports | DEC-47 |
+| Roles | Supervisor: view only plus requests (leave, reassignment, explanations, comments). Superintendent: edits the plan, approves and rejects. Engineer: approves and rejects, manual attendance times in scope. Admin: everything; a standalone account (ADR-023) | DEC-10, DEC-57 |
+| Admin-only actions | Only Admin creates worksites and employees, runs imports, adds groups and zones, deactivates or reactivates anything (23 Nov) | DEC-61 |
+| Scope | Worksite-based: a supervisor sees their assigned worksites; superintendents and engineers see their supervisors' worksites; a site-day is visible to the supervisors of that site; reassignment destinations list all worksites | DEC-57 |
+| Crew structure | A worker has exactly one supervisor; superintendents and engineers attach to supervisors only | DEC-10 |
+| Breaks | Company default → seasonal time rule → crew break | DEC-03, DEC-41 |
+| Drivers | Measured camp to camp, minus the break | DEC-49 |
+| Jobs | One job number per job; a PERMANENT job fills the day; REMOTE jobs stack while hours remain | — |
+| Payroll formulas | Gratuity = basic / 365 × 30; leave salary = basic / 12 | — |
+| Import | The fixed template only; no column mapping | DEC-65 |
+| Maps | Google Maps only; MapLibre, MapTiler and Nominatim removed (25 Nov) | ADR-033 |
+| Out of scope | Transport (DEC-44), email (DEC-62), weekly scorecard (DEC-63), push in v1 (DEC-64), column mapping (DEC-65) | |
+
+## 2. What's built (by area)
+
+PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
+
+| Area | What works | References |
+|---|---|---|
+| Foundation | FastAPI modular monolith, PostgreSQL/PostGIS, Alembic (head `0029_login_lockout`), import boundaries, CI | PR #1, ADR-001/002/010 |
+| Access and people | Fixed roles, one login per person (username = Tally ID), standalone Admin, default password with forced change and expiry, Admin reset (re-locks the expiry window), login lockout 5 tries / 15 min with Admin unlock, Users page with names | PR #2, #19, #44, #47; DEC-53, DEC-66, ADR-023 |
+| Crews and scope | Fixed crew hierarchy; worksite-based scope applied to every list, planner and report | PR #18, #23, #25, #36; DEC-10, DEC-57, ADR-024/027 |
+| Settings and time rules | Effective-dated company settings, time rules with resolver and check tool, public holidays, managed lists (staff types, grade codes), consent notices | PR #3, #29, #30; DEC-03, DEC-60, ADR-008/012/030; [`16-company-settings.md`](../16-company-settings.md) |
+| Import | Master Data Import from the fixed template (15 sheets, preview, commit, rollback), Leave sheet, Worksite_Supervisors, salary revisions | PR #4, #25, #39; ADR-013; [`11-import-pipeline.md`](../11-import-pipeline.md) |
+| Worksites and jobs | Add Worksite wizard, job items with frequencies and occurrences, boundaries on Google Maps with usage counter and soft limits, boundary queue | PR #5, #22, #32, #43; ADR-029, ADR-033 |
+| Budgets | One budget rule, live man-hours (and cost for Admin), worksite totals, planned vs actual per item and month | PR #28; DEC-59 |
+| Planning | Base Planner templates materialised 4 weeks ahead, Operational Planner, staffing gaps with extra-staff rows, assignments export/import (add only) | PR #6, #39, #47; ADR-014/015/032 |
+| Leave and approvals | Leave with cover, temporary reassignments, approvals inbox with counts and paging, cover availability | PR #7, #36, #47; ADR-016 |
+| Mobile contract | Auth, device binding, consent, snapshot/delta sync, event batches, payslips; rev 1.2.0 | PR #8, #17, #44, #45; [`mobile/README.md`](../mobile/README.md) |
+| Attendance | Events → enrichment → visits and gaps → versioned calculations; review and decisions; ABSENT at day close; manual times (Admin, Engineer in scope) | PR #9, #21, #39; ADR-005/018 |
+| Live and follow-up | Live map with SSE, pending visits (explain, reschedule, close, escalation), dashboard alerts | PR #10, #47; ADR-019 |
+| Payroll | Month-end draft as a background job, OT1/OT2, deductions, provisions, approval lock, budget vs actual, worker payslips | PR #13, #33, #34, #42; ADR-020 |
+| Reports | 15 reports in SQL with Excel export, month-end package (11 reports), generated history | PR #14, #42; ADR-021; [`12-reports.md`](../12-reports.md) |
+| Hardening | Archive and retention tools, anonymisation, audit log, backup/restore drill, performance work (gzip, caching, code splitting) | PR #15, #35, #36, #41; ADR-022 |
+| Web UI | Component layer `web/src/ui`, one date picker, dialogs and toasts, `/dev/ui` gallery | PR #38, #40; ADR-031 |
+| Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
+| Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
+
+**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), then this docs batch.
+
+## 3. What's left (the queue, in order)
+
+1. **Payroll: job cost allocation by attended hours** (approved actual hours per worksite) instead of scheduled hours. Approved runs aren't recalculated; drafts change on recalculation. Planned vs actual per item uses the same hours; budget-only lines stay actual = planned.
+2. **Future-dated profile changes** (grade, staff type, driver): pending changes applied by the daily job, audited. Today a future date is rejected (`FUTURE_PROFILE_CHANGE_NOT_SUPPORTED`).
+3. **Small items:** imports read columns by header name instead of position.
+4. **v1.1 of the SRS, Database Schema and Architecture documents**, matching section 1, then a **full audit** (requirements vs code, jobs, multi-process, time zones, permissions on every route, web calling only existing routes): findings only.
+
+**On hold:** Batch 10 C (holidays calendar, planner calendar, job day tiles) waits for the owner's mockups; provisions from the grade's revision line waits for confirmation (question C1).
+
+## 4. Open questions
+
+**For the owner**
+- O1. Google key: enable billing and the Geocoding API on the key's project (place search returned `REQUEST_DENIED` on 25 Nov). Runbook 08.
+- O2. Render performance run (`tools/perf --read-only`) after the merges, and send the JSON.
+- O3. A worker moved to a crew with no crew break keeps the old crew's break in their salary row: clear it so the time rule applies, or keep it?
+- O4. Confirm crews never nest (supervisor-to-supervisor links are rejected).
+- O5. Approving the October payroll on the demo server locks October: approve it in the demo or not?
+- O6. Engineers can add new effective-dated company settings, public holidays and consent notices in code; confirm, or make these Admin only.
+
+**For the client**
+- C1. Which provision values are current: the plan uses revision R2-2026's provisions (1,720 a month for most grades, 482 for G11A/G14A/G16A/G20A), payroll uses the settings (842). Is a transportation provision needed?
+- C2. Grades: in the client's files, the salary file's grade differs from Staff Hierarchy R3 for most people. Which one is right?
+- C3. Legal: worker notice, DPIA, data inventory and the breach runbook await the client's and counsel's review (DEC-56, `docs/legal/`).
+- C4. Saudi Arabia: a separate stack inside the Kingdom when Saudi goes live (DEC-54).
+
+**For the mobile team**
+- M1. Rev 1.2.0 (`mobile/handover-v1.md`): handle `403 ACCOUNT_LOCKED` with `locked_until`, stop expecting push and the scorecard, accept gzip. Forward it once #44 is deployed.
+- M2. The app's own 30-second login lock is in memory only; align it with the server lockout or drop it.
+
+## 5. Environments
+
+| Environment | What | Notes |
+|---|---|---|
+| Local | `docker compose up -d db` (repo root; container `field-worker-tracker-db-1`), backend on :8000, web on :5173, proxy on :8085 | Databases: `fw_db` (the owner's data, never reset by tools), `fw_test` (tests), `fw_perf`, `fw_demo` (scratch) |
+| Render | Static web `field-worker-tracker-1`; backend `https://field-worker-tracker-2.onrender.com` (free plan); managed PostgreSQL | Migrations run in the start command on the free plan (runbook 09). Google key restricted by referrer |
+| Production | Not set up. One stack per country (ADR-009) | Runbook 01 |
+
+## 6. How to run things
+
+| Task | Command or place |
+|---|---|
+| Start locally | root [`README.md`](../../README.md) quick start |
+| Backend checks | from `backend/`: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`, `uv run lint-imports`, `uv run alembic check` |
+| Web checks | from `web/`: `pnpm lint`, `pnpm test`, `pnpm build` |
+| Reset a scratch database | `tools/reset_database.py` |
+| Demo data | runbook [07](../runbooks/07-demo-data.md) |
+| Phone simulator | [`tools/mobile-proxy/README.md`](../../tools/mobile-proxy/README.md) |
+| Manual tests | [`testing/manual-testing-guide.md`](../testing/manual-testing-guide.md) |
+| Client demo | [`demo/demo-flow.md`](../demo/demo-flow.md) |
+| Performance | runbook [06](../runbooks/06-performance-measurement.md) |
+| Regenerate OpenAPI | from `backend/`: `uv run python ../tools/export_openapi.py --out openapi.json`, and `--tag mobile --out ../docs/mobile/openapi-mobile.json` |
+| Import template | `tools/generate_import_template.py` |

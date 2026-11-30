@@ -1,8 +1,10 @@
-# 18 - Company Settings Catalog & Configuration Guide
+# 16 - Company Settings Catalog & Configuration Guide
 
 This document is the definitive reference for all effective-dated company configuration parameters in Field Worker Tracker (FWT). It defines the parameter keys, supported data types, default values, country scopes, and operational business rules governing their behavior.
 
 ---
+
+Status column: SEEDED / GIVEN_BY_CLIENT / PROPOSED_DEFAULT rows are created by the migrations and are the rows of the import template's Company_Settings sheet (`DEFAULT_COMPANY_SETTINGS`). Rows marked **Not seeded** have no row until an Admin sets one; the code then uses the default shown. Checked against the code on 25 Nov 2026.
 
 ## 1. Architecture & Precedence
 
@@ -35,7 +37,7 @@ When resolving a setting for a worker, worksite, or process:
 | `provision_medical` | decimal | `65.00` | currency/mo | Global | GIVEN_BY_CLIENT | Monthly mandatory health insurance and medical services provision per employee. |
 | `gratuity_days_per_year` | integer | `30` | days | Global | GIVEN_BY_CLIENT | Statutory end-of-service gratuity entitlement days credited per completed year of service. |
 | `leave_salary_divisor` | integer | `12` | months | Global | GIVEN_BY_CLIENT | Annual leave salary provision divisor across payroll months. |
-| `default_salary_revision_code` | string | `REV-2026-01` | code | Country | PROPOSED_DEFAULT | Default salary revision code used to look up grade hourly rates for worksites that have not specified an explicit revision code. |
+| `default_salary_revision_code` | string | `(none)` | code | Country | PROPOSED_DEFAULT | Default salary revision code used to look up grade hourly rates for worksites that have not specified an explicit revision code. **Not seeded.** When unset, budgets use the worksite's revision code, else the country's latest active revision. |
 
 ---
 
@@ -57,11 +59,11 @@ When resolving a setting for a worker, worksite, or process:
 
 | Setting Key | Data Type | Default Value | Unit | Country Scope | Status | Business Description |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `default_accommodation_start` | string | `05:00` | HH:MM | Global | PROPOSED_DEFAULT | Baseline planned departure time from accommodation camp when no scoped TimeRule specifies camp departure. |
-| `default_first_site_start` | string | `06:00` | HH:MM | Global | PROPOSED_DEFAULT | Baseline planned arrival and work commencement time at first worksite when no scoped TimeRule specifies site start. |
-| `default_break_minutes` | integer | `30` | minutes | Global | PROPOSED_DEFAULT | Baseline fallback unpaid midday lunch/rest break duration deducted from on-site elapsed time when neither worker salary structure break nor seasonal time rule specifies a break. |
-| `default_last_site_end` | string | `15:30` | HH:MM | Global | PROPOSED_DEFAULT | Baseline planned work finish and departure time from last worksite when no scoped TimeRule specifies site end. |
-| `default_accommodation_end` | string | `17:00` | HH:MM | Global | PROPOSED_DEFAULT | Baseline planned arrival time back at accommodation camp when no scoped TimeRule specifies camp return. |
+| `default_accommodation_start` | string | `05:00` | HH:MM | Global | PROPOSED_DEFAULT | Baseline planned departure time from accommodation camp when no scoped TimeRule specifies camp departure. **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. Time rules (DEC-03) normally supply these times. |
+| `default_first_site_start` | string | `06:00` | HH:MM | Global | PROPOSED_DEFAULT | Baseline planned arrival and work commencement time at first worksite when no scoped TimeRule specifies site start. **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. Time rules (DEC-03) normally supply these times. |
+| `default_break_minutes` | integer | `30` | minutes | Global | PROPOSED_DEFAULT | Baseline fallback unpaid midday lunch/rest break duration deducted from on-site elapsed time when neither worker salary structure break nor seasonal time rule specifies a break. **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. Time rules (DEC-03) normally supply these times. |
+| `default_last_site_end` | string | `15:30` | HH:MM | Global | PROPOSED_DEFAULT | Baseline planned work finish and departure time from last worksite when no scoped TimeRule specifies site end. **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. Time rules (DEC-03) normally supply these times. |
+| `default_accommodation_end` | string | `17:00` | HH:MM | Global | PROPOSED_DEFAULT | Baseline planned arrival time back at accommodation camp when no scoped TimeRule specifies camp return. **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. Time rules (DEC-03) normally supply these times. |
 | `grace_period_minutes` | integer | `10` | minutes | Global | PROPOSED_DEFAULT | Leniency window for late arrival or early departure before attendance status flags a discrepancy. |
 | `min_visit_minutes` | integer | `10` | minutes | Global | PROPOSED_DEFAULT | Minimum continuous presence duration inside a worksite geofence to register a legitimate `SiteVisit`. |
 | `gap_flag_minutes` | integer | `15` | minutes | Global | PROPOSED_DEFAULT | Threshold of continuous missing location pings or disabled GPS during working hours that triggers a `TrackingGap`. |
@@ -72,7 +74,7 @@ When resolving a setting for a worker, worksite, or process:
 | `day_close_delay_minutes` | integer | `120` | minutes | Global | PROPOSED_DEFAULT | Delay in minutes after local midnight (02:00 local time) before daily attendance records are auto-locked. |
 | `alarm_lead_minutes` | integer | `30` | minutes | Global | PROPOSED_DEFAULT | Minutes before planned camp departure (`accommodation_start`) to schedule the mobile morning wake-up alarm (replaces legacy `day_plan_alarm_lead_minutes`). |
 | `pending_visit_reminder_hours` | integer | `24` | hours | Global | PROPOSED_DEFAULT | Delay before unassigned site visits trigger an automated supervisor review alert. |
-| `pending_visit_escalation_days` | integer | `7` | days | Global | PROPOSED_DEFAULT | Days before an open unresolved pending visit escalates to Engineer/Admin review. |
+| `pending_visit_escalation_days` | integer | `3` | days | Global | PROPOSED_DEFAULT | Days before an open unresolved pending visit escalates to Engineer/Admin review. **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. |
 
 ---
 
@@ -80,8 +82,8 @@ When resolving a setting for a worker, worksite, or process:
 
 | Setting Key | Data Type | Default Value | Unit | Country Scope | Status | Business Description |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `company_name` | string | `FWT` | text | Global | PROPOSED_DEFAULT | Short company name prefix used in generated report filenames (`<Company>_<Report>_<Country>_<Period>.xlsx`). |
-| `default_password` | string | `Welcome@123` | text | Global | PROPOSED_DEFAULT | **Single unified** initial password assigned to all operational accounts (web dashboard and mobile worker first-login provisioning) upon onboarding, import, or Admin password reset (DEC-53). |
+| `company_name` | string | `FieldWorkerTracker` | text | Global | PROPOSED_DEFAULT | Short company name prefix used in generated report filenames (`<Company>_<Report>_<Country>_<Period>.xlsx`). **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. |
+| `default_password` | string | `ChangeMe123!` | text | Global | PROPOSED_DEFAULT | **Single unified** initial password assigned to all operational accounts (web dashboard and mobile worker first-login provisioning) upon onboarding, import, or Admin password reset (DEC-53). **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. Set a real value before onboarding; never commit it. |
 | `default_password_max_days` | integer | `7` | days | Global | PROPOSED_DEFAULT | Maximum number of days an auto-provisioned default password remains valid before mandatory password change is enforced. |
 | `login_max_failed_attempts` | integer | `5` | attempts | Global | GIVEN_BY_CLIENT | Wrong passwords in a row (web and mobile) before the account is locked (DEC-66). |
 | `login_lockout_minutes` | integer | `15` | minutes | Global | GIVEN_BY_CLIENT | How long the sign-in lock lasts; Admin can unlock earlier (DEC-66). |
@@ -89,7 +91,16 @@ When resolving a setting for a worker, worksite, or process:
 | `live_active_window_minutes` | integer | `15` | minutes | Global | PROPOSED_DEFAULT | Time window in minutes within which the latest worker location ping is rendered as "Active/Online" on Live Map. |
 | `document_expiry_lead_days` | integer | `30` | days | Global | PROPOSED_DEFAULT | Advance notification window before passport, residency visa, or driving license expiration triggers an HR alert. |
 | `payroll_auto_run_delay_days` | integer | `5` | days | Global | PROPOSED_DEFAULT | Working days after calendar month-end before automated draft payroll calculations are triggered for approval review. |
-| `scope_site_worker_window_days` | integer | `31` | days | Global | PROPOSED_DEFAULT | DEC-57: a worker counts as "on my worksite" for the Employees list when they hold an active standing assignment there today, or have scheduled work there within this many days before or after today. |
+| `scope_site_worker_window_days` | integer | `31` | days | Global | PROPOSED_DEFAULT | DEC-57: a worker counts as "on my worksite" for the Employees list when they hold an active standing assignment there today, or have scheduled work there within this many days before or after today. **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. |
+| `max_location_accuracy_m` | integer | `100` | m | Global | SEEDED | Location events less accurate than this are kept but not used to decide an inside/outside verdict. |
+| `clock_skew_tolerance_s` | integer | `120` | s | Global | SEEDED | Allowed difference between the phone clock and the server clock before an event is flagged. |
+| `event_future_tolerance_s` | integer | `300` | s | Global | SEEDED | Events stamped further in the future than this are rejected. |
+| `event_max_age_days` | integer | `7` | days | Global | SEEDED | Events older than this on upload are rejected. |
+| `no_activity_alert_after_minutes` | integer | `60` | min | Global | SEEDED | A scheduled worker with no events for this long during the working day raises an alert. |
+| `stale_device_hours` | integer | `24` | h | Global | SEEDED | A registered phone silent for this long is shown as stale. |
+| `location_policy_version` | integer | `1` | — | Global | SEEDED | Version of the location consent policy the phone must accept (`/mobile/policy/location`). |
+| `map_loads_soft_limit_month` | integer | `7200` | per month | Global | SEEDED | Google Maps soft limit for map loads per month: 80 % of the daily quota over 30 days (runbook 08, ADR-033). |
+| `geocodes_soft_limit_month` | integer | `2400` | per month | Global | SEEDED | Google geocoding soft limit per month (runbook 08, ADR-033). |
 
 ---
 

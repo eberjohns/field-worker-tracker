@@ -1,3 +1,5 @@
+> **Superseded by `docs/status/PROJECT-STATUS.md` on 25 Nov 2026.** Kept for history; don't use it for current behaviour.
+
 # Handover addendum – Batches 8, 9 and 10 (20 Nov 2026)
 
 Add this file as `docs/handover-addendum-2026-11-20.md`. Copy the queue below into the handover's section 4 and the three prompts into section 6. Run each batch in its own session, plan first, and wait for the owner's approval.

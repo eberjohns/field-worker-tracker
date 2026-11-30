@@ -38,6 +38,8 @@ flowchart LR
 ## 3. Sheet registry and commit order
 One registry in code (`modules/imports/registry.py`) defines sheets, columns, types, enums, keys and validators. **The template workbook, validators and docs are generated from it** (see `.agents/skills/import-column`).
 
+**Every column of every sheet** (need, type, allowed values, meaning) is listed in `import-templates/README.md` § Sheet reference, generated from the registry.
+
 **Primary keys**
 | Sheet | Primary key |
 |---|---|
@@ -119,7 +121,7 @@ Stable codes shown in the preview and error report.
 - Upsert by natural key inside one transaction. Fields that are blank in the file **do not overwrite** existing values unless the column is marked "blank clears" in the registry (none in v1).
 - Each created/updated record writes an audit entry with the batch id.
 - Sync fan-out: committing changes that affect workers (profile, jobs, boundaries) writes `sync_changes` in the same transaction.
-- Employees with a web role get an account and an invite email (queued after commit, via the email port).
+- Employees get an account on the company default password (`default_password`), changed at first login. No invite emails are sent (DEC-62).
 - Occurrence generation for new/changed Job Items is queued after commit.
 - **Rollback**: allowed only while nothing created by the batch is referenced by later records (scheduled work, events, payroll). Otherwise the UI offers deactivation instead.
 

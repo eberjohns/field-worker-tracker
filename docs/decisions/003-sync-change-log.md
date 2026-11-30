@@ -17,4 +17,4 @@ Option 3. Each relevant change writes one `sync_changes` row per affected worker
 Cheap and battery-friendly; resilient to lost pushes; idempotent apply; the server can measure sync lag per device (`last_acked_cursor`) without assuming "online". WebSockets drain battery and are killed by the OS in the background.
 
 ## Consequences
-Fan-out on shared data (a boundary change writes rows for every worker scheduled there). Compaction needed (60 days, cursor floor). Changes may be coalesced to the latest version per entity. Writers publish domain events; the `sync` module subscribes (see 001 and `docs/13-architecture.md`). Contract in `docs/09-mobile-sync-contract.md`.
+Fan-out on shared data (a boundary change writes rows for every worker scheduled there). Compaction needed (60 days, cursor floor). Changes may be coalesced to the latest version per entity. Writers publish domain events; the `sync` module subscribes (see 001 and `docs/13-architecture.md`). Contract in `docs/mobile/sync-contract.md`.

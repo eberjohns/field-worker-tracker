@@ -1,3 +1,5 @@
+> **Superseded by the client dropping transport (owner, 18-19 Nov 2026); see `docs/status/PROJECT-STATUS.md` on 25 Nov 2026.** Kept for history; don't use it for current behaviour.
+
 # PHASE-10 - Drivers and transport runs
 
 > **Status Note (Shelved / Parked):**  

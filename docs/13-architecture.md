@@ -21,7 +21,6 @@ flowchart TB
   API --> BUS --> WK
   API --> DB
   WK --> DB
-  API -. ports .-> PUSH[Push adapter FCM/APNs]
   WK -. ports .-> FS
 ```
 
@@ -59,7 +58,7 @@ backend/
         api.py schemas.py service.py repository.py models.py ports.py
     rules/                  PURE logic (no db/http)
       scheduling/  attendance/  payroll/  country/ (ae.py, sa.py, base.py)
-    adapters/               push/  email/  storage/  (implementations of ports)
+    adapters/               push/ (NullPushProvider only)  storage/  (implementations of ports)
   tools/                    export_openapi.py, simulator/, legacy_converter/
 web/                        React app
 docs/  .agents/  infra/
@@ -81,7 +80,7 @@ docs/  .agents/  infra/
 | attendance | visits, gaps, daily calculation, versions, comments, approvals, alerts |
 | payroll | salary revisions, runs, snapshots, job-cost allocation |
 | budget | job budget and man-hours, planned vs actual (reads jobs, payroll, attendance, scheduling, settings; no tables) |
-| notifications | notification log, document-expiry, push/email dispatch |
+| notifications | dashboard alerts (document expiry, cover needed, tracking interrupted, device mismatch, month-end); no push or email (DEC-62, DEC-64) |
 | imports | workbook registry, parser, validators, preview/commit |
 | reports | report registry and exports |
 
@@ -129,7 +128,6 @@ Selected by configuration (`FILE_STORAGE_BACKEND`). There is no email adapter (n
 | `document_expiry_notifications` | daily | alerts and notifications |
 | `detect_pending_visits` | every 15 min (acts after each site's day close) | create pending visits |
 | `pending_visit_reminders` | hourly | remind while OPEN |
-| `send_push`, `send_email` | on demand | via ports |
 | `import_commit`, `report_export`, `payroll_preview` | on demand | long operations |
 | `payroll_draft` | on demand (`POST /payroll/runs/jobs`) | builds the draft run and its 11 month-end reports, with progress (Batch 9 step 4) |
 

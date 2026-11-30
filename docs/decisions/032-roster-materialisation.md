@@ -4,7 +4,7 @@
 - **Date:** 2026-11-25
 - **Batch:** `fix/roster-materialise-absent` (v1.22.0), owner decision of 25 Nov 2026
 - **Affects:** `docs/04-scheduling-engine.md` section 12, `docs/05-attendance-engine.md` section 6b-2,
-  `docs/18-company-settings.md` (`roster_materialise_weeks`), `docs/09-mobile-sync-contract.md` (no shape change)
+  `docs/16-company-settings.md` (`roster_materialise_weeks`), `docs/mobile/sync-contract.md` (no shape change)
 
 ## Context
 Base Planner templates (ADR-015) were only a blueprint. The Operational Planner drew them as muted

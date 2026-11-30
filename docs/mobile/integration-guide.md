@@ -1,11 +1,11 @@
 # 18 - Mobile Team Integration & Onboarding Guide
 
 **Audience: Mobile Application Engineers and QA.**  
-This document is the hands-on onboarding and local-testing guide complementing the authoritative [Mobile Sync and Event Contract](09-mobile-sync-contract.md) and the machine-readable OpenAPI schema [`openapi-mobile.json`](../openapi-mobile.json).
+This document is the hands-on onboarding and local-testing guide complementing the authoritative [Mobile Sync and Event Contract](sync-contract.md) and the machine-readable OpenAPI schema [`openapi-mobile.json`](openapi-mobile.json).
 
-> If any detail here ever differs from `docs/09-mobile-sync-contract.md` or `openapi-mobile.json`, treat `09-mobile-sync-contract.md` and `openapi-mobile.json` as the source of truth.
+> If any detail here ever differs from `docs/mobile/sync-contract.md` or `openapi-mobile.json`, treat `sync-contract.md` and `openapi-mobile.json` as the source of truth.
 >
-> **What changed for v1 (25 Nov 2026):** read [`mobile-handover-v1.md`](mobile-handover-v1.md): lockout, no push, no scorecard, gzip, boundaries and the Maps SDK key.
+> **What changed for v1 (25 Nov 2026):** read [`handover-v1.md`](handover-v1.md): lockout, no push, no scorecard, gzip, boundaries and the Maps SDK key.
 
 ---
 
@@ -188,7 +188,7 @@ Upload up to **200 events** per batch in chronological order (oldest first):
   - For accommodation camp events, set `accommodation_id` and leave `job_id`/`job_item_id` as `null`.
 - **Response (`200 OK`)**: Returns `batch_id`, `server_time_utc`, piggybacked `latest_cursor` (trigger `/sync/changes` if ahead), and per-event `results` (`ACCEPTED | DUPLICATE | REJECTED` with `reason`).
 - **Immediate Dispatches**: Upload `LOCATION_DISABLED` (with last known fix + its earlier `location_captured_at_utc`) and `LOCATION_ENABLED` immediately as a 1-event batch so supervisors are alerted in real time.
-- **Server Verification**: Every accepted event is re-evaluated via PostGIS into a verdict (`INSIDE`, `BORDERLINE`, `OUTSIDE`, `NO_POLYGON`) with integrity flags (`CLOCK_SKEW`, `LOW_ACCURACY`, `MOCK_LOCATION`, `ENTRY_OUTSIDE_POLYGON`, `EXIT_INSIDE_POLYGON`, `BORDERLINE_LOCATION`, `UNKNOWN_SITE`). See [Section 8.3 of the Contract](09-mobile-sync-contract.md#83-how-the-server-verifies-uploaded-events-transparency-for-mobile-team) for full details.
+- **Server Verification**: Every accepted event is re-evaluated via PostGIS into a verdict (`INSIDE`, `BORDERLINE`, `OUTSIDE`, `NO_POLYGON`) with integrity flags (`CLOCK_SKEW`, `LOW_ACCURACY`, `MOCK_LOCATION`, `ENTRY_OUTSIDE_POLYGON`, `EXIT_INSIDE_POLYGON`, `BORDERLINE_LOCATION`, `UNKNOWN_SITE`). See [Section 8.3 of the Contract](sync-contract.md#83-how-the-server-verifies-uploaded-events-transparency-for-mobile-team) for full details.
 
 ---
 
@@ -204,7 +204,7 @@ Upload up to **200 events** per batch in chronological order (oldest first):
 
 Export the mobile-only schema anytime (automatically prunes web-admin schemas and includes all synced entity payload models):
 ```bash
-uv run --directory backend python ../tools/export_openapi.py --tag mobile --out ../openapi-mobile.json
+uv run --directory backend python ../tools/export_openapi.py --tag mobile --out ../docs/mobile/openapi-mobile.json
 ```
 Import `openapi-mobile.json` directly into Postman, Insomnia, or OpenAPI Generator to generate Kotlin, Swift, Dart, or TypeScript client models.
 

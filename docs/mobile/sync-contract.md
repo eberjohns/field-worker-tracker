@@ -2,7 +2,7 @@
 
 **Audience: the mobile app team.** This document is the authoritative contract between the Field Worker Tracker (FWT) backend and the worker mobile application.
 
-The machine-readable OpenAPI schema is exported in [`openapi-mobile.json`](../openapi-mobile.json) (routes tagged `mobile`). Additive changes (new optional fields, new entity types) may appear at any time — **clients must ignore unknown fields and unknown entity types**. Breaking changes ship under a new API version path with at least 60 days' notice.
+The machine-readable OpenAPI schema is exported in [`openapi-mobile.json`](openapi-mobile.json) (routes tagged `mobile`). Additive changes (new optional fields, new entity types) may appear at any time — **clients must ignore unknown fields and unknown entity types**. Breaking changes ship under a new API version path with at least 60 days' notice.
 
 - **Contract version:** `1` (recommended header `X-Contract-Version: 1`); document revision 1.2.0 (25 Nov 2026, see §14)
 - **Base path:** `/api/v1/mobile`
@@ -952,10 +952,10 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 
 ## 13. Sandbox, OpenAPI & Testing Tools Provided
 
-- **Contract Doc:** `docs/09-mobile-sync-contract.md` (this file)
-- **Machine-Readable OpenAPI Spec:** [`openapi-mobile.json`](../openapi-mobile.json)
-- **Interactive Mobile Tester Proxy:** [`tools/mobile-proxy/`](../tools/mobile-proxy/) — browser-based simulator implementing login, forced/voluntary password change, consent, snapshot/delta sync, interactive geofence `ENTRY`/`PING`/`EXIT`/`LOCATION_DISABLED`/`LOCATION_ENABLED` emission (for both worksites and accommodation camps), and approved payslip viewing.
-- **GPS Event Simulator:** [`tools/`](../tools/) scripts for generating realistic shift traces.
+- **Contract Doc:** `docs/mobile/sync-contract.md` (this file; the old path `docs/09-mobile-sync-contract.md` is a pointer)
+- **Machine-Readable OpenAPI Spec:** [`openapi-mobile.json`](openapi-mobile.json)
+- **Interactive Mobile Tester Proxy:** [`tools/mobile-proxy/`](../../tools/mobile-proxy/README.md) — browser-based simulator implementing login, forced/voluntary password change, consent, snapshot/delta sync, interactive geofence `ENTRY`/`PING`/`EXIT`/`LOCATION_DISABLED`/`LOCATION_ENABLED` emission (for both worksites and accommodation camps), and approved payslip viewing.
+- **GPS Event Simulator:** [`tools/`](../../tools/) scripts for generating realistic shift traces.
 
 ---
 

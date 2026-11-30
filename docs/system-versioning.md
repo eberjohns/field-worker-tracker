@@ -77,3 +77,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.29.0** | 2026-11-25 | `chore/render-blueprint` | `ad1b241` | New branch 'chore/render-blueprint' |
 | **v1.29.1** | 2026-11-25 | `chore/render-blueprint` | `b169fb2` | Commit on 'chore/render-blueprint' |
 | **v1.30.0** | 2026-11-25 | `fix/meeting-19nov-items` | `8393bcd` | New branch 'fix/meeting-19nov-items' |
+| **v1.31.0** | 2026-11-30 | `docs/v1.1-cleanup` | `2fd35a8` | New branch 'docs/v1.1-cleanup' |

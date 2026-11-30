@@ -11,7 +11,7 @@ FWT manages a field workforce for a facilities/landscaping company: who works wh
 - Web dashboard for Admin, Engineer, Superintendent, Supervisor
 - Bulk Excel import (template provided to the client)
 - Yearly **planner** with a weekly **roster** view, leave, temporary reassignments with engineer approval, **time rules** (planned times, seasons, groups), event ingestion, attendance engine and review
-- **Transport**: a Drivers section with daily runs (driver, stops, workers)
+- **Transport**: **removed from scope** (the client dropped it; DEC-44, owner 18-19 Nov 2026). Drivers stay: their hours are measured camp to camp (DEC-49).
 - Worker salary structures, overtime, provisions, automatic month-end **draft payroll** with Admin approval, immutable snapshots, job budget and costing
 - Reports and Excel exports, **live map and management dashboard**, alerts (tracking interrupted, pending visits, document expiry), audit log
 - The **mobile API contract** (sync + event upload) and its documentation
@@ -30,8 +30,6 @@ flowchart LR
   API --> DB[(PostgreSQL + PostGIS)]
   API --> Q[Background worker]
   Q --> DB
-  API -. adapters .-> Push[Push provider]
-  API -. adapters .-> Mail[Email provider]
   API -. adapters .-> Files[File storage]
 ```
 
@@ -50,7 +48,7 @@ flowchart LR
 3. Raw events are preserved forever (per retention policy). Corrections and approvals are separate records.
 4. Finalized attendance and payroll keep the values used, even if configuration changes later.
 5. Referenced records are deactivated, never deleted.
-6. Provider-specific code (maps, push, email, storage) sits behind adapters so it can be swapped.
+6. Provider-specific code (file storage; Google Maps in the web app) sits behind adapters so it can be swapped. There are no push or email notifications in v1 (DEC-62, DEC-64).
 7. Country-specific rules live in a Country Rule Pack, chosen per record. Each country runs as its own stack (ADR-009).
 
 ## Glossary
@@ -65,7 +63,6 @@ flowchart LR
 | Roster | Weekly view: workers down, days across, each day showing sites with hours or a status (Free, Weekly-OFF, skipped) |
 | Standing assignment | A worker assigned to a job item for a date range; generates daily work |
 | Time rule | Planned accommodation start, first-site start, break, last-site end and accommodation end, set for the company, a team, the drivers or one person, optionally for a season |
-| Run | One transport trip: a driver, ordered stops and the workers at each stop |
 | Budget-only staff type | A staff type (HSE Engineer, Project Manager...) that only exists for the job budget: never scheduled or tracked |
 | Staff Grade Description (SGD) | Role label used to **match workers to job items** (e.g. Gardener Expert) |
 | Grade Code | Salary label used to **pick the salary row** (e.g. G2B26). Not used for matching |

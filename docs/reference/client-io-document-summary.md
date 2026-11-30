@@ -14,7 +14,7 @@ Source: `SGS_Field_Tracker_Inputs_Outputs.docx` (in this folder). It is the clie
 | Ten reports | `12-reports.md` sections 2-3 (traceability table with intent) |
 | Excel export for all reports | `12-reports.md` section 1, BR-RP-01 |
 | Real-time map, dashboard | `12-reports.md` section 4, `10-ui-views.md` 3.13, `08-api-spec.md`, ADR-006 |
-| Alerts | `12-reports.md` section 5, `09-mobile-sync-contract.md` section 6 |
+| Alerts | `12-reports.md` section 5, `../mobile/sync-contract.md` section 6 |
 | Net pay | `06-payroll-and-cost.md` (no deductions in v1), DEC-30 |
 | Project budget | `06-payroll-and-cost.md` section 6 (calculated from job items), optional override on `Worksites`, DEC-29 |
 | Pending visit follow-up | `12-reports.md` 3.10, `05-attendance-engine.md` 6c, DEC-32 |

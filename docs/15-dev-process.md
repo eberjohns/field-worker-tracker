@@ -1,15 +1,15 @@
 # 15 - Development Process
 
 ## 1. Roles in the loop
-You (product owner/PM) decide scope and approve plans and merges. The agent (Antigravity) plans, writes code, writes docs, and opens pull requests. A human reviews every pull request. QA is handled by the testing team.
+The owner (product owner/PM) decides scope, answers business questions, reviews and **merges every pull request**. The agent (Claude Code, run in this repository, reading `CLAUDE.md` → `AGENTS.md` and `.agents/`) plans, writes code, tests and docs, and opens pull requests; it never merges. QA is handled by the testing team using `testing/manual-testing-guide.md`.
 
-## 2. Working phase by phase
-The build is split into **phases** (`phases/README.md`). Each phase is independent, small enough for one agent session, and has its own **context pack** (the few files to read), **deliverables** and **checklist**.
-1. Start a new agent conversation per phase. Tell it: "Work on PHASE-NN. Read only the files listed in its Context section."
-2. The agent asks questions, then writes a plan for the phase; **you approve the plan** before code.
-3. The agent builds on a branch, edits code and docs together, ticks the phase checklist, opens a pull request, never merges.
-4. You review, run it, check the checklist and demo script, then merge.
-5. Update the phase status in `phases/README.md`, then start the next phase.
+## 2. Working in batches
+The build started as **phases** (`phases/`, now historical). Since 19 Nov 2026 the work is done in **batches**:
+1. The owner sends a batch (a list of items). The queue and its order live in `status/PROJECT-STATUS.md`.
+2. One branch and one PR per batch, stacked on the previous PR when needed. The agent works without plan-approval stops, except for: a mobile contract change, deleting or rewriting existing data, a dependency with a licence or cost, credentials or API keys, and business rules the docs don't answer. Choices it makes are listed under "Decisions I made" in the PR.
+3. Before saying a batch is done, the agent runs the backend tests, `ruff check`, `ruff format --check`, `pyright`, `lint-imports`, `alembic check` and the web lint, tests and build, and reports the results in the PR.
+4. Every batch PR updates `CHANGELOG.md` and `status/PROJECT-STATUS.md`. A change that affects the phone app or `mobile/sync-contract.md` comes with a note for the mobile team.
+5. The owner reviews, runs it and merges.
 Corrections that repeat become rules or skills (`.agents/`).
 
 ## 3. Git
@@ -63,16 +63,13 @@ cd ../web && pnpm install && pnpm dev
 ```
 Seed data comes from `tools/seed/` and uses **fictional** people, never client data.
 
-## 10. Antigravity setup (summary - verify against current docs)
-- Rules live in `.agents/rules/`, skills in `.agents/skills/<name>/SKILL.md`, MCP servers in `.agents/mcp_config.json` (older versions used `.agent/`). Keep each rule file small (there is a size cap of roughly 12,000 characters).
-- Useful slash commands: a "grill me"/clarify command to have the agent interview you, and `/plan` to produce an implementation plan.
-- **MCP servers to add** (start small): GitHub (issues/PRs); PostgreSQL **read-only against the local dev database only**; a library-docs server for FastAPI/SQLAlchemy/PostGIS docs. Keep credentials in environment variables.
-- **Terminal approval** stays on for deletes, migrations downward and network calls.
-- **Custom MCP later** (only when the agent needs to call our own system): `seed_dev_data`, `import_validator`, `simulate_day` (post fake events to the local API).
-- Use `/learn`-style feedback or edit the rules whenever you correct the same mistake twice.
+## 10. Agent setup
+- Claude Code reads `CLAUDE.md`, which points to `AGENTS.md`, the rules in `.agents/rules/` and the skills in `.agents/skills/<name>/SKILL.md` (opened and followed by hand; they are not Claude Code skills).
+- The agent runs only against the local docker-compose database (`docker compose up -d db`); `fw_db` holds the owner's data and is read-only to it; tests use `fw_test`.
+- Never commit secrets, `.env*` files, client data files (`docs/reference/client-files/`) or real personal data; the repository is public.
 
 ## 11. Dependency policy
 Every library, framework and external service is verified before use (release recency, maintenance, licence, compatibility with pinned majors) and recorded with the date in `docs/17-dependencies.md` (rule: `.agents/rules/dependencies.md`, skill: `add-dependency`). Anything not actively released for about 12 months is rejected (as Leaflet was). Versions are pinned with lock files; automated update PRs run monthly; the register is re-checked at the start of each milestone and on major upgrades. Map libraries sit behind a wrapper in `web/src/features/map/`.
 
 ## 12. Release and changelog
-Keep `CHANGELOG.md` (Keep-a-Changelog format). Each release notes: migrations, settings added, mobile-contract changes. Mobile contract changes are also logged in `09-mobile-sync-contract.md` section 12.
+Keep `CHANGELOG.md` (Keep-a-Changelog format). Each release notes: migrations, settings added, mobile-contract changes. Mobile contract changes are also logged in `mobile/sync-contract.md` (changelog section) and the revisions table in `mobile/README.md`.

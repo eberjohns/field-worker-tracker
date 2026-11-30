@@ -77,7 +77,7 @@ All travel/idle values are INFERRED (polygon entries/exits plus sparse pings) an
 ### 3.6 `payroll`  (client #6)   (rules: `06-payroll-and-cost.md`)
 Per worker per approved month: standard hours, basic, special allowance, FOT, bonus, telephone and housing/transport allowances, **OT1** hours and amount, **OT2** hours and amount, **gross pay**, **net pay** (= gross; no deductions), last salary change date and difference. Totals by supervisor, group and zone. The Excel is the sheet management approves. Provisions and employer cost are not on this report.
 
-### 3.7 `provisions-staff-cost`  (the payroll cost report; Admin and Engineers)
+### 3.7 `provisions-staff-cost`  (the payroll cost report; Admin only, DEC-47)
 Per worker per month: salary portion, OT amounts, **gratuity**, **leave salary**, visa, air ticket, uniform, accommodation, medical, **per-month provision** (sum of all of these), **total staff cost** (gross pay + per-month provision), **HR OH 5%**, and **final total staff cost** (total staff cost + HR OH). Provisions use company settings. Labelled employer cost.
 
 ### 3.8 `job-costing`  (client #5)   [DEC-29]
@@ -85,7 +85,7 @@ Per worker per month: salary portion, OT amounts, **gratuity**, **leave salary**
 Budget per contract is calculated from the **salary revision file** (grade cost incl. its provisions and HR OH) and the job items, with an optional manual override on the worksite. Per worksite: budget, cumulative actual cost since contract start (final total staff cost allocated by worked minutes), budget pro-rated by elapsed days, variance (actual - budget) and %. The report notes that **budget provisions come from the revision file while actual provisions come from company settings**.
 
 ### 3.9 `transportation-time`  (client #7)
-**Intent**: how much time workers spend travelling between accommodation and sites.
+**Intent**: how much time workers spend travelling between accommodation and sites. This is the client's report #7 and stays: it measures workers' own travel from their phone events, including driver days (camp to camp). It is not the dropped transport feature (vehicles and runs).
 Per employee/day: accommodation -> first site (commute out), inter-site travel, last site -> accommodation (commute back), total transit; driver days highlighted. Uses the transit segments of 3.5; INFERRED.
 
 ### 3.10 `pending-visits`  (client #10)   **[DEC-32]**
@@ -130,11 +130,11 @@ The roster in the client's familiar layout: one row per worker (ID, name, grade,
 | Audience | Client requirement | Our mechanism |
 |---|---|---|
 | Workers | Shift-start reminders | **App-side**: the morning alarm (planned accommodation start minus `alarm_lead_minutes`). No server push needed |
-| Workers | Confirmation on arrival at / departure from a site | **App-side** local notification on its own ENTRY/EXIT. Optionally a server push if the mobile team wants it |
-| Supervisors / Engineers | Alert when a worker's location tracking is interrupted | `TRACKING_INTERRUPTED` alert raised when a LOCATION_DISABLED event is accepted (in scope, in-app + push/email via adapters); cleared by LOCATION_ENABLED. Complements the end-of-day `TRACKING_GAP` flag |
+| Workers | Confirmation on arrival at / departure from a site | **App-side** local notification on its own ENTRY/EXIT. There is no server push in v1 (DEC-64) |
+| Supervisors / Engineers | Alert when a worker's location tracking is interrupted | `TRACKING_INTERRUPTED` alert raised when a LOCATION_DISABLED event is accepted (in scope, in-app on the dashboard; no push or email, DEC-62, DEC-64); cleared by LOCATION_ENABLED. Complements the end-of-day `TRACKING_GAP` flag |
 | Supervisors / Engineers | Reminders for pending site visits | `PENDING_VISIT` reminders daily while a pending visit is OPEN (`pending_visit_reminder_hours`) |
-| Admin / HR | Reminders for expiring documents (Emirates ID, passport, labour card) | `DOC_EXPIRY` alerts and notifications at `document_expiry_lead_days` |
-Other system alerts: `NO_ACTIVITY`, `STALE_DEVICE`, `SYNC_LAG`, `STAFFING_GAP` (see 05).
+| Admin / HR | Reminders for expiring documents (Emirates ID, passport, labour card) | `DOC_EXPIRY` alerts in-app at `document_expiry_lead_days` |
+Other system alerts in the code: `NO_ACTIVITY`, `STALE_DEVICE`, `COVER_NEEDED` (leave without cover), `DEVICE_MISMATCH_ATTEMPT` (DEC-66), `CONSENT_WITHDRAWN`, `JOB_FAILURE`, `MONTH_END_REPORTS_READY`, `MONTH_END_REPORTS_FAILED` (see 05). There are no `SYNC_LAG` or `STAFFING_GAP` alerts; staffing gaps are a list in the Operational Planner.
 
 ## 6. Implementation notes
 - Reports are modules in `modules/reports/` registered in a report registry: key, roles, typed filters, columns, a query function with scope applied, Excel/CSV/PDF formatters. Adding a report = adding one registry entry (and a docs row here).

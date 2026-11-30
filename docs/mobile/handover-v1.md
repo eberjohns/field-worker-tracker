@@ -2,10 +2,10 @@
 
 **Audience: the mobile app team.** This one document lists everything that changed on the server since the contract you built against, what the app must do about each change, how worksite boundaries reach the app and how to draw them, and how to set up the Google Maps SDK key.
 
-- **Authoritative contract:** [`docs/09-mobile-sync-contract.md`](09-mobile-sync-contract.md), now at revision **1.2.0**. The OpenAPI file is [`openapi-mobile.json`](../openapi-mobile.json).
+- **Authoritative contract:** [`docs/mobile/sync-contract.md`](sync-contract.md), now at revision **1.2.0**. The OpenAPI file is [`openapi-mobile.json`](openapi-mobile.json).
 - **Baseline:** this document assumes you built against revision **1.1.1** (18 Nov 2026). If you built against an earlier revision, also read the 1.0.x–1.1.x rows in §14 of the contract.
 - **Contract version header:** unchanged (`X-Contract-Version: 1`). Nothing here needs a new API path.
-- It replaces [`mobile-team-notes-2026-11-19.md`](mobile-team-notes-2026-11-19.md), which is kept for history.
+- It replaces [`../archive/mobile-team-notes-2026-11-19.md`](../archive/mobile-team-notes-2026-11-19.md), which is kept for history.
 
 ---
 
@@ -228,7 +228,7 @@ fun fitTo(map: GoogleMap, outer: List<LatLng>, paddingPx: Int = 64) {
 ---
 
 ## 4. Google Maps SDK for Android: key setup
-This is also in [runbook 08](runbooks/08-google-maps-keys.md) §6.
+This is also in [runbook 08](../runbooks/08-google-maps-keys.md) §6.
 
 1. **Own key:** use a key from the **client's Google Cloud project**, created only for the Android app. It is separate from the web dashboard's browser key; never reuse that one.
 2. **Application restriction:** Android apps. Add:

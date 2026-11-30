@@ -1,6 +1,6 @@
 # 04 - Planning and Scheduling Engine
 
-Chain: **Worksite -> Job Item -> Occurrence -> Assignment -> Scheduled Work (one worker, one day)**. Pure logic: `backend/src/fw/rules/scheduling/`; persistence/orchestration: `modules/jobs`, `modules/scheduling`. UX: `design/D1-planner.md` and `design/D2-leave-and-reassignment.md`.
+Chain: **Worksite -> Job Item -> Occurrence -> Assignment -> Scheduled Work (one worker, one day)**. Pure logic: `backend/src/fw/rules/scheduling/`; persistence/orchestration: `modules/jobs`, `modules/scheduling`. UX: `design/D1-rebuilt-planner-specification.md` and `design/D2-leave-and-reassignment.md`.
 
 ## 1. How planning works at the client (from their weekly schedule sheet)
 - Planning is done for the **whole year across all contracts** by Admin/Engineers, then viewed and adjusted **weekly** as a roster: workers down, days across, each day listing the sites (job numbers) with hours, or a status: Free, Weekly-OFF, holiday-skipped.

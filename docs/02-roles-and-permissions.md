@@ -44,20 +44,20 @@ C = create, R = read, U = update, D = delete (unused records only), A = approve/
 | Worksites + boundaries | CRUD | R scope; draws and edits boundaries, assigns supervisors in scope (no create, no boundary file import; DEC-61) | R scope | R scope | R own sites |
 | Job Items | CRUD | CRU scope (no deactivation; DEC-61) | R | R | R own |
 | Occurrences, weekly patterns | CRUD | CRU scope | R | R | X |
-| Scheduled Work (permanent) | CRUD | CRUD scope | R | R | R self |
-| Temporary reassignment | CRUD (auto-approved) | CRUD scope, **approve** | C (request) scope | C (request) scope | R self |
-| Leave | CRUD, approve | CRUD scope, **approve** | R | C (records the request) scope | R self |
+| Scheduled work, Base and Operational Planner | CRUD | CRUD scope | CRUD scope | R scope (view only) | R self |
+| Temporary reassignment | CRUD (auto-approved) | CRUD scope, **approve** | CRUD scope, **approve** | C (request) scope | R self |
+| Leave | CRUD, approve | CRUD scope, **approve** | CRUD scope, **approve** | C (records the request) scope | R self |
 | Events (raw) | R | R scope | R scope | R scope | C own |
 | Attendance | R, recalc | R scope, A | R scope | R scope | R self (summary) |
 | Attendance comments | CRU | CRU | R | C own comments | X |
-| Attendance review / approval (rows with variation, flags or OT) | A | A (scope) | X | X | X |
+| Attendance review / approval (rows with variation, flags or OT) | A | A (scope) | A (scope) | X | X |
 | Time rules (planned times, break, seasons) | CRUD all | CRUD for their scope (team, individual) | R | R | R own |
-| Drivers and transport runs | CRUD | CRUD scope | R | CRU scope | R own run |
-| Approvals inbox | all | leave, reassignments, overtime, variation rows | X | X | X |
+| Approvals inbox | all | leave, reassignments, attendance rows (scope) | leave, reassignments, attendance rows (scope) | X | X |
 | Passwords | reset any user to default | own | own | own | own |
-| Salary revisions, settings | CRUD | R | X | X | X |
-| Payroll run (draft, re-run, approve) | CRUD, approve | R scope (draft and approved) | X | X | R self (approved) |
-| Reports | All | Scope | Scope | Scope (operational only, no salary) | X |
+| Salary revisions | CRUD | R list only (codes, names, dates) | X | X | X |
+| Company settings, public holidays, consent notices | CRUD | CU (new effective-dated values) | R | R | X |
+| Payroll run (draft, re-run, approve), salaries, budget vs actual | CRUD, approve | X (DEC-47) | X | X | R self (approved) |
+| Reports | All | Scope, operational only (salary and cost reports are Admin only, DEC-47) | Scope, operational only | Scope, operational only | X |
 | Live map and dashboard | R all | R scope | R scope | R scope | X |
 | Pending visits | R, close | R scope, manage (reschedule, close) | R scope | R scope; explain (comment) | X |
 | Contract labour budget override | CRU | R | X | X | X |
@@ -67,10 +67,12 @@ C = create, R = read, U = update, D = delete (unused records only), A = approve/
 Notes:
 - Supervisors cannot see salary/cost reports or payroll data.
 - Only Admin creates worksites and employees, runs imports, adds groups and zones, and deactivates or reactivates anything (DEC-61, 23 Nov 2026). A worksite is visible to an Engineer once one of their supervisors is assigned to it (DEC-57).
-- Superintendents cannot edit permanent schedules, jobs or master data; their only write action is temporary reassignment.
-- Engineers can view payroll/cost reports for their scope; only Admin finalizes payroll.
-- A Supervisor cannot edit master data, permanent schedules or job definitions.
+- Superintendents edit the plan (Base and Operational Planner), approve and reject leave, reassignments and attendance rows in scope; they don't edit jobs or master data (owner confirmation 18-19 Nov 2026).
+- Salary, payroll, budget and cost data and reports are Admin only (DEC-47). Engineers see the job item man-hours preview, without amounts.
+- A Supervisor is view only, plus requests: leave, temporary reassignment, pending-visit explanations and attendance comments (owner confirmation 18-19 Nov 2026).
 - Only Admin may hard-delete, and only records with no references (otherwise deactivate).
+
+Checked against the role checks in code (`require_role`; Appendix A of `08-api-spec.md`) on 25 Nov 2026. Where an endpoint allows any signed-in user, the service applies scope (DEC-57) and the Admin-only rules (DEC-47, DEC-61).
 
 ## Implementation notes
 - A single `require_role(...)` dependency plus a `scope_filter(user)` helper used by every repository query.

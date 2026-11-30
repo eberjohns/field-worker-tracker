@@ -13,7 +13,7 @@ For counsel/DPO review. Keep this updated when features change.
 | **Location events** (coordinates, accuracy, time, event type) | Worker's phone | Attendance, pay, verification | Consent / contract (to confirm) | Scope roles; every view logged | Primary DB then encrypted archive | 13 months live; then archive for a fixed period [to decide]; then delete |
 | Attendance records and versions, comments, approvals | Derived | Payroll, disputes | Legal obligation | Scope roles | Primary DB | 7 years |
 | Payroll snapshots, month-end reports | Derived | Payroll, audit, tax | Legal obligation | Admin, Engineers (scope) | Primary DB / report store | 7 years |
-| Device info (model, OS, app version), push token | Phone | Account security, sync | Legitimate interest | Admin | Primary DB | While device active + 1 year |
+| Device info (model, OS, app version), push token (stored, unused in v1) | Phone | Account security, sync | Legitimate interest | Admin | Primary DB | While device active + 1 year |
 | Consent records | Phone | Evidence | Legal obligation | Admin | Primary DB | Employment + 7 years |
 | Audit logs | System | Security, accountability | Legitimate interest | Admin | Primary DB | 7 years |
 

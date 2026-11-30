@@ -1,7 +1,7 @@
 # Runbook 04 - Mobile Sync Failure & Recovery
 
 ## 1. Overview & Sync Architecture
-Field Worker Tracker implements an offline-first mobile sync engine per **docs/09-mobile-sync-contract.md**.
+Field Worker Tracker implements an offline-first mobile sync engine per **docs/mobile/sync-contract.md**.
 - The server produces monotonic incrementing cursors in `sync_changes` (60-day retention).
 - Mobile devices track their local cursor (`last_acked_cursor`) and poll `/api/v1/mobile/sync/changes?cursor={cursor}`.
 - Upon successful local SQLite persistence, the mobile app sends `/api/v1/mobile/sync/ack`.

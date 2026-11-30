@@ -1,4 +1,6 @@
-# FWT Mobile Simulator & GPS Route Player (Phase 07 & 08)
+# Mobile proxy (phone simulator and route player)
+
+A browser page that acts as a worker's phone against the real mobile API (`/api/v1/mobile/*`, contract rev 1.2.0, `docs/mobile/sync-contract.md`). It is a test tool only; the real app is built by the mobile team.
 
 An interactive, standalone Android Studio-inspired mobile phone simulator and route player for the **Field Worker Tracker (FWT) Mobile Contract**.
 
@@ -40,33 +42,27 @@ It provides:
 
 ---
 
-## Quick Start
+## Quick start
+1. Start the database, backend and web (root `README.md`).
+2. Load data, either:
+   - **the demo** (recommended): reset, import `tools/demo_data/FieldWorkerTracker_Demo_Import.xlsx`, run `tools/seed_demo_activity.py` (`docs/runbooks/07-demo-data.md`). Workers 2001–2024 sign in with their Tally ID and the default password; or
+   - **the small Phase 07 seed:** `uv run --directory backend python ../tools/seed_phase07_demo.py` (worker `2001`, password `Welcome123!`, one site and one camp, 30 days of shifts). Use it only on a scratch database.
+3. Serve the proxy and open it:
+   ```bash
+   python -m http.server 8085 --directory tools/mobile-proxy
+   ```
+   Then open http://localhost:8085. The backend must allow that origin (next section).
 
-### 1. Seed Demo Data & Company Settings
-```bash
-uv run --directory backend python ../tools/seed_phase07_demo.py
-```
-This seeds:
-- Worker ID: `2001` ("Ravi Varghese", Landscape Gardener)
-- Password: `Welcome123!`
-- Supervisor: `SUP001` ("Salman Javed", `+971 50 123 4567`)
-- Worksite: `12A14301` ("Dubai Silicon Oasis Landscape Maintenance") with GeoJSON polygon boundary (~4.1 km from camp)
-- Accommodation: `WARSAN_01` ("Warsan Staff Accommodation Camp") with polygon boundary
-- Forward Schedule: 30 days of active shifts seeded for worker 2001 with Fridays off.
-- Dynamic Company Settings: `day_plan_alarm_lead_minutes` (30 min), `geofence_circle_radius_m` (300 m), `approach_polling_interval_s` (60 s), `confirmation_polling_interval_s` (300 s).
+## Using it with the demo data
+1. **Free the worker's phone.** The demo generator binds each worker to a `DEMO-<tally>` device, so the proxy's login gives `DEVICE_MISMATCH`. As Admin, open **Devices** in the web app and **Reset** that worker's device.
+2. **Sign in** with the Tally ID and password, then **Full Sync**. Today's shift, the 30-day roster, the profile, the settings and the site and camp boundaries come from the server.
+3. **Load a route** from `tools/demo_data/routes/` (2001 Mon/Wed/Fri, 2001 late arrival, 2001 Tue/Thu/Sat, 2010 at Le Pont, 2024 driver), pick **today** as the work date and press Play (60x or 300x).
+4. Or use the **manual buttons**: Site Entry, Ping, Location OFF (raises `TRACKING_INTERRUPTED` on the dashboard), Location ON (clears it), Site Exit.
+5. **Transmit Batch** uploads the events (`POST /api/v1/mobile/events/batch`). The web Live Map and Attendance show the result.
+6. Before the next generator run, reset the device binding again: a worker bound to the proxy stops the generator.
 
-### 2. Start the Backend API
-```bash
-uv run --directory backend uvicorn fw.main:app --port 8000
-```
-
-### 3. Launch the Mobile Simulator
-```bash
-python -m http.server 8085 --directory tools/mobile-proxy
-```
-Open **[http://localhost:8085](http://localhost:8085)** in your browser.
-
----
+## Pasting a boundary
+On a worksite page in the web app, copy the boundary as GeoJSON or WKT. In the proxy, click **Paste Polygon**, choose Worksite, Accommodation or Custom, paste and **Apply to Map**. A signed-in worker's own sites and camp are drawn from sync without pasting.
 
 ## CORS Configuration
 

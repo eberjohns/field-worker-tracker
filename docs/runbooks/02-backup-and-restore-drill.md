@@ -75,5 +75,5 @@ The Phase 13 pre-go-live restore drill was executed on **2026-11-16**.
 | **Alembic Schema Version** | `0014_archive...` | `0014_archive_and_retention` | **PASS** |
 | **Overall Assessment** | Full Recovery | **SUCCESSFUL** | **PASS** |
 
-The full machine-readable verification record is stored at `docs/runbooks/restore_drill_record.json`.
+The full machine-readable verification record is stored at `docs/reviews/results/restore_drill_record.json`.
 
