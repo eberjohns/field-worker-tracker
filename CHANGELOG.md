@@ -1,6 +1,15 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.40.0] - 2026-11-30
+### Added
+- **v1.1 client documents** in `docs/v1.1/`, each with version, date and "changes since v1.0", written for PDF export: `srs-v1.1.md` (assembled from the numbered docs and PROJECT-STATUS §1; plain tables, no repo jargon), `architecture-v1.1.md` (rewritten from the code: worker loop and its jobs, on-demand jobs, Render and `render.yaml`, Google Maps, storage, sync and the change log, caching, security), `database-schema-v1.1.md` (doc 07 with an overview per area).
+### Changed
+- Numbered docs checked against the code and the owner confirmations; mismatches fixed in 01, 02, 03, 04, 05, 06, 07, 12, 13 and 14 (listed in the PR).
+- `13-architecture.md`: real worker jobs, no job queue, local storage only, Render pilot, real health endpoints and database roles.
+### Removed
+- **Procrastinate** (never used) and its transitive packages (asgiref, attrs, croniter, psycopg, psycopg-pool, python-dateutil). `tzdata` is now pinned directly, because `zoneinfo` needs it on Windows and slim images.
+
 ## [1.39.0] - 2026-11-30
 ### Changed
 - **Mobile contract 1.3.0 (DEC-70).** `DAY_PLAN` gains `is_public_holiday` (default false) and `holiday_name` (optional, additive). A worker with scheduled work on a public holiday now gets `WORKING` with the normal planned times and alarm, flagged as a holiday, instead of `SKIPPED`. A holiday without scheduled work stays `SKIPPED` / `PUBLIC_HOLIDAY`. A holiday rename now re-sends the day plans of its dates. `docs/mobile/openapi-mobile.json` regenerated; note `docs/mobile/note-2026-11-30-contract-1.3.0.md`.

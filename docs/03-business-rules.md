@@ -15,8 +15,8 @@ Detailed algorithms live in docs 04, 05 and 06.
 - **BR-EM-01** Tally ID is the business key, unique, text. Names are never relationship keys.
 - **BR-EM-02** Operational **role** is separate from **Grade Code** and **Staff Grade Description**.
 - **BR-EM-03** Grade Code selects the salary line. SGD matches workers to Job Items. There is no mapping table between them.
-- **BR-EM-04** SGD values come from a controlled list with an alias table (`Gardner Helper` -> `Gardener Helper`). Unknown values import as warnings and require review.
-- **BR-EM-05** Reporting lines are links `(employee, manager, relationship)`. A person may have **several superintendents and several engineers** and at most one supervisor. Scope is the union of all links **[DEC-10]**.
+- **BR-EM-04** SGD values come from the managed staff-type list (DEC-60): only Admin adds, deactivates or reactivates a value; a near spelling or known alias (`Gardner Helper` -> `Gardener Helper`) asks "Did you mean ...?". Imports never add a staff type: an unknown value is an error.
+- **BR-EM-05** Reporting lines are links `(employee, manager, relationship)`. A worker has **exactly one supervisor**; superintendents and engineers attach to supervisors only, and workers inherit them **[DEC-10]**. What a person sees is worksite-based: a supervisor sees their assigned worksites, superintendents and engineers their supervisors' worksites **[DEC-57]**.
 - **BR-EM-06** Hierarchy validation: no self-link; no cycles; managers must exist and be active; at most one SUPERVISOR per employee.
 - **BR-EM-07** Changing an employee's Grade Code records a history row (old, new, who, when, reason, effective date).
 - **BR-EM-08** `is_driver` marks drivers. A driver's work time runs from accommodation departure to accommodation return and their transit counts as productive.
@@ -40,21 +40,21 @@ Detailed algorithms live in docs 04, 05 and 06.
 
 ## 4. Scheduling (summary - see 04)
 - **BR-SC-01** Occurrences are generated from frequency and the active period; low-frequency occurrences get their dates assigned manually.
-- **BR-SC-02** Suggestions match on Staff Grade Description only and come only from employees who hold it. A user confirms assignments.
+- **BR-SC-02** Suggestions list workers of the job item's grade group (G1 to G7), exact staff type first (BR-JB-12). A user confirms assignments.
 - **BR-SC-03** A worker may have several assignments per day, each with its own sequence and hours. The scheduler shows total assigned hours, not elapsed time.
-- **BR-SC-04** Temporary reassignment: requested by Supervisors, Superintendents, Engineers or Admin **at least `reassignment_min_notice_days` (3) days ahead** and **approved by an Engineer** before it takes effect (Admin/Engineer requests can be self-approved). Original assignments are preserved **[DEC-43]**.
-- **BR-SC-05** Leave: the supervisor records the request, an Engineer approves; approved leave blocks assignment and marks affected slots TO BE COVERED. Leave never changes pay; the system counts leave taken **[DEC-46]**.
+- **BR-SC-04** Temporary reassignment: requested by Supervisors, Superintendents, Engineers or Admin **at least `reassignment_min_notice_days` (3) days ahead** and **approved by an Engineer, Superintendent or Admin** before it takes effect. Original assignments are preserved **[DEC-43, DEC-10]**.
+- **BR-SC-05** Leave: the supervisor records the request, an Engineer, Superintendent or Admin approves; approved leave blocks assignment and marks affected slots TO BE COVERED. Leave never changes pay; the system counts leave taken **[DEC-46]**.
 - **BR-SC-06** Server-side validation rejects duplicates and hard conflicts, and warns on soft ones.
-- **BR-SC-07** Planning is a yearly plan of **standing assignments** viewed as a weekly **roster**; assigned hours are shown against each worker's standard hours **[DEC-42]**.
-- **BR-SC-08** Public holidays: jobs are skipped and shown as skipped. Weekly off and leave apply only where they exist. Uncovered slots are marked TO BE COVERED (no automatic relief).
+- **BR-SC-07** Planning is a recurring weekly blueprint (**Base Planner** templates, filled into the schedule `roster_materialise_weeks` ahead) plus **standing assignments**, adjusted day by day in the **Operational Planner** and viewed as a weekly **roster**; assigned hours are shown against each worker's standard hours **[DEC-42, ADR-032]**.
+- **BR-SC-08** Public holidays: work is scheduled as normal and the holiday is shown on the day; hours worked on a holiday are OT2, and the worker's phone gets a normal working day flagged as a holiday **[ADR-032, DEC-01, DEC-70]**. Weekly off and leave apply only where they exist and are skipped. Uncovered slots are marked TO BE COVERED (no automatic relief).
 
 ## 5. Events and attendance (summary - see 05)
 - **BR-AT-01** Raw events are immutable. The server never edits event time or location.
 - **BR-AT-02** The server verifies each ENTRY/EXIT/PING against the stored polygons with PostGIS. The device's claim is stored; the **server verdict** drives attendance.
 - **BR-AT-03** Regular worker: `worked = (last site exit - first site entry) - effective break`. Inter-site travel stays inside the interval. Accommodation commute is excluded.
-- **BR-AT-04** Driver: `worked = accommodation return - accommodation departure`.
+- **BR-AT-04** Driver: `worked = accommodation return - accommodation departure - effective break` **[DEC-49]**.
 - **BR-AT-05** Grace: if shortfall <= grace minutes the requirement counts as satisfied; actual time and shortfall are unchanged and `grace_applied` is recorded.
-- **BR-AT-06** Planned times and break come from the most specific **time rule** in force on the work date: employee, then team (supervisor/superintendent/engineer link), then drivers, then company, with a narrower `applies_to` (outdoor/indoor) winning over ALL; a job item's `break_override_minutes` (first site of the day) replaces the break. The value used and its source are saved with each calculation **[DEC-03, DEC-41]**.
+- **BR-AT-06** Planned times come from the most specific **time rule** in force on the work date: employee, then team (supervisor/superintendent/engineer link), then drivers, then company, with a narrower `applies_to` (outdoor/indoor) winning over ALL; the company default times fill any point no rule sets. The break is the crew break on the worker's salary row, else the time rule's break, else the company default break. A job item's break override is shown only and never used. The value used and its source are saved with each calculation, and the phone's day plan uses the same resolution **[DEC-03, DEC-41, DEC-70]**.
 - **BR-AT-07** Business status: PRESENT / PARTIAL / ABSENT. Review status: AUTO / PENDING_REVIEW / APPROVED / REJECTED (returned for correction). They are separate fields.
 - **BR-AT-08** A tracking gap is recorded and flagged; it never changes worked time automatically. The report shows **unaccounted time** = tracking-off minutes inside the shift span minus the break minutes used, so location off during the break is not penalised **[DEC-04]**.
 - **BR-AT-09** Any recalculation creates a new immutable calculation version; approvals point to the version they approved.
@@ -72,7 +72,7 @@ Detailed algorithms live in docs 04, 05 and 06.
 - **BR-PY-03** Provisions (actual) = visa + air ticket + uniform + accommodation + medical from company settings (one value for everyone) plus gratuity (basic/365 x 30) and leave salary (basic/12), calculated for everyone. Transportation is not a provision **[DEC-39]**.
 - **BR-PY-04** Gross pay = salary portion + OT. Total staff cost = gross pay + per-month provision. HR OH (5%) is added: **final total staff cost = total staff cost + HR OH**.
 - **BR-PY-05** OT hourly rate = basic / 208 x multiplier (1.25, 1.5; settings). **OT2 (1.5)** = all hours worked on a public holiday or on the worker's own weekly off day (DEC-01, owner confirmed 19 Nov 2026; Sunday default removed). **OT1 (1.25)** = hours beyond standard hours on normal days, and all hours on an unassigned non-off day. Fixed OT is paid as given. Overtime is reviewed and approved before it is paid **[DEC-01]**.
-- **BR-PY-06** Insufficient hours raise alerts/review. They never reduce salary automatically.
+- **BR-PY-06** Insufficient hours raise review flags. Shortfall is deducted as missed hours (BR-PY-09); an ABSENT day only once its review is approved **[DEC-30]**.
 - **BR-PY-07** Employee payroll and employer cost are shown separately. Provisions are employer cost, not cash to the employee.
 - **BR-PY-08** Finalized payroll is an immutable snapshot.
 - **BR-PY-09** Deductions apply per DEC-30: missed hours deduct at basic / 208 per hour (`missed_hours * (basic / 208)`). Net pay = gross pay - deductions **[DEC-30]**.
@@ -110,7 +110,7 @@ Normally every record in a deployment has the deployment's own country (`DEPLOYM
 - **BR-RP-05** A pending visit is an ACTIVE assignment whose day closed without a counted visit (or an occurrence window that ended unmet). Follow-up status: OPEN, EXPLAINED, RESCHEDULED, CLOSED. Engineers manage it; Supervisors explain **[DEC-32]**.
 - **BR-RP-06** Alerts: `TRACKING_INTERRUPTED` on an accepted LOCATION_DISABLED event (to in-scope Supervisors/Engineers), `PENDING_VISIT` reminders while OPEN, `DOC_EXPIRY` to Admin/HR. Shift-start reminders and arrival/departure confirmations on the worker's phone are app-side.
 - **BR-RP-07** Month-end reports are generated automatically and every generated file is kept in the **Generated reports** section, named `<Company>_<Report>_<Country>_<Period>_generated-<date>.xlsx`; all copies stay downloadable **[DEC-46]**.
-- **BR-RP-08** Operational reports are visible to Admin, Engineers, Superintendents and Supervisors in scope; salary and cost reports to Admin and Engineers only **[DEC-47]**.
+- **BR-RP-08** Operational reports are visible to Admin, Engineers, Superintendents and Supervisors in scope; salary and cost reports to Admin only **[DEC-47]**.
 
 ## 10. Settings catalog
 Effective-dated values in `company_setting_values` (country-scoped where noted).
@@ -118,7 +118,7 @@ Effective-dated values in `company_setting_values` (country-scoped where noted).
 | Key | Default | Unit | Source |
 |---|---|---|---|
 | `currency` | AED (AE) / SAR (SA) | - | proposed |
-| `default_weekly_off_day` | SUNDAY | - | from client schedule |
+| `default_weekly_off_day` | SUNDAY (AE) / FRIDAY (SA) | - | from client schedule |
 | `standard_ot_divisor_hours` | 208 | h | client |
 | `ot1_multiplier` / `ot2_multiplier` | 1.25 / 1.5 | x | client |
 | `hr_overhead_rate` | 0.05 | fraction | client |
@@ -141,10 +141,13 @@ Effective-dated values in `company_setting_values` (country-scoped where noted).
 | `live_active_window_minutes` | 15 | min | proposed |
 | `pending_visit_reminder_hours` / `day_close_delay_minutes` | 24 / 120 | h / min | proposed |
 | `occurrence_horizon_months` | 13 | months | proposed |
+| `roster_materialise_weeks` | 4 | weeks | owner (ADR-032) |
+| `default_accommodation_start` / `default_first_site_start` / `default_break_minutes` / `default_last_site_end` / `default_accommodation_end` | 05:00 / 06:00 / 30 / 15:30 / 17:00 | time / min | proposed (used where no time rule sets a value) |
+| `map_loads_soft_limit_month` / `geocodes_soft_limit_month` | 7,200 / 2,400 | per month | ADR-033 |
 | `default_password_max_days` | 7 | days | proposed (lock if default not changed) |
 | `login_max_failed_attempts` / `login_lockout_minutes` | 5 / 15 | attempts / min | client (DEC-66) |
 | `budget_only_staff_types` | list | - | chosen by Admin from the staff types found in job items |
 | `max_location_accuracy_m`, `clock_skew_tolerance_s`, `event_future_tolerance_s`, `event_max_age_days`, `no_activity_alert_after_minutes`, `stale_device_hours`, `location_policy_version` | 100, 120, 300, 7, 60, 24, 1 | - | proposed |
-The default password itself is entered in the system by Admin (never in a file). Planned times and seasons live in **time rules** (`design/D3-time-rules-and-attendance-report.md`).
+The full catalog, with what is seeded, is `16-company-settings.md`. The default password itself is entered in the system by Admin (never in a file). Planned times and seasons live in **time rules** (`design/D3-time-rules-and-attendance-report.md`).
 
 Notes: `provision_*` values are **defaults** used when a salary-revision line leaves that provision blank (per-grade values win). Country-specific settings (currency, default weekly off day, provisions, gratuity) are stored per country. Every value is effective-dated; changing one adds a new row with a start date.

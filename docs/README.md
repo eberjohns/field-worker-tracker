@@ -12,11 +12,12 @@ The single index of the docs. Where things stand today, and what's next: [`statu
 5. [`decisions/`](decisions/README.md): ADRs and the decision register.
 
 **Client**
-1. [01 product overview](01-product-overview.md): scope, including what was removed.
-2. [02 roles and permissions](02-roles-and-permissions.md), [03 business rules](03-business-rules.md), [12 reports](12-reports.md).
-3. [`import-templates/`](import-templates/README.md): the workbook to fill in, column by column.
-4. [`testing/manual-testing-guide.md`](testing/manual-testing-guide.md) and [`demo/demo-flow.md`](demo/demo-flow.md).
-5. [`legal/`](legal/01-human-actions.md): items awaiting the client and counsel.
+1. **v1.1 documents** (30 Nov 2026, for PDF): [SRS](v1.1/srs-v1.1.md), [architecture](v1.1/architecture-v1.1.md), [database schema](v1.1/database-schema-v1.1.md). They replace the v1.0 PDFs.
+2. [01 product overview](01-product-overview.md): scope, including what was removed.
+3. [02 roles and permissions](02-roles-and-permissions.md), [03 business rules](03-business-rules.md), [12 reports](12-reports.md).
+4. [`import-templates/`](import-templates/README.md): the workbook to fill in, column by column.
+5. [`testing/manual-testing-guide.md`](testing/manual-testing-guide.md) and [`demo/demo-flow.md`](demo/demo-flow.md).
+6. [`legal/`](legal/01-human-actions.md): items awaiting the client and counsel.
 
 **Mobile team**
 - [`mobile/README.md`](mobile/README.md): the files to send, the current contract revision (1.3.0), the mobile proxy and the revision history.
@@ -39,13 +40,13 @@ If two documents still disagree, stop and ask the owner. Archived files (`archiv
 | 04 | [scheduling-engine](04-scheduling-engine.md) | Plan, assignments, roster markers, suggestions |
 | 05 | [attendance-engine](05-attendance-engine.md) | Events → visits → attendance, overtime, review |
 | 06 | [payroll-and-cost](06-payroll-and-cost.md) | Salary structure, month-end draft and approval, budget |
-| 07 | [data-model](07-data-model.md) | Every table and column (checked against migration 0029) |
+| 07 | [data-model](07-data-model.md) | Every table and column (checked against migration 0031) |
 | 08 | [api-spec](08-api-spec.md) | Web API; Appendix A lists every endpoint with its roles |
 | 09 | → [mobile/sync-contract](mobile/sync-contract.md) | Moved; the old path is a pointer |
 | 10 | [ui-views](10-ui-views.md) | Screens by role |
 | 11 | [import-pipeline](11-import-pipeline.md) | Excel import: keys, order, preview, validation |
 | 12 | [reports](12-reports.md) | 15 reports, alerts, month-end package, generated history |
-| 13 | [architecture](13-architecture.md) | Stack, modules, ports, jobs, deployment |
+| 13 | [architecture](13-architecture.md) | Stack, modules, ports, jobs, deployment (checked against the code 30 Nov 2026) |
 | 14 | [nonfunctional](14-nonfunctional.md) | Security, retention, backup, hosting |
 | 15 | [dev-process](15-dev-process.md) | Working method, git, definition of done |
 | 16 | [company-settings](16-company-settings.md) | Every company setting with its default |

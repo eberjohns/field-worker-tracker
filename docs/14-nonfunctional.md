@@ -1,21 +1,21 @@
 # 14 - Non-functional Requirements
 
 ## 1. Security
-- **Transport**: TLS everywhere; HSTS; secure cookies.
-- **Authentication**: web = employee ID + password (Argon2id), company default password forced to change at first login, access token 15 min, refresh token rotating in an httpOnly cookie, absolute session limit 12 h. Mobile = activation code then PIN/password, device-bound refresh tokens. Lockout after 5 failed logins (15 min). Reuse of a rotated refresh token revokes the session.
+- **Transport**: TLS everywhere (provided by the hosting); HSTS; secure cookies.
+- **Authentication**: web = employee ID (Tally ID) + password (Argon2id), company default password forced to change at first login, access token `ACCESS_TOKEN_MINUTES` (default 60), refresh token (`REFRESH_TOKEN_DAYS`, default 30) rotating on every refresh, in an httpOnly cookie on the web. Mobile = Tally ID + password on the worker's one bound device, with device-bound refresh tokens. Lockout after 5 wrong passwords for 15 minutes (`403 ACCOUNT_LOCKED`, DEC-66). A rotated refresh token is refused. *Not implemented yet (audit): an absolute session limit, and revoking the whole session when a rotated token is reused.*
 - **Authorization**: role + reporting scope enforced in the service/repository layer on every endpoint; denied attempts audited.
 - **Input**: Pydantic validation on all inputs; parameterized SQL only (SQLAlchemy); GeoJSON validated (valid ring, size limits).
-- **Uploads**: `.xlsx` only, max 10 MB, reject macros/external links, parse with limits (rows/sheets), store outside the web root, scan type by content not extension.
+- **Uploads**: `.xlsx` (and `.xlsm`) workbooks only, parsed in memory and never served back. *Not implemented yet (audit): the 10 MB size limit, macro and external-link rejection, row and sheet limits, type check by content.*
 - **Secrets**: environment/secret manager; never in the repo; rotate on staff change.
-- **Headers/CORS**: strict CORS allow-list, CSP, `X-Content-Type-Options`, `Referrer-Policy`.
-- **Dependencies**: lock files, vulnerability scan in CI, secret scan in CI.
+- **Headers/CORS**: strict CORS allow-list (`CORS_ORIGINS`). *Not set by the application yet (audit): CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`; set them in the hosting or the app before production.*
+- **Dependencies**: lock files with exact versions, checked before adding (`17-dependencies.md`). *Not in CI yet (audit): vulnerability and secret scans.*
 - **Logs**: no tokens, passwords, or coordinate trails in application logs.
-- **Rate limiting**: auth endpoints and import upload.
+- **Brute force**: the login lockout (DEC-66) replaces rate limiting; `429 RATE_LIMITED` was removed in contract 1.2.0.
 
 ## 2. Privacy and consent (engineering view; legal review is separate)
 - Location is collected only during the worker's tracked hours and only after consent; the consent record stores policy version, device, timestamp.
 - Collect the minimum: no document numbers or scans; no `source` field on events.
-- Map tile providers see only which map area a dashboard user views. Worker coordinates and boundaries are rendered from our own API and are never sent to a tile provider or any other third party.
+- Google Maps (ADR-033) receives the map area a dashboard user views and the text typed in the map search. Worker positions and boundaries come from our own API and are drawn in the browser; the backend never calls Google.
 - Access to raw locations is limited to roles in scope and logged.
 - **Data residency**: each country's personal data is stored and backed up in that country (ADR-009, `legal/02-compliance-review.md`). Avoid sending personal data to third-party SaaS (analytics, error tracking, AI APIs) and scrub payloads.
 - Support retention policy enforcement and subject-access exports by employee.
@@ -23,21 +23,21 @@
 - Legal review is required before go-live in each country (UAE PDPL; KSA PDPL and SDAIA requirements). The project does not give legal advice.
 
 ## 3. Audit
-Every state-changing action writes `audit_logs` (actor, role, action, entity, safe diff, reason, UTC time, IP). The table is append-only for the application role. Raw events, attendance versions, comments, approvals and payroll snapshots are themselves immutable history.
+Every state-changing action writes `audit_logs` (actor, role, action, entity, safe diff, reason, UTC time, IP). The application only inserts into it; the database role does not enforce this yet (audit). Phone events are append-only in the database (trigger). Raw events, attendance versions, comments, approvals and payroll snapshots are themselves immutable history.
 
 ## 4. Data retention and archiving   [DEC-38]
 Detailed schedule and the legal rationale: `legal/04-data-inventory-retention-DPIA.md`.
 - **Raw location events**: 13 months in the live database, then an **encrypted yearly archive** kept for a fixed period decided with counsel (proposal 5 years), then deletion. (The client asked to keep location and attendance records permanently; this needs legal agreement, see `legal/01-human-actions.md`.)
 - **Attendance, payroll, reports, approvals, audit**: kept live for 7 years (small tables), then anonymised. Generated reports are kept with them.
 - **Yearly clean-up**: after the year's payroll is approved, an Admin runs the archive: export the year's raw events and derived detail to encrypted files with checksums, **download an encrypted copy to a local machine and store a second copy in cloud storage**, verify by restoring a sample, then purge from the live database. Archives are never deleted without a legal decision.
-- `sync_changes`: 60 days.
+- `sync_changes`: 60 days (compaction is not implemented yet; audit).
 - Employees leaving: kept at least 2 years after end of service (UAE labour law), then anonymised.
 
 ## 5. Backup and recovery
 - Managed PostgreSQL with **point-in-time recovery**, daily snapshots, multi-AZ.
 - Second copy in a different zone/region **inside the same legal territory**.
 - Targets (confirm with client): **RPO <= 15 min, RTO <= 4 h**.
-- Object storage versioning for exports and archives.
+- Exports and archives are in the local file store today; production needs persistent storage with versioning (a temporary disk, as on Render's free plan, loses them on redeploy).
 - **Restore drill every quarter**; record the result. Backups are encrypted; keys in a managed KMS.
 - Migration safety: expand/contract, backup/snapshot before each production migration, rollback plan in the release notes.
 
@@ -54,10 +54,10 @@ Detailed schedule and the legal rationale: `legal/04-data-inventory-retention-DP
 Volume estimate: 500 workers x 10 h x 12 pings/h ~ 60k events/day ~ 22M/year ~ 5-6 GB/year.
 
 ## 7. Availability and operations
-Single region, multi-AZ database, at least two API instances. Zero-downtime deploys (rolling). Planned maintenance windows outside 04:00-18:00 local (workers' day). Health checks, alerting on queue backlog, error rate, DB connections and disk.
+Single region, multi-AZ database, at least two API instances. Zero-downtime deploys (rolling). Planned maintenance windows outside 04:00-18:00 local (workers' day). Health checks (`/health/liveness`, `/health/readiness`), alerting on failed jobs (`JOB_FAILURE`), error rate, DB connections and disk. The worker process must run alongside the API (it does not on the Render pilot yet).
 
 ## 8. Database policy summary
-Roles as in 13 section 9; statement timeout 30 s for the app role; connection pool sized to instances; `audit_logs` and `mobile_event_logs` append-only for the app role; all FKs `RESTRICT`; migrations only through Alembic by `fw_migrator`.
+Roles as in 13 section 9; connection pool sized to instances; `mobile_event_logs` append-only (trigger); *not set yet (audit): a 30 s statement timeout for the app role and a database-level guard on `audit_logs`*; all FKs `RESTRICT`; migrations only through Alembic by `fw_migrator`.
 
 ## 9. Indicative infrastructure cost (planning only; validate in the provider's calculator)
 Production for ~500 workers: ~USD 650-1,000 per month (two small containers, managed Postgres multi-AZ, storage/backup, load balancer/WAF, monitoring); staging adds ~250-400. Gulf regions typically cost more than US regions. Add SaaS (source control, error tracking, map tiles) ~50-200.
@@ -73,9 +73,6 @@ Web: keyboard navigation, focus visibility, ARIA on the scheduler, contrast. Eng
 - **Saudi stack**: separate, inside the Kingdom, when Saudi goes live (AWS and Azure Saudi regions were announced for late 2026; confirm availability, PostGIS support and the legal position at that time).
 - **Application hosting**: one container host in the same region as the database for the pilot; two instances behind a load balancer for production.
 - **Portability**: plain PostgreSQL + PostGIS; moving provider is a dump and restore.
+- **Pilot (as built)**: Render, with a static site for the web, one Docker web service for the API (free plan) and Render PostgreSQL (`render.yaml`, runbook 09). Not the production hosting: no worker process, temporary disk, region outside the UAE.
 
-- **Use a managed PostgreSQL service with PostGIS, not a self-managed VM database.** This system holds payroll, attendance and location history: managed services give automatic backups with point-in-time recovery, patching, multi-AZ failover and monitoring, which a small team would otherwise build and operate itself. A self-managed database only makes sense with a dedicated DBA.
-- **Region**: choose a UAE region for the first deployment. Check that the provider offers PostGIS in that region when buying (AWS RDS for PostgreSQL and Azure Database for PostgreSQL support PostGIS; confirm availability in the UAE region). Saudi regions from AWS, Azure and Google are new or arriving; re-check availability and the legal position before the Saudi go-live.
-- **Application hosting**: for the pilot, one container host (a single VM running Docker Compose, or the provider's container service) in the same region as the database; move to two instances behind a load balancer for production.
-- **Portability**: the database is plain PostgreSQL + PostGIS, so moving provider later is a dump and restore.
 - Cost, backups and recovery targets: sections 5 and 9.

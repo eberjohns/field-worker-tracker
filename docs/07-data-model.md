@@ -3,7 +3,7 @@
 PostgreSQL 16 + PostGIS. SQLAlchemy 2.0 models, Alembic migrations (see `.agents/skills/db-migration`). This document is the schema contract: the agent generates models and migrations from it.
 
 ## Conventions
-Every table section ends with the full column list read from the database at migration 0029 (25 Nov 2026); the prose above it explains the columns that need explaining.
+Every table section ends with the full column list read from the database at migration 0029 (25 Nov 2026), or at the later migration named; the current head is 0031 (30 Nov 2026). The prose above it explains the columns that need explaining.
 - Table names plural `snake_case`. Primary key `id uuid default gen_random_uuid()` unless stated. 
 - `created_at`, `updated_at` `timestamptz not null default now()` on every table (omitted below). Editable tables also carry `version int not null default 1`.
 - Enums are stored as `text` with a `CHECK` constraint (values listed below), mirrored by Python enums.
@@ -78,7 +78,7 @@ erDiagram
 | revision_status | DRAFT, ACTIVE, ARCHIVED |
 | sync_entity_type | PROFILE, SETTINGS, DAY_PLAN, SCHEDULE_ITEM, JOB, ACCOMMODATION, LEAVE (the list the code writes; the contract `docs/mobile/sync-contract.md` is authoritative) |
 | sync_op | UPSERT, DELETE |
-| alert_type | NO_ACTIVITY, STALE_DEVICE, SYNC_LAG, DOC_EXPIRY, STAFFING_GAP, TRACKING_INTERRUPTED, PENDING_VISIT, LEAVE_COVER_NEEDED, APPROVAL_PENDING |
+| alert_type | NO_ACTIVITY, STALE_DEVICE, DOC_EXPIRY, COVER_NEEDED, TRACKING_INTERRUPTED, PENDING_VISIT, DEVICE_MISMATCH_ATTEMPT, CONSENT_WITHDRAWN, JOB_FAILURE, MONTH_END_REPORTS_READY, MONTH_END_REPORTS_FAILED (the values the code writes; v1.1) |
 
 ## Identity and organization
 
@@ -245,7 +245,7 @@ _All columns (reassignment_requests, schema at migration 0029):_ `id`, `reassign
 _All columns (leave_requests, schema at migration 0029):_ `id`, `employee_id`, `leave_type`, `from_date`, `to_date`, `status`, `reason`, `recorded_by_user_id`, `approved_by_user_id`, `approved_at`, `decision_note`, `is_active`, `version`, `created_at`, `updated_at`, `cover_employee_id`.
 
 ### alerts
-`id uuid PK`, `alert_type text` (COVER_NEEDED | PENDING_BOUNDARY | DOC_EXPIRY), `title text`, `message text`, `ref_type text` (LEAVE_REQUEST | WORKSITE | EMPLOYEE_DOCUMENT), `ref_id uuid nullable`, `employee_id uuid nullable FK employees`, `target_user_id uuid nullable FK users`, `target_role text nullable`, `status text` (OPEN | RESOLVED | ARCHIVED), `resolved_at timestamptz nullable`, `resolved_by_user_id uuid nullable FK users`, `details jsonb default '{}'`, `version int default 1`, `created_at timestamptz`, `updated_at timestamptz`. Indexes: (`status`), (`target_role`), (`alert_type`), (`ref_type`, `ref_id`).
+`id uuid PK`, `alert_type text` (see the `alert_type` enumeration), `title text`, `message text`, `ref_type text` (for example LEAVE_REQUEST, EMPLOYEE_DOCUMENT), `ref_id uuid nullable`, `employee_id uuid nullable FK employees`, `target_user_id uuid nullable FK users`, `target_role text nullable`, `status text` (OPEN | RESOLVED | ARCHIVED), `resolved_at timestamptz nullable`, `resolved_by_user_id uuid nullable FK users`, `details jsonb default '{}'`, `version int default 1`, `created_at timestamptz`, `updated_at timestamptz`. Indexes: (`status`), (`target_role`), (`alert_type`), (`ref_type`, `ref_id`). Written by the worker jobs, leave approval, event upload, consent withdrawal and the payroll draft; shown on the dashboard (no push or email, DEC-62, DEC-64).
 
 _All columns (alerts, schema at migration 0029):_ `id`, `alert_type`, `employee_id`, `target_user_id`, `target_role`, `ref_type`, `ref_id`, `title`, `message`, `status`, `details`, `resolved_at`, `resolved_by_user_id`, `created_at`.
 
@@ -298,7 +298,7 @@ _All columns (consent_policies, schema at migration 0029):_ `id`, `version`, `la
 | distance_to_polygon_m | real | |
 | flags | text[] | e.g. LOW_ACCURACY, CLOCK_SKEW |
 Indexes: (employee_id, event_timestamp_utc), BRIN(received_at_utc), (processing_status) where not ENRICHED. Not partitioned in v1; revisit past ~50 M rows (ADR when needed).
-The table is **append-only**: the application role has no UPDATE except on the server-enrichment columns, and no DELETE.
+The table is **append-only**, enforced in the database: the trigger `trg_mobile_event_logs_append_only` refuses any DELETE and any UPDATE of a device-reported column; only the server-enrichment columns change.
 
 _All columns (mobile_event_logs, schema at migration 0029):_ `event_id`, `employee_id`, `device_id`, `job_id`, `job_item_id`, `accommodation_id`, `event_type`, `event_timestamp_utc`, `location_captured_at_utc`, `latitude`, `longitude`, `geom`, `accuracy_meters`, `is_mock_location`, `sequence_number`, `device_clock_utc`, `server_received_at`, `is_processed`, `raw_payload`, `batch_id`, `device_clock_skew_s`, `processing_status`, `error_reason`, `server_site_id`, `server_accommodation_id`, `server_verdict`, `distance_to_polygon_m`, `flags`.
 
@@ -358,9 +358,6 @@ _All columns (live_location_access_logs, schema at migration 0029):_ `id`, `user
 
 _All columns (stream_tickets, schema at migration 0029):_ `ticket`, `user_id`, `role`, `employee_id`, `created_at`, `expires_at`, `consumed_at`.
 
-### alerts
-`alert_type`, `employee_id` nullable, `target_user_id` nullable, `ref_type`, `ref_id`, `status` (OPEN/RESOLVED), `details` jsonb, `resolved_at`. Index (status, alert_type).
-
 Transport tables (vehicles, runs, stops, passengers) were never built: the client dropped transport (owner, 18-19 Nov 2026).
 
 ## Salary and payroll
@@ -403,7 +400,7 @@ One row per yearly archive file: `year`, `file_name`, `file_path`, `file_size_by
 _All columns (archive_records, schema at migration 0029):_ `id`, `year`, `file_name`, `file_path`, `file_size_bytes`, `sha256_checksum`, `encryption_algo`, `record_count`, `status`, `archived_at`, `verified_at`, `purged_at`, `purged_record_count`, `details`, `created_at`.
 
 ### sync_changes (mobile change log)
-`id bigint generated always as identity` (**the cursor**), `employee_id`, `entity_type`, `entity_id` text, `entity_version` int, `op`, `payload` jsonb, `priority` smallint (0 normal, 1 affects today/tomorrow), `created_at`. Indexes (employee_id, id). Compaction: rows older than 60 days are deleted/compacted; the highest deleted id is stored in `company_settings` key `sync_cursor_floor`; a device cursor below the floor must resync.
+`id bigint generated always as identity` (**the cursor**), `employee_id`, `entity_type`, `entity_id` text, `entity_version` int, `op`, `payload` jsonb, `priority` smallint (0 normal, 1 affects today/tomorrow), `created_at`. Indexes (employee_id, id). A device cursor below the setting `sync_cursor_floor` gets `SNAPSHOT_REQUIRED` and must take a new snapshot. Compaction (deleting old rows and advancing the floor) is **not implemented yet**: nothing deletes rows or advances the floor.
 
 _All columns (sync_changes, schema at migration 0029):_ `id`, `employee_id`, `entity_type`, `entity_id`, `entity_version`, `op`, `payload`, `priority`, `created_at`.
 
@@ -415,7 +412,7 @@ _All columns (import_batches, schema at migration 0029):_ `id`, `kind`, `filenam
 _All columns (import_rows, schema at migration 0029):_ `id`, `batch_id`, `sheet`, `row_number`, `natural_key`, `action`, `status`, `codes`, `messages`, `diff`, `normalized`, `raw_row`, `created_at`.
 
 ### audit_logs (append-only)
-`id bigint identity`, `actor_user_id`, `actor_role`, `action`, `entity_type`, `entity_id`, `diff` jsonb (safe: no secrets), `reason`, `ip`, `created_at`. The application role has INSERT and SELECT only.
+`id bigint identity`, `actor_user_id`, `actor_role`, `action`, `entity_type`, `entity_id`, `diff` jsonb (safe: no secrets), `reason`, `ip`, `created_at`. Append-only by the application (no code updates or deletes rows); the database role `fw_app` is not restricted, so this is not enforced in the database.
 
 _All columns (audit_logs, schema at migration 0029):_ `id`, `actor_user_id`, `actor_role`, `action`, `entity_type`, `entity_id`, `diff`, `reason`, `ip`, `created_at`.
 

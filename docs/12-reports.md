@@ -75,7 +75,7 @@ utilization% = productive / shift_span
 All travel/idle values are INFERRED (polygon entries/exits plus sparse pings) and labelled so. Extra columns: scheduled hours, worked (payable) minutes, scheduled-vs-worked %.
 
 ### 3.6 `payroll`  (client #6)   (rules: `06-payroll-and-cost.md`)
-Per worker per approved month: standard hours, basic, special allowance, FOT, bonus, telephone and housing/transport allowances, **OT1** hours and amount, **OT2** hours and amount, **gross pay**, **net pay** (= gross; no deductions), last salary change date and difference. Totals by supervisor, group and zone. The Excel is the sheet management approves. Provisions and employer cost are not on this report.
+Per worker per approved month: standard hours, basic, special allowance, FOT, bonus, telephone and housing/transport allowances, **OT1** hours and amount, **OT2** hours and amount, **gross pay**, missed-hours deduction (basic / 208 per hour, DEC-30), **net pay** (= gross - deduction), last salary change date and difference. Totals by supervisor, group and zone. The Excel is the sheet management approves. Provisions and employer cost are not on this report.
 
 ### 3.7 `provisions-staff-cost`  (the payroll cost report; Admin only, DEC-47)
 Per worker per month: salary portion, OT amounts, **gratuity**, **leave salary**, visa, air ticket, uniform, accommodation, medical, **per-month provision** (sum of all of these), **total staff cost** (gross pay + per-month provision), **HR OH 5%**, and **final total staff cost** (total staff cost + HR OH). Provisions use company settings. Labelled employer cost.

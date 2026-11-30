@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 30 Nov 2026, v1.39.0 (`fix/holiday-working-dayplan`)._
+_Last updated: 30 Nov 2026, v1.40.0 (`docs/v1.1-documents`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -52,12 +52,13 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Web UI | Component layer `web/src/ui`, one date picker, dialogs and toasts, `/dev/ui` gallery; Batch 10 C: success/confirm/error dialogs, type-to-confirm on irreversible actions, 5 s toasts, side panel, empty states and skeletons on every list, status colours from the mockups | PR #38, #40, Batch 10 C; ADR-031 |
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
+| Client documents v1.1 | `docs/v1.1/`: SRS, architecture and database schema, each with "changes since v1.0"; numbered docs 01–07, 12–14 and 17 corrected against the code; Procrastinate removed (`tzdata` pinned) | Docs PR (30 Nov) |
 
-**Open PRs, merge in this order:** #53 (imports by header name), #54 (Batch 10 C designed screens), #55 (holiday sync, DEC-69), then the holiday working-day PR (contract 1.3.0, DEC-70).
+**Open PRs, merge in this order:** #53 (imports by header name), #54 (Batch 10 C designed screens), #55 (holiday sync, DEC-69), #56 (holiday working day, contract 1.3.0, DEC-70), then the v1.1 documents PR.
 
 ## 3. What's left (the queue, in order)
 
-1. **v1.1 documents** (owner, 30 Nov): `docs/v1.1/architecture-v1.1.md` rewritten from the code (and 13-architecture fixed, Procrastinate removed), `database-schema-v1.1.md` from doc 07, `srs-v1.1.md` from the numbered docs after checking 01, 03–06 and 14; one docs PR. Then the **full audit** (findings only).
+1. **Full audit** (owner, 30 Nov): findings only. Already noted for it: the timed jobs don't run on Render (no worker service); the automatic month-end draft is never triggered; `TimeRuleChanged` is never published; standing assignments skip public holidays while templates schedule them; sync compaction not implemented; NFR gaps in doc 14 (upload size, security headers, session limit, CI scans, statement timeout, `audit_logs` not guarded in the database); `test_job_budget_vs_actual` is order-dependent.
 
 **On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 

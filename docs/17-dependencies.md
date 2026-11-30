@@ -16,7 +16,8 @@ Status: **VERIFIED** (checked), **GATE** (checked, but a compatibility test is r
 | Geometry (web) | @turf/* 7.3.x (modular) | VERIFIED | 2026-10-28 | MIT; released through 2026; import only needed modules |
 | Basemap tiles (removed) | MapTiler Cloud, OpenStreetMap tiles | REJECTED | 2026-11-25 | removed by ADR-033 |
 | Place search (removed) | MapTiler Geocoding API, Nominatim | REJECTED | 2026-11-25 | removed by ADR-033 (Google Geocoding on Search) |
-| Job queue | procrastinate 3.x | VERIFIED, WATCH | 2026-10-28 | active (3.10.x); project seeks additional maintainers - keep behind `JobQueue` port; alternative adapter ready if needed |
+| Job queue (removed) | procrastinate 3.x | REJECTED | 2026-11-30 | never used; removed in v1.1 with its transitive packages (asgiref, attrs, croniter, psycopg, psycopg-pool, python-dateutil). Timed jobs run in `fw/worker.py`, on-demand jobs in `fw.modules.tasks` (ADR-025) |
+| Time zones | tzdata 2026.6 | VERIFIED | 2026-11-30 | Apache-2.0, maintained by the Python core team (python/tzdata), released with each IANA update; was only a transitive dependency of procrastinate, now pinned directly because `zoneinfo` has no time zones on Windows or slim images |
 | Map renderer | Leaflet | **REJECTED** | - | not actively updated; do not reintroduce |
 | Backend | FastAPI, Pydantic v2, Starlette, uvicorn | VERIFIED | 2026-11-02 | FastAPI 0.162.x / Pydantic 2.14.x / Starlette 1.10.x / Uvicorn 0.54.x; MIT/BSD; pinned in uv.lock |
 | Backend | SQLAlchemy 2.x, asyncpg, Alembic | VERIFIED | 2026-11-02 | SQLAlchemy 2.1.x / asyncpg 0.32.x / Alembic 1.20.x; MIT/Apache 2.0; asyncpg connection pool; pinned in uv.lock |
