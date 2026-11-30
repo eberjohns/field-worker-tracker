@@ -1,3 +1,7 @@
+from fw.modules.attendance.attended import (
+    approved_attended_minutes,
+    minutes_per_employee_worksite,
+)
 from fw.modules.attendance.listeners import register_attendance_listeners
 from fw.modules.attendance.models import (
     AttendanceApproval,
@@ -37,5 +41,7 @@ __all__ = [
     "PendingVisitsService",
     "SiteVisit",
     "TrackingGap",
+    "approved_attended_minutes",
+    "minutes_per_employee_worksite",
     "register_attendance_listeners",
 ]

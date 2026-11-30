@@ -11,7 +11,7 @@ The `payroll` module handles month-end payroll processing, draft generation, iss
   - `SalaryRevision` & `SalaryRevisionLine`: Commercial grade cost revisions.
   - `PayrollRun`: Month-end header (`DRAFT` / `APPROVED`, `run_no`, `calculation_version`).
   - `PayrollRecord`: Per-worker approved snapshot with full immutable audit JSON (`snapshot`).
-  - `JobCostAllocation`: Prorated allocation of worker final staff cost to worksites based on worked minutes.
+  - `JobCostAllocation`: Prorated allocation of worker final staff cost to worksites by approved attended minutes (`fw.modules.attendance.approved_attended_minutes`, shared with planned vs actual); scheduled minutes only when nothing was approved.
   - `EmployeeSalary`: Worker salary structures with effective dating.
 - **Repository**: `fw.modules.payroll.repository`
   - Encapsulates database queries, optimistic locking, and attendance record locking.
@@ -36,7 +36,7 @@ The `payroll` module handles month-end payroll processing, draft generation, iss
 | `POST` | `/api/v1/salary-revisions` | ADMIN | Create new salary revision with grade lines. |
 | `GET` | `/api/v1/salary-revisions/{code}` | ADMIN, ENGINEER | Get revision detail with planned hourly cost. |
 | `POST` | `/api/v1/salary-revisions/diff` | ADMIN | Side-by-side diff comparing incoming lines to base revision. |
-| `GET` | `/api/v1/payroll/budget-vs-actual` | ADMIN, ENGINEER | Contract labor budget vs actual allocated cost. |
+| `GET` | `/api/v1/payroll/budget-vs-actual` | ADMIN | Contract labor budget vs actual allocated cost. |
 | `PUT` | `/api/v1/payroll/worksites/{id}/revision` | ADMIN | Bind specific salary revision code to a worksite. |
 | `POST` | `/api/v1/payroll/auto-run-check` | ADMIN | Background runner checking completed months past delay days. |
 

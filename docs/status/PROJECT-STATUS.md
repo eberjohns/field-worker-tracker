@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 30 Nov 2026, v1.32.0 (`fix/admin-only-settings`)._
+_Last updated: 30 Nov 2026, v1.33.0 (`feat/payroll-attended-hours`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -44,21 +44,20 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Mobile contract | Auth, device binding, consent, snapshot/delta sync, event batches, payslips; rev 1.2.0 | PR #8, #17, #44, #45; [`mobile/README.md`](../mobile/README.md) |
 | Attendance | Events → enrichment → visits and gaps → versioned calculations; review and decisions; ABSENT at day close; manual times (Admin, Engineer in scope) | PR #9, #21, #39; ADR-005/018 |
 | Live and follow-up | Live map with SSE, pending visits (explain, reschedule, close, escalation), dashboard alerts | PR #10, #47; ADR-019 |
-| Payroll | Month-end draft as a background job, OT1/OT2, deductions, provisions, approval lock, budget vs actual, worker payslips | PR #13, #33, #34, #42; ADR-020 |
+| Payroll | Month-end draft as a background job, OT1/OT2, deductions, provisions, approval lock, job cost allocated by approved attended hours (shared with planned vs actual), budget vs actual, worker payslips | PR #13, #33, #34, #42, attended-hours PR; ADR-020 |
 | Reports | 15 reports in SQL with Excel export, month-end package (11 reports), generated history | PR #14, #42; ADR-021; [`12-reports.md`](../12-reports.md) |
 | Hardening | Archive and retention tools, anonymisation, audit log, backup/restore drill, performance work (gzip, caching, code splitting) | PR #15, #35, #36, #41; ADR-022 |
 | Web UI | Component layer `web/src/ui`, one date picker, dialogs and toasts, `/dev/ui` gallery | PR #38, #40; ADR-031 |
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
 
-**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), #48 (docs clean-up), then the DEC-67 / mobile CI PR.
+**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), #48 (docs clean-up), #49 (DEC-67, mobile CI), then the attended-hours costing PR.
 
 ## 3. What's left (the queue, in order)
 
-1. **Payroll: job cost allocation by attended hours** (approved actual hours per worksite) instead of scheduled hours. Approved runs aren't recalculated; drafts change on recalculation. Planned vs actual per item uses the same hours; budget-only lines stay actual = planned.
-2. **Future-dated profile changes** (grade, staff type, driver): pending changes applied by the daily job, audited. Today a future date is rejected (`FUTURE_PROFILE_CHANGE_NOT_SUPPORTED`).
-3. **Small items:** imports read columns by header name instead of position.
-4. **v1.1 of the SRS, Database Schema and Architecture documents**, matching section 1, then a **full audit** (requirements vs code, jobs, multi-process, time zones, permissions on every route, web calling only existing routes): findings only.
+1. **Future-dated profile changes** (grade, staff type, driver): pending changes applied by the daily job, audited. Today a future date is rejected (`FUTURE_PROFILE_CHANGE_NOT_SUPPORTED`).
+2. **Small items:** imports read columns by header name instead of position.
+3. **v1.1 of the SRS, Database Schema and Architecture documents**, matching section 1, then a **full audit** (requirements vs code, jobs, multi-process, time zones, permissions on every route, web calling only existing routes): findings only.
 
 **On hold:** Batch 10 C (holidays calendar, planner calendar, job day tiles) waits for the owner's mockups; provisions from the grade's revision line waits for confirmation (question C1).
 

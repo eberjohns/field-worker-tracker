@@ -18,6 +18,7 @@ from fw.core.clock import site_today
 from fw.core.errors import AppError
 from fw.core.events import PayrollRunApproved, PayrollRunCreated, event_bus
 from fw.core.progress import report_progress, yield_to_loop
+from fw.modules.attendance import approved_attended_minutes, minutes_per_employee_worksite
 from fw.modules.audit import AuditService
 from fw.modules.lookups import LookupService
 from fw.modules.org import Employee
@@ -66,8 +67,9 @@ from fw.rules.grades import (
     grade_sort_key,
     is_base_grade_code,
 )
-from fw.rules.jobs import GradeLine, grade_hourly_rate, grade_monthly_cost
+from fw.rules.jobs import GradeLine, grade_hourly_rate, grade_monthly_cost, split_by_weights
 from fw.rules.payroll import (
+    allocation_minutes,
     calculate_final_total_staff_cost,
     calculate_gratuity,
     calculate_gross_pay,
@@ -1115,7 +1117,15 @@ class PayrollService:
         salary_by_emp = await PayrollRepository.get_latest_salaries_for_employees(
             session, emp_ids, payload.period_end
         )
-        minutes_by_emp = await PayrollRepository.get_allocated_minutes_per_worksite_for_employees(
+        # Job cost allocation weights: approved attended minutes per worksite (owner, 25 Nov
+        # 2026), the same hours as planned vs actual. Scheduled minutes are only the fallback
+        # for a worker with no approved attended minutes in the period.
+        attended_by_emp = minutes_per_employee_worksite(
+            await approved_attended_minutes(
+                session, payload.period_start, payload.period_end, employee_ids=emp_ids
+            )
+        )
+        scheduled_by_emp = await PayrollRepository.get_allocated_minutes_per_worksite_for_employees(
             session, emp_ids, payload.period_start, payload.period_end
         )
 
@@ -1317,22 +1327,23 @@ class PayrollService:
             )
             records_to_create.append(rec)
 
-            # Job cost allocations: proportional allocation by worked minutes
-            worksite_minutes = minutes_by_emp.get(emp.id, {})
-            total_emp_minutes = sum(worksite_minutes.values())
+            # Job cost allocations: final cost split by approved attended minutes per worksite
+            # (scheduled minutes when the worker attended nothing approved). The parts add up
+            # to the final cost exactly.
+            worksite_minutes, basis = allocation_minutes(
+                attended_by_emp.get(emp.id, {}), scheduled_by_emp.get(emp.id, {})
+            )
+            snapshot["cost_allocation_basis"] = basis
+            shares = split_by_weights(
+                final_cost, {ws: Decimal(m) for ws, m in worksite_minutes.items()}
+            )
             for ws_id, minutes in worksite_minutes.items():
-                if total_emp_minutes > 0:
-                    fraction = Decimal(str(minutes)) / Decimal(str(total_emp_minutes))
-                    allocated_val = round_money(final_cost * fraction)
-                else:
-                    allocated_val = Decimal("0.00")
-
                 cost_allocations_to_create.append(
                     JobCostAllocation(
                         payroll_record_id=rec.id,
                         worksite_id=ws_id,
                         worked_minutes=minutes,
-                        allocated_amount=allocated_val,
+                        allocated_amount=shares.get(ws_id, Decimal("0.00")),
                     )
                 )
 
@@ -1603,9 +1614,52 @@ class PayrollService:
                     )
                 )
 
+        # 3. Job cost allocation basis (owner, 25 Nov 2026): attended hours, else the plan.
+        cost_by_schedule = 0
+        cost_not_allocated = 0
+        basis_rows = (
+            await session.execute(
+                select(PayrollRecord.snapshot, PayrollRecord.final_total_staff_cost, Employee)
+                .join(Employee, PayrollRecord.employee_id == Employee.id)
+                .where(PayrollRecord.payroll_run_id == run.id)
+            )
+        ).all()
+        for snap, final_cost, emp in basis_rows:
+            basis = (snap or {}).get("cost_allocation_basis")
+            if basis == "SCHEDULED":
+                cost_by_schedule += 1
+                issues.append(
+                    PayrollIssueItem(
+                        issue_type="COST_BY_SCHEDULE",
+                        employee_id=emp.id,
+                        tally_id=emp.tally_id,
+                        employee_name=emp.name,
+                        details=(
+                            "No approved attended hours this month: job cost allocated by "
+                            "scheduled hours. Approve the attendance and recalculate the draft."
+                        ),
+                    )
+                )
+            elif basis == "NONE" and final_cost and final_cost > 0:
+                cost_not_allocated += 1
+                issues.append(
+                    PayrollIssueItem(
+                        issue_type="COST_NOT_ALLOCATED",
+                        employee_id=emp.id,
+                        tally_id=emp.tally_id,
+                        employee_name=emp.name,
+                        details=(
+                            "No attended or scheduled hours on any worksite: this worker's cost "
+                            "is not allocated to a job."
+                        ),
+                    )
+                )
+
         return PayrollRunIssuesResponse(
             run_id=run.id,
             total_issues=len(issues),
+            cost_by_schedule_count=cost_by_schedule,
+            cost_not_allocated_count=cost_not_allocated,
             unapproved_overtime_count=unapproved_ot_count,
             pending_absence_count=pending_absence_count,
             missing_salary_structure_count=missing_sal_count,

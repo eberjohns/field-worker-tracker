@@ -139,9 +139,21 @@ async def test_draft_with_scheduled_work_allocates_cost_per_worksite(
     assert set(by_site) == {sites[0][0].id, sites[1][0].id}
     assert by_site[sites[0][0].id].worked_minutes == 3 * 8 * 60
     assert by_site[sites[1][0].id].worked_minutes == 8 * 60
-    # The cost is split 3:1 and adds up to the record's final staff cost (to the cent).
+    # The cost is split 3:1 and adds up to the record's final staff cost exactly.
     total = sum((a.allocated_amount for a in allocations), Decimal("0"))
-    assert abs(total - record.final_total_staff_cost) <= Decimal("0.01")
+    assert total == record.final_total_staff_cost
     assert by_site[sites[0][0].id].allocated_amount > by_site[sites[1][0].id].allocated_amount
+    # No attendance was approved, so the cost follows the plan and the draft says so.
+    assert record.snapshot["cost_allocation_basis"] == "SCHEDULED"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        issues = await c.get(
+            f"/api/v1/payroll/runs/{r.json()['id']}/issues",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    assert issues.status_code == 200, issues.text
+    assert any(
+        i["issue_type"] == "COST_BY_SCHEDULE" and i["employee_id"] == str(emp.id)
+        for i in issues.json()["issues"]
+    )
 
     await _cleanup_period(session, PERIOD_START, PERIOD_END)
