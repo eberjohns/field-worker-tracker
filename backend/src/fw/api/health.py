@@ -23,16 +23,18 @@ class ReadinessResponse(BaseModel):
 
 @router.api_route(
     "/health",
-    methods=["GET", "HEAD"],
+    methods=["GET"],
     response_model=HealthResponse,
     summary="Liveness check",
 )
+@router.api_route("/health", methods=["HEAD"], include_in_schema=False)
 @router.api_route(
     "/health/liveness",
-    methods=["GET", "HEAD"],
+    methods=["GET"],
     response_model=HealthResponse,
     summary="Liveness check alias",
 )
+@router.api_route("/health/liveness", methods=["HEAD"], include_in_schema=False)
 async def health(settings: Settings = Depends(get_settings)) -> HealthResponse:
     return HealthResponse(
         status="ok",
@@ -43,18 +45,24 @@ async def health(settings: Settings = Depends(get_settings)) -> HealthResponse:
 
 @router.api_route(
     "/health/ready",
-    methods=["GET", "HEAD"],
+    methods=["GET"],
     response_model=ReadinessResponse,
     responses={503: {"description": "Service not ready"}},
     summary="Readiness check",
 )
+# HEAD is served but kept out of the schema: a route with two methods gets an operationId
+# from a set, which changes between runs and broke the "API schema unchanged" CI check.
+@router.api_route("/health/ready", methods=["HEAD"], include_in_schema=False)
 @router.api_route(
     "/health/readiness",
-    methods=["GET", "HEAD"],
+    methods=["GET"],
     response_model=ReadinessResponse,
     responses={503: {"description": "Service not ready"}},
     summary="Readiness check alias",
 )
+# HEAD is served but kept out of the schema: a route with two methods gets an operationId
+# from a set, which changes between runs and broke the "API schema unchanged" CI check.
+@router.api_route("/health/readiness", methods=["HEAD"], include_in_schema=False)
 async def health_ready(db: AsyncSession = Depends(get_db)) -> JSONResponse:
     try:
         await db.execute(text("SELECT 1;"))

@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 30 Nov 2026, v1.35.0 (`chore/api-types-and-job-order`)._
+_Last updated: 30 Nov 2026, v1.36.0 (`feat/imports-by-header`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -51,14 +51,14 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
 
-**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), #48 (docs clean-up), #49 (DEC-67, mobile CI), #50 (attended-hours costing), #51 (future-dated profile changes), then the API types and job order PR.
+**Open PRs, merge in this order:** #46 (Render), #47 (19 Nov items), #48 (docs clean-up), #49 (DEC-67, mobile CI), #50 (attended-hours costing), #51 (future-dated profile changes), #52 (API types, job order), then the imports-by-header PR.
 
 ## 3. What's left (the queue, in order)
 
-1. **Small items:** imports read columns by header name instead of position.
+1. **Batch 10 C, designed screens** (owner, 30 Nov; mockups `docs/design/mockups/10c-*.png`): worksite Schedule calendar tab, app-wide dialogs, toasts, banners, empty states and skeletons, public holidays year/month view with a moon-sighting flag.
 2. **v1.1 of the SRS, Database Schema and Architecture documents**, matching section 1, then a **full audit** (requirements vs code, jobs, multi-process, time zones, permissions on every route, web calling only existing routes): findings only.
 
-**On hold:** Batch 10 C (holidays calendar, planner calendar, job day tiles) waits for the owner's mockups; provisions from the grade's revision line waits for confirmation (question C1).
+**On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 
 ## 4. Open questions
 

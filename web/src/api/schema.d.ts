@@ -17,8 +17,7 @@ export interface paths {
         post?: never;
         delete?: never;
         options?: never;
-        /** Liveness check alias */
-        head: operations["health_health_liveness_get"];
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -35,8 +34,7 @@ export interface paths {
         post?: never;
         delete?: never;
         options?: never;
-        /** Liveness check */
-        head: operations["health_health_get"];
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -53,8 +51,7 @@ export interface paths {
         post?: never;
         delete?: never;
         options?: never;
-        /** Readiness check alias */
-        head: operations["health_ready_health_readiness_get"];
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -71,8 +68,7 @@ export interface paths {
         post?: never;
         delete?: never;
         options?: never;
-        /** Readiness check */
-        head: operations["health_ready_health_ready_get"];
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -10962,46 +10958,6 @@ export interface operations {
             };
         };
     };
-    health_health_liveness_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthResponse"];
-                };
-            };
-        };
-    };
-    health_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthResponse"];
-                };
-            };
-        };
-    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -11023,60 +10979,6 @@ export interface operations {
         };
     };
     health_ready_health_readiness_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReadinessResponse"];
-                };
-            };
-            /** @description Service not ready */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    health_ready_health_readiness_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReadinessResponse"];
-                };
-            };
-            /** @description Service not ready */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    health_ready_health_ready_get: {
         parameters: {
             query?: never;
             header?: never;

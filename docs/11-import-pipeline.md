@@ -31,9 +31,10 @@ flowchart LR
    - **CLASH / ERROR**: duplicate key in the file with different data, reference not found, invalid value, forbidden change (shown with a stable code).
 4. **Preview** shows counts per sheet and a filterable row table; Admin can download it. **Nothing is written until Admin confirms.**
 5. Commit applies everything in one transaction; the result lists what was created and updated. Each change is audited with the batch ID.
-6. **Cell rules (stated on the template README and the preview screen)**: a **blank cell keeps the existing value**; a cell containing **`_`** (single underscore) **clears** the value (only allowed for optional fields).
-7. **Nothing is ever deleted** by an import; records absent from the file are untouched. Records already used (history) are **deactivated on screen**, never deleted; unused records may be deleted by Admin.
-8. Records imported can be inspected and edited in their own sections (employees, worksites, ...); key fields (worker ID, job number) can be corrected on screen by Admin (history links to internal IDs); an import cannot rename a key (a changed key is a new record).
+6. **Columns are found by their header name** on row 4, not by position (v1.36.0): columns may be moved, and a file may carry extra columns of its own. Names match ignoring case, surrounding spaces, spaces/dashes versus underscores and a trailing `*`. A missing **required** column is an error on every row (`HEADER_MISSING`); a missing **optional** column reads as blank, so it keeps existing values (an older template without a newer optional column still imports); a column given twice is an error (`HEADER_DUPLICATE`); an unknown header is ignored with a warning on the sheet's first row (`UNKNOWN_COLUMN`). Column A stays the `#` / `EXAMPLE` marker column.
+7. **Cell rules (stated on the template README and the preview screen)**: a **blank cell keeps the existing value**; a cell containing **`_`** (single underscore) **clears** the value (only allowed for optional fields).
+8. **Nothing is ever deleted** by an import; records absent from the file are untouched. Records already used (history) are **deactivated on screen**, never deleted; unused records may be deleted by Admin.
+9. Records imported can be inspected and edited in their own sections (employees, worksites, ...); key fields (worker ID, job number) can be corrected on screen by Admin (history links to internal IDs); an import cannot rename a key (a changed key is a new record).
 
 ## 3. Sheet registry and commit order
 One registry in code (`modules/imports/registry.py`) defines sheets, columns, types, enums, keys and validators. **The template workbook, validators and docs are generated from it** (see `.agents/skills/import-column`).
@@ -88,7 +89,10 @@ Stable codes shown in the preview and error report.
 
 | Code | Level | Meaning |
 |---|---|---|
-| HEADER_MISSING / TEMPLATE_VERSION_MISMATCH | error | headers differ from the registry |
+| HEADER_MISSING | error | a required column is not in the header row (row 4); on every row of the sheet |
+| HEADER_DUPLICATE | error | the same column appears twice in the header row; on every row of the sheet |
+| UNKNOWN_COLUMN | warning | a header that is not a column of the sheet; ignored; reported on the sheet's first row |
+| TEMPLATE_VERSION_MISMATCH | error | reserved; not raised in v1 (columns are matched by name) |
 | REQUIRED_MISSING | error | required value empty |
 | INVALID_TYPE / INVALID_DATE / INVALID_ENUM / NEGATIVE_VALUE | error | wrong type, date, enum value or sign |
 | END_BEFORE_START | error | end date before start date |

@@ -115,7 +115,7 @@ def generate_import_template_bytes(
         ),
         (
             "5. Headers on row 4",
-            "Row 4 contains exact system column names. Do not rename or delete header columns.",
+            "Row 4 holds the column names; columns are found by name, so they may be moved and extra columns are ignored. Do not rename or delete required columns.",
         ),
         ("", ""),
         ("Sheet Order & Scope:", ""),

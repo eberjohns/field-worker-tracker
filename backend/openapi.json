@@ -25,48 +25,10 @@
             }
           }
         }
-      },
-      "head": {
-        "tags": [
-          "Health"
-        ],
-        "summary": "Liveness check alias",
-        "operationId": "health_health_liveness_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/health": {
       "get": {
-        "tags": [
-          "Health"
-        ],
-        "summary": "Liveness check",
-        "operationId": "health_health_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "head": {
         "tags": [
           "Health"
         ],
@@ -108,54 +70,10 @@
             "description": "Service not ready"
           }
         }
-      },
-      "head": {
-        "tags": [
-          "Health"
-        ],
-        "summary": "Readiness check alias",
-        "operationId": "health_ready_health_readiness_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadinessResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service not ready"
-          }
-        }
       }
     },
     "/health/ready": {
       "get": {
-        "tags": [
-          "Health"
-        ],
-        "summary": "Readiness check",
-        "operationId": "health_ready_health_ready_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadinessResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service not ready"
-          }
-        }
-      },
-      "head": {
         "tags": [
           "Health"
         ],

@@ -1,6 +1,15 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.36.0] - 2026-11-30
+### Changed
+- **Imports find columns by header name** (row 4) instead of by position (queue item). Columns may be moved and a file may carry extra columns of its own. Names match ignoring case, surrounding spaces, spaces/dashes versus underscores and a trailing `*`. Pure rule `fw.rules.imports.map_headers`.
+  - A missing **required** column is an error on every row of the sheet (`HEADER_MISSING`). A missing **optional** column reads as blank, which keeps existing values, so a file made from an older template still imports.
+  - A column that appears twice is an error (`HEADER_DUPLICATE`). An unknown header is ignored, with a warning on the sheet's first row (`UNKNOWN_COLUMN`).
+  - The template README's row-4 note says columns are matched by name.
+### Notes
+- No migration, no API or mobile change. Deferred (out-of-scope) sheets are still only listed as skipped.
+
 ## [1.35.0] - 2026-11-30
 ### Changed
 - **Profile changes apply before the day's work** (owner follow-up on #51, DEC-68). The worker now runs `profile_changes` **first**, at the start of each site country's day (Asia/Dubai for AE, Asia/Riyadh for SA; before it ran once at the deployment country's day, after day close and pending visits). Attendance recalculation (`AttendanceService.recalculate_day`) and roster materialisation also apply due changes for their employees before reading the profile, so a change effective today is in force for today's calculations even between worker ticks or on hosting with no worker. Pending rows are locked with `FOR UPDATE SKIP LOCKED`, so a change is never applied twice.
@@ -12,6 +21,7 @@ All notable changes. Format: Keep a Changelog. Mobile-contract changes are also 
   - **API schema unchanged:** the backend job regenerates `backend/openapi.json` and fails if it differs from the committed file.
   - **Web API types match:** the web job regenerates `src/api/schema.d.ts` from the committed `openapi.json` and fails if it differs.
   - Both print the command that fixes them, like the mobile contract check.
+  - To make the schema check deterministic, the health routes (`/health`, `/health/liveness`, `/health/ready`, `/health/readiness`) register HEAD separately and out of the schema. A route with both GET and HEAD got its operationId from a set, so it changed between runs. GET and HEAD both still answer.
 ### Notes
 - No migration, no mobile contract change.
 
