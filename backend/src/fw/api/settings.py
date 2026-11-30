@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fw.core.config import get_settings
 from fw.core.db import get_db
 from fw.core.errors import AppError
-from fw.core.events import HolidayChanged, event_bus
+from fw.core.events import HolidayChanged, TimeRuleChanged, event_bus
 from fw.modules.audit import AuditService
 from fw.modules.identity import (
     User,
@@ -34,6 +34,7 @@ from fw.modules.settings import (
     PublicHolidayGroupUpdate,
     PublicHolidayRead,
     SettingsService,
+    TimeRule,
     TimeRuleCreate,
     TimeRuleRead,
     TimeRuleResolveResponse,
@@ -185,6 +186,7 @@ async def create_time_rule(
         user_role=current_user.role,
         scoped_employee_ids=scoped_ids,
     )
+    await _publish_time_rule_change(session, _rule_footprint(rule))
     await AuditService.log_action(
         session=session,
         action="CREATE_TIME_RULE",
@@ -219,6 +221,8 @@ async def update_time_rule(
         )
 
     scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
+    existing = await SettingsService.get_time_rule(session, rule_id)
+    before = _rule_footprint(existing) if existing.is_active else None
     rule = await SettingsService.update_time_rule(
         session=session,
         rule_id=rule_id,
@@ -226,12 +230,16 @@ async def update_time_rule(
         user_role=current_user.role,
         scoped_employee_ids=scoped_ids,
     )
+    if before is not None:
+        await _publish_time_rule_change(session, before)
+    if rule.is_active:
+        await _publish_time_rule_change(session, _rule_footprint(rule))
     await AuditService.log_action(
         session=session,
         action="UPDATE_TIME_RULE",
         entity_type="time_rule",
         entity_id=str(rule.id),
-        diff=payload.model_dump(exclude_unset=True),
+        diff=payload.model_dump(mode="json", exclude_unset=True),
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )
@@ -253,12 +261,16 @@ async def delete_time_rule(
         )
 
     scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
+    existing = await SettingsService.get_time_rule(session, rule_id)
+    before = _rule_footprint(existing) if existing.is_active else None
     rule = await SettingsService.delete_time_rule(
         session=session,
         rule_id=rule_id,
         user_role=current_user.role,
         scoped_employee_ids=scoped_ids,
     )
+    if before is not None:
+        await _publish_time_rule_change(session, before)
     await AuditService.log_action(
         session=session,
         action="DEACTIVATE_TIME_RULE",
@@ -378,6 +390,23 @@ async def _refuse_if_payroll_locked(session: AsyncSession, country: str, dates: 
             ),
             status_code=409,
         )
+
+
+def _rule_footprint(rule: TimeRule) -> TimeRuleChanged:
+    """Who and when a time rule can apply to, as the sync event carries it."""
+    return TimeRuleChanged(
+        country=rule.country,
+        scope_type=rule.scope_type,
+        scope_employee_id=rule.scope_employee_id,
+        start_date=rule.start_date,
+        end_date=rule.end_date,
+    )
+
+
+async def _publish_time_rule_change(session: AsyncSession, event: TimeRuleChanged) -> None:
+    """Tell the phones: re-send the working DAY_PLANs the rule can touch (shared resolver)."""
+    await session.flush()
+    await event_bus.publish(event, session=session)
 
 
 async def _publish_holiday_change(session: AsyncSession, country: str, dates: list[date]) -> None:

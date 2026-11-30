@@ -7,6 +7,7 @@ from fw.modules.tasks.models import (
     JOB_RUNNING,
     JOB_SUCCEEDED,
     BackgroundJob,
+    ScheduledJobRun,
 )
 from fw.modules.tasks.schemas import BackgroundJobRead
 from fw.modules.tasks.service import BackgroundJobService, shutdown_background_jobs
@@ -20,5 +21,6 @@ __all__ = [
     "BackgroundJob",
     "BackgroundJobRead",
     "BackgroundJobService",
+    "ScheduledJobRun",
     "shutdown_background_jobs",
 ]

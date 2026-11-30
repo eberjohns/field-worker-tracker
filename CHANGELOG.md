@@ -1,6 +1,20 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.41.0] - 2026-11-30
+### Added
+- **Scheduler on single-process hosting.** New setting `RUN_SCHEDULER_IN_API` (default false; `true` in `render.yaml`): the API process runs the same timed jobs as the worker container. A PostgreSQL advisory lock keeps one runner active anywhere (worker, API instances, the Admin button).
+- **Catch-up after a gap.** Each job's last run is stored in the new table `scheduled_job_runs` (migration 0032), and what is due is read from it: day close and pending visits run for every missed site day (oldest first, at most 31), the other daily jobs once, the alerts when 15 minutes have passed. A failed day is retried from that day on the next pass. A free Render instance catches up when it wakes.
+- **Settings → System → Scheduled jobs** (Admin): each job's last success, last day done, failures and what is due, with **Run due jobs now**. API: `GET /scheduled-jobs`, `POST /scheduled-jobs/run-due` (`409 SCHEDULER_BUSY` while a pass runs).
+- Runbook 09 §8: scheduled jobs on Render.
+### Changed
+- **Standing assignments schedule public holidays as normal** (worked as OT2), like Base Planner templates (ADR-032, DEC-01). Weekly off days are still skipped.
+- **Time-rule changes reach phones.** Create, edit (the old and the new range), deactivate and import publish `TimeRuleChanged`; the working `DAY_PLAN`s of the workers in the rule's scope (person, team, drivers or company), for its dates in the sync window, are written to the change log through the shared resolver. Mobile note `docs/mobile/note-2026-11-30-time-rules-and-standing-holidays.md` (no contract change).
+### Fixed
+- The time-rule listener (never called before) wrote fixed 05:00–17:00 `WORKING` plans for every day; it now resolves each day like the snapshot.
+- Editing a time rule's dates failed with a 500: the audit diff held `date` objects that JSON can't store.
+- Docs 07, 13, 14 and the v1.1 documents said nothing deletes old `sync_changes` rows. `retention_purge` deletes rows older than 60 days; what is missing is raising `sync_cursor_floor` (audit).
+
 ## [1.40.0] - 2026-11-30
 ### Added
 - **v1.1 client documents** in `docs/v1.1/`, each with version, date and "changes since v1.0", written for PDF export: `srs-v1.1.md` (assembled from the numbered docs and PROJECT-STATUS §1; plain tables, no repo jargon), `architecture-v1.1.md` (rewritten from the code: worker loop and its jobs, on-demand jobs, Render and `render.yaml`, Google Maps, storage, sync and the change log, caching, security), `database-schema-v1.1.md` (doc 07 with an overview per area).

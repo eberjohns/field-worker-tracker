@@ -1,17 +1,28 @@
-"""Background worker and task scheduler."""
+"""Background worker and task scheduler.
+
+The same scheduler runs in the worker container (``python -m fw.worker``) and, on
+single-process hosting (``RUN_SCHEDULER_IN_API=true``, Render), inside the API process. A
+PostgreSQL advisory lock lets only one runner work at a time, anywhere. What is due is read from
+``scheduled_job_runs``, so a runner that starts after a gap (a restart, a sleeping free
+instance) catches up: day close and pending visits for every missed site-local day, and every
+other daily job once.
+"""
 
 import asyncio
+import json
 import sys
 from collections.abc import Callable, Coroutine
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import structlog
+from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fw.core.clock import SITE_COUNTRIES, site_today
+from fw.core.clock import SITE_COUNTRIES, get_country_timezone, get_system_clock, site_today
 from fw.core.config import get_settings
-from fw.core.db import async_session_factory
+from fw.core.db import async_session_factory, engine
 from fw.core.logging import setup_logging
 from fw.modules.archive.repository import ArchiveRepository
 from fw.modules.archive.service import ArchiveService
@@ -22,8 +33,25 @@ from fw.modules.notifications.service import NotificationService
 from fw.modules.org import OrgService
 from fw.modules.scheduling.materialise import RosterMaterialiser
 from fw.modules.settings.service import SettingsService
+from fw.modules.tasks import ScheduledJobRun
 
 logger = structlog.get_logger("fw.worker")
+
+# One key for every runner (worker container, API processes): pg_try_advisory_lock(key).
+SCHEDULER_LOCK_KEY = 4_720_113_001
+WATCHDOG_EVERY = timedelta(minutes=15)
+# A day-based job never catches up more than this many site days in one pass.
+MAX_CATCH_UP_DAYS = 31
+DAILY_JOBS = ("roster_materialise", "document_expiry", "retention_purge", "yearly_archive")
+
+
+def _json_safe(result: Any) -> dict[str, Any]:
+    value = json.loads(json.dumps(result, default=str))
+    return value if isinstance(value, dict) else {"value": value}
+
+
+def _now() -> datetime:
+    return get_system_clock().now()
 
 
 class WorkerScheduler:
@@ -31,9 +59,6 @@ class WorkerScheduler:
 
     def __init__(self) -> None:
         self._stop_event = asyncio.Event()
-        self._daily_jobs_run: dict[str, date] = {}
-        self._profile_changes_run: dict[str, date] = {}
-        self._last_watchdog_run: datetime | None = None
 
     async def _execute_job(
         self,
@@ -112,12 +137,13 @@ class WorkerScheduler:
 
         return await self._execute_job("watchdogs", _job)
 
-    async def run_day_close(self, country: str) -> dict[str, int]:
-        """The site day that has ended: planned days with no attendance become ABSENT (review)."""
+    async def run_day_close(self, country: str, target_date: date | None = None) -> dict[str, int]:
+        """A site day that has ended (default yesterday): planned days with no attendance become
+        ABSENT (review)."""
+        day = target_date or site_today(country) - timedelta(days=1)
 
         async def _job(session: AsyncSession) -> dict[str, int]:
-            target_date = site_today(country) - timedelta(days=1)
-            return await DayCloseService.close_day(session, target_date, country)
+            return await DayCloseService.close_day(session, day, country)
 
         return await self._execute_job(f"day_close_{country}", _job)
 
@@ -129,14 +155,17 @@ class WorkerScheduler:
 
         return await self._execute_job("roster_materialise", _job)
 
-    async def run_pending_visits(self, country: str) -> dict[str, int]:
-        """Detect unvisited scheduled sites for the day that has ended and send reminders."""
+    async def run_pending_visits(
+        self, country: str, target_date: date | None = None
+    ) -> dict[str, int]:
+        """Detect unvisited scheduled sites for a day that has ended (default yesterday) and send
+        reminders."""
+        day = target_date or site_today(country) - timedelta(days=1)
 
         async def _job(session: AsyncSession) -> dict[str, int]:
-            target_date = site_today(country) - timedelta(days=1)
             detected = await PendingVisitsService.detect_pending_visits(
                 session=session,
-                target_date=target_date,
+                target_date=day,
                 country=country,
             )
             reminders = await PendingVisitsService.check_pending_visit_reminders(
@@ -216,70 +245,176 @@ class WorkerScheduler:
         await self.run_retention_purge()
         await self.run_yearly_archive()
 
-    async def tick(self, country: str) -> None:
-        """One pass of the loop (every 60 s).
+    # --- Due jobs, shared state, one runner at a time ---------------------------------------
 
-        Order on a new site day: future-dated profile changes are applied first, at the
-        midnight of every site country (Asia/Dubai for AE, Asia/Riyadh for SA), so the
-        day's roster materialisation, day close and attendance calculations read the profile
-        in force that day (DEC-68). Attendance recalculation and materialisation also apply
-        any due change for their employees themselves, so the order holds between ticks and
-        on hosting that runs no worker.
-        """
-        now_utc = datetime.now(UTC)
+    @staticmethod
+    async def load_runs() -> dict[str, ScheduledJobRun]:
+        async with async_session_factory() as session:
+            rows = (await session.execute(select(ScheduledJobRun))).scalars().all()
+            return {r.job_name: r for r in rows}
 
-        new_day = {c: site_today(c) for c in SITE_COUNTRIES}
-        if any(self._profile_changes_run.get(c) != d for c, d in new_day.items()):
-            await self.run_profile_changes()
-            self._profile_changes_run.update(new_day)
+    @staticmethod
+    async def _record(
+        job_name: str,
+        *,
+        started_at: datetime,
+        result: Any,
+        covered_date: date | None = None,
+    ) -> None:
+        """Store the outcome of one run (None means it failed) in ``scheduled_job_runs``."""
+        now = _now()
+        values: dict[str, Any] = {"job_name": job_name, "last_started_at": started_at}
+        update: dict[str, Any]
+        if result is None:
+            values.update(last_failure_at=now, last_error="Failed: see the JOB_FAILURE alert")
+            update = {k: v for k, v in values.items() if k != "job_name"}
+        else:
+            values.update(
+                last_success_at=now,
+                last_result=_json_safe(result),
+                last_error=None,
+                success_count=1,
+            )
+            if covered_date is not None:
+                values["last_covered_date"] = covered_date
+            update = {k: v for k, v in values.items() if k not in ("job_name", "success_count")}
+            update["success_count"] = ScheduledJobRun.success_count + 1
+        stmt = pg_insert(ScheduledJobRun).values(**values)
+        stmt = stmt.on_conflict_do_update(index_elements=["job_name"], set_=update)
+        async with async_session_factory() as session:
+            await session.execute(stmt)
+            await session.commit()
 
-        # Periodic watchdogs every 15 minutes
+    @staticmethod
+    def _local_date(at: datetime | None, country: str) -> date | None:
+        return at.astimezone(get_country_timezone(country)).date() if at else None
+
+    @classmethod
+    def _daily_due(cls, run: ScheduledJobRun | None, country: str) -> bool:
+        last = cls._local_date(run.last_success_at if run else None, country)
+        return last is None or last < site_today(country)
+
+    @staticmethod
+    def catch_up_dates(run: ScheduledJobRun | None, yesterday: date) -> list[date]:
+        """The ended site days a day-based job still has to process, oldest first."""
+        start = yesterday
+        if run is not None and run.last_covered_date is not None:
+            start = run.last_covered_date + timedelta(days=1)
+        start = max(start, yesterday - timedelta(days=MAX_CATCH_UP_DAYS - 1))
+        return [start + timedelta(days=n) for n in range((yesterday - start).days + 1)]
+
+    @classmethod
+    def due_jobs(cls, runs: dict[str, ScheduledJobRun], country: str) -> dict[str, list[date]]:
+        """Job name -> the site days still to process ([] for jobs that are not day-based)."""
+        due: dict[str, list[date]] = {}
+        if any(cls._daily_due(runs.get("profile_changes"), c) for c in SITE_COUNTRIES):
+            due["profile_changes"] = []
+        watchdogs = runs.get("watchdogs")
         if (
-            self._last_watchdog_run is None
-            or (now_utc - self._last_watchdog_run).total_seconds() >= 900
+            watchdogs is None
+            or watchdogs.last_success_at is None
+            or _now() - watchdogs.last_success_at >= WATCHDOG_EVERY
         ):
-            await self.run_watchdogs()
-            self._last_watchdog_run = now_utc
+            due["watchdogs"] = []
+        yesterday = site_today(country) - timedelta(days=1)
+        for name in (f"day_close_{country}", f"pending_visits_{country}"):
+            dates = cls.catch_up_dates(runs.get(name), yesterday)
+            if dates:
+                due[name] = dates
+        for name in DAILY_JOBS:
+            if cls._daily_due(runs.get(name), country):
+                due[name] = []
+        return due
 
-        # Daily jobs run once per site local date
-        today_site = site_today(country)
-        if self._daily_jobs_run.get(country) != today_site:
-            await self.run_day_close(country)
-            await self.run_pending_visits(country)
-            await self.run_roster_materialise()
-            await self.run_document_expiry()
-            await self.run_retention_purge()
-            await self.run_yearly_archive()
-            self._daily_jobs_run[country] = today_site
+    async def _run_due(self, only: set[str] | None) -> dict[str, Any]:
+        country = get_settings().DEPLOYMENT_COUNTRY
+        due = self.due_jobs(await self.load_runs(), country)
+        runners: dict[str, Callable[[], Coroutine[Any, Any, Any]]] = {
+            "profile_changes": self.run_profile_changes,
+            "watchdogs": self.run_watchdogs,
+            "roster_materialise": self.run_roster_materialise,
+            "document_expiry": self.run_document_expiry,
+            "retention_purge": self.run_retention_purge,
+            "yearly_archive": self.run_yearly_archive,
+        }
+        day_runners: dict[str, Callable[[str, date], Coroutine[Any, Any, Any]]] = {
+            f"day_close_{country}": self.run_day_close,
+            f"pending_visits_{country}": self.run_pending_visits,
+        }
+        # Profile changes first: everything after reads the profile in force today (DEC-68).
+        order = [
+            "profile_changes",
+            "watchdogs",
+            f"day_close_{country}",
+            f"pending_visits_{country}",
+            *DAILY_JOBS,
+        ]
+        done: dict[str, Any] = {}
+        for name in order:
+            if name not in due or (only is not None and name not in only):
+                continue
+            if name in day_runners:
+                days: list[str] = []
+                for day in due[name]:
+                    started = _now()
+                    result = await day_runners[name](country, day)
+                    await self._record(name, started_at=started, result=result, covered_date=day)
+                    if result is None:
+                        break  # retried from this day on the next pass
+                    days.append(day.isoformat())
+                done[name] = {"days": days}
+            else:
+                started = _now()
+                result = await runners[name]()
+                await self._record(name, started_at=started, result=result)
+                done[name] = "ok" if result is not None else "failed"
+        return done
+
+    async def run_due_jobs(self, only: set[str] | None = None) -> dict[str, Any] | None:
+        """Run every due job once while holding the scheduler lock.
+
+        Returns None, and runs nothing, when another runner holds the lock.
+        """
+        async with engine.connect() as conn:
+            got = await conn.scalar(
+                text("SELECT pg_try_advisory_lock(:key)"), {"key": SCHEDULER_LOCK_KEY}
+            )
+            await conn.commit()
+            if not got:
+                logger.info("scheduler_lock_busy")
+                return None
+            try:
+                return await self._run_due(only)
+            finally:
+                await conn.execute(
+                    text("SELECT pg_advisory_unlock(:key)"), {"key": SCHEDULER_LOCK_KEY}
+                )
+                await conn.commit()
+
+    async def tick(self, country: str | None = None) -> None:
+        """One pass of the loop (every 60 s): run what is due.
+
+        Future-dated profile changes are applied first, once each site country (Asia/Dubai for
+        AE, Asia/Riyadh for SA) starts a new day, so the day's roster materialisation, day close
+        and attendance read the profile in force that day (DEC-68). ``country`` is ignored: the
+        deployment country decides the day-based jobs.
+        """
+        await self.run_due_jobs()
 
     async def start(self) -> None:
-        """Start scheduler background loop."""
+        """Run the scheduler loop: one pass at once (the catch-up), then one every 60 s."""
         logger.info("worker_scheduler_started")
-        settings = get_settings()
-        country = settings.DEPLOYMENT_COUNTRY
-
-        # Run once on startup
-        try:
-            await self.run_all_once()
-            self._profile_changes_run = {c: site_today(c) for c in SITE_COUNTRIES}
-        except Exception as exc:
-            logger.error("startup_jobs_failed", error=str(exc))
-
         while not self._stop_event.is_set():
             try:
-                await self.tick(country)
-
-                # Sleep 60s before next tick
-                try:
-                    await asyncio.wait_for(self._stop_event.wait(), timeout=60.0)
-                except TimeoutError:
-                    pass
+                await self.tick()
             except asyncio.CancelledError:
                 break
             except Exception as loop_exc:
                 logger.error("worker_scheduler_loop_error", error=str(loop_exc))
-                await asyncio.sleep(5.0)
-
+            try:
+                await asyncio.wait_for(self._stop_event.wait(), timeout=60.0)
+            except TimeoutError:
+                pass
         logger.info("worker_scheduler_stopped")
 
     def stop(self) -> None:

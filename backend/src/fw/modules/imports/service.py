@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
 from fw.core.errors import AppError
-from fw.core.events import HolidayChanged, event_bus
+from fw.core.events import HolidayChanged, TimeRuleChanged, event_bus
 from fw.modules.audit import AuditService
 from fw.modules.identity import User, hash_password
 from fw.modules.imports.models import ImportBatch, ImportRow
@@ -2065,6 +2065,7 @@ class ImportService:
         await session.flush()
 
         # 9. Time_Rules
+        new_rules: list[TimeRule] = []
         for r in sheet_to_rows.get("Time_Rules", []):
             r_name = r.normalized.get("rule_name")
             r_country = r.normalized.get("country")
@@ -2089,7 +2090,7 @@ class ImportService:
                 )
                 existing_tr = (await session.execute(tr_stmt)).scalar_one_or_none()
                 if not existing_tr:
-                    session.add(
+                    new_rules.append(
                         TimeRule(
                             name=r_name,
                             country=r_country,
@@ -2105,8 +2106,21 @@ class ImportService:
                             created_by_user_id=user_id,
                         )
                     )
+                    session.add(new_rules[-1])
 
         await session.flush()
+        # New time rules reach the phones like those made in Settings (shared resolver).
+        for new_rule in new_rules:
+            await event_bus.publish(
+                TimeRuleChanged(
+                    country=new_rule.country,
+                    scope_type=new_rule.scope_type,
+                    scope_employee_id=new_rule.scope_employee_id,
+                    start_date=new_rule.start_date,
+                    end_date=new_rule.end_date,
+                ),
+                session=session,
+            )
 
         # 10. Worksites
         group_map = {g.code: g.id for g in (await session.execute(select(Group))).scalars().all()}

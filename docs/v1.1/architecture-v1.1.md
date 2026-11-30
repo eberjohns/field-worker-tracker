@@ -101,7 +101,7 @@ A single loop that wakes every 60 seconds. Each job runs in its own database ses
 | Retention purge | Once per site date | Applies the retention settings (ADR-022) |
 | Yearly archive | Once per site date (acts on the yearly boundary) | Writes the year's encrypted archive |
 
-All jobs also run once when the worker starts.
+What is due is read from `scheduled_job_runs` (last success per job), and a PostgreSQL advisory lock keeps one runner active at a time. The first pass after a gap catches up: day close and pending visits for every missed site day, at most 31; the other daily jobs once. On single-process hosting (Render) the same scheduler runs inside the API process (`RUN_SCHEDULER_IN_API=true`). Settings → System shows each job's last success and has "Run due jobs now".
 
 ### 4.2 Jobs started by a user (in the API process)
 
@@ -116,7 +116,7 @@ Long operations that a user starts and waits for run as an asyncio task inside t
 ## 5. Phone sync and the change log
 
 - **Snapshot** (`GET /mobile/sync/snapshot`): the worker's profile, settings, accommodation, schedule items, jobs (with boundary and geofence circle) and one **day plan** per date for today to today + 30.
-- **Change log** (`sync_changes`): one row per worker per changed entity, with an increasing cursor. The phone asks `GET /mobile/sync/changes?cursor=` and acknowledges what it applied. Old rows below a compaction floor are refused with a "take a new snapshot" answer.
+- **Change log** (`sync_changes`): one row per worker per changed entity, with an increasing cursor. The phone asks `GET /mobile/sync/changes?cursor=` and acknowledges what it applied. Rows older than 60 days are deleted daily; a cursor below `sync_cursor_floor` gets a "take a new snapshot" answer, but the floor is not raised yet when rows are deleted (audit).
 - **Day plans** are resolved by one function (`fw.modules.sync.day_plans`) for both the snapshot and the change log, in this order:
   1. leave;
   2. scheduled work (on a public holiday too, flagged as a holiday);
@@ -184,8 +184,8 @@ The local store is the only storage adapter; the `FILE_STORAGE_BACKEND` setting 
 | `field-worker-tracker-2` | Docker web service (free plan) | `backend/Dockerfile`. Runs `alembic upgrade head`, then uvicorn. Health check: `/health/liveness`. |
 | Database | Render PostgreSQL | Managed |
 
-- **The worker process does not run on Render today.** The Blueprint defines no worker service, so the timed jobs in section 4.1 (day close, roster materialisation, profile changes, alerts, retention) don't run there. Jobs started by a user, such as the payroll draft, do run.
-- **Configuration** comes from the environment: `APP_ENV`, `DEPLOYMENT_COUNTRY`, `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY`, `CORS_ORIGINS`, `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`, `FILE_STORAGE_BACKEND`, `LOCAL_STORAGE_PATH`, `ARCHIVE_STORAGE_PATH` and `LOG_LEVEL`. The web build reads `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`. Business values (alarm lead time, grace minutes, default times) are effective-dated settings in the database.
+- **No worker container on Render.** The API process runs the timed jobs of section 4.1 (`RUN_SCHEDULER_IN_API=true` in `render.yaml`). The free instance sleeps when idle, so the jobs run late and catch up when it wakes; production keeps the separate worker container.
+- **Configuration** comes from the environment: `APP_ENV`, `DEPLOYMENT_COUNTRY`, `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY`, `CORS_ORIGINS`, `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`, `FILE_STORAGE_BACKEND`, `LOCAL_STORAGE_PATH`, `ARCHIVE_STORAGE_PATH`, `LOG_LEVEL` and `RUN_SCHEDULER_IN_API`. The web build reads `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`. Business values (alarm lead time, grace minutes, default times) are effective-dated settings in the database.
 
 ## 11. Observability
 
