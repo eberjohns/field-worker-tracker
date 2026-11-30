@@ -44,7 +44,7 @@ Only reviewed/approved overtime is paid (unapproved overtime is held in the Issu
 Provisions use **company settings**; the grade-review provisions are used only in the **budget**. The reports and UI state which basis each column uses.
 
 ## 4. Month-end flow
-1. **Automatic draft**: `payroll_auto_run_delay_days` (default 5) after month-end, the system creates a **DRAFT payroll run** for the previous calendar month and generates the month-end reports.
+1. **Automatic draft**: `payroll_auto_run_delay_days` (default 5) after month-end, the system creates a **DRAFT payroll run** for the previous calendar month and generates the month-end reports. *As built (v1.39): the check exists (`POST /payroll/auto-run-check`, Admin) but no timed job calls it yet; Admin starts the draft from the Payroll page (see the audit).*
 2. **Review**: Admin inspects the draft (payroll is Admin only, DEC-47). The issues list: overtime still pending review (`UNAPPROVED_OVERTIME`), absences pending review (`PENDING_ABSENCE`), workers without a salary structure or standard hours, and job cost allocation fallbacks (`COST_BY_SCHEDULE`: no approved attended hours, costed by the plan; `COST_NOT_ALLOCATED`: no hours anywhere).
 3. **Re-run**: Admin can re-run the draft any number of times before approval; each re-run picks up everything uploaded so far and replaces the draft (earlier drafts kept in history).
 4. **Approve** (Admin, in the dashboard): freezes the run, records approver and time, writes immutable per-worker snapshots, locks the month's attendance versions, and stores the final reports.
@@ -58,9 +58,11 @@ Each approved `payroll_record` stores everything used: salary version, standard 
 ## 6. Job budget and costing
 **Budget** (per contract, for display): from the **salary revision file** and the job items:
 ```
-planned_hourly_cost(grade) = (revision line: salary portion + the line's own provisions) * (1 + HR OH) / 208
-item_cost_per_year = expected_annual_hours(item) * planned_hourly_cost(item.planned_grade)
-contract_budget    = sum(item_cost_per_year) * contract_years         # manual override on the worksite wins
+monthly_cost(grade)      = revision line: salary portion + the line's six provisions
+                           + gratuity (basic / 365 * 30) + leave salary (basic / 12)
+planned_hourly_cost(grade) = monthly_cost * (1 + HR OH) / standard_ot_divisor_hours (208)     # DEC-59
+item_cost(period)        = man-hours of the item in the period * planned_hourly_cost(item.planned_grade)
+contract_budget          = sum over contract years, pro-rated by day   # manual override on the worksite wins
 ```
 Revision lookup: for the worksite's country, the latest ACTIVE revision effective at the report date that contains the grade (a revision may list only changed grades); the year suffix of grade codes is ignored. Budget-only staff types are included in the budget. The report states that budget provisions come from the revision file while actual provisions come from company settings.
 **Actual**: each worker's monthly `final_total_staff_cost` is allocated to worksites in proportion to their **approved attended minutes** at each (owner, 25 Nov 2026): site visits on approved days (review APPROVED, or not rejected with no review reasons), including days calculated from manual times. A worker with no approved attended minutes in the month is allocated by scheduled hours instead (`cost_allocation_basis` SCHEDULED, listed as `COST_BY_SCHEDULE` in the run issues); with neither, the cost isn't allocated (`COST_NOT_ALLOCATED`). The parts add up to the final cost exactly. Planned vs actual per item uses the same attended minutes. Approved runs are never recalculated; a draft changes when it is recalculated. Compare cumulative actual since contract start with the budget pro-rated by elapsed days; variance = actual - budget.

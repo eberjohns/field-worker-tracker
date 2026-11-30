@@ -23,8 +23,7 @@ flowchart LR
   A[POST /mobile/events/batch] --> B[Authenticate + validate + dedupe]
   B --> C[(mobile_event_logs ACCEPTED)]
   C --> D[Enrich: PostGIS verdict + flags]
-  D --> E[Mark employee/date dirty]
-  E --> F[Debounced recompute]
+  D --> F[Recalculate the affected days]
   F --> G[Visits + tracking gaps]
   G --> H[Daily calculation version]
   H --> I[Review routing]
@@ -37,7 +36,7 @@ flowchart LR
 - Persist accepted events **before** responding. Response is per event: `ACCEPTED | DUPLICATE | REJECTED(reason)`, plus `latest_cursor` and `server_time_utc`.
 - Clock check **[DEC-14]**: `skew = server_now - batch.device_clock_utc`. If `abs(skew) > clock_skew_tolerance_s` every event in the batch gets flag `CLOCK_SKEW` and the skew is stored. Event times are never rewritten.
 
-### Stage 2 - enrichment (background)
+### Stage 2 - enrichment (in the upload request)
 For each event compute and store (separate columns from the device's claim):
 - `server_site_id` / `server_accommodation_id` = polygon containing the point (`ST_Covers`), if any
 - `server_verdict`: INSIDE, BORDERLINE (outside but within `accuracy_meters` of the polygon), OUTSIDE, NO_POLYGON
@@ -47,7 +46,7 @@ For each event compute and store (separate columns from the device's claim):
 LOW_ACCURACY events are stored and shown but **never used to confirm an ENTRY/EXIT**.
 
 ### Stage 3 - recompute
-Mark `(employee_id, work_date)` dirty. A debounced job (default 2 minutes after the last new event, and always at end of day) rebuilds the day. A calculation **input hash** (events + scheduled work + resolved settings + salary line) is compared with the current version; identical input creates no new version.
+In the same request, after enrichment, each affected `(employee_id, work_date)` is recalculated; there is no queue or debounce. Days with no events are calculated by the daily day-close job (6b-2). A calculation **input hash** (events + scheduled work + resolved settings + salary line) is compared with the current version; identical input creates no new version.
 
 ## 4. Visits
 Process the day's verified events in time order (tie-break by `sequence_number`, then `received_at`). One open visit per worksite.
@@ -71,7 +70,6 @@ Inputs: ACTIVE Scheduled Work for the date, settings and time rules **as in forc
 
 **Planned values** come from the resolved **time rule** for the worker, date and job type (see 03 BR-AT-06/13 and `design/D3-time-rules-and-attendance-report.md`): accommodation start, first-site start, break, last-site end, accommodation end, and the standard-hours change. Planned total time = accommodation end - accommodation start; planned worked time = last-site end - first-site start - break (e.g. 05:00 / 06:00 / 0:30 / 15:30 / 17:00 gives 12:00 total and 09:00 worked).
 `required_minutes = sum(assigned_hours) * 60` over ACTIVE assignments (the day's assigned work); `standard_minutes` = the worker's standard hours (salary structure) adjusted by time rules.
-`required_minutes = sum(assigned_hours) * 60` over ACTIVE FIELD_WORK Scheduled Work.
 
 **Effective break** **[DEC-03, DEC-41]**: resolved in priority order (lowest to highest): company default (`default_break_minutes`) -> seasonal/effective time rule -> crew break stored in `employee_salary.break_minutes` (propagated to crew members when set on a supervisor). Attendance resolves `employee_salary.break_minutes` (if set, > 0) -> resolved time rule break (season-aware) -> company default (`default_break_minutes`). Job-item `break_override_minutes` is display only and never affects calculation. Save `break_minutes_used` and `break_source` (`SALARY_STRUCTURE`, `TIME_RULE`, or `COMPANY_DEFAULT`). The attendance table shows the break applied, since actual break timing is not measured.
 
@@ -86,7 +84,7 @@ Inter-site travel stays inside the interval. The accommodation commute is record
 
 **Driver** **[DEC-27]**
 ```
-worked_min = (accommodation_return - accommodation_departure) - break_minutes_used   # setting driver_deduct_break
+worked_min = (accommodation_return - accommodation_departure) - break_minutes_used   # always, DEC-49
 ```
 If accommodation events are missing, flag `NO_ACCOMMODATION_EVENTS` and fall back to the regular formula (labelled).
 
@@ -132,7 +130,7 @@ For drivers (`is_driver = true`), transit counts as productive. All transit/offs
 - **Payroll:** an ABSENT day's missed hours are deducted (basic / 208, DEC-30) only once its review is **APPROVED**; pending ones are listed as `PENDING_ABSENCE` run issues, rejected ones are not deducted. Other shortfall is unchanged.
 
 ## 6c. Pending visits   [DEC-32]
-At day close (`planned_last_site_end + day_close_delay_minutes`, site-local) a job `detect_pending_visits` creates a `pending_visits` row for each ACTIVE Scheduled Work without a counted visit and no approved leave, status OPEN. Occurrences whose window ended without their required man-hours are also flagged. A phone batch uploaded after day close that confirms the visit (the day is recalculated) closes that worker's OPEN pending visits for the day and site as CLOSED, reason `VISIT_CONFIRMED_LATE`, and resolves their reminder alerts; it never opens new ones. Follow-up: Supervisor explains (comment type PENDING_VISIT_EXPLANATION) -> EXPLAINED; Engineer reschedules (new Scheduled Work, source FOLLOW_UP) -> RESCHEDULED, or closes with a reason -> CLOSED. Reminders: `PENDING_VISIT` alerts every `pending_visit_reminder_hours` while OPEN.
+Once a day, for the site's previous day and after day close, the worker job `pending_visits` creates a `pending_visits` row for each ACTIVE Scheduled Work without a counted visit and no approved leave, status OPEN. Occurrences whose window ended without their required man-hours are also flagged. A phone batch uploaded after day close that confirms the visit (the day is recalculated) closes that worker's OPEN pending visits for the day and site as CLOSED, reason `VISIT_CONFIRMED_LATE`, and resolves their reminder alerts; it never opens new ones. Follow-up: Supervisor explains (comment type PENDING_VISIT_EXPLANATION) -> EXPLAINED; Engineer reschedules (new Scheduled Work, source FOLLOW_UP) -> RESCHEDULED, or closes with a reason -> CLOSED. Reminders: `PENDING_VISIT` alerts every `pending_visit_reminder_hours` while OPEN.
 
 ## 7. Review routing
 A day needs **review** only when it has a **variation beyond grace** (worked or total time), any **review flag**, or **overtime**. The Engineer (scope) approves those rows, singly or in bulk; Supervisors comment on rows with a difference. Rows with no variation, no flag and no overtime are **AUTO** and need no approval **[DEC-43]**. Review status: AUTO, PENDING_REVIEW, APPROVED, REJECTED (returned).
@@ -141,8 +139,8 @@ Flags that route to review: `SHORTFALL_BEYOND_GRACE`, `MISSING_EXIT`, `INFERRED_
 | From | To | Who | Rule |
 |---|---|---|---|
 | AUTO | (none) | - | no action |
-| PENDING_REVIEW | APPROVED | Engineer (scope), Admin | optional comment |
-| PENDING_REVIEW | REJECTED | Engineer, Admin | reason required (returned for correction) |
+| PENDING_REVIEW | APPROVED | Engineer or Superintendent (scope), Admin | optional comment |
+| PENDING_REVIEW | REJECTED | Engineer or Superintendent (scope), Admin | reason required (returned for correction) |
 | REJECTED | PENDING_REVIEW | Supervisor adds a comment, or a recalculation | automatic |
 | APPROVED | PENDING_REVIEW | system | a new version changes worked minutes, OT minutes or business status |
 Supervisor comments never change events or master data. Overtime counts for payroll only when its row is APPROVED (or AUTO with no OT).
@@ -176,8 +174,8 @@ Items: events, visits, gaps, accommodation departure/return, inferred segments, 
 
 ## 10. Watchdogs
 - **No-activity alert**: Scheduled Work exists today, no accepted event by the day's alarm time (DAY_PLAN: planned accommodation start minus `alarm_lead_minutes`) plus `no_activity_alert_after_minutes` -> alert to the supervisor. Clears on the first event.
-- **Stale device**: `last_seen_at` older than `stale_device_hours` -> flag on the device list and employee screen.
-- **Urgent sync lag**: a change affecting today unacknowledged for 30 minutes -> alert.
+- **Stale device**: `last_seen_at` older than `stale_device_hours` -> `STALE_DEVICE` alert.
+- Both run every 15 minutes in the worker process. There is no sync-lag alert.
 - **Live position**: each enriched event upserts `employee_last_position` and emits a `NOTIFY` so the live map updates (see 13 section 12).
 
 ## 11. Worked examples
@@ -186,6 +184,6 @@ Items: events, visits, gaps, accommodation departure/return, inferred segments, 
 **C - missing exit.** ENTRY 06:30, last inside PING 14:55, no EXIT. Visit closed 14:55 INFERRED, flag `MISSING_EXIT` -> PENDING_REVIEW. Supervisor comments; Engineer approves or rejects.
 **D - tracking gap.** DISABLED 10:05 (last location inside Site A, captured 10:03), ENABLED 11:40 (inside Site A). Gap 95 min; break used 30 -> **unaccounted 65 min** > 15 -> flag `TRACKING_GAP`; visit continues; PENDING_REVIEW; worked time unchanged.
 **E - driver.** Departure 05:30, return 16:10, break 30 -> worked 610 min.
-**F - Sunday or public holiday.** A worker works 8 h -> `ot2 = 480`, `ot1 = 0`.
-**G - weekly off day or day with no assignment.** A worker works 8 h on their weekly off day (not Sunday/holiday) -> `ot1 = 480` (all hours OT1), flag `UNSCHEDULED_WORK` if no assignment.
+**F - public holiday or the worker's own weekly off day.** A worker works 8 h -> `ot2 = 480`, `ot1 = 0` (DEC-01).
+**G - normal day with no assignment.** A worker works 8 h on a day that is neither their weekly off nor a holiday, with nothing assigned -> `ot1 = 480` (all hours OT1), flag `UNSCHEDULED_WORK`.
 **H - client's attendance table.** Planned 05:00 / 06:00 / 0:30 / 15:30 / 17:00 (total 12:00, worked 09:00); actual 05:20 / 06:20 / 0:30 / 15:20 / 16:50 (total 11:30, worked 08:30): variation in total time -00:30, in worked time -00:30 -> row needs supervisor comment and engineer approval.

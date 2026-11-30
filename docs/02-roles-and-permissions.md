@@ -20,7 +20,7 @@ For user U (an employee), `scope(U)` is the set of employees E where:
 - `E.id = U.id` (self), or
 - a direct or indirect (transitive) active reporting link exists where `U` manages `E` across any relationship (ADR-011, ADR-024).
 
-ADMIN sees everything. WORKER sees self only. Superintendents are view-only, except that they may create temporary reassignments (see the matrix).
+ADMIN sees everything. WORKER sees self only. Superintendents edit the plan and approve in scope, but don't edit jobs or master data (see the matrix).
 
 Derived visibility (DEC-57, ADR-027; one implementation: `fw.modules.scheduling.AccessScope`):
 - **Worksites / Job Items**: Admin all. Supervisor: the worksites assigned to them in `worksite_supervisors`. Superintendent/Engineer: the worksites assigned to any supervisor in `scope(U)`. Worksites with no supervisor are visible to Admin only (dashboard warning and "Unassigned" filter). Out-of-scope worksite detail returns 404.

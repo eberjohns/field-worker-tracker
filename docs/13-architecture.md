@@ -1,7 +1,7 @@
 # 13 - Architecture
 
 ## 1. Shape
-**Modular monolith**: one deployable FastAPI application plus a background worker (same codebase), PostgreSQL/PostGIS, object storage. Internal modules have strict boundaries so a module can be changed, replaced or extracted later (ADR-001). External providers sit behind ports/adapters (ports: push, email, storage, clock, map-tile config).
+**Modular monolith**: one deployable FastAPI application plus a background worker process (same codebase, `python -m fw.worker`), PostgreSQL/PostGIS, and a local file store for exports and archives. Internal modules have strict boundaries so a module can be changed, replaced or extracted later (ADR-001). External providers sit behind ports/adapters (push, storage, clock). The client-facing description is `docs/v1.1/architecture-v1.1.md`.
 
 ```mermaid
 flowchart TB
@@ -15,13 +15,14 @@ flowchart TB
     BUS[[Domain event bus]]
   end
   DB[(PostgreSQL + PostGIS)]
-  FS[(Object storage)]
+  FS[(Local file store)]
   W --> API
   M --> API
-  API --> BUS --> WK
+  API --> BUS
   API --> DB
   WK --> DB
-  WK -. ports .-> FS
+  API -. storage port .-> FS
+  WK -. storage port .-> FS
 ```
 
 ## 2. Stack
@@ -32,15 +33,17 @@ flowchart TB
 | Validation | Pydantic v2 | all request/response schemas |
 | ORM / migrations | SQLAlchemy 2.0 (async, asyncpg) + Alembic | reversible migrations |
 | Spatial | PostGIS, GeoAlchemy2, Shapely | point-in-polygon in the database |
-| Background jobs | Procrastinate (PostgreSQL-backed queue) | no Redis to run; swappable behind a `JobQueue` port |
+| Background jobs | Own asyncio scheduler loop in `fw/worker.py`; on-demand jobs as asyncio tasks in the API process (`fw.modules.tasks`) | no queue library and no Redis (ADR-025); Procrastinate was removed in v1.1 |
 | Auth | PyJWT, Argon2id (`argon2-cffi`) | see 14 |
 | Excel | openpyxl (read), XlsxWriter (write) | import/export |
+| Encryption | `cryptography` (AES-GCM) | yearly archive files |
+| Time zones | `zoneinfo` + `tzdata` | the OS may have no IANA database (Windows, slim images) |
 | Logging | structlog (JSON) | request ids, no secrets |
 | Packaging | `uv`, `ruff`, `pyright`, `import-linter` | |
 | Web | React, TypeScript, Vite, TanStack Router/Query/Table, Tailwind + shadcn/ui, react-hook-form + zod, Recharts | see 10 |
 | Maps (web) | Google Maps JavaScript API only (advanced markers, Geocoding on Search), loaded lazily once by `@googlemaps/js-api-loader`, behind one map interface with a pooled, reused map; Terra Draw with `terra-draw-google-maps-adapter`; Turf (modular); our own usage counter (`/map-usage`) | ADR-033 |
 | API client | `openapi-typescript` | generated from the OpenAPI file |
-| Container | Docker; docker-compose for local | |
+| Container | Docker; docker-compose for local; Render for the pilot (`render.yaml`, runbook 09) | |
 | Pin versions | latest stable at project start, pinned in lock files | every dependency verified for recency and maintenance; see `17-dependencies.md` |
 
 ## 3. Repository layout
@@ -58,7 +61,8 @@ backend/
         api.py schemas.py service.py repository.py models.py ports.py
     rules/                  PURE logic (no db/http)
       scheduling/  attendance/  payroll/  country/ (ae.py, sa.py, base.py)
-    adapters/               push/ (NullPushProvider only)  storage/  (implementations of ports)
+    adapters/               push/ (NullPushProvider only)  storage/ (LocalStorageAdapter only)
+    worker.py               scheduler loop for the timed jobs (section 7)
   tools/                    export_openapi.py, simulator/, legacy_converter/
 web/                        React app
 docs/  .agents/  infra/
@@ -100,37 +104,41 @@ docs/  .agents/  infra/
 ```
 `rules/` and `adapters/` follow their own contracts: `rules` imports nothing from `modules` or `adapters`; modules use adapters only through ports.
 
-**Domain events instead of upward calls.** Lower modules never call higher ones. When something changes they publish a domain event on the `core` bus (for example `ScheduledWorkChanged`, `EmployeeProfileChanged`, `WorksiteBoundaryChanged`, `EventsAccepted`). Handlers are registered at startup by higher modules: `sync` handlers write `sync_changes` rows **synchronously in the same transaction**; `attendance` handlers mark an employee/date dirty and enqueue a debounced recompute **after commit**. This keeps dependencies acyclic and makes behaviours easy to add or swap.
+**Domain events instead of upward calls.** Lower modules never call higher ones. When something changes they publish a domain event on the `core` bus (for example `ScheduledWorkChanged`, `EmployeeProfileChanged`, `WorksiteBoundaryChanged`, `EventsAccepted`). Handlers are registered at startup by higher modules and run **synchronously in the same transaction**: `sync` handlers write `sync_changes` rows (day plans through `fw.modules.sync.day_plans`, DEC-69, DEC-70); the `attendance` handler for `EventsIngested` enriches the events and recalculates the affected days. Nothing is queued. This keeps dependencies acyclic and makes behaviours easy to add or swap.
 
 ## 5. Ports and adapters
 | Port (in `ports.py` / `core`) | Adapters |
 |---|---|
 | `PushProvider.send_silent(token, data)` | `NullPushProvider` only: push is not used in v1 (DEC-64); the port stays for later |
-| `FileStorage.put/get/delete/url` | `LocalFileStorage`, `S3FileStorage` (any S3-compatible) |
+| `FileStoragePort` (`adapters/storage`) | `LocalStorageAdapter` only (`LOCAL_STORAGE_PATH`). An S3-compatible adapter is future work; `FILE_STORAGE_BACKEND` is not read yet |
 | `Clock.now()` | `SystemClock`, `FrozenClock` |
-| `JobQueue.enqueue(...)` | `ProcrastinateQueue` |
 | Map provider (dashboard) | web build configuration only: `VITE_GOOGLE_MAPS_API_KEY`, `VITE_GOOGLE_MAPS_MAP_ID` (read at build time; a change needs a rebuild); the backend has no map keys and never calls Google (ADR-033, runbook 08) |
-| Geocoding (dashboard) | configuration (`GEOCODER_URL`, key); web-side wrapper in `features/map/`; no backend dependency |
-Selected by configuration (`FILE_STORAGE_BACKEND`). There is no email adapter (no email notifications, DEC-62). Changing provider = add an adapter + change config.
+| Geocoding (dashboard) | Google Geocoding through the Maps JavaScript API with the same key; web-side wrapper in `features/map/`; no backend dependency |
+
+There is no email adapter (no email notifications, DEC-62). Changing provider = add an adapter, then select it in `get_file_storage()` (or the push factory).
 
 ## 6. Country Rule Packs (one deployment per country, ADR-009)
 `rules/country/base.py` defines a Protocol: `timezone`, `currency`, `weekend_days`, `public_holidays(year)`, `gratuity_policy`, and **templates** for time rules. `ae.py` ships first; `sa.py` is added as data and a pack file. The pack for a calculation is chosen by the **record's country**: the site's country for scheduling and attendance, the employee's country for payroll and currency. Engines receive the pack as a parameter; no `if country ==` branches. Country-scoped settings, holidays, salary revisions and work-period rules are stored with their country (ADR-007). The code keeps every table country-keyed so the system can later be split into one deployment per country if a legal or hosting requirement appears.
 
 ## 7. Background jobs
+**Timed jobs: the worker process** (`python -m fw.worker`, class `WorkerScheduler`). One loop wakes every 60 s. Each job runs in its own session; a failure is rolled back, logged and raised as a `JOB_FAILURE` alert for Admins. Every job also runs once at start-up.
+
 | Job | Trigger | Purpose |
 |---|---|---|
-| `enrich_events` | after batch commit | PostGIS verdicts and flags |
-| `recompute_attendance` | debounced 2 min after events; end of day; on schedule/setting change | rebuild visits/gaps/calculation |
-| `extend_occurrence_horizon` | nightly | generate occurrences ahead (13 months) |
-| `extend_sync_window` | nightly | emit UPSERTs for schedule items entering the 30-day window |
-| `sync_compaction` | nightly | compact `sync_changes`, advance the cursor floor |
-| `watchdog_no_activity`, `watchdog_stale_devices`, `watchdog_sync_lag` | every 5 min | alerts |
-| `document_expiry_notifications` | daily | alerts and notifications |
-| `profile_changes` | first, at the start of each site country's day (Asia/Dubai for AE, Asia/Riyadh for SA), before day close and roster materialisation | apply future-dated grade, staff type and driver changes whose date has come (DEC-68). Attendance recalculation and roster materialisation also apply due changes for their employees first, so the order holds between worker ticks and without a worker |
-| `detect_pending_visits` | every 15 min (acts after each site's day close) | create pending visits |
-| `pending_visit_reminders` | hourly | remind while OPEN |
-| `import_commit`, `report_export`, `payroll_preview` | on demand | long operations |
-| `payroll_draft` | on demand (`POST /payroll/runs/jobs`) | builds the draft run and its 11 month-end reports, with progress (Batch 9 step 4) |
+| `profile_changes` | first, once per site date (Asia/Dubai for AE, Asia/Riyadh for SA) | apply future-dated grade, staff type and driver changes whose date has come (DEC-68). Attendance recalculation and roster materialisation also apply due changes for their employees first, so the order holds without a worker |
+| `watchdogs` | every 15 min | `NO_ACTIVITY` and `STALE_DEVICE` alerts |
+| `day_close_<country>` | once per site date, for yesterday | attendance for everyone planned, including ABSENT days with no events |
+| `pending_visits_<country>` | once per site date, after day close | open pending visits and reminders |
+| `roster_materialise` | once per site date | Base Planner templates into scheduled work, `roster_materialise_weeks` ahead (default 4) |
+| `document_expiry` | once per site date | document expiry alerts |
+| `retention_purge` | once per site date | retention settings (ADR-022) |
+| `yearly_archive` | once per site date (acts at the year boundary) | encrypted yearly archive |
+
+**Work done inside the request** (no queue): event enrichment and attendance recalculation on event upload (`EventsIngested` handler), recalculation when a day's inputs change, sync change rows, imports, report exports.
+
+**Not running on Render today.** `render.yaml` has no worker service (runbook 09 §"background worker"), so the timed jobs above don't run on the pilot. See the audit.
+
+**Not implemented** (listed in v1.0): a nightly occurrence-horizon job (occurrences are generated on demand per job item), a nightly sync-window extension, sync compaction (the cursor floor exists as a setting but nothing advances it) and a sync-lag watchdog.
 
 **On-demand jobs in the API process (Batch 9 step 4).** Jobs a user starts and waits for (first: `payroll_draft`) run as an asyncio task in the API process that received the request, not in the worker: the hosting may run no worker, and these jobs take seconds. The `tasks` module (`background_jobs` table) stores the status, progress and a heartbeat every 10 s; the page polls `GET /background-jobs/{id}`.
 - The job's work runs in one session and commits only when it finishes, so a failure leaves nothing behind (as the in-request call did).
@@ -140,15 +148,16 @@ Selected by configuration (`FILE_STORAGE_BACKEND`). There is no email adapter (n
 - `fw.modules.tasks` sits just above `fw.core` in the layers contract, so any module can start a job.
 
 ## 8. Configuration (env, via pydantic-settings)
-`APP_ENV`, `DEPLOYMENT_COUNTRY` (AE or SA), `DATABASE_URL`, `JWT_SECRET` (or key paths), `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`, `CORS_ORIGINS`, `FILE_STORAGE_BACKEND`, `S3_*`, `LOG_LEVEL` (the web build reads `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`, ADR-033). Secrets come from the environment/secret manager, never the repository. Settings that business users change (alarm time, grace...) live in the database (`company_settings`), not env.
+`APP_ENV`, `DEPLOYMENT_COUNTRY` (AE or SA), `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY`, `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`, `CORS_ORIGINS`, `FILE_STORAGE_BACKEND` (not read yet), `LOCAL_STORAGE_PATH`, `ARCHIVE_STORAGE_PATH`, `LOG_LEVEL` (the web build reads `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`, ADR-033). Secrets come from the environment/secret manager, never the repository. Settings that business users change (alarm time, grace...) live in the database (`company_settings`), not env.
 
 ## 9. Deployment topology
 - **One stack per country** (ADR-009): UAE stack first (Azure UAE North, in-country backup in UAE Central); a **separate Saudi stack in the Kingdom** when Saudi goes live, built from the same images. The two never share a database; cross-country management views show non-personal totals only.
-- **Environments**: local (docker-compose: postgres/postgis, api, worker, web, mail catcher), staging, production.
-- **Database roles**: `fw_migrator` (DDL), `fw_app` (DML; INSERT-only on `audit_logs`; no DELETE on `mobile_event_logs`), `fw_readonly` (for reporting/agent inspection).
+- **Environments**: local (`docker-compose.yml`: postgis, api, worker, web; `docker-compose.prod.yml` runs the API with 4 uvicorn workers plus a worker container), the Render pilot, production.
+- **Render pilot** (`render.yaml`, runbook 09): static site `field-worker-tracker-1` (`web/dist`, `/api/*` rewritten to the backend, then the SPA fallback; Google key read at build time) and Docker web service `field-worker-tracker-2` (free plan; `alembic upgrade head` then uvicorn; health check `/health/liveness`) on Render PostgreSQL. No worker service; the local file store is on the instance's temporary disk.
+- **Database roles**: `fw_migrator` (DDL), `fw_app` (SELECT, INSERT, UPDATE, DELETE), `fw_readonly` (inspection). `mobile_event_logs` is append-only through a trigger (`trg_mobile_event_logs_append_only`); `audit_logs` is append-only in the application only (no database-level guard).
 
 ## 10. Observability
-JSON logs with request id and user id (no tokens, no coordinates trails); health endpoints `/health` and `/health/ready` (DB + queue); metrics: request latency, event ingest rate, queue depth, recompute duration, sync lag per device; alerts on queue backlog and failed jobs. Error tracking tool must be self-hostable or in-region if location/PII could appear in payloads (scrub fields).
+JSON logs with request id and user id (no tokens, no coordinates trails); health endpoints `/health` and `/health/liveness` (process), `/health/ready` and `/health/readiness` (database); `Server-Timing` per response when timing is enabled (`tools/perf`); job start/finish/failure logs and a `JOB_FAILURE` alert. There is no metrics endpoint yet. Error tracking tool must be self-hostable or in-region if location/PII could appear in payloads (scrub fields).
 
 ## 11. Performance posture
 Targets in `14-nonfunctional.md`. Hot paths: event batch ingest (single insert statement), week view (one query per level, indexed on `work_date`/`worksite_id`), sync changes (index on `(employee_id, id)`), attendance recompute (per employee/day, small).

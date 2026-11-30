@@ -10,7 +10,7 @@ FWT manages a field workforce for a facilities/landscaping company: who works wh
 - Backend API (FastAPI) and PostgreSQL/PostGIS database
 - Web dashboard for Admin, Engineer, Superintendent, Supervisor
 - Bulk Excel import (template provided to the client)
-- Yearly **planner** with a weekly **roster** view, leave, temporary reassignments with engineer approval, **time rules** (planned times, seasons, groups), event ingestion, attendance engine and review
+- Yearly **planner** with a weekly **roster** view, leave, temporary reassignments approved by an Engineer, Superintendent or Admin, **time rules** (planned times, seasons, groups), event ingestion, attendance engine and review
 - **Transport**: **removed from scope** (the client dropped it; DEC-44, owner 18-19 Nov 2026). Drivers stay: their hours are measured camp to camp (DEC-49).
 - Worker salary structures, overtime, provisions, automatic month-end **draft payroll** with Admin approval, immutable snapshots, job budget and costing
 - Reports and Excel exports, **live map and management dashboard**, alerts (tracking interrupted, pending visits, document expiry), audit log
@@ -37,9 +37,9 @@ flowchart LR
 | Actor | Uses | Core purpose |
 |---|---|---|
 | Admin | Web | Imports, master data, settings, salary, accounts, devices |
-| Engineer | Web (+mobile) | Operational management in scope, attendance approval |
-| Superintendent | Web (+mobile) | Oversight and reporting in scope |
-| Supervisor | Web (+mobile) | Comments, temporary reassignment, reports |
+| Engineer | Web (+mobile) | Operational management in scope: job items, boundaries, time rules, approvals (leave, reassignment, attendance), manual attendance times |
+| Superintendent | Web (+mobile) | Edits the plan (Base and Operational Planner) and approves leave, reassignments and attendance in scope (DEC-10) |
+| Supervisor | Web (+mobile) | View only, plus requests: leave, temporary reassignment, pending-visit explanations, attendance comments (DEC-10) |
 | Worker | Mobile only | Sees own schedule/profile/pay info; produces events |
 
 ## Core principles
@@ -60,12 +60,12 @@ flowchart LR
 | Occurrence | One required execution of a Job Item (or a window in which it must happen) |
 | Scheduled Work | One employee + one date + one occurrence + assigned hours + sequence |
 | Standard hours | The worker's normal daily hours (8, 10 or 12) from the salary structure; overtime is counted beyond them |
-| Roster | Weekly view: workers down, days across, each day showing sites with hours or a status (Free, Weekly-OFF, skipped) |
+| Roster | Weekly view: workers down, days across, each day showing sites with hours or a status (Free, Weekly-OFF, Leave, public holiday) |
 | Standing assignment | A worker assigned to a job item for a date range; generates daily work |
 | Time rule | Planned accommodation start, first-site start, break, last-site end and accommodation end, set for the company, a team, the drivers or one person, optionally for a season |
 | Budget-only staff type | A staff type (HSE Engineer, Project Manager...) that only exists for the job budget: never scheduled or tracked |
 | Staff Grade Description (SGD) | Role label used to **match workers to job items** (e.g. Gardener Expert) |
-| Grade Code | Salary label used to **pick the salary row** (e.g. G2B26). Not used for matching |
+| Grade Code | Base grade code (e.g. G2B, shown with its revision year as G2B-2026, DEC-58). Prices the job budget from the salary revision and gives the grade group (G1 to G7) used for suggestions. Not used for pay |
 | Boundary | Polygon geofence of a worksite or accommodation |
 | Geofence circle | Outer circle derived from the boundary that wakes location polling on the phone |
 | Site visit | A confirmed ENTRY to EXIT interval inside a worksite polygon |
@@ -76,7 +76,7 @@ flowchart LR
 | CTC | Cost to company per month before provisions (8-hour total + FOT) |
 | Provision | Employer cost accrued per employee (gratuity, leave salary, visa, air ticket, uniform, accommodation, medical, transportation) |
 | HR OH | Overhead percentage added to total staff cost (5%, configurable) |
-| Rule Pack | Country-specific rules (weekend, holidays, OT days, restrictions) |
+| Rule Pack | Country-specific defaults (time zone, currency, weekend days, holiday calendar, time-rule templates) |
 
 ## Success criteria
 - Import the client's data via the template with a clear preview and error report.

@@ -28,7 +28,7 @@ Client's declared figures are optional/informational; the calculated value is us
 | Three time / year | YEAR, 3, 1 -> 3 |
 
 ## 3. Occurrences
-Generated on a rolling horizon (`occurrence_horizon_months`, 13) and on demand; idempotent by `(job_item_id, window_start, slot_index)`.
+Generated on demand ("Generate occurrences" on a job item) for `occurrence_horizon_months` (13) ahead; there is no nightly job. Idempotent by `(job_item_id, window_start, slot_index)`.
 - WEEK: ISO-week windows; with `weekday_pattern` (length = count) -> dated occurrences, else undated with suggested dates.
 - MONTH / QUARTER: calendar windows, undated with suggestions. YEAR: the calendar year split into `k` equal windows.
 - Suggested date for the i-th of `k` occurrences over `n` working days: working day `floor((i + 0.5) * n / k)`.
@@ -51,7 +51,7 @@ Generated on a rolling horizon (`occurrence_horizon_months`, 13) and on demand; 
 Every roster cell shows why a day has no work. Markers are computed, not stored:
 | Marker | Meaning |
 |---|---|
-| SKIPPED (public holiday) | Jobs are skipped on public holidays; shown as skipped |
+| PUBLIC_HOLIDAY | The day is a public holiday. Scheduled work stays and is paid OT2 (DEC-01, ADR-032, DEC-70); the phone gets a working day flagged as a holiday. A worker with no work that day has a free holiday |
 | WEEKLY_OFF | The worker's weekly off day (own, else the country default, else none) |
 | ON_LEAVE | Approved leave |
 | TO_BE_COVERED | A job slot with no available worker (leave, weekly off) - needs cover |
@@ -85,16 +85,16 @@ Candidates: active, in the user's scope, employed on the date, not on leave, not
 
 ## 9. Temporary reassignment and leave (summary; flows in D2)
 - **Types**: REPLACE (A out, B in), MOVE (A moves to another site that day), ADD (extra worker), CANCEL (no work that day), over one date or a range.
-- Requested **at least `reassignment_min_notice_days` (3) days ahead** by Supervisors, Superintendents, Engineers or Admin; **always approved by an Engineer** (an Engineer/Admin requester may approve their own). Status: PENDING -> APPROVED / REJECTED / CANCELLED / EXPIRED (not decided by the work date).
+- Requested **at least `reassignment_min_notice_days` (3) days ahead** by Supervisors, Superintendents, Engineers or Admin; **approved by an Engineer, Superintendent or Admin** (DEC-10). Status: PENDING -> APPROVED / REJECTED / CANCELLED / EXPIRED (not decided by the work date).
 - Approval writes Scheduled Work with origin EXCEPTION, keeps the original, syncs to both workers' phones and alerts both and their supervisor.
-- **Leave**: the worker asks the supervisor, the supervisor records it, an Engineer approves. Approval creates TO_BE_COVERED slots for affected standing assignments and an alert. Leave never changes pay; the system counts **leave taken** per worker, type and year (no balances). Only approved leave blocks assignment.
+- **Leave**: the worker asks the supervisor, the supervisor records it, an Engineer, Superintendent or Admin approves. Approval creates TO_BE_COVERED slots for affected standing assignments and an alert. Leave never changes pay; the system counts **leave taken** per worker, type and year (no balances). Only approved leave blocks assignment.
 - Uncovered slots are just marked to be covered; no automatic relief logic.
 
 ## 10. Sync fan-out
-Scheduled Work, assignment, job-item, boundary, time-rule and day-plan changes write `sync_changes` for the affected workers in the same transaction. A nightly job emits rows for days entering the 30-day window.
+Scheduled Work changes (including the daily roster job), public holiday changes (DEC-69), approved leave, profile changes and worksite or accommodation boundary changes write `sync_changes` for the affected workers in the same transaction; day plans are resolved by one function shared with the snapshot (DEC-70). There is no nightly window job: a day entering the 30-day window reaches the phone with its next snapshot or with a change to that day. Time-rule changes are not sent yet (no event is published; see the audit).
 
 ## 11. Worked example
-Job `12A14301` item A "Gardener - Hand Watering": WEEK, 6, Mon-Sat, 3 staff, 9 h, PERMANENT. A standing assignment gives workers X, Y, Z the item for the contract year. Each Mon-Sat the system creates 3 rows of 9 h. On a public holiday the cell shows SKIPPED. If Y has leave on Wednesday, Y's slot shows TO_BE_COVERED; a supervisor requests a REPLACE (Y -> W) at least 3 days ahead; the Engineer approves; W's phone gets the day. W has an 8-hour standard day, so the planner shows W at 9/8 h (planned OT warning).
+Job `12A14301` item A "Gardener - Hand Watering": WEEK, 6, Mon-Sat, 3 staff, 9 h, PERMANENT. A standing assignment gives workers X, Y, Z the item for the contract year. Each Mon-Sat the system creates 3 rows of 9 h. On a public holiday the work stays (paid OT2) and the cell shows the holiday. If Y has leave on Wednesday, Y's slot shows TO_BE_COVERED; a supervisor requests a REPLACE (Y -> W) at least 3 days ahead; the Engineer approves; W's phone gets the day. W has an 8-hour standard day, so the planner shows W at 9/8 h (planned OT warning).
 
 ## 12. Base Planner & Operational Planner (Dual-Workspace Architecture)
 See ADR-015 for design rationale:

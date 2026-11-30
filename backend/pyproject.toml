@@ -1,6 +1,6 @@
 [project]
 name = "field-worker-tracker-backend"
-version = "1.39.0"
+version = "1.40.0"
 description = "Field Worker Tracker Backend API and Worker"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -14,13 +14,13 @@ dependencies = [
     "alembic>=1.13.3",
     "geoalchemy2>=0.15.2",
     "shapely>=2.0.6",
-    "procrastinate>=3.5.0",
     "pyjwt>=2.9.0",
     "argon2-cffi>=23.1.0",
     "structlog>=24.4.0",
     "openpyxl>=3.1.5",
     "xlsxwriter>=3.2.0",
     "cryptography>=50.0.2",
+    "tzdata==2026.6",  # IANA time zones for zoneinfo where the OS has none (Windows, slim images)
 ]
 
 [dependency-groups]

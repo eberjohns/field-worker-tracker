@@ -1,5 +1,5 @@
 # Field Worker Tracker Backend
-FastAPI + SQLAlchemy + Procrastinate modular monolith.
+FastAPI + SQLAlchemy modular monolith, with a scheduler worker (`python -m fw.worker`).
 
 
 ## Development
