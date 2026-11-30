@@ -87,6 +87,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET | /occurrences | scope | filters `job_item_id, worksite_id, from, to, status, understaffed`. DEC-57: a worksite or job item outside the caller's scope is a 404; without either filter only in-scope worksites are listed (v1.19.0) |
 | GET | /worksites/{id}/occurrences?from_date=&to_date= | scope | the worksite's occurrences whose window **overlaps** the range (at most 366 days, both dates required), plus `summary` over the whole schedule: `total_count`, `planned_hours`, `first_window_start`, `last_window_end`, `months` (YYYY-MM of due date, else window start), `roles`. 404 outside scope. The Schedule tab asks for one month (v1.19.0) |
 | GET | /job-items/{id}/occurrences?from_date=&to_date= | scope | the same for one job item (v1.19.0) |
+| GET | /worksites/{id}/calendar?from_date=&to_date= | scope (like worksite detail, DEC-57) | the Schedule tab (Batch 10 C). At most 42 days (one month or week shown), else 422; 404 outside scope. Returns `today`, `items` (id, code, staff type, frequency), `days[]` (`date`, `status`, `required_hours`, `planned_hours`, `attended_hours`, `unassigned_attended_hours`, `has_approved_attendance`, `due_marker`, `items[]` with `status`, `required_staff`, `planned_staff`, hours, `has_approved_attendance`, `due_windows` and `people` (Tally ID, name, hours, `is_cover`, `covers_for_tally_id`, attended hours))) and `totals` (`required_hours`, `planned_hours`, `gap_days`, `done_hours`). Statuses: NOT_APPLICABLE, GAP, PARTLY_COVERED, COVERED, DONE (`fw.rules.scheduling.day_status`); a past day with approved attendance (`has_approved_attendance`: a person planned there that day has an approved record, hours or not) is DONE, PARTLY_COVERED or GAP by its attended hours alone. A fixed number of queries whatever the size of the worksite. No money |
 | PATCH | /occurrences/{id} | A E | set `due_date`, cancel |
 
 ### Scheduling
@@ -164,7 +165,11 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET | /map-usage?months=1..24 | A | `{ environment, months: [{ month, map_loads, geocodes }], soft_limits, warnings }`, newest month first, months with no use as zeros; a warning when this month reaches a soft limit (Settings > System) |
 | GET/POST/PATCH | /time-rules | A (all), E (their scope), others read | planned times, break, standard-hours change, season, scope (company / team / drivers / employee), applies to all/outdoor/indoor; `GET /time-rules/resolve?employee_id=&date=` shows the effective plan and which rule won |
 | GET/POST | /consent-policies | read: any signed-in; publish: A (DEC-67) | publish location consent notice versions (per language) |
-| GET/POST/DELETE | /public-holidays | read: any signed-in; write: A (DEC-67) | per country |
+| GET | /public-holidays?country=&year= | any signed-in | one row per holiday date; `is_tentative` = subject to moon sighting (Batch 10 C) |
+| POST | /public-holidays | A (DEC-67) | `{holiday_date, to_date?, name, country, is_tentative}`: one row per date up to `to_date` (at most 14 days); returns the rows (201). 409 `DUPLICATE_HOLIDAY` when a date is taken |
+| PUT | /public-holidays/group | A | edit one holiday shown as a range in one step: `{ids, from_date, to_date, name, is_tentative}`; dates added or removed as needed (Batch 10 C) |
+| DELETE | /public-holidays?ids=...&ids=... | A | remove one holiday's days in one step; `/public-holidays/{id}` removes one date |
+| | | | Every write is refused with 409 `HOLIDAY_PAYROLL_LOCKED` when a date added, moved or removed has attendance inside an APPROVED payroll run of that country (a holiday decides OT2). Renaming or flagging in place is allowed. Audited (CREATE/UPDATE/DELETE_PUBLIC_HOLIDAY) |
 | POST | /payroll/runs | A | create or **re-run** a DRAFT for a month (increments `run_no`; auto-created `payroll_auto_run_delay_days` after month-end). Creating or re-running a draft generates the month-end draft reports once; viewing a run no longer regenerates them (v1.16.0). Each record's `snapshot.salary` stores the six salary components (`basic_salary`, `special_allowance`, `fixed_ot_amount`, `bonus`, `telephone_allowance`, `housing_transport_allowance`) that add up to `salary_portion`, and `snapshot.settings.currency` / `totals_snapshot.currency` the country's `currency` setting |
 | POST | /payroll/runs/jobs | A | the same draft as `POST /payroll/runs`, built in the background (Batch 9 step 4). `202` with the job (`BackgroundJobRead`); poll `GET /background-jobs/{id}`. When it succeeds, `result` is `{payroll_run_id, run_no}`. `409 JOB_ALREADY_RUNNING` (with `job_id`) while a draft for the same country and month is being built. The web uses this one; `POST /payroll/runs` stays for compatibility |
 | GET | /background-jobs/{id} | any | a background job's `status` (QUEUED, RUNNING, SUCCEEDED, FAILED, INTERRUPTED), `phase` (`employees`, then `reports`), `progress_done`/`progress_total`, `result`, `error_code`/`error_message`. Admins see every job, others only their own (404 otherwise). A QUEUED or RUNNING job with no heartbeat for 2 minutes (its server stopped) is reported and stored as INTERRUPTED |
@@ -434,6 +439,9 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | GET | `/api/v1/public-holidays` | any signed-in | list public holidays |
 | POST | `/api/v1/public-holidays` | A | create public holiday |
 | DELETE | `/api/v1/public-holidays/{holiday_id}` | A | delete public holiday |
+| PUT | `/api/v1/public-holidays/group` | A | edit one holiday (range, name, moon flag) |
+| DELETE | `/api/v1/public-holidays` | A | delete one holiday's days (`ids`) |
+| GET | `/api/v1/worksites/{worksite_id}/calendar` | scope | worksite schedule calendar (Batch 10 C) |
 | POST | `/api/v1/reassignment-batches/{batch_id}/approve` | A E S | approve reassignment batch |
 | POST | `/api/v1/reassignment-batches/{batch_id}/reject` | A E S | reject reassignment batch |
 | GET | `/api/v1/reassignment-requests` | any signed-in | list reassignment requests |

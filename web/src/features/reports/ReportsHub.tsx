@@ -19,7 +19,7 @@ import {
   getExportStatus,
   downloadFile,
 } from "./api";
-import { DatePicker, EmptyState } from "../../ui";
+import { DatePicker, EmptyState, SkeletonText } from "../../ui";
 
 export const ReportsHub: React.FC = () => {
   const { token, user } = useAuth();
@@ -161,19 +161,14 @@ export const ReportsHub: React.FC = () => {
         {/* List of Reports */}
         <div className="flex-1 overflow-y-auto fw-scroll space-y-1 pr-1 max-h-[500px] lg:max-h-[calc(100vh-320px)]">
           {loadingCatalog ? (
-            <div className="py-8 text-center text-slate-400 flex flex-col items-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
-              <span className="text-xs">Loading report definitions...</span>
-            </div>
+            <SkeletonText lines={6} className="p-3" />
           ) : catalogError ? (
             <div className="p-3 bg-red-50 text-red-700 rounded-lg text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{catalogError}</span>
             </div>
           ) : filteredReports.length === 0 ? (
-            <div className="py-8 text-center text-slate-400 text-xs">
-              No matching reports found.
-            </div>
+            <EmptyState compact title="No matching reports found." />
           ) : (
             filteredReports.map((r) => {
               const isSelected = selectedReport?.key === r.key;

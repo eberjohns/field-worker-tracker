@@ -850,6 +850,17 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 description="Free text notes.",
                 example="Official holiday",
             ),
+            ColumnDef(
+                "is_tentative",
+                "bool",
+                False,
+                "Optional",
+                description=(
+                    "Y when the date depends on moon sighting (shown with a moon icon). "
+                    "Blank keeps the current value; N for a new row."
+                ),
+                example="N",
+            ),
         ],
         examples=[
             {
@@ -857,6 +868,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "holiday_name": "UAE National Day",
                 "country": "AE",
                 "notes": "National day off",
+                "is_tentative": "N",
             },
         ],
     ),

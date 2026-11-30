@@ -20,6 +20,14 @@ export interface ModalProps {
   /** The element to focus first (default: the first field or button). */
   initialFocusRef?: React.RefObject<HTMLElement>;
   className?: string;
+  /**
+   * "alert": the small centred dialog of the Batch 10 C mockups (icon in a soft circle, title and
+   * text centred, a close button in the corner, actions centred). Used by ConfirmDialog and
+   * StatusDialog.
+   */
+  layout?: "default" | "alert";
+  /** With layout "alert": the icon above the title. */
+  icon?: React.ReactNode;
 }
 
 const widths: Record<ModalSize, string> = {
@@ -45,6 +53,8 @@ export const Modal: React.FC<ModalProps> = ({
   dismissible = true,
   initialFocusRef,
   className,
+  layout = "default",
+  icon,
 }) => {
   const titleId = useId();
   const descId = useId();
@@ -74,7 +84,37 @@ export const Modal: React.FC<ModalProps> = ({
             className,
           )}
         >
-          <div className="flex items-start justify-between gap-3 border-b border-fw-border px-4 py-3">
+          {layout === "alert" ? (
+            <>
+              {dismissible && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-fw-md text-fw-text-subtle hover:bg-fw-muted hover:text-fw-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fw-focus"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+              <ScrollArea className="flex-1 px-6 pb-2 pt-7 text-center text-fw-base text-fw-text">
+                {icon && <div className="mb-3 flex justify-center">{icon}</div>}
+                <h2 id={titleId} className="text-fw-lg font-semibold text-fw-text">
+                  {title}
+                </h2>
+                {description && (
+                  <div id={descId} className="mt-1.5 text-fw-sm text-fw-text-muted">
+                    {description}
+                  </div>
+                )}
+                {children && <div className="mt-3 text-left">{children}</div>}
+              </ScrollArea>
+              {footer && (
+                <div className="flex flex-wrap items-center justify-center gap-2 px-6 pb-6 pt-3">{footer}</div>
+              )}
+            </>
+          ) : (
+            <>
+            <div className="flex items-start justify-between gap-3 border-b border-fw-border px-4 py-3">
             <div className="min-w-0">
               <h2 id={titleId} className="text-fw-lg font-semibold text-fw-text">
                 {title}
@@ -95,12 +135,14 @@ export const Modal: React.FC<ModalProps> = ({
                 <X className="h-4 w-4" />
               </button>
             )}
-          </div>
-          <ScrollArea className="flex-1 px-4 py-3 text-fw-base text-fw-text">{children}</ScrollArea>
+            </div>
+            <ScrollArea className="flex-1 px-4 py-3 text-fw-base text-fw-text">{children}</ScrollArea>
           {footer && (
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-fw-border bg-fw-bg/60 px-4 py-2.5">
               {footer}
             </div>
+          )}
+            </>
           )}
         </div>
       </div>

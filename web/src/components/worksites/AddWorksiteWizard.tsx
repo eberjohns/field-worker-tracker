@@ -27,7 +27,7 @@ import {
   type RowError,
 } from "../jobs/jobItemUtils";
 import { fmtHours, fmtMoney } from "../../features/budget/budgetFormat";
-import { DatePicker, Modal } from "../../ui";
+import { DatePicker, EmptyState, Modal } from "../../ui";
 
 /**
  * Add Worksite (Batch 5.1 B, Admin only, DEC-61): worksite, job items, review. Nothing is saved
@@ -561,7 +561,7 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
                 />
                 <div className="max-h-36 overflow-y-auto p-2 grid grid-cols-1 sm:grid-cols-2 gap-1">
                   {filteredSupervisors.length === 0 && (
-                    <span className="text-xs text-slate-400 px-1">No active supervisors found.</span>
+                    <EmptyState compact title="No active supervisors found." />
                   )}
                   {filteredSupervisors.map((s) => (
                     <label key={s.id} className="flex items-center gap-2 text-xs px-1 py-0.5 rounded hover:bg-slate-50">
@@ -686,7 +686,9 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
               <tbody>
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-3 py-3 text-slate-400">No job items.</td>
+                    <td colSpan={6}>
+                      <EmptyState compact title="No job items." />
+                    </td>
                   </tr>
                 )}
                 {rows.map((r) => {

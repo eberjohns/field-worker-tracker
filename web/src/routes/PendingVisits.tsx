@@ -5,7 +5,7 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
-import { DatePicker, Modal, problemFromBody } from "../ui";
+import { DatePicker, EmptyState, Modal, problemFromBody, SkeletonTable } from "../ui";
 
 interface PendingVisitItem {
   id: string;
@@ -375,14 +375,14 @@ export const PendingVisits: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
-                    Loading pending visits...
+                  <td colSpan={8} className="p-2">
+                    <SkeletonTable rows={6} columns={6} />
                   </td>
                 </tr>
               ) : filteredItems.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
-                    No pending visits found matching criteria.
+                  <td colSpan={8}>
+                    <EmptyState compact title="No pending visits found matching criteria." />
                   </td>
                 </tr>
               ) : (

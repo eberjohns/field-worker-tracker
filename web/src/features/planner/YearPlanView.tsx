@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { StandingAssignmentRead } from "./types";
 import { Calendar, Clock, Plus, CalendarOff } from "lucide-react";
-import { DatePicker, Modal } from "../../ui";
+import { DatePicker, EmptyState, Modal } from "../../ui";
 
 interface YearPlanViewProps {
   standingAssignments: StandingAssignmentRead[];
@@ -40,9 +40,7 @@ export const YearPlanView: React.FC<YearPlanViewProps> = ({
       </div>
 
       {standingAssignments.length === 0 ? (
-        <div className="p-12 text-center text-slate-400 text-xs bg-slate-50 rounded-xl border border-slate-200">
-          No active standing assignments found. Click "Add Standing Team" to assign workers.
-        </div>
+        <EmptyState compact title={"No active standing assignments found. Click \"Add Standing Team\" to assign workers."} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {standingAssignments.map((assignment) => (

@@ -23,14 +23,18 @@ export type ToastAction = { type: "add"; toast: ToastItem } | { type: "dismiss";
 /** At most this many toasts are on screen; the oldest goes first. */
 export const MAX_TOASTS = 4;
 
+/** How long a success, info or warning toast stays. */
+export const TOAST_AUTO_DISMISS_MS = 5000;
+
 /**
  * Success and info leave after 4 s, warnings after 6 s, errors after 8 s. Errors with a list of
  * field problems stay until closed, so there is time to read them.
  */
 export function defaultDuration(tone: ToastTone, hasFields = false): number | null {
-  if (tone === "error") return hasFields ? null : 8000;
-  if (tone === "warning") return 6000;
-  return 4000;
+  // Batch 10 C: success, info and warning leave after 5 s; errors stay until closed.
+  void hasFields;
+  if (tone === "error") return null;
+  return TOAST_AUTO_DISMISS_MS;
 }
 
 export function makeToast(id: number, input: ToastInput): ToastItem {

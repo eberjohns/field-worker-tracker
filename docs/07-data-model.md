@@ -250,9 +250,9 @@ _All columns (leave_requests, schema at migration 0029):_ `id`, `employee_id`, `
 _All columns (alerts, schema at migration 0029):_ `id`, `alert_type`, `employee_id`, `target_user_id`, `target_role`, `ref_type`, `ref_id`, `title`, `message`, `status`, `details`, `resolved_at`, `resolved_by_user_id`, `created_at`.
 
 ### public_holidays
-`id uuid PK`, `holiday_date date`, `name text`, `country text (AE/SA)`, `created_by_user_id FK users`, `created_at timestamptz`. Unique (`holiday_date`, `country`). Index (`country`, `holiday_date`).
+`id uuid PK`, `holiday_date date`, `name text`, `country text (AE/SA)`, `is_tentative bool not null default false` ("subject to moon sighting": the date may still move; display only, migration 0031), `created_by_user_id FK users`, `created_at timestamptz`. Unique (`holiday_date`, `country`). Index (`country`, `holiday_date`). A holiday over several days is one row per date; the web groups consecutive dates with the same name.
 
-_All columns (public_holidays, schema at migration 0029):_ `id`, `holiday_date`, `name`, `country`, `created_by_user_id`, `created_at`.
+_All columns (public_holidays, schema at migration 0031):_ `id`, `holiday_date`, `name`, `country`, `is_tentative`, `created_by_user_id`, `created_at`.
 
 ### time_rules (planned times, break, seasons, groups)
 `id uuid PK`, `name text`, `country text nullable`, `scope_type` (COMPANY | TEAM | DRIVERS | EMPLOYEE), `scope_employee_id` FK employees (manager for TEAM; the person for EMPLOYEE), `applies_to` (ALL | OUTDOOR_ONLY | INDOOR_ONLY), `start_date date`, `end_date date nullable`, `accommodation_start time nullable`, `first_site_start time nullable`, `break_minutes int nullable`, `last_site_end time nullable`, `accommodation_end time nullable`, `standard_hours_change_minutes int nullable` (e.g. -120 in Ramadan), `notes text nullable`, `is_active bool default true`, `version int default 1`, `created_by_user_id FK users`, `created_at timestamptz`, `updated_at timestamptz`. Indexes: (`scope_type`, `scope_employee_id`), (`start_date`, `end_date`), (`country`). Resolution per ADR-012: EMPLOYEE > TEAM (manager link with supervisor > superintendent > engineer priority) > DRIVERS > COMPANY; narrower applies_to wins over ALL; blanks inherit from lower-priority matching rules.

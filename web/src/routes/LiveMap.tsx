@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { MapContainer } from "../features/map";
 import type { MapPort } from "../features/map/port";
-import { DatePicker } from "../ui";
+import { DatePicker, EmptyState, SkeletonTable, SkeletonText } from "../ui";
 
 interface TodayAssignment {
   worksite_id?: string;
@@ -561,9 +561,9 @@ export const LiveMap: React.FC = () => {
           {/* Worker List */}
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
             {loading ? (
-              <div className="p-8 text-center text-slate-400 text-sm">Loading workers...</div>
+              <SkeletonTable rows={6} columns={2} className="p-2" />
             ) : filteredWorkers.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-sm">No workers found matching filters.</div>
+              <EmptyState compact title="No workers found matching filters." />
             ) : (
               filteredWorkers.map((worker) => {
                 const isSelected = worker.employee_id === selectedWorkerId;
@@ -678,9 +678,7 @@ export const LiveMap: React.FC = () => {
                 </div>
 
                 {loadingTrail ? (
-                  <div className="text-xs text-blue-600 animate-pulse text-center py-2 bg-blue-50/50 rounded">
-                    Loading trail points...
-                  </div>
+                  <SkeletonText lines={4} className="p-3" />
                 ) : trailPoints.length > 0 ? (
                   <div className="bg-slate-50 p-3 rounded-xl space-y-2.5 border border-slate-200 shadow-2xs">
                     <div className="flex items-center justify-between">

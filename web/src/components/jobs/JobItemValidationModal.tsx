@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { CheckCircle2, AlertTriangle, Users, Clock, Calendar, Split } from "lucide-react";
-import { AlertBanner, Button, Modal, describeError } from "../../ui";
+import { AlertBanner, Button, describeError, Modal, SkeletonTable } from "../../ui";
 
 interface ValidationData {
   job_item_id: string;
@@ -85,7 +85,7 @@ export const JobItemValidationModal: React.FC<JobItemValidationModalProps> = ({
     >
         <div className="space-y-5 text-xs">
           {loading ? (
-            <div className="py-12 text-center text-slate-400">Loading calculations...</div>
+            <SkeletonTable rows={5} columns={4} className="p-2" />
           ) : errorMsg ? (
             <AlertBanner tone="error">{errorMsg}</AlertBanner>
           ) : data ? (

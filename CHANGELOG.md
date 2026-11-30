@@ -1,6 +1,29 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.37.0] - 2026-11-30
+### Added
+- **Worksite Schedule calendar** (Batch 10 C, mockup `docs/design/mockups/10c-worksite-calendar.png`). One "Schedule" tab replaces the Occurrences and Schedule views.
+  - Month / Week toggle, a month picker, four cards (Required hours, Planned hours, Gaps in days, Done = approved attended hours), a Mon–Sun grid with other months greyed, the legend and a Job Items filter that recomputes statuses and cards in the browser.
+  - Day statuses: Not applicable, Gap, Partly covered, Covered, Done (`fw.rules.scheduling.day_status`, mirrored in `web/src/features/schedule/calendar.ts`). Weekly-off and leave covers count as planned; people on approved leave do not.
+  - A past day with approved attendance is judged by it alone (owner, on review): Done when attended ≥ required, Partly covered when 0 < attended < required, Gap when attended = 0 (for example an approved ABSENT). Past days without approved attendance yet stay Covered. `has_approved_attendance` on each day and item lets the Job Items filter apply the same rule; the legend explains each status in a tooltip.
+  - Monthly and longer windows: scheduled days carry the window's requirement; an unscheduled window shows a "due this week" marker in the week it is due, and is a Gap on its last day once it has ended.
+  - Clicking a day opens a side panel: each job item with required vs planned staff and hours, who is planned (covers marked), attended hours, and "Open Operational Planner" on that date for the roles that can open it.
+  - Backend: `GET /api/v1/worksites/{id}/calendar?from_date=&to_date=` (at most 42 days, scoped like worksite detail, DEC-57). A fixed number of queries whatever the worksite's size; no money.
+- **Public holidays page** (mockup `10c-public-holidays.png`) under Settings: country and year selects, Year | Month toggle, 12 mini calendars or one large month, the list with consecutive days grouped ("20–22 Mar"), a moon icon for "subject to moon sighting", the total of holiday days, and an empty state. Admin adds, edits and removes (DEC-67); others read.
+  - `public_holidays.is_tentative` (migration `0031_holiday_tentative`, default false); `is_tentative` import column at the end of the Public_Holidays sheet (blank keeps the value).
+  - `POST /public-holidays` accepts `to_date` (one row per day, at most 14) and now returns the list of rows it created (it returned one object); new `PUT /public-holidays/group` and `DELETE /public-holidays?ids=` edit or remove one holiday's days in one step.
+  - A holiday date that has attendance inside an approved payroll can't be added, moved or removed (`409 HOLIDAY_PAYROLL_LOCKED`; an import row is an error with the same code). Renaming or flagging in place is allowed.
+- **UI layer** (mockup `10c-dialogs-and-notifications.png`): `dialogs.success` and `dialogs.error` (StatusDialog: icon, title, text, the field errors of a 422 and "Try again"); the confirm dialog in the same centred style; `SidePanel`; `DialogIcon`.
+### Changed
+- **Toasts** leave after 5 s (success, info, warning); errors stay until closed.
+- **Type-to-confirm** on irreversible actions: time rule and reporting-line deactivation (DEACTIVATE), payroll approval (APPROVE), Tally ID change (CHANGE), archive retention purge (PURGE). Employee, worksite and job-item deactivation (DEACTIVATE) and the database reset (RESET) already asked for it.
+- **App-wide sweep:** inline success text replaced by toasts (Archive, Employee detail, Imports, Settings, Users, Worksite detail); "Loading..." text replaced by skeletons; plain "No ... found" text replaced by the EmptyState component on every list, table and report that can be empty.
+- **Status colours** follow the mockups: `--fw-success` #267947, `--fw-warning` #F58014, `--fw-danger` #E02D33, new `--fw-success-muted` for "Covered".
+### Notes
+- Migration 0031 is additive. No mobile contract change (`docs/mobile/openapi-mobile.json` unchanged).
+- Holiday changes still reach phones only at their next full sync (open question O6).
+
 ## [1.36.0] - 2026-11-30
 ### Changed
 - **Imports find columns by header name** (row 4) instead of by position (queue item). Columns may be moved and a file may carry extra columns of its own. Names match ignoring case, surrounding spaces, spaces/dashes versus underscores and a trailing `*`. Pure rule `fw.rules.imports.map_headers`.

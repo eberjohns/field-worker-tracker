@@ -43,7 +43,7 @@ import {
   OperationalShiftCreate,
   CandidateRecommendation,
 } from "../features/planner/types";
-import { ApiError, DatePicker, ensureOk, Modal, problemFromBody, useDialogs, useToast } from "../ui";
+import { ApiError, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, SkeletonTable, useDialogs, useToast } from "../ui";
 
 function formatReadableWeek(weekStartStr: string): string {
   try {
@@ -1871,7 +1871,7 @@ export const OperationalPlanner: React.FC = () => {
             </button>
           </div>
           {recentReassignments.length === 0 ? (
-            <p className="text-xs text-purple-700 italic">No temporary reassignments on record.</p>
+            <EmptyState compact title="No temporary reassignments on record." />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto pt-1">
               {recentReassignments.map((r: any) => (
@@ -2255,10 +2255,7 @@ export const OperationalPlanner: React.FC = () => {
         }`}
       >
         {loading ? (
-          <div className="flex flex-col items-center justify-center h-64 text-slate-400">
-            <Loader2 className="h-8 w-8 animate-spin mb-2" />
-            <p className="text-sm font-medium">Loading Operational Schedule...</p>
-          </div>
+          <SkeletonTable rows={8} columns={7} className="p-2" />
         ) : error ? (
           <div className="p-4 rounded-lg bg-red-50 text-red-700 border border-red-200 text-sm">
             {error}
@@ -2666,11 +2663,8 @@ export const OperationalPlanner: React.FC = () => {
                 <tbody className="divide-y divide-slate-100">
                   {filteredAndSortedWorkers.length === 0 ? (
                     <tr>
-                      <td
-                        colSpan={1 + (rosterData.workers[0]?.days.length || 7)}
-                        className="text-center py-8 text-slate-400 italic"
-                      >
-                        No workers match the current filters.
+                      <td colSpan={1 + (rosterData.workers[0]?.days.length || 7)}>
+                        <EmptyState compact title="No workers match the current filters." />
                       </td>
                     </tr>
                   ) : groupBySupervisor && supervisorGroups ? (
@@ -2779,7 +2773,7 @@ export const OperationalPlanner: React.FC = () => {
                 </div>
   
                 {selectedCell.cell.workers.length === 0 ? (
-                  <p className="text-xs text-slate-400 italic py-1">No workers currently scheduled for this slot.</p>
+                  <EmptyState compact title="No workers currently scheduled for this slot." />
                 ) : (
                   <div className="space-y-2">
                     {selectedCell.cell.workers.map((w, idx) => {
@@ -3235,11 +3229,9 @@ export const OperationalPlanner: React.FC = () => {
   
                 {/* Candidate List */}
                 {loadingCandidates ? (
-                  <div className="text-xs text-slate-400 py-4 text-center">Loading candidates...</div>
+                  <SkeletonTable rows={4} columns={3} className="p-2" />
                 ) : filteredCandidates.length === 0 ? (
-                  <div className="text-xs text-slate-400 py-4 text-center italic">
-                    No matching available candidates found for this slot.
-                  </div>
+                  <EmptyState compact title="No matching available candidates found for this slot." />
                 ) : (
                   <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                     {filteredCandidates.map((cand) => {

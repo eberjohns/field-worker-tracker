@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 import { TextArea, TextField } from "./TextField";
@@ -44,9 +44,30 @@ export function canConfirm(options: Pick<ConfirmOptions, "input" | "requireText"
   return true;
 }
 
+/** The icon of the alert-style dialogs: a symbol in a soft circle. */
+export const DialogIcon: React.FC<{ tone: "success" | "warning" | "danger"; children: React.ReactNode }> = ({
+  tone,
+  children,
+}) => (
+  <span
+    aria-hidden="true"
+    className={
+      tone === "success"
+        ? "flex h-12 w-12 items-center justify-center rounded-full bg-fw-success-soft text-fw-success"
+        : tone === "warning"
+          ? "flex h-12 w-12 items-center justify-center rounded-full bg-fw-warning-soft text-fw-warning"
+          : "flex h-12 w-12 items-center justify-center rounded-full bg-fw-danger-soft text-fw-danger"
+    }
+  >
+    {children}
+  </span>
+);
+
 /**
- * "Are you sure?" with two buttons. The destructive variant has a red confirm button and puts
- * focus on Cancel, so Enter never deletes by accident.
+ * "Are you sure?" with two buttons (the confirm dialog of the Batch 10 C mockups: a warning icon,
+ * the question, what it does, Cancel and the action). The destructive variant has a red action
+ * button and puts focus on Cancel, so Enter never deletes by accident. `requireText` makes the
+ * user type a word (DEACTIVATE, RESET, APPROVE...) first: irreversible actions only.
  */
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   open,
@@ -81,6 +102,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       onClose={onCancel}
       title={title}
       size="sm"
+      layout="alert"
+      icon={
+        <DialogIcon tone="warning">
+          <AlertCircle className="h-6 w-6" />
+        </DialogIcon>
+      }
+      description={message ?? (destructive ? "This cannot be undone." : undefined)}
       dismissible={!busy}
       initialFocusRef={(asksText ? fieldRef : destructive ? cancelRef : undefined) as React.RefObject<HTMLElement> | undefined}
       footer={
@@ -94,6 +122,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </>
       }
     >
+      {asksText && (
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -101,12 +130,6 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           submit();
         }}
       >
-        {(message || destructive) && (
-          <div className="flex gap-2.5 text-fw-sm text-fw-text-muted">
-            {destructive && <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-fw-danger" aria-hidden="true" />}
-            <div>{message ?? "This cannot be undone."}</div>
-          </div>
-        )}
         {input &&
           (input.multiline ? (
             <TextArea
@@ -135,12 +158,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 Type <span className="font-mono font-semibold text-fw-text">{requireText}</span> to confirm
               </>
             }
+            placeholder={`Type ${requireText}`}
             autoComplete="off"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
         )}
       </form>
+      )}
     </Modal>
   );
 };

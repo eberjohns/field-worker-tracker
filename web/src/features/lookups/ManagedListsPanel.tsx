@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { EmptyState } from "../../ui";
 import { ListChecks } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { AddLookupValueForm } from "../../components/lookups/AddLookupValueForm";
@@ -148,8 +149,8 @@ export const ManagedListsPanel: React.FC = () => {
             ))}
             {rows.length === 0 && !error && (
               <tr>
-                <td colSpan={canEdit ? 4 : 3} className="px-3 py-6 text-center text-slate-400">
-                  No values yet.
+                <td colSpan={canEdit ? 4 : 3}>
+                  <EmptyState compact title="No values yet." />
                 </td>
               </tr>
             )}

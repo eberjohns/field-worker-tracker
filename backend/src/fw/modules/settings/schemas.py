@@ -130,6 +130,7 @@ class PublicHolidayRead(BaseModel):
     holiday_date: date
     name: str
     country: str
+    is_tentative: bool = False
     created_at: datetime
 
 
@@ -137,6 +138,19 @@ class PublicHolidayCreate(BaseModel):
     holiday_date: date
     name: str
     country: str
+    is_tentative: bool = False
+    # Optional last day: one row per date from holiday_date to to_date (at most 14 days).
+    to_date: date | None = None
+
+
+class PublicHolidayGroupUpdate(BaseModel):
+    """Edit one holiday shown as a range: its rows become one per date from_date..to_date."""
+
+    ids: list[UUID]
+    from_date: date
+    to_date: date
+    name: str
+    is_tentative: bool = False
 
 
 class ConsentPolicyRead(BaseModel):

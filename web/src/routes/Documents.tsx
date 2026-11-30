@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
-import { problemFromBody, problemFromResponse } from "../ui";
+import { EmptyState, problemFromBody, problemFromResponse, SkeletonTable } from "../ui";
 import {
   Search,
   RefreshCw,
@@ -260,14 +260,14 @@ export const Documents: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
-                    Loading employee documents...
+                  <td colSpan={7} className="p-2">
+                    <SkeletonTable rows={6} columns={6} />
                   </td>
                 </tr>
               ) : filteredDocuments.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
-                    No documents found matching the filter criteria.
+                  <td colSpan={7}>
+                    <EmptyState compact title="No documents found matching the filter criteria." />
                   </td>
                 </tr>
               ) : (

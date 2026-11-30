@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { loadAll } from "../api/apiCache";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { AlertBanner, Button, Modal, problemFromBody, TextArea } from "../ui";
+import { AlertBanner, Button, EmptyState, Modal, problemFromBody, SkeletonTable, TextArea } from "../ui";
 import {
   CheckSquare,
   Clock,
@@ -370,16 +370,9 @@ export const Approvals: React.FC = () => {
       {activeTab === "leave" && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           {loading ? (
-            <div className="p-8 text-center text-slate-500 flex items-center justify-center gap-2">
-              <RefreshCw className="h-5 w-5 animate-spin" />
-              Loading leave requests...
-            </div>
+            <SkeletonTable rows={5} columns={5} className="p-2" />
           ) : leaves.length === 0 ? (
-            <div className="p-12 text-center text-slate-400 space-y-2">
-              <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto" />
-              <div className="text-base font-semibold text-slate-700">No leave requests to review</div>
-              <p className="text-xs text-slate-400">All scoped leave requests have been decided.</p>
-            </div>
+            <EmptyState icon={<CheckCircle2 className="h-6 w-6" />} title="No leave requests to review" description="All scoped leave requests have been decided." />
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
@@ -499,16 +492,9 @@ export const Approvals: React.FC = () => {
       {activeTab === "reassignments" && (
         <div className="space-y-4">
           {loading ? (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-8 text-center text-slate-500 flex items-center justify-center gap-2">
-              <RefreshCw className="h-5 w-5 animate-spin" />
-              Loading reassignment requests...
-            </div>
+            <SkeletonTable rows={5} columns={5} className="p-2" />
           ) : reassignments.length === 0 ? (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-12 text-center text-slate-400 space-y-2">
-              <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto" />
-              <div className="text-base font-semibold text-slate-700">No reassignments to review</div>
-              <p className="text-xs text-slate-400">All temporary coverage requests have been decided.</p>
-            </div>
+            <EmptyState icon={<CheckCircle2 className="h-6 w-6" />} title="No reassignments to review" description="All temporary coverage requests have been decided." />
           ) : (
             (() => {
               const batchGroups = new Map<string, ReassignmentItem[]>();
@@ -753,15 +739,9 @@ export const Approvals: React.FC = () => {
       {activeTab === "attendance" && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           {loading ? (
-            <div className="p-12 text-center text-slate-500 text-sm">
-              <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-indigo-600" />
-              Loading attendance exceptions...
-            </div>
+            <SkeletonTable rows={5} columns={6} className="p-2" />
           ) : attendanceRows.length === 0 ? (
-            <div className="p-12 text-center text-slate-500 text-sm">
-              <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto mb-2" />
-              No pending attendance exceptions requiring approval.
-            </div>
+            <EmptyState icon={<CheckCircle2 className="h-6 w-6" />} title="No pending attendance exceptions requiring approval." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">

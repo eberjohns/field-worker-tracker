@@ -54,6 +54,7 @@ from fw.modules.payroll import (
     SalaryRevision,
     SalaryRevisionLine,
 )
+from fw.modules.payroll.locks import locked_attendance_dates
 from fw.modules.payroll.schemas import EmployeeSalaryCreate
 from fw.modules.scheduling import LeaveRequest
 from fw.modules.scheduling.events import LeaveApprovedEvent
@@ -959,13 +960,36 @@ class ImportService:
                     h_date = normalized_dict["holiday_date"]["value"]
                     h_country = normalized_dict["country"]["value"]
                     h_name = normalized_dict["holiday_name"]["value"]
+                    h_tent = normalized_dict.get("is_tentative", {}).get("value")
                     if (h_date, h_country) in existing_holidays:
                         h = existing_holidays[(h_date, h_country)]
                         if h_name != h.name:
                             row_action = "UPDATED"
                             row_diff["holiday_name"] = {"old": h.name, "new": h_name}
-                        else:
+                        if h_tent is not None and bool(h_tent) != h.is_tentative:
+                            row_action = "UPDATED"
+                            row_diff["is_tentative"] = {
+                                "old": str(h.is_tentative),
+                                "new": str(bool(h_tent)),
+                            }
+                        if row_action != "UPDATED":
                             row_action = "UNCHANGED"
+                    elif h_date and h_country:
+                        # A new holiday date changes OT2 for attendance already paid (Batch 10 C).
+                        h_day = to_date_obj(h_date)
+                        if h_day and await locked_attendance_dates(session, h_country, [h_day]):
+                            row_codes.append("HOLIDAY_PAYROLL_LOCKED")
+                            row_messages.append(
+                                {
+                                    "field": "holiday_date",
+                                    "code": "HOLIDAY_PAYROLL_LOCKED",
+                                    "message": (
+                                        f"Payroll is approved for {h_day} and there is attendance "
+                                        "on that date, so a holiday can't be added there."
+                                    ),
+                                }
+                            )
+                            row_status = "ERROR"
 
                 # Leave (validated like the Admin leave import, plus dates and overlaps)
                 elif sheet_name == "Leave":
@@ -1882,14 +1906,18 @@ class ImportService:
                     PublicHoliday.country == h_country,
                 )
                 existing_h = (await session.execute(h_stmt)).scalar_one_or_none()
+                h_tent = r.normalized.get("is_tentative")  # blank keeps the current value
                 if existing_h:
                     existing_h.name = h_name
+                    if h_tent is not None:
+                        existing_h.is_tentative = bool(h_tent)
                 else:
                     session.add(
                         PublicHoliday(
                             holiday_date=h_date,
                             country=h_country,
                             name=h_name,
+                            is_tentative=bool(h_tent),
                             created_by_user_id=user_id,
                         )
                     )

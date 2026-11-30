@@ -155,6 +155,9 @@ Holidays qualify for OT2 overtime. Handled in Phase 03. Key: `holiday_date` + `c
 | `holiday_name` | Required | text |  | Holiday name. |
 | `country` | Required | text | AE, SA | AE or SA. |
 | `notes` | Optional | text |  | Free text notes. |
+| `is_tentative` | Optional | bool |  | Y when the date depends on moon sighting (shown with a moon icon). Blank keeps the current value; N for a new row. |
+
+A new holiday on a date that has attendance inside an approved payroll is an error (`HOLIDAY_PAYROLL_LOCKED`).
 
 ### 11. Salary_Revisions
 Budget pricing revisions for job cost allocation. Key: `revision_code`.

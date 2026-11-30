@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
+import { PublicHolidays } from "../components/settings/PublicHolidays";
 import {
   Clock,
   Building2,
@@ -9,7 +10,6 @@ import {
   KeyRound,
   History,
   Plus,
-  CheckCircle2,
   AlertCircle,
   ArrowRight,
   Sparkles,
@@ -27,7 +27,7 @@ import { MapUsagePanel } from "../features/admin/MapUsagePanel";
 import { ManagedListsPanel } from "../features/lookups/ManagedListsPanel";
 import { addLookupValue, lookupLoaded, useLookup } from "../features/lookups/useLookup";
 import { isBudgetOnly, splitBudgetOnly, valueKey } from "../features/lookups/lookupUtils";
-import { ApiError, DatePicker, Modal, problemFromBody, useDialogs } from "../ui";
+import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SkeletonText, useDialogs, useToast } from "../ui";
 
 interface SettingItem {
   id: string;
@@ -57,13 +57,6 @@ interface TimeRuleItem {
   notes: string | null;
   is_active: boolean;
   version: number;
-}
-
-interface PublicHolidayItem {
-  id: string;
-  holiday_date: string;
-  name: string;
-  country: string;
 }
 
 interface ConsentPolicyItem {
@@ -123,6 +116,7 @@ interface ResolvedSchedule {
 
 export const Settings: React.FC = () => {
   const dialogs = useDialogs();
+  const toast = useToast();
   const { token, user } = useAuth();
   const [activeTab, setActiveTab] = useState<
     "company" | "timerules" | "checktool" | "holidays" | "budget" | "lists" | "password" | "consent" | "database" | "archive" | "system"
@@ -142,13 +136,11 @@ export const Settings: React.FC = () => {
   // Data states
   const [settings, setSettings] = useState<SettingItem[]>([]);
   const [timeRules, setTimeRules] = useState<TimeRuleItem[]>([]);
-  const [holidays, setHolidays] = useState<PublicHolidayItem[]>([]);
   const [consentPolicies, setConsentPolicies] = useState<ConsentPolicyItem[]>([]);
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
   const [loading, setLoading] = useState(false);
 
   // Status/Alerts
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Modal states
@@ -185,13 +177,6 @@ export const Settings: React.FC = () => {
   const [checkIsOutdoor, setCheckIsOutdoor] = useState<boolean>(true);
   const [resolvedResult, setResolvedResult] = useState<ResolvedSchedule | null>(null);
 
-  // Holiday Modal
-  const [showHolidayModal, setShowHolidayModal] = useState(false);
-  const [newHoliday, setNewHoliday] = useState({
-    holiday_date: new Date().toISOString().split("T")[0],
-    name: "",
-    country: "AE",
-  });
 
   // Budget-only roles: options are the active staff type list (DEC-60), shared app-wide.
   const staffTypes = useLookup("staff_grade_description", token);
@@ -238,21 +223,6 @@ export const Settings: React.FC = () => {
     }
   };
 
-  const fetchHolidays = async () => {
-    setLoading(true);
-    try {
-      const countryParam = countryFilter !== "ALL" ? `?country=${countryFilter}` : "";
-      const res = await fetch(`/api/v1/public-holidays${countryParam}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) setHolidays(await res.json());
-    } catch {
-      setErrorMessage("Failed to load public holidays.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const fetchConsentPolicies = async () => {
     setLoading(true);
     try {
@@ -289,14 +259,11 @@ export const Settings: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    setStatusMessage(null);
     setErrorMessage(null);
     if (activeTab === "company" || activeTab === "budget" || activeTab === "password") {
       fetchSettings();
     } else if (activeTab === "timerules") {
       fetchTimeRules();
-    } else if (activeTab === "holidays") {
-      fetchHolidays();
     } else if (activeTab === "consent") {
       fetchConsentPolicies();
     }
@@ -313,7 +280,6 @@ export const Settings: React.FC = () => {
 
   const handleSaveSetting = async () => {
     if (!editSettingModal) return;
-    setStatusMessage(null);
     setErrorMessage(null);
 
     let parsedValue: any = settingNewValue;
@@ -346,7 +312,7 @@ export const Settings: React.FC = () => {
         throw new Error(err.message || "Failed to update setting.");
       }
 
-      setStatusMessage(
+      toast.success(
         `Setting '${editSettingModal.setting_key}' updated effective from ${settingEffectiveFrom}. Earlier dates remain unchanged.`
       );
       setEditSettingModal(null);
@@ -371,7 +337,6 @@ export const Settings: React.FC = () => {
 
   const handleCreateTimeRule = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusMessage(null);
     setErrorMessage(null);
 
     try {
@@ -406,7 +371,7 @@ export const Settings: React.FC = () => {
         throw new Error(err.message || "Failed to create time rule.");
       }
 
-      setStatusMessage(`Time rule '${newRuleForm.name}' created successfully.`);
+      toast.success(`Time rule '${newRuleForm.name}' created successfully.`);
       setShowNewRuleModal(false);
       fetchTimeRules();
     } catch (err: any) {
@@ -415,8 +380,7 @@ export const Settings: React.FC = () => {
   };
 
   const handleDeleteTimeRule = async (id: string, name: string) => {
-    if (!(await dialogs.confirm({ title: "Deactivate time rule?", message: `Deactivate time rule '${name}'?`, confirmLabel: "Deactivate", variant: "destructive" }))) return;
-    setStatusMessage(null);
+    if (!(await dialogs.confirm({ title: "Deactivate time rule?", message: `Deactivate time rule '${name}'?`, confirmLabel: "Deactivate", variant: "destructive", requireText: "DEACTIVATE" }))) return;
     setErrorMessage(null);
 
     try {
@@ -428,7 +392,7 @@ export const Settings: React.FC = () => {
         const err = await res.json();
         throw new Error(err.message || "Failed to deactivate time rule.");
       }
-      setStatusMessage(`Time rule '${name}' deactivated.`);
+      toast.success(`Time rule '${name}' deactivated.`);
       fetchTimeRules();
     } catch (err: any) {
       setErrorMessage(err.message);
@@ -438,7 +402,6 @@ export const Settings: React.FC = () => {
   const handleResolveSchedule = async () => {
     if (!checkEmployeeId) return;
     setLoading(true);
-    setStatusMessage(null);
     setErrorMessage(null);
 
     try {
@@ -461,53 +424,8 @@ export const Settings: React.FC = () => {
     }
   };
 
-  const handleCreateHoliday = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setStatusMessage(null);
-    setErrorMessage(null);
-
-    try {
-      const res = await fetch("/api/v1/public-holidays", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(newHoliday),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Failed to add public holiday.");
-      }
-
-      setStatusMessage(`Public holiday '${newHoliday.name}' added.`);
-      setShowHolidayModal(false);
-      fetchHolidays();
-    } catch (err: any) {
-      setErrorMessage(err.message);
-    }
-  };
-
-  const handleDeleteHoliday = async (id: string, name: string) => {
-    if (!(await dialogs.confirm({ title: "Delete holiday?", message: `Delete holiday '${name}'?`, confirmLabel: "Delete", variant: "destructive" }))) return;
-    try {
-      const res = await fetch(`/api/v1/public-holidays/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        setStatusMessage(`Holiday '${name}' deleted.`);
-        fetchHolidays();
-      }
-    } catch {
-      setErrorMessage("Failed to delete holiday.");
-    }
-  };
-
   const handleCreateConsentPolicy = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusMessage(null);
     setErrorMessage(null);
 
     try {
@@ -525,7 +443,7 @@ export const Settings: React.FC = () => {
         throw new Error(err.message || "Failed to publish consent policy.");
       }
 
-      setStatusMessage(`Consent notice version ${newConsentPolicy.version} published.`);
+      toast.success(`Consent notice version ${newConsentPolicy.version} published.`);
       setShowConsentModal(false);
       fetchConsentPolicies();
     } catch (err: any) {
@@ -554,13 +472,12 @@ export const Settings: React.FC = () => {
   };
 
   const handleAddBudgetValueToList = async (value: string, confirmNearMatch = false) => {
-    setStatusMessage(null);
     setErrorMessage(null);
     setAddingToList(value);
     try {
       const outcome = await addLookupValue("staff_grade_description", token, value, confirmNearMatch);
       if (outcome.kind === "added") {
-        setStatusMessage(`"${outcome.value}" added to the staff type list.`);
+        toast.success(`"${outcome.value}" added to the staff type list.`);
       } else if (outcome.kind === "near") {
         const hint = outcome.suggestions.length ? ` Similar: ${outcome.suggestions.join(", ")}.` : "";
         if ((await dialogs.confirm({ title: "Add this staff type?", message: `${outcome.message}${hint}\n\nAdd "${value}" to the staff type list anyway?`, confirmLabel: "Add anyway" }))) {
@@ -603,7 +520,7 @@ export const Settings: React.FC = () => {
         }),
       });
       if (res.ok) {
-        setStatusMessage("Budget-only staff types updated.");
+        toast.success("Budget-only staff types updated.");
         await fetchSettings();
       } else {
         const err = await res.json().catch(() => ({}));
@@ -633,7 +550,6 @@ export const Settings: React.FC = () => {
     setResetting(true);
     setResetModalError(null);
     setErrorMessage(null);
-    setStatusMessage(null);
     try {
       const res = await fetch("/api/v1/settings/reset-database", {
         method: "POST",
@@ -651,7 +567,7 @@ export const Settings: React.FC = () => {
         throw new ApiError(problemFromBody(null, err, "Failed to reset database."));
       }
       const data = await res.json();
-      setStatusMessage(data.message || "Database reset to clean bootstrap state successfully.");
+      toast.success(data.message || "Database reset to clean bootstrap state successfully.");
       setResetModalOpen(false);
       setResetConfirmText("");
       setResetAdminPassword("");
@@ -659,7 +575,6 @@ export const Settings: React.FC = () => {
       setResetModalError(null);
       fetchSettings();
       fetchTimeRules();
-      fetchHolidays();
       fetchConsentPolicies();
       fetchEmployees();
     } catch (err: any) {
@@ -683,8 +598,8 @@ export const Settings: React.FC = () => {
           </p>
         </div>
 
-        {/* Global Controls */}
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Global Controls (the Public Holidays tab has its own country and year) */}
+        <div className={`flex flex-wrap items-center gap-3 ${activeTab === "holidays" ? "hidden" : ""}`}>
           <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg p-1 text-xs">
             <span className="px-2 font-medium text-slate-500">Country:</span>
             {["ALL", "AE", "SA"].map((c) => (
@@ -754,12 +669,6 @@ export const Settings: React.FC = () => {
       </div>
 
       {/* Status & Error Alerts */}
-      {statusMessage && (
-        <div className="flex items-center gap-2.5 p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-sm shadow-sm animate-in fade-in">
-          <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-emerald-600" />
-          <span>{statusMessage}</span>
-        </div>
-      )}
       {errorMessage && (
         <div className="flex items-center gap-2.5 p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm shadow-sm animate-in fade-in">
           <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-600" />
@@ -795,8 +704,8 @@ export const Settings: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {settings.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-400">
-                      No settings resolved for this country and date.
+                    <td colSpan={7}>
+                      <EmptyState compact title="No settings resolved for this country and date." />
                     </td>
                   </tr>
                 ) : (
@@ -891,8 +800,8 @@ export const Settings: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {timeRules.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="py-8 text-center text-slate-400">
-                      No time rules found.
+                    <td colSpan={11}>
+                      <EmptyState compact title="No time rules found." />
                     </td>
                   </tr>
                 ) : (
@@ -1189,71 +1098,7 @@ export const Settings: React.FC = () => {
       )}
 
       {/* TAB 4: Public Holidays */}
-      {activeTab === "holidays" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-500">
-              Statutory holidays are country-wide (AE and SA). Work scheduled on a public holiday is
-              treated as OT2 (1.5x) per DEC-01.
-            </p>
-            {user?.role === "ADMIN" && (
-              <button
-                onClick={() => setShowHolidayModal(true)}
-                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg flex items-center gap-1.5 shadow-sm transition"
-              >
-                <Plus className="w-4 h-4" />
-                Add Holiday
-              </button>
-            )}
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 font-semibold text-xs uppercase border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Holiday Name</th>
-                  <th className="py-3 px-4">Country</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {holidays.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="py-8 text-center text-slate-400">
-                      No public holidays found for this selection.
-                    </td>
-                  </tr>
-                ) : (
-                  holidays.map((h) => (
-                    <tr key={h.id} className="hover:bg-slate-50 transition">
-                      <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-900">
-                        {h.holiday_date}
-                      </td>
-                      <td className="py-3 px-4 font-medium text-slate-900">{h.name}</td>
-                      <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
-                          {h.country}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        {user?.role === "ADMIN" && (
-                          <button
-                            onClick={() => handleDeleteHoliday(h.id, h.name)}
-                            className="px-2 py-1 text-xs text-rose-600 hover:bg-rose-50 rounded transition"
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {activeTab === "holidays" && <PublicHolidays token={token} role={user?.role} />}
 
       {/* Managed lists: staff types and grade codes (DEC-60) */}
       {activeTab === "lists" && <ManagedListsPanel />}
@@ -1280,13 +1125,9 @@ export const Settings: React.FC = () => {
             return (
               <>
                 {loadingStaffTypes ? (
-                  <div className="py-8 text-center text-slate-400 text-xs">
-                    Loading the staff type list...
-                  </div>
+                  <SkeletonText lines={4} className="p-3" />
                 ) : staffTypes.length === 0 ? (
-                  <div className="py-8 text-center text-slate-400 text-xs bg-slate-50 rounded-lg border border-slate-200">
-                    The staff type list is empty. Add values under Managed Lists.
-                  </div>
+                  <EmptyState compact title="The staff type list is empty. Add values under Managed Lists." />
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2">
                     {staffTypes.map((role) => {
@@ -1787,67 +1628,6 @@ export const Settings: React.FC = () => {
         </Modal>
       )}
 
-      {/* MODAL: Holiday */}
-      {showHolidayModal && (
-        <Modal
-          open
-          onClose={() => setShowHolidayModal(false)}
-          size="sm"
-          title="Add Public Holiday"
-        >
-          <div className="space-y-4">
-            <form onSubmit={handleCreateHoliday} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Holiday Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Eid Al Fitr, National Day"
-                  value={newHoliday.name}
-                  onChange={(e) => setNewHoliday({ ...newHoliday, name: e.target.value })}
-                  className="w-full border border-slate-200 rounded-lg p-2"
-                />
-              </div>
-              <div>
-                <DatePicker
-                  label="Date"
-                  required
-                  value={newHoliday.holiday_date}
-                  onChange={(iso) => setNewHoliday({ ...newHoliday, holiday_date: iso })}
-                  size="lg"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Country</label>
-                <select
-                  value={newHoliday.country}
-                  onChange={(e) => setNewHoliday({ ...newHoliday, country: e.target.value })}
-                  className="w-full border border-slate-200 rounded-lg p-2"
-                >
-                  <option value="AE">United Arab Emirates (AE)</option>
-                  <option value="SA">Saudi Arabia (SA)</option>
-                </select>
-                <p className="mt-1 text-[11px] text-slate-500">The holiday applies to work and pay in this country only.</p>
-              </div>
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowHolidayModal(false)}
-                  className="px-3 py-1.5 border border-slate-200 rounded-lg"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-indigo-600 text-white rounded-lg font-medium"
-                >
-                  Save Holiday
-                </button>
-              </div>
-            </form>
-          </div>
-        </Modal>
-      )}
 
       {/* MODAL: Consent Policy */}
       {showConsentModal && (

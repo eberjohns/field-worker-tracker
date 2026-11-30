@@ -23,6 +23,11 @@ from fw.modules.attendance.schemas import (
 )
 from fw.modules.attendance.service import AttendanceService
 from fw.modules.attendance.watchdogs import AttendanceWatchdogs
+from fw.modules.attendance.worksite_calendar import (
+    MAX_CALENDAR_DAYS,
+    WorksiteCalendarResponse,
+    worksite_calendar,
+)
 
 __all__ = [
     "AttendanceApproval",
@@ -42,6 +47,9 @@ __all__ = [
     "SiteVisit",
     "TrackingGap",
     "approved_attended_minutes",
+    "MAX_CALENDAR_DAYS",
+    "WorksiteCalendarResponse",
+    "worksite_calendar",
     "minutes_per_employee_worksite",
     "register_attendance_listeners",
 ]

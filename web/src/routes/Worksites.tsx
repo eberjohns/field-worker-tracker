@@ -26,7 +26,7 @@ import type { MapPort } from "../features/map/port";
 import { BoundaryThumbnail } from "../features/map/BoundaryThumbnail";
 import SupervisorProposalsModal from "../components/jobs/SupervisorProposalsModal";
 import { AddWorksiteWizard } from "../components/worksites/AddWorksiteWizard";
-import { ensureOk, Modal, useDialogs, useToast } from "../ui";
+import { EmptyState, ensureOk, Modal, SkeletonTable, useDialogs, useToast } from "../ui";
 
 interface Worksite {
   id: string;
@@ -600,15 +600,14 @@ export const Worksites: React.FC = () => {
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400">
-                      <RefreshCw className="h-6 w-6 animate-spin mx-auto text-indigo-600 mb-2" />
-                      Loading worksites...
+                    <td colSpan={8} className="p-2">
+                      <SkeletonTable rows={6} columns={6} />
                     </td>
                   </tr>
                 ) : sortedAndFilteredWorksites.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400">
-                      No worksites match your criteria.
+                    <td colSpan={8}>
+                      <EmptyState compact title="No worksites match your criteria." />
                     </td>
                   </tr>
                 ) : (
@@ -736,15 +735,14 @@ export const Worksites: React.FC = () => {
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
-                      <RefreshCw className="h-6 w-6 animate-spin mx-auto text-indigo-600 mb-2" />
-                      Loading accommodations...
+                    <td colSpan={6} className="p-2">
+                      <SkeletonTable rows={6} columns={6} />
                     </td>
                   </tr>
                 ) : filteredAccommodations.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
-                      No accommodations found matching your filter criteria.
+                    <td colSpan={6}>
+                      <EmptyState compact title="No accommodations found matching your filter criteria." />
                     </td>
                   </tr>
                 ) : (

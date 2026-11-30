@@ -14,6 +14,9 @@ import {
   Calendar,
   canConfirm,
   ConfirmDialog,
+  StatusDialog,
+  errorDialogOptions,
+  statusDialogLabels,
   CountBadge,
   DatePicker,
   dateInputError,
@@ -39,6 +42,7 @@ import {
   useDialogs,
   useToast,
 } from "./index";
+import { ApiError } from "./errors";
 
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
 const noop = () => undefined;
@@ -405,5 +409,57 @@ describe("PageHeader", () => {
     assert.equal(count(out, "<h1"), 1);
     assert.match(out, /Worksites<\/h1>/);
     assert.match(out, /<button>New<\/button>/);
+  });
+});
+
+describe("StatusDialog (Batch 10 C)", () => {
+  it("success: check icon, Done by default and an optional second action", () => {
+    const out = html(
+      <StatusDialog open tone="success" title="Import committed" message="120 rows" secondaryLabel="View batch" onChoose={noop} />,
+    );
+    assert.match(out, /Import committed/);
+    assert.match(out, /120 rows/);
+    assert.match(out, />View batch</);
+    assert.match(out, />Done</);
+    assert.match(out, /bg-fw-success-soft/);
+  });
+  it("error: red icon, the field errors and Try again", () => {
+    const out = html(
+      <StatusDialog
+        open
+        tone="error"
+        title="Could not save"
+        fields={[{ field: "tally_id", reason: "already used" }]}
+        onChoose={noop}
+      />,
+    );
+    assert.match(out, /bg-fw-danger-soft/);
+    assert.match(out, /tally_id/);
+    assert.match(out, /already used/);
+    assert.match(out, />Try again</);
+  });
+  it("labels default by tone and can be overridden", () => {
+    assert.deepEqual(statusDialogLabels("success", {}), { primary: "Done", secondary: undefined });
+    assert.deepEqual(statusDialogLabels("error", { secondaryLabel: "Cancel" }), { primary: "Try again", secondary: "Cancel" });
+    assert.equal(statusDialogLabels("error", { primaryLabel: "Retry upload" }).primary, "Retry upload");
+  });
+  it("errorDialogOptions lists a 422's fields and keeps the server message", () => {
+    const err = new ApiError({ status: 422, code: "VALIDATION_ERROR", message: "Bad input", fields: [{ field: "name", reason: "required" }] });
+    const o = errorDialogOptions(err);
+    assert.equal(o.title, "Please check the highlighted fields");
+    assert.equal(o.message, "Bad input");
+    assert.deepEqual(o.fields, [{ field: "name", reason: "required" }]);
+    assert.equal(errorDialogOptions(new Error("Network down")).title, "Something went wrong");
+    assert.equal(errorDialogOptions(new Error("x"), { title: "Save failed" }).title, "Save failed");
+  });
+});
+
+describe("ConfirmDialog type-to-confirm", () => {
+  it("asks for the word and keeps the action disabled until it is typed", () => {
+    const out = html(
+      <ConfirmDialog open variant="destructive" title="Deactivate user?" requireText="DEACTIVATE" onConfirm={noop} onCancel={noop} />,
+    );
+    assert.match(out, /DEACTIVATE/);
+    assert.match(out, /disabled/);
   });
 });

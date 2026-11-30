@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { EmptyState } from "../ui";
 import { loadAll } from "../api/apiCache";
 import { Link } from "@tanstack/react-router";
 import {
@@ -409,11 +410,7 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {myRequests.length === 0 ? (
-            <div className="p-8 text-center text-slate-400 space-y-1 bg-slate-50/60 rounded-lg border border-dashed border-slate-200">
-              <CheckCircle2 className="h-7 w-7 text-slate-300 mx-auto" />
-              <div className="text-xs font-semibold text-slate-700">No Active Requests</div>
-              <p className="text-2xs text-slate-400">You haven't submitted any leave or reassignment requests recently.</p>
-            </div>
+            <EmptyState icon={<CheckCircle2 className="h-6 w-6" />} title="No Active Requests" description="You haven't submitted any leave or reassignment requests recently." />
           ) : (
             <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
               {myRequests.map((req: any) => {

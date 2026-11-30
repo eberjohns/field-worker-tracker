@@ -53,7 +53,7 @@ One registry in code (`modules/imports/registry.py`) defines sheets, columns, ty
 | Job_Items | job_number + sub_item_code |
 | Worksite_Supervisors | job_number + supervisor_tally_id |
 | Leave | tally_id + from_date. Read since v1.22.0: `status` APPROVED (default) or PENDING; validated like the Admin leave import (worker in the database or the file, leave type, dates) plus to >= from and no overlap with open leave or another row. Approved leave takes the worker off the materialised roster and raises the usual cover-needed alert (future leave); pending leave waits in the approvals inbox. Re-importing the same leave is UNCHANGED |
-| Public_Holidays | holiday_date + country |
+| Public_Holidays | holiday_date + country (optional `is_tentative` Y/N at the end of the sheet, Batch 10 C: moon sighting; blank keeps the value) |
 | Salary_Revisions / Salary_Revision_Lines | revision_code / revision_code + grade_code (Salary_Revision_Lines has optional `telephone_allowance` and `housing_transport_allowance` after `notes`, blank = 0; DEC-59) |
 | Company_Settings | setting_key + country + effective_from |
 | Time_Rules | rule_name + scope_type + scope_id + start_date |
@@ -92,6 +92,7 @@ Stable codes shown in the preview and error report.
 | HEADER_MISSING | error | a required column is not in the header row (row 4); on every row of the sheet |
 | HEADER_DUPLICATE | error | the same column appears twice in the header row; on every row of the sheet |
 | UNKNOWN_COLUMN | warning | a header that is not a column of the sheet; ignored; reported on the sheet's first row |
+| HOLIDAY_PAYROLL_LOCKED | error | Public_Holidays: a new holiday on a date that has attendance inside an approved payroll (a holiday decides OT2) |
 | TEMPLATE_VERSION_MISMATCH | error | reserved; not raised in v1 (columns are matched by name) |
 | REQUIRED_MISSING | error | required value empty |
 | INVALID_TYPE / INVALID_DATE / INVALID_ENUM / NEGATIVE_VALUE | error | wrong type, date, enum value or sign |

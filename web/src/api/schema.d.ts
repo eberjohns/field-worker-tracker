@@ -1298,8 +1298,35 @@ export interface paths {
         /** List Public Holidays */
         get: operations["list_public_holidays_api_v1_public_holidays_get"];
         put?: never;
-        /** Create Public Holiday */
+        /**
+         * Create Public Holiday
+         * @description Add a holiday: one day, or one row per day up to ``to_date`` (DEC-67: Admin only).
+         */
         post: operations["create_public_holiday_api_v1_public_holidays_post"];
+        /**
+         * Delete Public Holiday Group
+         * @description Remove one holiday shown as a range (all its days) in one step.
+         */
+        delete: operations["delete_public_holiday_group_api_v1_public_holidays_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public-holidays/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Public Holiday Group
+         * @description Edit one holiday (its days, name and moon-sighting flag) in one step.
+         */
+        put: operations["update_public_holiday_group_api_v1_public_holidays_group_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2617,6 +2644,28 @@ export interface paths {
          * @description A worksite's occurrences whose window overlaps the range, and its schedule summary.
          */
         get: operations["list_worksite_occurrences_api_v1_worksites__worksite_id__occurrences_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worksites/{worksite_id}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Worksite Calendar
+         * @description Schedule calendar of one worksite: per-day and per-item required, planned and attended
+         *     hours, the day statuses and the period's totals (Batch 10 C). Scoped like worksite detail
+         *     (DEC-57: 404 outside scope). Hours only, no money.
+         */
+        get: operations["get_worksite_calendar_api_v1_worksites__worksite_id__calendar_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5446,6 +5495,177 @@ export interface components {
             plan_provisions?: string | null;
             /** Payroll Provisions */
             payroll_provisions?: string | null;
+        };
+        /** CalendarDay */
+        CalendarDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Status */
+            status: string;
+            /**
+             * Required Hours
+             * @default 0
+             */
+            required_hours: string;
+            /**
+             * Planned Hours
+             * @default 0
+             */
+            planned_hours: string;
+            /**
+             * Attended Hours
+             * @default 0
+             */
+            attended_hours: string;
+            /**
+             * Unassigned Attended Hours
+             * @default 0
+             */
+            unassigned_attended_hours: string;
+            /**
+             * Has Approved Attendance
+             * @default false
+             */
+            has_approved_attendance: boolean;
+            /**
+             * Due Marker
+             * @default false
+             */
+            due_marker: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["CalendarItemDay"][];
+        };
+        /** CalendarDueWindow */
+        CalendarDueWindow: {
+            /**
+             * Window Start
+             * Format: date
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date
+             */
+            window_end: string;
+        };
+        /** CalendarItem */
+        CalendarItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sub Item Code */
+            sub_item_code: string;
+            /** Staff Grade Description */
+            staff_grade_description?: string | null;
+            /** Frequency Unit */
+            frequency_unit?: string | null;
+        };
+        /** CalendarItemDay */
+        CalendarItemDay: {
+            /**
+             * Job Item Id
+             * Format: uuid
+             */
+            job_item_id: string;
+            /** Status */
+            status: string;
+            /**
+             * Required Staff
+             * @default 0
+             */
+            required_staff: number;
+            /**
+             * Planned Staff
+             * @default 0
+             */
+            planned_staff: number;
+            /**
+             * Required Hours
+             * @default 0
+             */
+            required_hours: string;
+            /**
+             * Planned Hours
+             * @default 0
+             */
+            planned_hours: string;
+            /**
+             * Attended Hours
+             * @default 0
+             */
+            attended_hours: string;
+            /**
+             * Has Approved Attendance
+             * @default false
+             */
+            has_approved_attendance: boolean;
+            /**
+             * Due Windows
+             * @default []
+             */
+            due_windows: components["schemas"]["CalendarDueWindow"][];
+            /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["CalendarPerson"][];
+        };
+        /** CalendarPerson */
+        CalendarPerson: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /** Tally Id */
+            tally_id: string;
+            /** Name */
+            name: string;
+            /** Hours */
+            hours: string;
+            /**
+             * Is Cover
+             * @default false
+             */
+            is_cover: boolean;
+            /** Covers For Tally Id */
+            covers_for_tally_id?: string | null;
+            /**
+             * Attended Hours
+             * @default 0
+             */
+            attended_hours: string;
+        };
+        /** CalendarTotals */
+        CalendarTotals: {
+            /**
+             * Required Hours
+             * @default 0
+             */
+            required_hours: string;
+            /**
+             * Planned Hours
+             * @default 0
+             */
+            planned_hours: string;
+            /**
+             * Gap Days
+             * @default 0
+             */
+            gap_days: number;
+            /**
+             * Done Hours
+             * @default 0
+             */
+            done_hours: string;
         };
         /** CandidateRecommendationRead */
         CandidateRecommendationRead: {
@@ -8568,6 +8788,38 @@ export interface components {
             name: string;
             /** Country */
             country: string;
+            /**
+             * Is Tentative
+             * @default false
+             */
+            is_tentative: boolean;
+            /** To Date */
+            to_date?: string | null;
+        };
+        /**
+         * PublicHolidayGroupUpdate
+         * @description Edit one holiday shown as a range: its rows become one per date from_date..to_date.
+         */
+        PublicHolidayGroupUpdate: {
+            /** Ids */
+            ids: string[];
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /**
+             * To Date
+             * Format: date
+             */
+            to_date: string;
+            /** Name */
+            name: string;
+            /**
+             * Is Tentative
+             * @default false
+             */
+            is_tentative: boolean;
         };
         /** PublicHolidayRead */
         PublicHolidayRead: {
@@ -8585,6 +8837,11 @@ export interface components {
             name: string;
             /** Country */
             country: string;
+            /**
+             * Is Tentative
+             * @default false
+             */
+            is_tentative: boolean;
             /**
              * Created At
              * Format: date-time
@@ -10579,6 +10836,34 @@ export interface components {
              * @default false
              */
             is_custom_budget_override: boolean;
+        };
+        /** WorksiteCalendarResponse */
+        WorksiteCalendarResponse: {
+            /**
+             * Worksite Id
+             * Format: uuid
+             */
+            worksite_id: string;
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /**
+             * To Date
+             * Format: date
+             */
+            to_date: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Items */
+            items: components["schemas"]["CalendarItem"][];
+            /** Days */
+            days: components["schemas"]["CalendarDay"][];
+            totals: components["schemas"]["CalendarTotals"];
         };
         /**
          * WorksiteCreate
@@ -13735,7 +14020,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicHolidayRead"];
+                    "application/json": components["schemas"]["PublicHolidayRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_public_holiday_group_api_v1_public_holidays_delete: {
+        parameters: {
+            query: {
+                /** @description The holiday rows to remove (one holiday's days) */
+                ids: string[];
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_public_holiday_group_api_v1_public_holidays_group_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicHolidayGroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicHolidayRead"][];
                 };
             };
             /** @description Validation Error */
@@ -16292,6 +16644,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OccurrenceRangeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_worksite_calendar_api_v1_worksites__worksite_id__calendar_get: {
+        parameters: {
+            query: {
+                /** @description First day shown */
+                from_date: string;
+                /** @description Last day shown (at most 42 days: a month grid) */
+                to_date: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                worksite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksiteCalendarResponse"];
                 };
             };
             /** @description Validation Error */

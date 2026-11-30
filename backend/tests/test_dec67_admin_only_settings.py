@@ -86,6 +86,6 @@ async def test_admin_can_still_write() -> None:
         assert put.status_code == 200, put.text
         assert holiday.status_code in (200, 201), holiday.text
         removed = await client.delete(
-            f"/api/v1/public-holidays/{holiday.json()['id']}", headers=headers
+            f"/api/v1/public-holidays/{holiday.json()[0]['id']}", headers=headers
         )
         assert removed.status_code == 204
