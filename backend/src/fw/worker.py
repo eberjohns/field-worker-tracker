@@ -19,6 +19,7 @@ from fw.modules.attendance.day_close import DayCloseService
 from fw.modules.attendance.pending_visits import PendingVisitsService
 from fw.modules.attendance.watchdogs import AttendanceWatchdogs
 from fw.modules.notifications.service import NotificationService
+from fw.modules.org import OrgService
 from fw.modules.scheduling.materialise import RosterMaterialiser
 from fw.modules.settings.service import SettingsService
 
@@ -144,6 +145,14 @@ class WorkerScheduler:
 
         return await self._execute_job(f"pending_visits_{country}", _job)
 
+    async def run_profile_changes(self) -> dict[str, int]:
+        """Apply future-dated profile changes (grade, staff type, driver) whose date has come."""
+
+        async def _job(session: AsyncSession) -> dict[str, int]:
+            return await OrgService.apply_due_profile_changes(session)
+
+        return await self._execute_job("profile_changes", _job)
+
     async def run_document_expiry(self) -> int:
         """Scan active employee documents and raise DOC_EXPIRY alerts."""
 
@@ -199,6 +208,7 @@ class WorkerScheduler:
         await self.run_watchdogs()
         await self.run_day_close(country)
         await self.run_pending_visits(country)
+        await self.run_profile_changes()
         await self.run_roster_materialise()
         await self.run_document_expiry()
         await self.run_retention_purge()
@@ -233,6 +243,7 @@ class WorkerScheduler:
                 if self._daily_jobs_run.get(country) != today_site:
                     await self.run_day_close(country)
                     await self.run_pending_visits(country)
+                    await self.run_profile_changes()
                     await self.run_roster_materialise()
                     await self.run_document_expiry()
                     await self.run_retention_purge()

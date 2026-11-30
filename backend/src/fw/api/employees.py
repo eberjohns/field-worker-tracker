@@ -40,6 +40,7 @@ from fw.modules.org import (
     HierarchyTreeNode,
     HierarchyViolationItem,
     OrgService,
+    PendingProfileChangeRead,
     ReactivateRequest,
     RegisteredDeviceRead,
     ReportingLineCreate,
@@ -761,6 +762,39 @@ async def update_employee_profile_details(
         actor_role=current_user.role,
     )
     return EmployeeRead.model_validate(employee)
+
+
+@router.get(
+    "/{employee_id}/pending-profile-changes",
+    response_model=list[PendingProfileChangeRead],
+)
+async def list_pending_profile_changes(
+    employee_id: UUID,
+    include_resolved: bool = Query(False),
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> list[PendingProfileChangeRead]:
+    """Future-dated grade code, staff type and driver changes (PENDING; all with include_resolved)."""
+    await OrgService.get_employee(session, employee_id)
+    rows = await OrgService.list_pending_profile_changes(session, employee_id, include_resolved)
+    return [PendingProfileChangeRead.model_validate(r) for r in rows]
+
+
+@router.delete(
+    "/{employee_id}/pending-profile-changes/{change_id}",
+    response_model=PendingProfileChangeRead,
+)
+async def cancel_pending_profile_change(
+    employee_id: UUID,
+    change_id: UUID,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> PendingProfileChangeRead:
+    """Cancel a PENDING future-dated profile change (audited)."""
+    change = await OrgService.cancel_pending_profile_change(
+        session, employee_id, change_id, current_user.id, current_user.role
+    )
+    return PendingProfileChangeRead.model_validate(change)
 
 
 @router.get(

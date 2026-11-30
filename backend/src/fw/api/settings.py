@@ -533,6 +533,7 @@ async def reset_to_bootstrap_state(session: AsyncSession) -> None:
         "worksites",
         "employee_salary",
         "employee_grade_history",
+        "pending_profile_changes",
         "employee_attribute_history",
         "employee_documents",
         "employee_reporting_lines",

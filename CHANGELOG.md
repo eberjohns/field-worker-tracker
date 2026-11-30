@@ -1,6 +1,20 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.34.0] - 2026-11-30
+### Added
+- **Future-dated profile changes** (DEC-68, queue item from 25 Nov 2026). Profile details (grade code, staff grade description, driver) accept a future `effective_from`. The change is stored as **pending** in the new `pending_profile_changes` table and the employee is unchanged until then; the daily job (`profile_changes`, after pending visits) applies it on that date (each employee's site date), writes the attribute history dated on that day and audits it (`APPLY_PROFILE_CHANGE`, role SYSTEM, on behalf of the requesting Admin).
+  - Values are validated when asked for (same errors as an immediate change) and again on the day. A value that is no longer valid then (inactive grade code or staff type, staff type now locked by a new role) marks the change **FAILED** with the reason (`FAIL_PROFILE_CHANGE`) and the employee is left unchanged.
+  - One pending change per employee, field and date; asking again for the same date replaces it.
+  - New endpoints, Admin only: `GET /employees/{id}/pending-profile-changes` (`include_resolved`) and `DELETE /employees/{id}/pending-profile-changes/{change_id}` (cancel, audited).
+  - Employee page: the Edit Role / Grade / Driver dialog has an **Effective from** date and lists scheduled changes with Cancel.
+### Changed
+- `FUTURE_PROFILE_CHANGE_NOT_SUPPORTED` is gone: a future date now schedules the change.
+- The Edit Role / Grade / Driver button shows for Admin only; the endpoint was already Admin only, so Engineers got a 403.
+### Notes
+- **Migration `0030_pending_profile_changes`** (additive: one new table). No existing data changes. Database reset clears the new table.
+- **No mobile contract change.**
+
 ## [1.33.0] - 2026-11-30
 ### Changed
 - **Payroll job cost allocation by attended hours** (owner, 25 Nov 2026). A draft splits each worker's final staff cost over the worksites by **approved attended minutes** (site visits on approved days, including days calculated from manual times), instead of scheduled hours. The parts now add up to the final cost exactly (the rounding remainder goes to the largest share).

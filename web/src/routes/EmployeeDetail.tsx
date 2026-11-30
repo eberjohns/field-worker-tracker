@@ -44,6 +44,26 @@ interface AttributeHistoryItem {
   created_at: string;
 }
 
+interface PendingProfileChangeItem {
+  id: string;
+  attribute_name: "GRADE_CODE" | "STAFF_GRADE_DESCRIPTION" | "IS_DRIVER";
+  new_value: string;
+  effective_from: string;
+  status: string;
+  reason: string;
+}
+
+const PENDING_ATTRIBUTE_LABEL: Record<PendingProfileChangeItem["attribute_name"], string> = {
+  GRADE_CODE: "Grade code",
+  STAFF_GRADE_DESCRIPTION: "Staff grade description",
+  IS_DRIVER: "Driver",
+};
+
+function pendingValueLabel(item: PendingProfileChangeItem): string {
+  if (item.attribute_name === "IS_DRIVER") return item.new_value === "true" ? "Yes" : "No";
+  return item.new_value;
+}
+
 export const EmployeeDetail: React.FC = () => {
   const toast = useToast();
   const dialogs = useDialogs();
@@ -91,7 +111,9 @@ export const EmployeeDetail: React.FC = () => {
   const [detailGrade, setDetailGrade] = useState("");
   const [detailDriver, setDetailDriver] = useState(false);
   const [detailReason, setDetailReason] = useState("");
+  const [detailEffective, setDetailEffective] = useState("");
   const [savingDetails, setSavingDetails] = useState(false);
+  const [pendingChanges, setPendingChanges] = useState<PendingProfileChangeItem[]>([]);
 
   // Attribute history
   const [attributeHistoryModalOpen, setAttributeHistoryModalOpen] = useState(false);
@@ -546,6 +568,33 @@ export const EmployeeDetail: React.FC = () => {
     }
   };
 
+  const loadPendingChanges = async () => {
+    try {
+      const res = await fetch(`/api/v1/employees/${employeeId}/pending-profile-changes`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setPendingChanges(res.ok ? ((await res.json()) as PendingProfileChangeItem[]) : []);
+    } catch {
+      setPendingChanges([]);
+    }
+  };
+
+  const handleCancelPendingChange = async (item: PendingProfileChangeItem) => {
+    const label = `${PENDING_ATTRIBUTE_LABEL[item.attribute_name]} → ${pendingValueLabel(item)} from ${item.effective_from}`;
+    if (!(await dialogs.confirm({ title: "Cancel scheduled change?", message: label, confirmLabel: "Cancel change", variant: "destructive" }))) return;
+    try {
+      const res = await fetch(`/api/v1/employees/${employeeId}/pending-profile-changes/${item.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      await ensureOk(res, "Failed to cancel the scheduled change.");
+      toast.success("Scheduled change cancelled.");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to cancel the scheduled change.");
+    }
+    await loadPendingChanges();
+  };
+
   const handleSaveProfileDetails = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!detailReason.trim()) {
@@ -565,12 +614,18 @@ export const EmployeeDetail: React.FC = () => {
           staff_grade_description: detailDesig.trim() || null,
           grade_code: detailGrade.trim() || null,
           is_driver: detailDriver,
+          effective_from: detailEffective || null,
           reason: detailReason.trim(),
         }),
       });
       await ensureOk(res, "Failed to update profile details.");
+      const todayIso = new Date().toLocaleDateString("en-CA");
       setEditDetailsModalOpen(false);
-      setStatusMessage("Employee designation, grade, and driver status updated.");
+      setStatusMessage(
+        detailEffective && detailEffective > todayIso
+          ? `Changes scheduled from ${detailEffective}; the daily job applies them on that day.`
+          : "Employee designation, grade, and driver status updated.",
+      );
       await fetchData();
     } catch (err: any) {
       setErrorMessage(err.message || "Failed to update profile details.");
@@ -844,6 +899,7 @@ export const EmployeeDetail: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           {(user?.role === "ADMIN" || user?.role === "ENGINEER") && !employee.read_only && (
             <>
+              {user?.role === "ADMIN" && (
               <button
                 type="button"
                 onClick={() => {
@@ -851,7 +907,10 @@ export const EmployeeDetail: React.FC = () => {
                   setDetailGrade(employee.grade_code || "");
                   setDetailDriver(!!employee.is_driver);
                   setDetailReason("");
+                  setDetailEffective("");
+                  setPendingChanges([]);
                   setEditDetailsModalOpen(true);
+                  void loadPendingChanges();
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 border border-indigo-200 bg-indigo-50 text-indigo-700 rounded-lg text-xs font-semibold hover:bg-indigo-100 transition shadow-xs cursor-pointer"
                 title="Edit designation, grade code, and driver status"
@@ -859,6 +918,7 @@ export const EmployeeDetail: React.FC = () => {
                 <Pencil className="h-3.5 w-3.5 text-indigo-600" />
                 Edit Role / Grade / Driver
               </button>
+              )}
 
               <button
                 type="button"
@@ -2226,6 +2286,36 @@ export const EmployeeDetail: React.FC = () => {
                 className="w-full border border-slate-300 rounded-lg p-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
+
+            <div>
+              <DatePicker
+                label="Effective from (optional, defaults to today)"
+                value={detailEffective}
+                onChange={(iso) => setDetailEffective(iso)}
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                A future date schedules the change: the profile stays as it is until the daily job applies it on that day.
+              </p>
+            </div>
+
+            {pendingChanges.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <p className="text-xs font-semibold text-amber-800 mb-2">Scheduled changes</p>
+                <ul className="space-y-1.5">
+                  {pendingChanges.map((item) => (
+                    <li key={item.id} className="flex items-center justify-between gap-2 text-xs text-amber-900">
+                      <span>
+                        {PENDING_ATTRIBUTE_LABEL[item.attribute_name]} → <span className="font-semibold">{pendingValueLabel(item)}</span> from {item.effective_from}
+                        <span className="text-amber-700"> ({item.reason})</span>
+                      </span>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => void handleCancelPendingChange(item)}>
+                        Cancel
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div className="flex justify-end gap-2 pt-2 border-t">
               <button

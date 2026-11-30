@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -21,6 +21,7 @@ from fw.modules.org.models import (
     EmployeeGradeHistory,
     EmployeeReportingLine,
     Group,
+    PendingProfileChange,
     RegisteredDevice,
     Zone,
 )
@@ -581,42 +582,25 @@ class OrgService:
         return employee
 
     @staticmethod
-    async def update_profile_details(
-        session: AsyncSession,
-        employee_id: UUID,
-        request: EmployeeProfileDetailsUpdate,
-        actor_user_id: UUID,
-        actor_role: str,
-    ) -> Employee:
-        employee = await OrgService.get_employee(session, employee_id)
-        today = site_today(employee.country)
-        eff_from = request.effective_from or today
-        if eff_from > today:
-            raise AppError(
-                code="FUTURE_PROFILE_CHANGE_NOT_SUPPORTED",
-                message=(
-                    f"Profile changes take effect today or on a past date; {eff_from} is in the "
-                    "future. Future-dated profile changes are not supported yet."
-                ),
-                status_code=422,
-            )
+    async def _validated_profile_values(
+        session: AsyncSession, employee: Employee, request: EmployeeProfileDetailsUpdate
+    ) -> dict[str, str]:
+        """The requested profile values that differ from the employee's current ones.
+
+        Keys: GRADE_CODE, STAFF_GRADE_DESCRIPTION, IS_DRIVER ("true"/"false"). Raises the
+        same errors as an immediate change (managed lists DEC-60; staff type locked for
+        staff roles, meeting 19 Nov).
+        """
+        values: dict[str, str] = {}
         new_grade = await LookupService.ensure_value(
             session, GRADE_CODE, request.grade_code, current=employee.grade_code
         )
-        new_sgd: str | None = None
+        if new_grade is not None and new_grade != employee.grade_code:
+            values["GRADE_CODE"] = new_grade
         raw_sgd = (request.staff_grade_description or "").strip()
         if raw_sgd:
             if value_key(raw_sgd) != value_key(employee.staff_grade_description or ""):
-                # Client meeting 19 Nov: Staff Grade Description is locked for staff roles.
-                if employee.role in ("SUPERVISOR", "SUPERINTENDENT", "ENGINEER"):
-                    raise AppError(
-                        code="STAFF_GRADE_DESCRIPTION_LOCKED",
-                        message=(
-                            "Staff Grade Description cannot be changed for a "
-                            f"{employee.role.title()}."
-                        ),
-                        status_code=422,
-                    )
+                OrgService._check_sgd_unlocked(employee)
             # Managed list (DEC-60); the current value stays valid even if deactivated.
             new_sgd = await LookupService.ensure_value(
                 session,
@@ -624,74 +608,108 @@ class OrgService:
                 raw_sgd,
                 current=employee.staff_grade_description,
             )
-        diff: dict[str, Any] = {}
-
-        # 1. Staff grade description change
-        if new_sgd is not None and new_sgd != employee.staff_grade_description:
-            old_sgd = employee.staff_grade_description
-            employee.staff_grade_description = new_sgd
-            diff["staff_grade_description"] = {
-                "old": old_sgd,
-                "new": new_sgd,
-            }
-            hist_sgd = EmployeeAttributeHistory(
-                employee_id=employee.id,
-                attribute_name="STAFF_GRADE_DESCRIPTION",
-                old_value=old_sgd,
-                new_value=new_sgd,
-                effective_from=eff_from,
-                changed_by_user_id=actor_user_id,
-                reason=request.reason,
-                actor_role=actor_role,
-            )
-            session.add(hist_sgd)
-
-        # 2. Grade code change
-        if new_grade is not None and new_grade != employee.grade_code:
-            old_gc = employee.grade_code
-            employee.grade_code = new_grade
-            diff["grade_code"] = {"old": old_gc, "new": new_grade}
-            hist_gc = EmployeeAttributeHistory(
-                employee_id=employee.id,
-                attribute_name="GRADE_CODE",
-                old_value=old_gc,
-                new_value=new_grade,
-                effective_from=eff_from,
-                changed_by_user_id=actor_user_id,
-                reason=request.reason,
-                actor_role=actor_role,
-            )
-            session.add(hist_gc)
-            # Also keep EmployeeGradeHistory in sync for backward compatibility
-            grade_hist = EmployeeGradeHistory(
-                employee_id=employee.id,
-                old_grade_code=old_gc,
-                new_grade_code=new_grade,
-                effective_from=eff_from,
-                changed_by_user_id=actor_user_id,
-                reason=request.reason,
-            )
-            session.add(grade_hist)
-
-        # 3. Driver status change
+            if new_sgd is not None and new_sgd != employee.staff_grade_description:
+                values["STAFF_GRADE_DESCRIPTION"] = new_sgd
         if request.is_driver is not None and request.is_driver != employee.is_driver:
-            old_drv = employee.is_driver
-            employee.is_driver = request.is_driver
-            diff["is_driver"] = {"old": str(old_drv), "new": str(request.is_driver)}
-            hist_drv = EmployeeAttributeHistory(
-                employee_id=employee.id,
-                attribute_name="IS_DRIVER",
-                old_value=str(old_drv),
-                new_value=str(request.is_driver),
-                effective_from=eff_from,
-                changed_by_user_id=actor_user_id,
-                reason=request.reason,
-                actor_role=actor_role,
-            )
-            session.add(hist_drv)
+            values["IS_DRIVER"] = "true" if request.is_driver else "false"
+        return values
 
+    @staticmethod
+    def _check_sgd_unlocked(employee: Employee) -> None:
+        # Client meeting 19 Nov: Staff Grade Description is locked for staff roles.
+        if employee.role in ("SUPERVISOR", "SUPERINTENDENT", "ENGINEER"):
+            raise AppError(
+                code="STAFF_GRADE_DESCRIPTION_LOCKED",
+                message=f"Staff Grade Description cannot be changed for a {employee.role.title()}.",
+                status_code=422,
+            )
+
+    @staticmethod
+    def _apply_profile_values(
+        session: AsyncSession,
+        employee: Employee,
+        values: dict[str, str],
+        effective_from: date,
+        changed_by_user_id: UUID,
+        reason: str,
+        actor_role: str | None,
+    ) -> dict[str, Any]:
+        """Set the values on the employee and write the attribute history; returns the diff."""
+        diff: dict[str, Any] = {}
+        for attribute, value in values.items():
+            new_value = value
+            if attribute == "STAFF_GRADE_DESCRIPTION":
+                old: str | None = employee.staff_grade_description
+                employee.staff_grade_description = value
+                diff["staff_grade_description"] = {"old": old, "new": value}
+            elif attribute == "GRADE_CODE":
+                old = employee.grade_code
+                employee.grade_code = value
+                diff["grade_code"] = {"old": old, "new": value}
+                # Also keep EmployeeGradeHistory in sync for backward compatibility
+                session.add(
+                    EmployeeGradeHistory(
+                        employee_id=employee.id,
+                        old_grade_code=old,
+                        new_grade_code=value,
+                        effective_from=effective_from,
+                        changed_by_user_id=changed_by_user_id,
+                        reason=reason,
+                    )
+                )
+            elif attribute == "IS_DRIVER":
+                new_drv = value == "true"
+                old = str(employee.is_driver)
+                employee.is_driver = new_drv
+                new_value = str(new_drv)
+                diff["is_driver"] = {"old": old, "new": new_value}
+            else:  # pragma: no cover - guarded by the table's check constraint
+                continue
+            session.add(
+                EmployeeAttributeHistory(
+                    employee_id=employee.id,
+                    attribute_name=attribute,
+                    old_value=old,
+                    new_value=new_value,
+                    effective_from=effective_from,
+                    changed_by_user_id=changed_by_user_id,
+                    reason=reason,
+                    actor_role=actor_role,
+                )
+            )
         if diff:
             employee.version += 1
+        return diff
+
+    @staticmethod
+    async def update_profile_details(
+        session: AsyncSession,
+        employee_id: UUID,
+        request: EmployeeProfileDetailsUpdate,
+        actor_user_id: UUID,
+        actor_role: str,
+    ) -> Employee:
+        """Change grade code, staff type or driver status now, or from a future date.
+
+        A future ``effective_from`` stores the changes as PENDING; the daily job applies them
+        on that date (``apply_due_profile_changes``). The employee is unchanged until then.
+        """
+        employee = await OrgService.get_employee(session, employee_id)
+        today = site_today(employee.country)
+        eff_from = request.effective_from or today
+        # Validated in both cases, so a future change fails now rather than on the day.
+        values = await OrgService._validated_profile_values(session, employee, request)
+
+        if eff_from > today:
+            await OrgService._schedule_profile_values(
+                session, employee, request, eff_from, actor_user_id, actor_role
+            )
+            return employee
+
+        diff = OrgService._apply_profile_values(
+            session, employee, values, eff_from, actor_user_id, request.reason, actor_role
+        )
+        if diff:
             await session.flush()
             await AuditService.log_action(
                 session=session,
@@ -703,8 +721,245 @@ class OrgService:
                 actor_role=actor_role,
                 reason=request.reason,
             )
-
         return employee
+
+    @staticmethod
+    async def _schedule_profile_values(
+        session: AsyncSession,
+        employee: Employee,
+        request: EmployeeProfileDetailsUpdate,
+        eff_from: date,
+        actor_user_id: UUID,
+        actor_role: str,
+    ) -> list[PendingProfileChange]:
+        """Store each requested value as a PENDING change from ``eff_from``.
+
+        A value equal to the current one is still stored when an earlier pending change of the
+        same attribute would otherwise stand (to change a grade back, for example). A request
+        for the same employee, attribute and date replaces the earlier PENDING row.
+        """
+        requested: dict[str, str] = {}
+        if request.grade_code:
+            requested["GRADE_CODE"] = (
+                await LookupService.ensure_value(
+                    session, GRADE_CODE, request.grade_code, current=employee.grade_code
+                )
+                or request.grade_code
+            )
+        raw_sgd = (request.staff_grade_description or "").strip()
+        if raw_sgd:
+            requested["STAFF_GRADE_DESCRIPTION"] = (
+                await LookupService.ensure_value(
+                    session,
+                    STAFF_GRADE_DESCRIPTION,
+                    raw_sgd,
+                    current=employee.staff_grade_description,
+                )
+                or raw_sgd
+            )
+        if request.is_driver is not None:
+            requested["IS_DRIVER"] = "true" if request.is_driver else "false"
+
+        current = {
+            "GRADE_CODE": employee.grade_code or "",
+            "STAFF_GRADE_DESCRIPTION": employee.staff_grade_description or "",
+            "IS_DRIVER": "true" if employee.is_driver else "false",
+        }
+        pending = await OrgService.list_pending_profile_changes(session, employee.id)
+        created: list[PendingProfileChange] = []
+        for attribute, value in requested.items():
+            earlier = [p for p in pending if p.attribute_name == attribute]
+            if value == current[attribute] and not earlier:
+                continue
+            for p in earlier:
+                if p.effective_from == eff_from:
+                    p.status = "CANCELLED"
+                    p.resolved_at = datetime.now(UTC)
+                    p.cancelled_by_user_id = actor_user_id
+                    p.failure_reason = "Replaced by a newer request for the same date."
+            await session.flush()
+            change = PendingProfileChange(
+                employee_id=employee.id,
+                attribute_name=attribute,
+                new_value=value,
+                effective_from=eff_from,
+                status="PENDING",
+                reason=request.reason,
+                requested_by_user_id=actor_user_id,
+                actor_role=actor_role,
+            )
+            session.add(change)
+            created.append(change)
+        if created:
+            await session.flush()
+            await AuditService.log_action(
+                session=session,
+                action="SCHEDULE_PROFILE_CHANGE",
+                entity_type="employee",
+                entity_id=str(employee.id),
+                diff={
+                    c.attribute_name.lower(): {
+                        "new": c.new_value,
+                        "effective_from": c.effective_from.isoformat(),
+                    }
+                    for c in created
+                },
+                actor_user_id=actor_user_id,
+                actor_role=actor_role,
+                reason=request.reason,
+            )
+        return created
+
+    @staticmethod
+    async def list_pending_profile_changes(
+        session: AsyncSession, employee_id: UUID, include_resolved: bool = False
+    ) -> list[PendingProfileChange]:
+        """Future-dated changes of one employee, by date (resolved ones too if asked)."""
+        stmt = select(PendingProfileChange).where(PendingProfileChange.employee_id == employee_id)
+        if not include_resolved:
+            stmt = stmt.where(PendingProfileChange.status == "PENDING")
+        stmt = stmt.order_by(PendingProfileChange.effective_from, PendingProfileChange.created_at)
+        return list((await session.execute(stmt)).scalars().all())
+
+    @staticmethod
+    async def cancel_pending_profile_change(
+        session: AsyncSession,
+        employee_id: UUID,
+        change_id: UUID,
+        actor_user_id: UUID,
+        actor_role: str,
+    ) -> PendingProfileChange:
+        change = await session.get(PendingProfileChange, change_id)
+        if change is None or change.employee_id != employee_id:
+            raise AppError(code="NOT_FOUND", message="Pending change not found.", status_code=404)
+        if change.status != "PENDING":
+            raise AppError(
+                code="CONFLICT",
+                message=f"This change is already {change.status.lower()}.",
+                status_code=409,
+            )
+        change.status = "CANCELLED"
+        change.resolved_at = datetime.now(UTC)
+        change.cancelled_by_user_id = actor_user_id
+        await session.flush()
+        await AuditService.log_action(
+            session=session,
+            action="CANCEL_PROFILE_CHANGE",
+            entity_type="employee",
+            entity_id=str(employee_id),
+            diff={
+                change.attribute_name.lower(): {
+                    "new": change.new_value,
+                    "effective_from": change.effective_from.isoformat(),
+                }
+            },
+            actor_user_id=actor_user_id,
+            actor_role=actor_role,
+        )
+        return change
+
+    @staticmethod
+    async def apply_due_profile_changes(
+        session: AsyncSession, today: date | None = None
+    ) -> dict[str, int]:
+        """Daily job: apply PENDING changes whose date has come (each employee's site date).
+
+        Applied in date order, through the same path as an immediate change, and audited as
+        APPLY_PROFILE_CHANGE (actor: the Admin who asked for it, role SYSTEM). A value that is
+        no longer valid on the day (an inactive grade code or staff type, a staff type now
+        locked by the role) marks the change FAILED with the reason; the employee is unchanged.
+        ``today`` overrides the site date (tests).
+        """
+        # Site dates are at most one day ahead of the server's UTC date.
+        horizon = today or (datetime.now(UTC).date() + timedelta(days=1))
+        due_rows = (
+            await session.execute(
+                select(PendingProfileChange, Employee)
+                .join(Employee, PendingProfileChange.employee_id == Employee.id)
+                .where(
+                    PendingProfileChange.status == "PENDING",
+                    PendingProfileChange.effective_from <= horizon,
+                )
+                .order_by(PendingProfileChange.effective_from, PendingProfileChange.created_at)
+            )
+        ).all()
+        applied = failed = 0
+        for change, employee in due_rows:
+            site_day = today or site_today(employee.country)
+            if change.effective_from > site_day:
+                continue
+            try:
+                async with session.begin_nested():
+                    values = await OrgService._revalidated_value(session, employee, change)
+                    diff = OrgService._apply_profile_values(
+                        session,
+                        employee,
+                        values,
+                        change.effective_from,
+                        change.requested_by_user_id,
+                        change.reason,
+                        change.actor_role,
+                    )
+                    change.status = "APPLIED"
+                    change.resolved_at = datetime.now(UTC)
+                    await session.flush()
+                    await AuditService.log_action(
+                        session=session,
+                        action="APPLY_PROFILE_CHANGE",
+                        entity_type="employee",
+                        entity_id=str(employee.id),
+                        diff=diff or {change.attribute_name.lower(): {"unchanged": True}},
+                        actor_user_id=change.requested_by_user_id,
+                        actor_role="SYSTEM",
+                        reason=change.reason,
+                    )
+                applied += 1
+            except AppError as exc:
+                change.status = "FAILED"
+                change.resolved_at = datetime.now(UTC)
+                change.failure_reason = str(exc.detail)[:500]
+                await session.flush()
+                await AuditService.log_action(
+                    session=session,
+                    action="FAIL_PROFILE_CHANGE",
+                    entity_type="employee",
+                    entity_id=str(employee.id),
+                    diff={
+                        change.attribute_name.lower(): {
+                            "new": change.new_value,
+                            "error": change.failure_reason,
+                        }
+                    },
+                    actor_role="SYSTEM",
+                    reason=change.reason,
+                )
+                failed += 1
+        return {"applied": applied, "failed": failed}
+
+    @staticmethod
+    async def _revalidated_value(
+        session: AsyncSession, employee: Employee, change: PendingProfileChange
+    ) -> dict[str, str]:
+        """The change's value checked again on the day it applies; {} when nothing changes."""
+        if change.attribute_name == "GRADE_CODE":
+            value = await LookupService.ensure_value(
+                session, GRADE_CODE, change.new_value, current=employee.grade_code
+            )
+            return {} if value in (None, employee.grade_code) else {"GRADE_CODE": value}
+        if change.attribute_name == "STAFF_GRADE_DESCRIPTION":
+            if value_key(change.new_value) != value_key(employee.staff_grade_description or ""):
+                OrgService._check_sgd_unlocked(employee)
+            value = await LookupService.ensure_value(
+                session,
+                STAFF_GRADE_DESCRIPTION,
+                change.new_value,
+                current=employee.staff_grade_description,
+            )
+            if value in (None, employee.staff_grade_description):
+                return {}
+            return {"STAFF_GRADE_DESCRIPTION": value}
+        new_drv = change.new_value == "true"
+        return {} if new_drv == employee.is_driver else {"IS_DRIVER": change.new_value}
 
     @staticmethod
     async def list_attribute_history(
