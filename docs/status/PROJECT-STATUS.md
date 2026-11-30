@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 30 Nov 2026, v1.40.0 (`docs/v1.1-documents`)._
+_Last updated: 30 Nov 2026, v1.41.0 (`fix/scheduler-and-sync-gaps`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -26,6 +26,9 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Maps | Google Maps only; MapLibre, MapTiler and Nominatim removed (25 Nov) | ADR-033 |
 | Holidays on phones | Holiday add, move and remove reach phones on the next incremental sync, with the snapshot's day plan; removing one never marks anyone off (30 Nov) | DEC-69 |
 | Working on a holiday | A worker scheduled on a public holiday gets a working day on the phone (times and alarm) flagged as a holiday; phone times follow attendance's time-rule resolution and crew break (30 Nov) | DEC-70 |
+| Standing assignments on holidays | Scheduled as normal (OT2), like Base Planner templates (30 Nov) | ADR-032 |
+| Time rules on phones | Create, edit, deactivate and import re-send the affected working day plans on the next incremental sync (30 Nov) | DEC-70 |
+| Timed jobs on Render | `RUN_SCHEDULER_IN_API=true`: the API runs the jobs under an advisory lock and catches up missed days on wake; production keeps the worker container (30 Nov) | — |
 | Out of scope | Transport (DEC-44), email (DEC-62), weekly scorecard (DEC-63), push in v1 (DEC-64), column mapping (DEC-65) | |
 
 ## 2. What's built (by area)
@@ -34,7 +37,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 
 | Area | What works | References |
 |---|---|---|
-| Foundation | FastAPI modular monolith, PostgreSQL/PostGIS, Alembic (head `0031_holiday_tentative`), import boundaries, CI | PR #1, ADR-001/002/010 |
+| Foundation | FastAPI modular monolith, PostgreSQL/PostGIS, Alembic (head `0032_scheduled_job_runs`), import boundaries, CI | PR #1, ADR-001/002/010 |
 | Access and people | Fixed roles, one login per person (username = Tally ID), standalone Admin, default password with forced change and expiry, Admin reset (re-locks the expiry window), login lockout 5 tries / 15 min with Admin unlock, Users page with names | PR #2, #19, #44, #47; DEC-53, DEC-66, ADR-023 |
 | Crews and scope | Fixed crew hierarchy; worksite-based scope applied to every list, planner and report | PR #18, #23, #25, #36; DEC-10, DEC-57, ADR-024/027 |
 | Settings and time rules | Effective-dated company settings, time rules with resolver and check tool, public holidays (year and month views, ranges, moon-sighting flag, payroll-lock check; PR for Batch 10 C), managed lists (staff types, grade codes), consent notices | PR #3, #29, #30; DEC-03, DEC-60, ADR-008/012/030; [`16-company-settings.md`](../16-company-settings.md) |
@@ -51,14 +54,14 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Hardening | Archive and retention tools, anonymisation, audit log, backup/restore drill, performance work (gzip, caching, code splitting) | PR #15, #35, #36, #41; ADR-022 |
 | Web UI | Component layer `web/src/ui`, one date picker, dialogs and toasts, `/dev/ui` gallery; Batch 10 C: success/confirm/error dialogs, type-to-confirm on irreversible actions, 5 s toasts, side panel, empty states and skeletons on every list, status colours from the mockups | PR #38, #40, Batch 10 C; ADR-031 |
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
-| Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
+| Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan, runs the timed jobs itself with catch-up on wake); Blueprint for new environments; Settings → System shows the scheduled jobs | PR #46; runbook 09 |
 | Client documents v1.1 | `docs/v1.1/`: SRS, architecture and database schema, each with "changes since v1.0"; numbered docs 01–07, 12–14 and 17 corrected against the code; Procrastinate removed (`tzdata` pinned) | Docs PR (30 Nov) |
 
-**Open PRs, merge in this order:** #53 (imports by header name), #54 (Batch 10 C designed screens), #55 (holiday sync, DEC-69), #56 (holiday working day, contract 1.3.0, DEC-70), then the v1.1 documents PR.
+**Open PRs, merge in this order:** #53 (imports by header name), #54 (Batch 10 C designed screens), #55 (holiday sync, DEC-69), #56 (holiday working day, contract 1.3.0, DEC-70), #57 (v1.1 documents), then this PR (scheduler and sync gaps).
 
 ## 3. What's left (the queue, in order)
 
-1. **Full audit** (owner, 30 Nov): findings only. Already noted for it: the timed jobs don't run on Render (no worker service); the automatic month-end draft is never triggered; `TimeRuleChanged` is never published; standing assignments skip public holidays while templates schedule them; sync compaction not implemented; NFR gaps in doc 14 (upload size, security headers, session limit, CI scans, statement timeout, `audit_logs` not guarded in the database); `test_job_budget_vs_actual` is order-dependent.
+1. **Full audit** (owner, 30 Nov): findings only, each with severity and a proposed fix. Already noted for it: the automatic month-end draft is never triggered; `retention_purge` deletes `sync_changes` older than 60 days without raising `sync_cursor_floor` (a phone offline longer silently misses changes); the coverage view counts 0 required staff on holidays while templates and standing work schedule them; NFR gaps in doc 14 (upload size, security headers, session limit, CI scans, statement timeout, `audit_logs` not guarded in the database); `test_job_budget_vs_actual` is order-dependent.
 
 **On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 

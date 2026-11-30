@@ -16,6 +16,7 @@ from fw.api.lookups import router as lookups_router
 from fw.api.org_entities import router as org_entities_router
 from fw.api.pending_visits import router as pending_visits_router
 from fw.api.salary import router as salary_router
+from fw.api.scheduled_jobs import router as scheduled_jobs_router
 from fw.api.scheduling import router as scheduling_router
 from fw.api.settings import router as settings_router
 from fw.api.users import router as users_router
@@ -51,6 +52,7 @@ api_v1_router.include_router(alert_router)
 api_v1_router.include_router(reports_router)
 api_v1_router.include_router(archive_router)
 api_v1_router.include_router(retention_router)
+api_v1_router.include_router(scheduled_jobs_router)
 api_v1_router.include_router(background_jobs_router)
 
 __all__ = ["api_v1_router"]

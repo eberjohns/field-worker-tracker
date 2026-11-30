@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { ArchiveSettings } from "../features/admin/ArchiveSettings";
 import { MapUsagePanel } from "../features/admin/MapUsagePanel";
+import { ScheduledJobsPanel } from "../features/admin/ScheduledJobsPanel";
 import { ManagedListsPanel } from "../features/lookups/ManagedListsPanel";
 import { addLookupValue, lookupLoaded, useLookup } from "../features/lookups/useLookup";
 import { isBudgetOnly, splitBudgetOnly, valueKey } from "../features/lookups/lookupUtils";
@@ -1295,7 +1296,12 @@ export const Settings: React.FC = () => {
       )}
 
       {/* TAB: Archive & Retention (Admin Only) */}
-      {activeTab === "system" && user?.role === "ADMIN" && <MapUsagePanel />}
+      {activeTab === "system" && user?.role === "ADMIN" && (
+        <div className="space-y-6">
+          <ScheduledJobsPanel />
+          <MapUsagePanel />
+        </div>
+      )}
 
       {activeTab === "archive" && user?.role === "ADMIN" && (
         <ArchiveSettings />

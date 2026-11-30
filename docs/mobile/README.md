@@ -47,3 +47,4 @@ Full details per revision: [`sync-contract.md` §14](sync-contract.md#14-contrac
 | Date | Note | What it is |
 |---|---|---|
 | 2026-11-30 | [`note-2026-11-30-holiday-day-plans.md`](note-2026-11-30-holiday-day-plans.md) | Public holiday add, move and remove now send `DAY_PLAN` changes on the next incremental sync, with the same payload as the snapshot; schedule-change day plans corrected the same way. Sent with 1.2.0; its scheduled-holiday rows are superseded by 1.3.0. |
+| 2026-11-30 | [`note-2026-11-30-time-rules-and-standing-holidays.md`](note-2026-11-30-time-rules-and-standing-holidays.md) | Time-rule create, edit and deactivate now send the affected working `DAY_PLAN`s on the next incremental sync; standing work on a public holiday now arrives as a 1.3.0 working holiday day instead of `SKIPPED`. |

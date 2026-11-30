@@ -121,7 +121,7 @@ There is no email adapter (no email notifications, DEC-62). Changing provider = 
 `rules/country/base.py` defines a Protocol: `timezone`, `currency`, `weekend_days`, `public_holidays(year)`, `gratuity_policy`, and **templates** for time rules. `ae.py` ships first; `sa.py` is added as data and a pack file. The pack for a calculation is chosen by the **record's country**: the site's country for scheduling and attendance, the employee's country for payroll and currency. Engines receive the pack as a parameter; no `if country ==` branches. Country-scoped settings, holidays, salary revisions and work-period rules are stored with their country (ADR-007). The code keeps every table country-keyed so the system can later be split into one deployment per country if a legal or hosting requirement appears.
 
 ## 7. Background jobs
-**Timed jobs: the worker process** (`python -m fw.worker`, class `WorkerScheduler`). One loop wakes every 60 s. Each job runs in its own session; a failure is rolled back, logged and raised as a `JOB_FAILURE` alert for Admins. Every job also runs once at start-up.
+**Timed jobs: the scheduler** (`fw.worker.WorkerScheduler`). It runs in the worker container (`python -m fw.worker`) or, with `RUN_SCHEDULER_IN_API=true` (Render, runbook 09 §8), inside the API process. One loop wakes every 60 s and runs what is due, holding a PostgreSQL advisory lock so only one runner works at a time anywhere. Each job's last run is stored in `scheduled_job_runs`; what is due comes from that table, so the first pass after a gap catches up: day close and pending visits for every missed site day (oldest first, at most 31), the other daily jobs once. Each job runs in its own session; a failure is rolled back, logged and raised as a `JOB_FAILURE` alert for Admins, and the day-based jobs retry from the failed day. Settings → System shows the state and has "Run due jobs now" (`POST /scheduled-jobs/run-due`).
 
 | Job | Trigger | Purpose |
 |---|---|---|
@@ -136,9 +136,9 @@ There is no email adapter (no email notifications, DEC-62). Changing provider = 
 
 **Work done inside the request** (no queue): event enrichment and attendance recalculation on event upload (`EventsIngested` handler), recalculation when a day's inputs change, sync change rows, imports, report exports.
 
-**Not running on Render today.** `render.yaml` has no worker service (runbook 09 §"background worker"), so the timed jobs above don't run on the pilot. See the audit.
+**On Render** there is no worker service: `render.yaml` sets `RUN_SCHEDULER_IN_API=true`. While the free instance sleeps nothing runs; the jobs catch up when it wakes.
 
-**Not implemented** (listed in v1.0): a nightly occurrence-horizon job (occurrences are generated on demand per job item), a nightly sync-window extension, sync compaction (the cursor floor exists as a setting but nothing advances it) and a sync-lag watchdog.
+**Not implemented** (listed in v1.0): a nightly occurrence-horizon job (occurrences are generated on demand per job item), a nightly sync-window extension, advancing the sync cursor floor (`retention_purge` deletes change rows older than 60 days, but `sync_cursor_floor` is never raised; audit) and a sync-lag watchdog.
 
 **On-demand jobs in the API process (Batch 9 step 4).** Jobs a user starts and waits for (first: `payroll_draft`) run as an asyncio task in the API process that received the request, not in the worker: the hosting may run no worker, and these jobs take seconds. The `tasks` module (`background_jobs` table) stores the status, progress and a heartbeat every 10 s; the page polls `GET /background-jobs/{id}`.
 - The job's work runs in one session and commits only when it finishes, so a failure leaves nothing behind (as the in-request call did).
@@ -148,7 +148,7 @@ There is no email adapter (no email notifications, DEC-62). Changing provider = 
 - `fw.modules.tasks` sits just above `fw.core` in the layers contract, so any module can start a job.
 
 ## 8. Configuration (env, via pydantic-settings)
-`APP_ENV`, `DEPLOYMENT_COUNTRY` (AE or SA), `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY`, `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`, `CORS_ORIGINS`, `FILE_STORAGE_BACKEND` (not read yet), `LOCAL_STORAGE_PATH`, `ARCHIVE_STORAGE_PATH`, `LOG_LEVEL` (the web build reads `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`, ADR-033). Secrets come from the environment/secret manager, never the repository. Settings that business users change (alarm time, grace...) live in the database (`company_settings`), not env.
+`APP_ENV`, `DEPLOYMENT_COUNTRY` (AE or SA), `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY`, `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`, `CORS_ORIGINS`, `FILE_STORAGE_BACKEND` (not read yet), `LOCAL_STORAGE_PATH`, `ARCHIVE_STORAGE_PATH`, `LOG_LEVEL`, `RUN_SCHEDULER_IN_API` (default false; true on Render) (the web build reads `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`, ADR-033). Secrets come from the environment/secret manager, never the repository. Settings that business users change (alarm time, grace...) live in the database (`company_settings`), not env.
 
 ## 9. Deployment topology
 - **One stack per country** (ADR-009): UAE stack first (Azure UAE North, in-country backup in UAE Central); a **separate Saudi stack in the Kingdom** when Saudi goes live, built from the same images. The two never share a database; cross-country management views show non-personal totals only.

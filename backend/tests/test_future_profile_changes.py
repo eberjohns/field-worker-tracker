@@ -351,9 +351,21 @@ async def test_worker_applies_changes_first_at_each_site_midnight(monkeypatch) -
 
         async def record(*_args, _name=name, **_kwargs):
             calls.append(_name)
+            return {}
 
         monkeypatch.setattr(worker, name, record)
 
+    # The scheduler's state is shared (scheduled_job_runs): start empty, and leave it empty.
+    from sqlalchemy import delete
+
+    from fw.modules.tasks import ScheduledJobRun
+
+    async def clear_runs() -> None:
+        async with async_session_factory() as session:
+            await session.execute(delete(ScheduledJobRun))
+            await session.commit()
+
+    await clear_runs()
     clock = FrozenClock(datetime(2026, 12, 1, 20, 30, tzinfo=UTC))  # 00:30 Dubai, 23:30 Riyadh
     set_system_clock(clock)
     try:
@@ -378,3 +390,4 @@ async def test_worker_applies_changes_first_at_each_site_midnight(monkeypatch) -
         assert calls[0] == "run_profile_changes"
     finally:
         set_system_clock(SystemClock())
+        await clear_runs()

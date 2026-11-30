@@ -290,9 +290,11 @@ async def test_standing_assignment_lifecycle(admin_client, sample_test_data):
         rows = (await session.execute(stmt)).scalars().all()
         assert len(rows) > 0
 
-        # Tuesday Nov 3 was a public holiday -> must NOT be scheduled (SKIPPED)
+        # Tuesday Nov 3 is a public holiday: scheduled as normal, like the Base Planner
+        # (ADR-032; the hours are OT2, DEC-01; the phone gets a flagged working day, DEC-70).
         holiday_rows = [r for r in rows if r.work_date == data["holiday_date"]]
-        assert len(holiday_rows) == 0
+        assert len(holiday_rows) == 1
+        assert holiday_rows[0].source == "STANDING"
 
         # Sunday Nov 8 is not in Mon-Sat pattern -> must NOT be scheduled
         sunday_rows = [r for r in rows if r.work_date == date(2026, 11, 8)]

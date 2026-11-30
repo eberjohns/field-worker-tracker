@@ -1,8 +1,8 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -59,3 +59,24 @@ class BackgroundJob(Base):
     # Written at least every few seconds while the job runs; a RUNNING job whose heartbeat is
     # older than HEARTBEAT_STALE_AFTER is reported as INTERRUPTED (its process stopped).
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ScheduledJobRun(Base):
+    """The state of one timed job of the scheduler (``fw.worker``), shared by every runner.
+
+    The worker container and, on single-process hosting, the API process read it to decide what
+    is due, so a job missed while no runner was up is caught up on the next start.
+    ``last_covered_date`` is the last site-local day a day-based job (day close, pending visits)
+    has processed; the others use ``last_success_at``.
+    """
+
+    __tablename__ = "scheduled_job_runs"
+
+    job_name: Mapped[str] = mapped_column(String(100), primary_key=True)
+    last_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_covered_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_failure_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    success_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

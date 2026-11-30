@@ -163,7 +163,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET | /settings/staff-grades | any signed-in role | deprecated: the staff type list (managed list plus values in use), used by the budget-only checklist (DEC-60) |
 | POST | /map-usage | any signed-in role | the browser reports one Google Maps use `{ kind: MAP_LOAD|GEOCODE, count: 1..50 }`; adds to this environment's monthly counter; 204 (ADR-033) |
 | GET | /map-usage?months=1..24 | A | `{ environment, months: [{ month, map_loads, geocodes }], soft_limits, warnings }`, newest month first, months with no use as zeros; a warning when this month reaches a soft limit (Settings > System) |
-| GET/POST/PATCH | /time-rules | A (all), E (their scope), others read | planned times, break, standard-hours change, season, scope (company / team / drivers / employee), applies to all/outdoor/indoor; `GET /time-rules/resolve?employee_id=&date=` shows the effective plan and which rule won |
+| GET/POST/PATCH | /time-rules | A (all), E (their scope), others read | planned times, break, standard-hours change, season, scope (company / team / drivers / employee), applies to all/outdoor/indoor; `GET /time-rules/resolve?employee_id=&date=` shows the effective plan and which rule won. Create, edit (old and new range) and deactivate re-send the affected workers' working `DAY_PLAN`s in the sync change log (30 Nov 2026) |
 | GET/POST | /consent-policies | read: any signed-in; publish: A (DEC-67) | publish location consent notice versions (per language) |
 | GET | /public-holidays?country=&year= | any signed-in | one row per holiday date; `is_tentative` = subject to moon sighting (Batch 10 C) |
 | POST | /public-holidays | A (DEC-67) | `{holiday_date, to_date?, name, country, is_tentative}`: one row per date up to `to_date` (at most 14 days); returns the rows (201). 409 `DUPLICATE_HOLIDAY` when a date is taken |
@@ -213,6 +213,8 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | POST | /imports/{id}/rollback | A | rollback a committed batch (if safe) |
 | GET | /imports/template | A | download the template workbook (every sheet) |
 | GET | /documents/expiring?within_days= | A E S V scope | document-expiry list |
+| GET | /scheduled-jobs | A | the timed jobs (Settings → System): `runs_in_api`, `deployment_country`, and per job `job_name`, `due`, `pending_days` (day-based jobs still to catch up), `last_started_at`, `last_success_at`, `last_covered_date`, `last_failure_at`, `last_error`, `last_result`, `success_count` |
+| POST | /scheduled-jobs/run-due | A | run every due job now under the scheduler lock; `{ran, jobs}`. `409 SCHEDULER_BUSY` while another runner holds the lock |
 | GET | /audit-logs | A | filters `actor, entity_type, entity_id, from, to` |
 | GET | /health, /health/ready | public | liveness / readiness |
 
@@ -302,6 +304,8 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | POST | `/api/v1/auth/refresh` | public | refresh tokens |
 | GET | `/api/v1/background-jobs` | any signed-in | list background jobs |
 | GET | `/api/v1/background-jobs/{job_id}` | any signed-in | get background job |
+| GET | `/api/v1/scheduled-jobs` | A | list scheduled jobs |
+| POST | `/api/v1/scheduled-jobs/run-due` | A | run due jobs now |
 | POST | `/api/v1/base-planner/templates` | A E S | save base template |
 | GET | `/api/v1/base-planner/templates/{job_item_id}` | any signed-in | get base template |
 | GET | `/api/v1/base-planner/worksites` | any signed-in | get base planner worksites |

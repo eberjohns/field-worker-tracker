@@ -52,8 +52,15 @@ class HolidayChanged(DomainEvent):
 
 @dataclass
 class TimeRuleChanged(DomainEvent):
-    country: str = "AE"
-    effective_from: Any = None
+    """A time rule was created, edited, deactivated or imported. The fields are the rule's
+    footprint: who it can apply to and when. An edit publishes the old footprint and the new one,
+    so days the rule leaves are re-sent as well as days it now covers."""
+
+    country: str | None = None  # None: every country
+    scope_type: str = "COMPANY"
+    scope_employee_id: UUID | None = None
+    start_date: Any = None
+    end_date: Any = None  # None: open-ended
 
 
 @dataclass
