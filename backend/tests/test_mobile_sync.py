@@ -13,7 +13,7 @@ from fw.core.events import HolidayChanged, event_bus
 from fw.main import app
 from fw.modules.identity import AuthService, User
 from fw.modules.org import Employee, RegisteredDevice
-from fw.modules.settings import CompanySettingValue
+from fw.modules.settings import CompanySettingValue, PublicHoliday
 from fw.modules.sync.models import SyncChange
 from fw.modules.sync.service import SyncService
 from tests.ids import unique_job_number
@@ -330,6 +330,21 @@ async def test_worker_isolation_and_holiday_update():
         )
         await session.commit()
 
+        # A holiday on that date (the listener re-resolves the day like the snapshot, O6)
+        created_holiday = None
+        if not (
+            await session.execute(
+                select(PublicHoliday).where(
+                    PublicHoliday.country == "AE", PublicHoliday.holiday_date == holiday_date
+                )
+            )
+        ).scalar_one_or_none():
+            created_holiday = PublicHoliday(
+                holiday_date=holiday_date, name="Sync test", country="AE"
+            )
+            session.add(created_holiday)
+            await session.flush()
+
         # Fire HolidayChanged domain event for AE
         event = HolidayChanged(country="AE", holiday_date=holiday_date)
         await event_bus.publish(event, session=session)
@@ -374,6 +389,10 @@ async def test_worker_isolation_and_holiday_update():
             )
             await session.execute(delete(User).where(User.employee_id.in_([emp_a_id, emp_b_id])))
             await session.execute(delete(Employee).where(Employee.id.in_([emp_a_id, emp_b_id])))
+            if created_holiday is not None:
+                await session.execute(
+                    delete(PublicHoliday).where(PublicHoliday.id == created_holiday.id)
+                )
             await session.commit()
         await engine.dispose()
 

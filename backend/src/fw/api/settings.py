@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fw.core.config import get_settings
 from fw.core.db import get_db
 from fw.core.errors import AppError
+from fw.core.events import HolidayChanged, event_bus
 from fw.modules.audit import AuditService
 from fw.modules.identity import (
     User,
@@ -379,6 +380,16 @@ async def _refuse_if_payroll_locked(session: AsyncSession, country: str, dates: 
         )
 
 
+async def _publish_holiday_change(session: AsyncSession, country: str, dates: list[date]) -> None:
+    """Tell the phones: re-send the DAY_PLAN of each date whose holiday status changed (O6)."""
+    if not dates:
+        return
+    await session.flush()
+    await event_bus.publish(
+        HolidayChanged(country=country, dates=sorted(set(dates))), session=session
+    )
+
+
 def _holiday_diff(rows: list) -> dict:
     return {
         "dates": [str(h.holiday_date) for h in rows],
@@ -413,6 +424,7 @@ async def create_public_holiday(
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )
+    await _publish_holiday_change(session, payload.country, dates)
     await session.commit()
     return [PublicHolidayRead.model_validate(h) for h in rows]
 
@@ -442,6 +454,7 @@ async def update_public_holiday_group(
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )
+    await _publish_holiday_change(session, before[0].country, added + removed)
     await session.commit()
     return [PublicHolidayRead.model_validate(h) for h in rows]
 
@@ -470,6 +483,10 @@ async def delete_public_holiday_group(
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )
+    for country in {h.country for h in rows}:
+        await _publish_holiday_change(
+            session, country, [h.holiday_date for h in rows if h.country == country]
+        )
     await session.commit()
 
 
@@ -492,6 +509,7 @@ async def delete_public_holiday(
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )
+    await _publish_holiday_change(session, holiday.country, [holiday.holiday_date])
     await session.commit()
 
 

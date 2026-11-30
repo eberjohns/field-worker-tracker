@@ -1,4 +1,5 @@
 import json
+from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -27,6 +28,11 @@ from fw.modules.scheduling import (
     LeaveApprovedEvent,
     ScheduledWork,
 )
+from fw.modules.sync.day_plans import (
+    blueprint_entry_matches,
+    in_sync_window,
+    resolve_day_plans,
+)
 from fw.modules.sync.geo import compute_geofence_circle
 from fw.modules.sync.schemas import (
     AccommodationPayload,
@@ -44,7 +50,6 @@ from fw.modules.sync.service import (
     _geometry_to_geojson,
     _subtract_minutes_from_time_str,
 )
-from fw.rules.scheduling import INT_TO_WEEKDAY
 
 logger = structlog.get_logger(__name__)
 
@@ -52,20 +57,6 @@ logger = structlog.get_logger(__name__)
 def _blueprint_item_id(entry_id: UUID, day: date) -> UUID:
     """The id of a template item sent for a day with no scheduled_work row (stable per day)."""
     return uuid5(UUID("00000000-0000-0000-0000-000000000001"), f"bp_{entry_id}_{day.isoformat()}")
-
-
-def _blueprint_item_matches(entry: BaseRosterEntry, tmpl: BaseRosterTemplate, day: date) -> bool:
-    """Whether a template entry produced a phone item for ``day`` (the sync feed's own matcher)."""
-    if tmpl.start_date and tmpl.start_date > day:
-        return False
-    if tmpl.end_date and tmpl.end_date < day:
-        return False
-    dow = INT_TO_WEEKDAY[day.weekday()]
-    mask = (entry.weekday_mask or "").upper()
-    if mask in ("ALL", dow):
-        return True
-    parts = mask.split("_")
-    return len(parts) == 2 and parts[1] == dow and parts[0] == f"W{(day.day - 1) // 7 + 1}"
 
 
 async def _retract_blueprint_items(
@@ -79,7 +70,7 @@ async def _retract_blueprint_items(
     no-op, as the contract says)."""
     priority = 1 if (day - today).days <= 1 else 0
     for entry, tmpl, _ji, _ws in bp_rows:
-        if _blueprint_item_matches(entry, tmpl, day):
+        if blueprint_entry_matches(entry, tmpl, day):
             await SyncService.write_sync_change(
                 session=session,
                 employee_id=employee_id,
@@ -112,6 +103,8 @@ async def handle_scheduled_work_changed(event: ScheduledWorkChanged, session: As
     now = datetime.now(UTC)
     today = now.date()
     window_end = today + timedelta(days=30)
+    # Dates whose DAY_PLAN is re-sent, resolved once for all workers after the loop.
+    plan_dates: dict[UUID, set[date]] = defaultdict(set)
 
     for emp_id in event.employee_ids:
         # Query active scheduled work for this worker in the window
@@ -194,35 +187,7 @@ async def handle_scheduled_work_changed(event: ScheduledWorkChanged, session: As
                 priority=priority,
             )
 
-            # Update DAY_PLAN for that work date
-            day_str = sw.work_date.isoformat()
-            alarm_time = _subtract_minutes_from_time_str("05:00", 30)
-            day_payload = DayPlanPayload(
-                work_date=day_str,
-                status="WORKING" if sw.status == "ACTIVE" else "FREE",
-                marker=None,
-                planned=DayPlanPlannedTimes(
-                    accommodation_start="05:00",
-                    first_site_start="06:00",
-                    break_minutes=30,
-                    last_site_end="15:30",
-                    accommodation_end="17:00",
-                )
-                if sw.status == "ACTIVE"
-                else None,
-                standard_hours=8,
-                alarm_time=alarm_time if sw.status == "ACTIVE" else None,
-            )
-            await SyncService.write_sync_change(
-                session=session,
-                employee_id=emp_id,
-                entity_type="DAY_PLAN",
-                entity_id=day_str,
-                entity_version=1,
-                op="UPSERT",
-                payload=day_payload.model_dump(mode="json"),
-                priority=priority,
-            )
+            plan_dates[emp_id].add(sw.work_date)
 
         # Also merge Base Blueprint entries for dates without an operational shift
         bp_query = (
@@ -247,7 +212,7 @@ async def handle_scheduled_work_changed(event: ScheduledWorkChanged, session: As
                     await _retract_blueprint_items(session, emp_id, bp_rows, cur_check, today)
             elif not targeted:
                 for entry, tmpl, ji, ws in bp_rows:
-                    if _blueprint_item_matches(entry, tmpl, cur_check):
+                    if blueprint_entry_matches(entry, tmpl, cur_check):
                         bp_item_id = _blueprint_item_id(entry.id, cur_check)
                         is_urgent = (cur_check - today).days <= 1
                         priority = 1 if is_urgent else 0
@@ -306,73 +271,67 @@ async def handle_scheduled_work_changed(event: ScheduledWorkChanged, session: As
                             priority=priority,
                         )
 
-                        day_str = cur_check.isoformat()
-                        alarm_time = _subtract_minutes_from_time_str("05:00", 30)
-                        day_payload = DayPlanPayload(
-                            work_date=day_str,
-                            status="WORKING",
-                            marker=None,
-                            planned=DayPlanPlannedTimes(
-                                accommodation_start="05:00",
-                                first_site_start="06:00",
-                                break_minutes=30,
-                                last_site_end="15:30",
-                                accommodation_end="17:00",
-                            ),
-                            standard_hours=8,
-                            alarm_time=alarm_time,
-                        )
-                        await SyncService.write_sync_change(
-                            session=session,
-                            employee_id=emp_id,
-                            entity_type="DAY_PLAN",
-                            entity_id=day_str,
-                            entity_version=1,
-                            op="UPSERT",
-                            payload=day_payload.model_dump(mode="json"),
-                            priority=priority,
-                        )
+                        plan_dates[emp_id].add(cur_check)
             cur_check += timedelta(days=1)
+
+    await _write_day_plans(session, plan_dates, today)
+
+
+async def _write_day_plans(
+    session: AsyncSession, plan_dates: dict[UUID, set[date]], today: date
+) -> None:
+    """Send each worker the DAY_PLAN of the given dates, resolved like the snapshot does."""
+    wanted = {e: {d for d in ds if in_sync_window(d, today)} for e, ds in plan_dates.items()}
+    wanted = {e: ds for e, ds in wanted.items() if ds}
+    if not wanted:
+        return
+    employees = list(
+        (await session.execute(select(Employee).where(Employee.id.in_(list(wanted)))))
+        .scalars()
+        .all()
+    )
+    plans = await resolve_day_plans(session, employees, {d for ds in wanted.values() for d in ds})
+    for emp in employees:
+        for d in sorted(wanted[emp.id]):
+            await SyncService.write_sync_change(
+                session=session,
+                employee_id=emp.id,
+                entity_type="DAY_PLAN",
+                entity_id=d.isoformat(),
+                entity_version=1,
+                op="UPSERT",
+                payload=plans[(emp.id, d)].model_dump(mode="json"),
+                priority=1 if (d - today).days <= 1 else 0,
+            )
 
 
 async def handle_holiday_changed(event: HolidayChanged, session: AsyncSession) -> None:
-    """When a public holiday is created or updated, update DayPlan for affected workers."""
-    now = datetime.now(UTC)
-    today = now.date()
+    """A public holiday was added, moved or removed: re-send the DAY_PLAN of each changed date
+    to every active worker of the country (owner, 30 Nov 2026, O6).
 
-    # Query active employees in this country
-    emp_query = select(Employee).where(
-        Employee.country == event.country,
-        Employee.is_active.is_(True),
-    )
-    res = await session.execute(emp_query)
-    employees = list(res.scalars().all())
-
-    target_date = event.holiday_date if isinstance(event.holiday_date, date) else today
-    is_urgent = (target_date - today).days <= 1
-    priority = 1 if is_urgent else 0
-    day_str = target_date.isoformat()
-
-    day_payload = DayPlanPayload(
-        work_date=day_str,
-        status="SKIPPED",
-        marker="PUBLIC_HOLIDAY",
-        planned=None,
-        standard_hours=8,
-        alarm_time=None,
-    )
-
-    for emp in employees:
-        await SyncService.write_sync_change(
-            session=session,
-            employee_id=emp.id,
-            entity_type="DAY_PLAN",
-            entity_id=day_str,
-            entity_version=1,
-            op="UPSERT",
-            payload=day_payload.model_dump(mode="json"),
-            priority=priority,
+    Each date is resolved like the snapshot does (``fw.modules.sync.day_plans``): an added
+    holiday gives SKIPPED / PUBLIC_HOLIDAY (approved leave still wins); a removed one gives the
+    day back as WORKING, OFF or FREE, so nobody is marked off by a holiday that no longer exists.
+    Dates outside the sync window (today .. today + 30) are left to the snapshot.
+    """
+    today = datetime.now(UTC).date()
+    dates = {d for d in (event.dates or [event.holiday_date]) if isinstance(d, date)}
+    dates = {d for d in dates if in_sync_window(d, today)}
+    if not dates:
+        return
+    emp_ids = (
+        (
+            await session.execute(
+                select(Employee.id).where(
+                    Employee.country == event.country,
+                    Employee.is_active.is_(True),
+                )
+            )
         )
+        .scalars()
+        .all()
+    )
+    await _write_day_plans(session, {e: set(dates) for e in emp_ids}, today)
 
 
 async def handle_time_rule_changed(event: TimeRuleChanged, session: AsyncSession) -> None:

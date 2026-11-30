@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 30 Nov 2026, v1.37.0 (`feat/batch10c-designed-screens`)._
+_Last updated: 30 Nov 2026, v1.38.0 (`feat/holiday-sync`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -24,6 +24,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Payroll formulas | Gratuity = basic / 365 × 30; leave salary = basic / 12 | — |
 | Import | The fixed template only; no column mapping | DEC-65 |
 | Maps | Google Maps only; MapLibre, MapTiler and Nominatim removed (25 Nov) | ADR-033 |
+| Holidays on phones | Holiday add, move and remove reach phones on the next incremental sync, with the snapshot's day plan; removing one never marks anyone off (30 Nov) | DEC-69 |
 | Out of scope | Transport (DEC-44), email (DEC-62), weekly scorecard (DEC-63), push in v1 (DEC-64), column mapping (DEC-65) | |
 
 ## 2. What's built (by area)
@@ -41,7 +42,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Budgets | One budget rule, live man-hours (and cost for Admin), worksite totals, planned vs actual per item and month | PR #28; DEC-59 |
 | Planning | Base Planner templates materialised 4 weeks ahead, Operational Planner, staffing gaps with extra-staff rows, assignments export/import (add only) | PR #6, #39, #47; ADR-014/015/032 |
 | Leave and approvals | Leave with cover, temporary reassignments, approvals inbox with counts and paging, cover availability | PR #7, #36, #47; ADR-016 |
-| Mobile contract | Auth, device binding, consent, snapshot/delta sync, event batches, payslips; rev 1.2.0 | PR #8, #17, #44, #45; [`mobile/README.md`](../mobile/README.md) |
+| Mobile contract | Auth, device binding, consent, snapshot/delta sync, event batches, payslips; rev 1.2.0; holiday and schedule day plans in the change log match the snapshot (DEC-69, note of 30 Nov) | PR #8, #17, #44, #45; [`mobile/README.md`](../mobile/README.md) |
 | Attendance | Events → enrichment → visits and gaps → versioned calculations; review and decisions; ABSENT at day close; manual times (Admin, Engineer in scope) | PR #9, #21, #39; ADR-005/018 |
 | Live and follow-up | Live map with SSE, pending visits (explain, reschedule, close, escalation), dashboard alerts | PR #10, #47; ADR-019 |
 | Payroll | Month-end draft as a background job, OT1/OT2, deductions, provisions, approval lock, job cost allocated by approved attended hours (shared with planned vs actual), budget vs actual, worker payslips | PR #13, #33, #34, #42, attended-hours PR; ADR-020 |
@@ -51,7 +52,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
 
-**Open PRs, merge in this order:** #53 (imports by header name), then the Batch 10 C PR (designed screens).
+**Open PRs, merge in this order:** #53 (imports by header name), #54 (Batch 10 C designed screens), then the holiday-sync PR (DEC-69).
 
 ## 3. What's left (the queue, in order)
 
@@ -67,7 +68,6 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 - O3. A worker moved to a crew with no crew break keeps the old crew's break in their salary row: clear it so the time rule applies, or keep it?
 - O4. Confirm crews never nest (supervisor-to-supervisor links are rejected).
 - O5. Approving the October payroll on the demo server locks October: approve it in the demo or not?
-- O6. Holiday changes reach the phones only at their next full sync: the day-plan update on a holiday change (`HolidayChanged`) was never wired, and its listener would mark the day SKIPPED for every worker even when a holiday is removed. Wire it properly (rebuild the day plan for the affected date), with a note to the mobile team, or leave it? (Batch 10 C)
 
 **For the client**
 - C1. Which provision values are current: the plan uses revision R2-2026's provisions (1,720 a month for most grades, 482 for G11A/G14A/G16A/G20A), payroll uses the settings (842). Is a transportation provision needed?

@@ -14,7 +14,7 @@ Everything the mobile team (the separate team building the worker phone app) nee
 | [`google-maps-key.md`](google-maps-key.md) | The Android Maps key: why, cost (no Map ID = free), who does what, restrictions, the `MAPS_API_KEY` build variable, rules, what to send us, release checklist. |
 | [`handover-v1.md`](handover-v1.md) | Changes since the version the app was built against (rev 1.1.x → 1.2.0): lockout, push and scorecard removed, gzip, boundaries, and the Google Maps SDK setup for Android. |
 
-Send these five, from the same commit. Don't send anything from `docs/reference/client-files/` or `docs/archive/`.
+Send these five, from the same commit, plus any note listed under "Notes without a contract change". Don't send anything from `docs/reference/client-files/` or `docs/archive/`.
 
 **Regenerating `openapi-mobile.json`:** from `backend/`, `uv run python ../tools/export_openapi.py --tag mobile --out ../docs/mobile/openapi-mobile.json`. CI regenerates it and **fails if it differs** from the committed file ("mobile contract changed: bump the contract revision and update docs/mobile"). Then bump the revision, add a row below and in §14, regenerate, and write a note for the team.
 
@@ -40,3 +40,9 @@ Then open http://localhost:8085 with the backend on :8000 (the backend must allo
 | 2026-11-25 | 1.2.0 | Lockout `403 ACCOUNT_LOCKED` (5 tries, 15 min), `429 RATE_LIMITED` removed; no silent push in v1; weekly scorecard removed; gzip; boundaries documented (DEC-62 to DEC-66) | [`handover-v1.md`](handover-v1.md) |
 
 Full details per revision: [`sync-contract.md` §14](sync-contract.md#14-contract-changelog). A change to the contract always needs the owner's approval, a new row here and in §14, and a note for the team.
+
+## Notes without a contract change
+
+| Date | Note | What it is |
+|---|---|---|
+| 2026-11-30 | [`note-2026-11-30-holiday-day-plans.md`](note-2026-11-30-holiday-day-plans.md) | Public holiday add, move and remove now send `DAY_PLAN` changes on the next incremental sync, with the same payload as the snapshot; schedule-change day plans corrected the same way. Same revision (1.2.0), no app change needed. |
