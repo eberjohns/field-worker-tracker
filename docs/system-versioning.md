@@ -88,3 +88,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.37.0** | 2026-11-30 | `feat/batch10c-designed-screens` | `5c63156` | New branch 'feat/batch10c-designed-screens' |
 | **v1.37.1** | 2026-11-30 | `feat/batch10c-designed-screens` | `d173d03` | Commit on 'feat/batch10c-designed-screens' |
 | **v1.38.0** | 2026-11-30 | `feat/holiday-sync` | `f8bc513` | New branch 'feat/holiday-sync' |
+| **v1.39.0** | 2026-11-30 | `fix/holiday-working-dayplan` | `67d1dbc` | New branch 'fix/holiday-working-dayplan' |

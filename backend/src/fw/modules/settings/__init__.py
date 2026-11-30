@@ -27,9 +27,15 @@ from fw.modules.settings.schemas import (
     TimeRuleUpdate,
     WinningFieldSourceRead,
 )
-from fw.modules.settings.service import SettingsService
+from fw.modules.settings.service import (
+    SettingsService,
+    load_default_times,
+    time_rule_definitions,
+)
 
 __all__ = [
+    "load_default_times",
+    "time_rule_definitions",
     "CompanySettingRead",
     "CompanySettingUpdate",
     "CompanySettingValue",

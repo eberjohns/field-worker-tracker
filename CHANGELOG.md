@@ -1,6 +1,15 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.39.0] - 2026-11-30
+### Changed
+- **Mobile contract 1.3.0 (DEC-70).** `DAY_PLAN` gains `is_public_holiday` (default false) and `holiday_name` (optional, additive). A worker with scheduled work on a public holiday now gets `WORKING` with the normal planned times and alarm, flagged as a holiday, instead of `SKIPPED`. A holiday without scheduled work stays `SKIPPED` / `PUBLIC_HOLIDAY`. A holiday rename now re-sends the day plans of its dates. `docs/mobile/openapi-mobile.json` regenerated; note `docs/mobile/note-2026-11-30-contract-1.3.0.md`.
+- **Phone planned times use attendance's resolution.** The snapshot and the change log no longer take the first active time rule covering the date. They use the ADR-012 resolver with the worker's context (driver, accommodation, team links), fill missing points from the company default times, and take the break from the crew break (salary row), then the time rule, then the company default (DEC-03, DEC-41). `standard_hours` is the salary row's standard hours plus the rule's change (for example Ramadan).
+- The snapshot's DAY_PLAN section now calls the same batched `resolve_day_plans` as the change log, so the two can't differ.
+- Attendance and the phone share the completion steps (`fill_default_times`, `break_source` in `fw.rules.time_rules`; `load_default_times`, `time_rule_definitions` in settings). Attendance results are unchanged.
+### Notes
+- No migration.
+
 ## [1.38.0] - 2026-11-30
 ### Added
 - **Holiday changes reach phones on the next incremental sync** (owner, O6; DEC-69). Adding, moving or removing a public holiday (web or import) writes a `DAY_PLAN` change for every active worker of the country, for each date whose holiday status changed, inside the sync window (today to today + 30). No push.

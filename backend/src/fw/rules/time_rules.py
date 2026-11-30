@@ -387,3 +387,65 @@ def resolve_time_schedule(
         winning_sources=winning_sources,
         matched_rules=matched_explanations,
     )
+
+
+# --- Completing a resolved schedule (shared by attendance and the phone's DAY_PLAN) -------------
+
+BREAK_FROM_SALARY = "SALARY_STRUCTURE"
+BREAK_FROM_TIME_RULE = "TIME_RULE"
+BREAK_FROM_DEFAULT = "COMPANY_DEFAULT"
+
+
+@dataclass(frozen=True)
+class DefaultTimes:
+    """Company default planned times (settings ``default_*``), used where no time rule sets one."""
+
+    accommodation_start: time = time(5, 0)
+    first_site_start: time = time(6, 0)
+    break_minutes: int = 30
+    last_site_end: time = time(15, 30)
+    accommodation_end: time = time(17, 0)
+
+
+def needs_default_times(schedule: ResolvedTimeSchedule) -> bool:
+    """The company defaults fill in only when the rules leave the site start or end open."""
+    return schedule.first_site_start is None or schedule.last_site_end is None
+
+
+def fill_default_times(schedule: ResolvedTimeSchedule, defaults: DefaultTimes) -> None:
+    """Fill the points no rule set from the company defaults and recompute the totals."""
+    if not needs_default_times(schedule):
+        return
+    if schedule.first_site_start is None:
+        schedule.first_site_start = defaults.first_site_start
+    if schedule.last_site_end is None:
+        schedule.last_site_end = defaults.last_site_end
+    if not schedule.break_minutes:
+        schedule.break_minutes = defaults.break_minutes
+    if schedule.has_accommodation:
+        if schedule.accommodation_start is None:
+            schedule.accommodation_start = defaults.accommodation_start
+        if schedule.accommodation_end is None:
+            schedule.accommodation_end = defaults.accommodation_end
+    if schedule.has_accommodation and schedule.accommodation_start and schedule.accommodation_end:
+        schedule.planned_total_minutes = time_diff_minutes(
+            schedule.accommodation_start, schedule.accommodation_end
+        )
+    else:
+        schedule.planned_total_minutes = time_diff_minutes(
+            schedule.first_site_start, schedule.last_site_end
+        )
+    elapsed_site = time_diff_minutes(schedule.first_site_start, schedule.last_site_end)
+    schedule.planned_worked_minutes = max(0, elapsed_site - (schedule.break_minutes or 0))
+    if not schedule.winning_rule_name:
+        schedule.winning_rule_name = "Company Default Settings"
+
+
+def break_source(schedule: ResolvedTimeSchedule, salary_break_minutes: int | None) -> str:
+    """Where the break comes from (DEC-03, DEC-41): the crew break in the worker's salary row,
+    then a time rule that sets a break, then the company default."""
+    if salary_break_minutes is not None and salary_break_minutes > 0:
+        return BREAK_FROM_SALARY
+    if schedule.winning_sources.get("break_minutes") is not None and schedule.break_minutes > 0:
+        return BREAK_FROM_TIME_RULE
+    return BREAK_FROM_DEFAULT

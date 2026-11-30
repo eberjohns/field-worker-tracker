@@ -31,16 +31,14 @@ from fw.modules.org import Accommodation, Employee, EmployeeReportingLine, Regis
 from fw.modules.scheduling import (
     BaseRosterEntry,
     BaseRosterTemplate,
-    LeaveRequest,
     ScheduledWork,
 )
 from fw.modules.settings import (
     CompanySettingValue,
     ConsentPolicy,
-    PublicHoliday,
     SettingsService,
 )
-from fw.modules.sync.day_plans import country_time_rules, resolve_day_plan
+from fw.modules.sync.day_plans import resolve_day_plans
 from fw.modules.sync.geo import compute_geofence_circle
 from fw.modules.sync.models import ConsentRecord, SyncChange
 from fw.modules.sync.schemas import (
@@ -848,54 +846,18 @@ class SyncService:
                 )
             )
 
-        # 6. DAY_PLAN for each date in window
-        # Query approved leaves in window
-        leaves_query = select(LeaveRequest).where(
-            LeaveRequest.employee_id == employee_id,
-            LeaveRequest.status == "APPROVED",
-            LeaveRequest.from_date <= to_date,
-            LeaveRequest.to_date >= today,
-        )
-        leaves_res = await session.execute(leaves_query)
-        approved_leaves = list(leaves_res.scalars().all())
-
-        # Query public holidays in window
-        holidays_query = select(PublicHoliday).where(
-            PublicHoliday.country == employee.country,
-            PublicHoliday.holiday_date >= today,
-            PublicHoliday.holiday_date <= to_date,
-        )
-        holidays_res = await session.execute(holidays_query)
-        holiday_dates = {h.holiday_date for h in holidays_res.scalars().all()}
-
-        # Time rules for the employee's country (and company-wide ones)
-        time_rules = await country_time_rules(session, employee.country)
-
-        cur_date = today
-        while cur_date <= to_date:
-            day_str = cur_date.isoformat()
-            day_payload = resolve_day_plan(
-                cur_date,
-                is_leave=any(
-                    leave_req.from_date <= cur_date <= leave_req.to_date
-                    for leave_req in approved_leaves
-                ),
-                is_holiday=cur_date in holiday_dates,
-                is_scheduled=cur_date in working_dates,
-                weekly_off_day=employee.weekly_off_day,
-                time_rules=time_rules,
-                alarm_lead_minutes=alarm_lead_minutes,
-            )
-
+        # 6. DAY_PLAN for each date in window (the rule shared with the change log, DEC-69)
+        window = [today + timedelta(days=n) for n in range((to_date - today).days + 1)]
+        plans = await resolve_day_plans(session, [employee], window)
+        for day in window:
             entities.append(
                 SnapshotEntity(
                     entity_type="DAY_PLAN",
-                    entity_id=day_str,
+                    entity_id=day.isoformat(),
                     entity_version=1,
-                    payload=day_payload.model_dump(mode="json"),
+                    payload=plans[(employee.id, day)].model_dump(mode="json"),
                 )
             )
-            cur_date += timedelta(days=1)
 
         return SyncSnapshotResponse(
             cursor=cursor,

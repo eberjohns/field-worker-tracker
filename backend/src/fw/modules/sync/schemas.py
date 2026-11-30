@@ -143,6 +143,10 @@ class DayPlanPayload(BaseModel):
     planned: DayPlanPlannedTimes | None = None
     standard_hours: int = 8
     alarm_time: str | None = None
+    # Contract 1.3.0: set on any day that is a public holiday of the worker's country. A worker
+    # with scheduled work on a holiday gets a WORKING day with these set.
+    is_public_holiday: bool = False
+    holiday_name: str | None = None
 
 
 class GeofenceCircle(BaseModel):

@@ -1,5 +1,7 @@
 # Note for the mobile team: public holidays in incremental sync (30 Nov 2026)
 
+> **Superseded in part by revision 1.3.0** ([`note-2026-11-30-contract-1.3.0.md`](note-2026-11-30-contract-1.3.0.md)): a worker with scheduled work on a holiday now gets `WORKING` with `is_public_holiday: true`, and a rename re-sends the day plan. The rest of this note still applies.
+
 **No contract change.** The contract stays at revision 1.2.0. No endpoint, field, value or `openapi-mobile.json` change. The app needs no code change if it already applies `DAY_PLAN` changes from `/sync/changes` as the contract says.
 
 ## What changes on the server

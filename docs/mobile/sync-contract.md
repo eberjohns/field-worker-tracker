@@ -4,7 +4,7 @@
 
 The machine-readable OpenAPI schema is exported in [`openapi-mobile.json`](openapi-mobile.json) (routes tagged `mobile`). Additive changes (new optional fields, new entity types) may appear at any time — **clients must ignore unknown fields and unknown entity types**. Breaking changes ship under a new API version path with at least 60 days' notice.
 
-- **Contract version:** `1` (recommended header `X-Contract-Version: 1`); document revision 1.2.0 (25 Nov 2026, see §14)
+- **Contract version:** `1` (recommended header `X-Contract-Version: 1`); document revision 1.3.0 (30 Nov 2026, see §14)
 - **Base path:** `/api/v1/mobile`
 - **Content type:** `application/json` over HTTPS (TLS only)
 
@@ -546,15 +546,21 @@ One entity per date in the 30-day window, pre-resolved by the server from time r
     "accommodation_end": "17:00"
   },
   "standard_hours": 8,
-  "alarm_time": "04:30"
+  "alarm_time": "04:30",
+  "is_public_holiday": false,
+  "holiday_name": null
 }
 ```
 - `status`:
-  - `"WORKING"`: Normal scheduled workday (`planned` and `alarm_time` populated; ring morning alarm at `alarm_time`).
+  - `"WORKING"`: Normal scheduled workday (`planned` and `alarm_time` populated; ring morning alarm at `alarm_time`). **Includes a public holiday on which the worker has scheduled work** (rev 1.3.0): `is_public_holiday: true`, `holiday_name` set, `marker: null`; holidays are worked as normal and paid as OT2.
   - `"OFF"`: Weekly rest day (`marker: "WEEKLY_OFF"`, `planned: null`, `alarm_time: null`).
-  - `"SKIPPED"`: Public holiday (`marker: "PUBLIC_HOLIDAY"`, `planned: null`, `alarm_time: null`).
+  - `"SKIPPED"`: Public holiday with no scheduled work (`marker: "PUBLIC_HOLIDAY"`, `planned: null`, `alarm_time: null`, `is_public_holiday: true`).
   - `"LEAVE"`: Approved leave (`planned: null`, `alarm_time: null`).
   - `"FREE"`: Unscheduled day (`planned: null`, `alarm_time: null`).
+- Order when several apply: approved leave, then scheduled work (on a holiday too), then a holiday without work, then the weekly off, else free.
+- `is_public_holiday` (bool, default `false`) and `holiday_name` (string or `null`), rev 1.3.0: the date is a public holiday of the worker's country; set on any status.
+- `planned`, `standard_hours`, `alarm_time`: resolved like attendance (rev 1.3.0): the worker's time rule (employee, team, drivers or company; season; outdoor or indoor), the company default times for anything no rule sets, and the break from the crew break, else the time rule, else the company default. `standard_hours` includes the rule's standard-hours change (for example Ramadan).
+- The same payload arrives in the snapshot and in every `DAY_PLAN` change (a holiday added, moved, renamed or removed; a schedule change).
 
 #### `ACCOMMODATION` (`entity_id` = accommodation UUID)
 Present when the worker is assigned to a company camp/accommodation.
@@ -970,3 +976,4 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 | 2026-11-17 | 1.1.0 | Added voluntary worker password change support on `POST /mobile/auth/change-password` and list-all-slips mode on `GET /mobile/me/payroll` (when `period` is omitted). |
 | 2026-11-18 | 1.1.1 | Comprehensive contract audit & alignment with backend implementation: corrected `WorkerMobilePayrollSlip` response schema, documented `POST /mobile/consent/withdraw`, added request/response JSON examples for every endpoint, documented server-side PostGIS verification verdicts & flags, clarified password strength rules and planned `/mobile/me/scorecard` status, added complete error code table and 9 end-to-end operational scenarios. |
 | 2026-11-25 | 1.2.0 | Owner decisions 19 and 25 Nov (Batch 7). Login lockout is `403 ACCOUNT_LOCKED` after 5 wrong passwords for 15 min, with `reason`, `locked_until` and `locked_until_local` in the body; `429 RATE_LIMITED` and `Retry-After` removed. Silent push not used in v1 (§7.4); `push_token` still accepted, unused. Weekly scorecard removed (`GET /mobile/me/scorecard`, `SCORECARD`). Gzip on responses over 1 KB when asked. A device mismatch raises an Admin alert. No other field changes. |
+| 2026-11-30 | 1.3.0 | `DAY_PLAN` gains `is_public_holiday` and `holiday_name` (optional, additive). A worker with scheduled work on a public holiday gets `WORKING` with planned times and alarm instead of `SKIPPED`. Planned times, break and standard hours resolve like attendance (time-rule scopes, crew break). Holiday add, move, rename and remove reach phones through `/sync/changes` (DEC-69, DEC-70). Note: `note-2026-11-30-contract-1.3.0.md`. |

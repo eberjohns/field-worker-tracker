@@ -19,7 +19,7 @@ The single index of the docs. Where things stand today, and what's next: [`statu
 5. [`legal/`](legal/01-human-actions.md): items awaiting the client and counsel.
 
 **Mobile team**
-- [`mobile/README.md`](mobile/README.md): the files to send, the current contract revision (1.2.0), the mobile proxy and the revision history.
+- [`mobile/README.md`](mobile/README.md): the files to send, the current contract revision (1.3.0), the mobile proxy and the revision history.
 
 ## Precedence when documents disagree
 1. **Owner confirmations** (since 18–19 Nov 2026), recorded in [`status/PROJECT-STATUS.md`](status/PROJECT-STATUS.md) §1 and the decision register. They win over the requirements doc and the v1.0 PDFs.

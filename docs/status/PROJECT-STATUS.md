@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 30 Nov 2026, v1.38.0 (`feat/holiday-sync`)._
+_Last updated: 30 Nov 2026, v1.39.0 (`fix/holiday-working-dayplan`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -25,6 +25,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Import | The fixed template only; no column mapping | DEC-65 |
 | Maps | Google Maps only; MapLibre, MapTiler and Nominatim removed (25 Nov) | ADR-033 |
 | Holidays on phones | Holiday add, move and remove reach phones on the next incremental sync, with the snapshot's day plan; removing one never marks anyone off (30 Nov) | DEC-69 |
+| Working on a holiday | A worker scheduled on a public holiday gets a working day on the phone (times and alarm) flagged as a holiday; phone times follow attendance's time-rule resolution and crew break (30 Nov) | DEC-70 |
 | Out of scope | Transport (DEC-44), email (DEC-62), weekly scorecard (DEC-63), push in v1 (DEC-64), column mapping (DEC-65) | |
 
 ## 2. What's built (by area)
@@ -42,7 +43,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Budgets | One budget rule, live man-hours (and cost for Admin), worksite totals, planned vs actual per item and month | PR #28; DEC-59 |
 | Planning | Base Planner templates materialised 4 weeks ahead, Operational Planner, staffing gaps with extra-staff rows, assignments export/import (add only) | PR #6, #39, #47; ADR-014/015/032 |
 | Leave and approvals | Leave with cover, temporary reassignments, approvals inbox with counts and paging, cover availability | PR #7, #36, #47; ADR-016 |
-| Mobile contract | Auth, device binding, consent, snapshot/delta sync, event batches, payslips; rev 1.2.0; holiday and schedule day plans in the change log match the snapshot (DEC-69, note of 30 Nov) | PR #8, #17, #44, #45; [`mobile/README.md`](../mobile/README.md) |
+| Mobile contract | Auth, device binding, consent, snapshot/delta sync, event batches, payslips; rev 1.3.0 (30 Nov: holiday fields on DAY_PLAN, DEC-70); holiday and schedule day plans in the change log match the snapshot (DEC-69, note of 30 Nov) | PR #8, #17, #44, #45; [`mobile/README.md`](../mobile/README.md) |
 | Attendance | Events → enrichment → visits and gaps → versioned calculations; review and decisions; ABSENT at day close; manual times (Admin, Engineer in scope) | PR #9, #21, #39; ADR-005/018 |
 | Live and follow-up | Live map with SSE, pending visits (explain, reschedule, close, escalation), dashboard alerts | PR #10, #47; ADR-019 |
 | Payroll | Month-end draft as a background job, OT1/OT2, deductions, provisions, approval lock, job cost allocated by approved attended hours (shared with planned vs actual), budget vs actual, worker payslips | PR #13, #33, #34, #42, attended-hours PR; ADR-020 |
@@ -52,11 +53,11 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan); Blueprint for new environments | PR #46; runbook 09 |
 
-**Open PRs, merge in this order:** #53 (imports by header name), #54 (Batch 10 C designed screens), then the holiday-sync PR (DEC-69).
+**Open PRs, merge in this order:** #53 (imports by header name), #54 (Batch 10 C designed screens), #55 (holiday sync, DEC-69), then the holiday working-day PR (contract 1.3.0, DEC-70).
 
 ## 3. What's left (the queue, in order)
 
-1. **v1.1 of the SRS, Database Schema and Architecture documents**, matching section 1, then a **full audit** (requirements vs code, jobs, multi-process, time zones, permissions on every route, web calling only existing routes): findings only.
+1. **v1.1 documents** (owner, 30 Nov): `docs/v1.1/architecture-v1.1.md` rewritten from the code (and 13-architecture fixed, Procrastinate removed), `database-schema-v1.1.md` from doc 07, `srs-v1.1.md` from the numbered docs after checking 01, 03–06 and 14; one docs PR. Then the **full audit** (findings only).
 
 **On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 
@@ -77,6 +78,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 
 **For the mobile team**
 - M1. Rev 1.2.0 (`mobile/handover-v1.md`): handle `403 ACCOUNT_LOCKED` with `locked_until`, stop expecting push and the scorecard, accept gzip. Forward it once #44 is deployed.
+- M4. Rev 1.3.0 (`mobile/note-2026-11-30-contract-1.3.0.md`): a scheduled holiday is now `WORKING` with `is_public_holiday`; ring the alarm and track as on any working day. Forward it once the PR is deployed.
 - M2. The app's own 30-second login lock is in memory only; align it with the server lockout or drop it.
 - M3. Android Maps key: send us the package name and SHA-1s, and run the release checklist in `mobile/google-maps-key.md`.
 

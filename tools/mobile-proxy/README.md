@@ -1,6 +1,6 @@
 # Mobile proxy (phone simulator and route player)
 
-A browser page that acts as a worker's phone against the real mobile API (`/api/v1/mobile/*`, contract rev 1.2.0, `docs/mobile/sync-contract.md`). It is a test tool only; the real app is built by the mobile team.
+A browser page that acts as a worker's phone against the real mobile API (`/api/v1/mobile/*`, contract rev 1.3.0, `docs/mobile/sync-contract.md`). It is a test tool only; the real app is built by the mobile team.
 
 An interactive, standalone Android Studio-inspired mobile phone simulator and route player for the **Field Worker Tracker (FWT) Mobile Contract**.
 
