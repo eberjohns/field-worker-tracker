@@ -81,7 +81,7 @@ Each widget links to the filtered list.
 | Device & tracking alerts | `TRACKING_INTERRUPTED`, `STALE_DEVICE`, `NO_ACTIVITY`, `CONSENT_WITHDRAWN` alerts | Devices | Admin, Engineer, Superintendent |
 
 ### 3.3 Employees
-**List** (`/employees`): grouped by Supervisor (toggle to flat). Columns: Tally ID, name, role, SGD, grade code (Admin/Engineer), supervisor, superintendent, engineer, weekly off, accommodation, active. Bulk-select -> **Bulk update** dialog (accommodation, break minutes, weekly off day).
+**List** (`/employees`): the staff type and grade filters list the values employees have, retired ones marked "(retired)" (v1.44.1). grouped by Supervisor (toggle to flat). Columns: Tally ID, name, role, SGD, grade code (Admin/Engineer), supervisor, superintendent, engineer, weekly off, accommodation, active. Bulk-select -> **Bulk update** dialog (accommodation, break minutes, weekly off day).
 **Detail** (`/employees/:id`) tabs:
 1. *Profile* - editable per role; weekly off day editable inline.
 2. *Hierarchy* - supervisor, superintendent(s) and engineer(s) (several allowed), and team members.
@@ -157,6 +157,7 @@ Hub listing the reports available to the role (15 reports: daily attendance, mon
 ### 3.10 Settings (`/settings`)
 Tabs: *Company* (settings by group, per-country values, every change effective-dated with history), **Time rules** (`design/D3-time-rules-and-attendance-report.md`: planned times and break for the company, a team, the drivers or one person, by season and outdoor/indoor), **Public holidays** (see below), **Budget-only staff types** (tick the types found in job items), *Provision values*, **Default password**, **Consent notice** (versions per language).
 Banner on every change: "affects dates from <start date>; earlier days and approved payroll are unchanged".
+**Managed lists** tab (v1.44.1): a line at the top explains that deactivate means retired (can't be chosen for new records; existing records keep it). Deactivate first shows how many active employees and job items use the value and whether it is a budget-only role; the last active staff type can't be deactivated. A worksite's Job Items tab has a staff type filter built from its items.
 **Time rules** tab (v1.44.0): a line explains the company default rule and inheritance, and an amber warning names any active company default rule that is missing a planned time (for example one imported before v1.43.0).
 
 **Public holidays** (Batch 10 C, `design/mockups/10c-public-holidays.png`). The page's own Country select (the configured countries, AE and SA) and Year select replace the Settings header's filters on this tab, with a Year | Month toggle.
@@ -175,7 +176,7 @@ Users list (invite, resend, deactivate). Each row shows the person's name with t
 A mobile login refused with `DEVICE_MISMATCH` raises the Admin alert **Sign-in from another phone** (`DEVICE_MISMATCH_ATTEMPT`, one per worker per day, with the device model and the number of attempts), listed with the device and tracking alerts on the dashboard.
 
 ### 3.15 Documents (`/documents`)
-Admin's expiry section (also visible read-only to other roles in scope): documents (Visa, Passport, Emirates ID, Labour Card, Driving Licence) by employee with expiry date, days left and status (OK / expiring within `document_expiry_lead_days` / expired), filters by type and supervisor, and a count tile on the dashboard. Dates are optional per employee and can be added or edited later here or on the employee's Documents tab.
+Admin's expiry section (also visible read-only to other roles in scope): documents (Visa, Passport, Emirates ID, Labour Card, Driving Licence) by employee with expiry date, days left and status (OK / expiring within `document_expiry_lead_days` / expired), filters by type and supervisor, and a count tile on the dashboard. Dates are optional per employee and can be added or edited later here or on the employee's Documents tab. Since v1.44.1 the page opens on **Expired and expiring** with the company lead days (the same list as the dashboard's Document expiry section, expired first in red), and alerts appear as soon as a document is added, edited or imported.
 
 ### 3.13 Live Map (`/live`)
 Near-real-time view of in-scope workers' **last known verified position** (not a continuous GPS stream; see `12-reports.md` section 4).

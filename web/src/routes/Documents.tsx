@@ -31,8 +31,11 @@ export const Documents: React.FC = () => {
   // Filters
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
-  const [withinDays, setWithinDays] = useState<number>(30);
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  // Lead days: the company setting unless chosen here; the default view is the dashboard's list,
+  // expired and expiring, expired first (owner, 1 Dec 2026).
+  const [withinDays, setWithinDays] = useState<number | null>(null);
+  const [companyLeadDays, setCompanyLeadDays] = useState<number | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>("DUE");
 
   // Alert check action state
   const [checkingAlerts, setCheckingAlerts] = useState(false);
@@ -44,16 +47,16 @@ export const Documents: React.FC = () => {
     setErrorMsg(null);
     try {
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-      const params = new URLSearchParams({
-        within_days: String(withinDays),
-      });
+      const params = new URLSearchParams();
+      if (withinDays !== null) params.set("within_days", String(withinDays));
       if (typeFilter !== "ALL") params.set("document_type", typeFilter);
 
       const res = await fetch(`/api/v1/documents/expiring?${params.toString()}`, { headers });
       if (res.ok) {
         const data = await res.json();
         setDocuments(data.items || []);
-        setTotalCount(data.total_count || 0);
+        setTotalCount((data.expired_count || 0) + (data.expiring_count || 0));
+        if (withinDays === null && typeof data.within_days === "number") setCompanyLeadDays(data.within_days);
       } else {
         const err = await res.json().catch(() => ({}));
         setErrorMsg(problemFromBody(null, err, "Failed to load employee documents.").message);
@@ -99,7 +102,8 @@ export const Documents: React.FC = () => {
 
   // Filter in memory by search & status
   const filteredDocuments = documents.filter((doc) => {
-    if (statusFilter !== "ALL" && doc.status !== statusFilter) return false;
+    if (statusFilter === "DUE" && doc.status === "OK") return false;
+    if (statusFilter !== "ALL" && statusFilter !== "DUE" && doc.status !== statusFilter) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -140,7 +144,7 @@ export const Documents: React.FC = () => {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-slate-900">Employee Documents & Expiries</h1>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-              {totalCount} Expiring / Expired
+              {totalCount} Expired / Expiring
             </span>
           </div>
           <p className="text-sm text-slate-500 mt-1">
@@ -218,10 +222,12 @@ export const Documents: React.FC = () => {
           </select>
 
           <select
-            value={withinDays}
-            onChange={(e) => setWithinDays(Number(e.target.value))}
+            value={withinDays === null ? "" : withinDays}
+            onChange={(e) => setWithinDays(e.target.value === "" ? null : Number(e.target.value))}
+            aria-label="Expiring within"
             className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
+            <option value="">Company setting{companyLeadDays !== null ? ` (${companyLeadDays} days)` : ""}</option>
             <option value={15}>Expiring in 15 days</option>
             <option value={30}>Expiring in 30 days</option>
             <option value={60}>Expiring in 60 days</option>
@@ -234,6 +240,7 @@ export const Documents: React.FC = () => {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
+            <option value="DUE">Expired and expiring</option>
             <option value="ALL">All Statuses</option>
             <option value="EXPIRING">Expiring Soon</option>
             <option value="EXPIRED">Already Expired</option>

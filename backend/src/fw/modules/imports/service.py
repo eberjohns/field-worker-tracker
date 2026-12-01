@@ -40,6 +40,7 @@ from fw.modules.imports.schemas import (
 )
 from fw.modules.jobs import JobItem, JobsService, Worksite, WorksiteSupervisor
 from fw.modules.lookups import LookupService
+from fw.modules.notifications import NotificationService
 from fw.modules.org import (
     Accommodation,
     Employee,
@@ -2545,6 +2546,8 @@ class ImportService:
             diff={"filename": batch.filename, "summary": batch.summary},
             reason="Bulk master data import confirmed",
         )
+        # Document expiry alerts at once, not at the next daily run (owner, 1 Dec 2026).
+        await NotificationService.check_document_expiry_alerts(session)
 
         return ImportCommitResponse(
             batch_id=batch.id,
@@ -2587,6 +2590,7 @@ class ImportService:
             diff={"status": "ROLLED_BACK"},
             reason="Admin triggered import rollback",
         )
+        await NotificationService.check_document_expiry_alerts(session)
 
         return ImportRollbackResponse(
             batch_id=batch.id,

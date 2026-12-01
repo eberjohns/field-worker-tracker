@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   addOutcome,
   canManageLists,
+  deactivateLines,
+  filterOptionLabel,
   displayGrade,
   isBudgetOnly,
   optionsWithCurrent,
@@ -92,5 +94,26 @@ describe("budget-only staff types (v1.16.0)", () => {
     assert.ok(isBudgetOnly(["HSE Engineer"], "hse engineer"));
     assert.ok(!isBudgetOnly(["HSE Engineer"], "QA/QC Engineer"));
     assert.deepEqual(splitBudgetOnly([], list), { inList: [], notInList: [] });
+  });
+});
+
+describe("filters and the deactivate confirm (owner, 1 Dec 2026)", () => {
+  it("labels retired values", () => {
+    assert.equal(filterOptionLabel({ value: "Hedge Trimmer", retired: true }), "Hedge Trimmer (retired)");
+    assert.equal(filterOptionLabel({ value: "Gardener", retired: false }), "Gardener");
+  });
+
+  it("says what uses a value and whether it is budget-only", () => {
+    const lines = deactivateLines({
+      value: "Gardener",
+      employees: 1,
+      job_items: 12,
+      budget_only_countries: ["AE"],
+      is_last_active: false,
+    });
+    assert.match(lines[0], /1 active employee and 12 active job items/);
+    assert.match(lines[1], /budget-only roles setting \(AE\)/);
+    const none = deactivateLines({ value: "X", employees: 0, job_items: 0, budget_only_countries: [], is_last_active: false });
+    assert.match(none[1], /not in the budget-only/);
   });
 });

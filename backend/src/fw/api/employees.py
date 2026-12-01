@@ -23,6 +23,7 @@ from fw.modules.identity import (
     require_role,
     verify_password,
 )
+from fw.modules.notifications import NotificationService
 from fw.modules.org import (
     DeactivateRequest,
     Employee,
@@ -897,6 +898,8 @@ async def add_or_update_employee_document(
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )
+    # Alerts at once, not at the next daily run (owner, 1 Dec 2026).
+    await NotificationService.check_document_expiry_alerts(session)
     return EmployeeDocumentRead.model_validate(doc)
 
 

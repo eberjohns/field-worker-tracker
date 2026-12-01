@@ -22,7 +22,7 @@ from fw.modules.events import EventsService
 from fw.modules.identity import User, get_current_user
 from fw.modules.jobs import JobsService, Worksite
 from fw.modules.notifications.models import Alert
-from fw.modules.org import EmployeeDocument
+from fw.modules.org import OrgService
 from fw.modules.scheduling import AccessScope, unmaterialised_template_slots
 from fw.modules.scheduling.models import LeaveRequest, ReassignmentRequest, ScheduledWork
 
@@ -193,14 +193,8 @@ async def get_dashboard_summary(
         )
     open_alerts_count = (await session.execute(alert_q)).scalar() or 0
 
-    # 7. Expiring documents count
-    doc_q = select(func.count(EmployeeDocument.id)).where(
-        EmployeeDocument.is_active.is_(True),
-        EmployeeDocument.expiry_date <= local_today,
-    )
-    if crew_ids is not None:
-        doc_q = doc_q.where(EmployeeDocument.employee_id.in_(crew_ids))
-    expiring_docs_count = (await session.execute(doc_q)).scalar() or 0
+    # 7. Expired and expiring documents: the same list as the Documents page (owner, 1 Dec 2026)
+    expiring_docs_count = await OrgService.count_due_documents(session, current_user)
 
     # 8. Pending approvals count (crew chain only: these are decisions, DEC-10)
     leave_q = select(func.count(LeaveRequest.id)).where(LeaveRequest.status == "REQUESTED")

@@ -5882,6 +5882,170 @@
         }
       }
     },
+    "/api/v1/lookups/{list_key}/filter-options": {
+      "get": {
+        "tags": [
+          "lookups"
+        ],
+        "summary": "Lookup Filter Options",
+        "description": "Options for a filter (owner, 1 Dec 2026): the distinct values present in the data being\nfiltered, each flagged ``retired`` when the list has it deactivated. Create and edit dropdowns\nuse ``GET /lookups/{list_key}`` (active values) instead.",
+        "operationId": "lookup_filter_options_api_v1_lookups__list_key__filter_options_get",
+        "parameters": [
+          {
+            "name": "list_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Key"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "employees",
+                "job_items"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "worksite_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "job_items: one worksite's items",
+              "title": "Worksite Id"
+            },
+            "description": "job_items: one worksite's items"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LookupFilterOption"
+                  },
+                  "title": "Response Lookup Filter Options Api V1 Lookups  List Key  Filter Options Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lookups/{list_key}/{value_id}/usage": {
+      "get": {
+        "tags": [
+          "lookups"
+        ],
+        "summary": "Lookup Value Usage",
+        "description": "What uses a value (Admin, shown in the deactivate confirm): active employees, active job\nitems on active worksites, and the countries whose budget-only roles list it.",
+        "operationId": "lookup_value_usage_api_v1_lookups__list_key___value_id__usage_get",
+        "parameters": [
+          {
+            "name": "list_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Key"
+            }
+          },
+          {
+            "name": "value_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Value Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupValueUsage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lookups/{list_key}/{value_id}": {
       "patch": {
         "tags": [
@@ -16245,7 +16409,7 @@
           "documents"
         ],
         "summary": "List Expiring Documents",
-        "description": "Retrieve expiring and expired documents with validity indicators.",
+        "description": "Documents with validity indicators, expired first. Lead days default to the company\nsetting (returned as ``within_days``).",
         "operationId": "list_expiring_documents_api_v1_documents_expiring_get",
         "parameters": [
           {
@@ -16302,6 +16466,18 @@
               "title": "Supervisor Id"
             },
             "description": "Filter by supervisor"
+          },
+          {
+            "name": "due_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only expired and expiring documents (the dashboard's list)",
+              "default": false,
+              "title": "Due Only"
+            },
+            "description": "Only expired and expiring documents (the dashboard's list)"
           },
           {
             "name": "authorization",
@@ -23278,6 +23454,11 @@
           "total_count": {
             "type": "integer",
             "title": "Total Count"
+          },
+          "within_days": {
+            "type": "integer",
+            "title": "Within Days",
+            "default": 30
           }
         },
         "type": "object",
@@ -25835,6 +26016,25 @@
         ],
         "title": "LoginRequest"
       },
+      "LookupFilterOption": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "retired": {
+            "type": "boolean",
+            "title": "Retired",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "LookupFilterOption",
+        "description": "A value present in the data a filter applies to. ``retired``: deactivated in the list."
+      },
       "LookupValueCreate": {
         "properties": {
           "value": {
@@ -25932,6 +26132,46 @@
           "version"
         ],
         "title": "LookupValueUpdate"
+      },
+      "LookupValueUsage": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "employees": {
+            "type": "integer",
+            "title": "Employees",
+            "description": "Active employees with this value",
+            "default": 0
+          },
+          "job_items": {
+            "type": "integer",
+            "title": "Job Items",
+            "description": "Active job items on active worksites with this value",
+            "default": 0
+          },
+          "budget_only_countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Budget Only Countries",
+            "description": "Countries whose budget-only roles setting lists this value"
+          },
+          "is_last_active": {
+            "type": "boolean",
+            "title": "Is Last Active",
+            "description": "Deactivating it would leave the list empty",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "LookupValueUsage",
+        "description": "What uses a managed-list value, shown before it is deactivated."
       },
       "MapUsageIncrement": {
         "properties": {

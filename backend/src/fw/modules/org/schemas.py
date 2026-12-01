@@ -272,6 +272,7 @@ class ExpiringDocumentsResponse(BaseModel):
     expired_count: int
     ok_count: int
     total_count: int
+    within_days: int = 30
 
 
 class RegisteredDeviceRead(BaseModel):

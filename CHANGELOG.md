@@ -1,6 +1,13 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.44.1] - 2026-12-02
+### Changed
+- **Managed lists: filters show what's in the data.** Staff type and grade filters (Employees, a worksite's Job Items) list the distinct values present, retired ones marked "(retired)" (`GET /lookups/{list}/filter-options`). Create and edit dropdowns keep the active list. The Employees page gains a grade filter.
+- **Deactivating a staff type:** the last active one is refused (`LAST_ACTIVE_VALUE`); the confirm shows how many active employees and job items use it and whether it is a budget-only role (`GET /lookups/{list}/{id}/usage`). Settings > Managed Lists explains "retired".
+- **Document expiry alerts at once:** the check also runs after an import commit or rollback and after a document is added or edited; it includes documents already expired, refreshes alerts that have since expired and resolves renewed ones.
+- **Dashboard and Documents page agree:** the dashboard's Document expiry section and count read the Documents list (`due_only=true`), expired first in red; the Documents page opens on "Expired and expiring" with the company lead days.
+
 ## [1.44.0] - 2026-12-01
 ### Changed
 - **Planner header, compact and sticky** (Operational and Base Planner): no in-page title, and the description is in an info tooltip. One toolbar row (week, Coverage / Worker Roster, crew, search, sort, Undo/Redo icons); one row of actions that collapses into **More** on narrow screens; the legend is in a **Legend** popover. 91 px instead of 266 px (Operational, 1440×900) and 639 px (phone).

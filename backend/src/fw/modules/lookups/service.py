@@ -239,6 +239,17 @@ class LookupService:
             )
         if row.is_active == is_active:
             return row
+        if not is_active:
+            active = await LookupRepository.list_values(session, list_key, include_inactive=False)
+            if len(active) <= 1:
+                raise AppError(
+                    code="LAST_ACTIVE_VALUE",
+                    message=(
+                        f"'{row.value}' is the last active value in this list. Add another value "
+                        "before deactivating it."
+                    ),
+                    status_code=409,
+                )
         row.is_active = is_active
         row.deactivated_at = None if is_active else datetime.now(UTC)
         row.deactivated_by_user_id = None if is_active else actor_user_id

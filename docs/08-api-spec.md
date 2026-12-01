@@ -153,7 +153,9 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET/POST | /salary-revisions | A (write and details), E (list only: codes, names, dates) | list & create a salary revision with lines; `suffix_label` optional (default: year of `effective_from`); grade codes stored as base codes (DEC-58; `INVALID_GRADE_CODE`, `DUPLICATE_GRADE_LINE`) |
 | GET | /lookups/{list_key}?include_inactive= | any signed-in role | managed list (`staff_grade_description` or `grade_code`, DEC-60): `[{id, value, is_active, source, version}]`, sorted (grades naturally). Default: active values (dropdowns). `include_inactive=true` (Settings): every value, plus values in use that are not in the list (`id` null, source `IN_USE`). Grade codes are the base codes with a line in an ACTIVE salary revision |
 | POST | /lookups/{list_key} | A | add a staff type `{value, confirm_near_match?}` -> 201; 409 `LOOKUP_DUPLICATE` (`existing`, `is_active`); 422 `LOOKUP_NEAR_MATCH` (`suggestions`) until `confirm_near_match`. Grade codes: 422 `GRADE_FROM_REVISION_ONLY` (they come from salary revisions). Audited |
-| PATCH | /lookups/{list_key}/{id} | A | deactivate or reactivate a staff type `{is_active, version}`; never deleted; records keep their value. Grade codes: 422 `GRADE_FROM_REVISION_ONLY`. Audited |
+| PATCH | /lookups/{list_key}/{id} | A | deactivate or reactivate a staff type `{is_active, version}`; never deleted; records keep their value. Grade codes: 422 `GRADE_FROM_REVISION_ONLY`. The last active staff type: 409 `LAST_ACTIVE_VALUE` (v1.44.1). Audited |
+| GET | /lookups/{list_key}/filter-options?source=employees\|job_items&worksite_id= | any signed-in role | filter options (v1.44.1): the distinct values present on employees or job items (optionally one worksite's), `[{value, retired}]`; `retired` when the list has the value deactivated |
+| GET | /lookups/{list_key}/{id}/usage | A | before deactivating (v1.44.1): `{value, employees, job_items, budget_only_countries, is_last_active}`; counts are active employees and active job items on active worksites, matched ignoring case and spaces |
 | GET | /grades | any signed-in role | deprecated: the active grade list (base codes with a line in an ACTIVE revision), naturally sorted (DEC-58, DEC-60) |
 | GET | /salary-revisions/{code} | A | revision detail with grade lines, planned hourly cost and `display_grade_code` (e.g. `G3C-2026`); also `GET /salary-revisions/{code}/export-template` (A) |
 | POST | /salary-revisions/diff | A | side-by-side diff comparing incoming revision lines against base revision |
@@ -207,14 +209,14 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET | /live/stream?ticket= | A E S V scope | Server-Sent Events: `position` and `state` updates for the user's scope; heartbeat every 20 s; client falls back to polling `/live/positions` every 30 s |
 | GET | /live/trail/{employee_id} | A E S V scope | Chronological GPS breadcrumb trail of mobile event logs for day route playback |
 | GET | /live/trail/{employee_id}/days?month=YYYY-MM | A E S V scope | the site-local dates in that month with at least one recorded position (v1.42.0), scoped like the trail itself (a Supervisor sees only days the worker spent on their worksites); the trail date picker shades them |
-| POST | /documents/check-alerts | A | Evaluates document expiry lead days and creates DOC_EXPIRY alerts |
+| POST | /documents/check-alerts | A | Evaluates document expiry lead days and creates DOC_EXPIRY alerts (expired ones too); also runs after import commit/rollback and document add/edit, refreshes and resolves stale alerts (v1.44.1) |
 | POST | /imports | A | upload workbook (multipart) -> batch. The whole Master Data Import is Admin only (DEC-61, 23 Nov 2026): every `/imports` route returns 403 to other roles, so there are no Engineer-skipped sheets or settings any more |
 | GET | /imports/{id}/preview | A | per-sheet counts, row-level errors/warnings; `INVALID_GRADE_CODE` for unparseable grades |
 | POST | /imports/{id}/commit | A | commit in one transaction -> job |
 | GET | /imports/{id}/errors.xlsx | A | downloadable error report |
 | POST | /imports/{id}/rollback | A | rollback a committed batch (if safe) |
 | GET | /imports/template | A | download the template workbook (every sheet) |
-| GET | /documents/expiring?within_days= | A E S V scope | document-expiry list |
+| GET | /documents/expiring?within_days=&due_only= | A E S V scope | document-expiry list, expired first. `within_days` defaults to `document_expiry_lead_days` and is returned. `due_only=true`: only expired and expiring documents, the dashboard's list (v1.44.1); `dashboard/summary.expiring_documents_count` counts the same list |
 | GET | /scheduled-jobs | A | the timed jobs (Settings → System): `runs_in_api`, `deployment_country`, and per job `job_name`, `due`, `pending_days` (day-based jobs still to catch up), `last_started_at`, `last_success_at`, `last_covered_date`, `last_failure_at`, `last_error`, `last_result`, `success_count` |
 | POST | /scheduled-jobs/run-due | A | run every due job now under the scheduler lock; `{ran, jobs}`. `409 SCHEDULER_BUSY` while another runner holds the lock |
 | GET | /audit-logs | A | filters `actor, entity_type, entity_id, from, to` |
