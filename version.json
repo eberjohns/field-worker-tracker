@@ -1,9 +1,9 @@
 {
-  "version": "1.42.0",
+  "version": "1.43.0",
   "major": 1,
-  "minor": 42,
+  "minor": 43,
   "patch": 0,
-  "last_branch": "fix/map-and-scroll-polish",
-  "last_commit": "a49b731",
-  "updated_at": "2026-12-01T03:44:46.402651+00:00"
+  "last_branch": "fix/import-time-rule-times",
+  "last_commit": "9624134",
+  "updated_at": "2026-12-01T17:32:58.811764+00:00"
 }
