@@ -583,7 +583,7 @@ export const LiveMap: React.FC = () => {
             <button
               type="button"
               onClick={zoomToBoundaries}
-              className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               title={`Fit all ${boundaries.length} boundaries in view`}
             >
               <Maximize2 className="h-3.5 w-3.5" />

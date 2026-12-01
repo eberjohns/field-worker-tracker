@@ -1,9 +1,9 @@
 {
-  "version": "1.43.0",
+  "version": "1.43.1",
   "major": 1,
   "minor": 43,
-  "patch": 0,
+  "patch": 1,
   "last_branch": "fix/import-time-rule-times",
-  "last_commit": "9624134",
-  "updated_at": "2026-12-01T17:32:58.811764+00:00"
+  "last_commit": "b491782",
+  "updated_at": "2026-12-01T17:35:39.535083+00:00"
 }
