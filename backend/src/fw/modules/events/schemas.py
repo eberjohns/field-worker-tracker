@@ -124,3 +124,5 @@ class LivePositionsResponse(BaseModel):
     not_scheduled_count: int
     total_count: int
     as_of: datetime
+    # IANA zone of the site day (deployment country): the page shows exact contact times in it.
+    time_zone: str = "Asia/Dubai"

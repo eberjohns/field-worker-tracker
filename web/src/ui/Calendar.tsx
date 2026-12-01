@@ -30,6 +30,12 @@ export interface CalendarProps {
   isDateDisabled?: (iso: string) => boolean;
   /** Small marks on days, e.g. public holidays; the title is the day's tooltip. */
   markers?: Readonly<Record<string, { tone: DayTone; title?: string }>>;
+  /** Days drawn with a soft background (e.g. days with recorded data); still selectable. */
+  shadedDays?: ReadonlySet<string>;
+  /** Tooltip and screen-reader text for a shaded day, e.g. "Positions recorded". */
+  shadedLabel?: string;
+  /** Called with the month shown, on first show and whenever it changes (to load its data). */
+  onMonthChange?: (month: YearMonth) => void;
   /** 0 = Monday (default) ... 6 = Sunday. */
   weekStartsOn?: number;
   /** The month shown first (default: the value's month, else today's). */
@@ -57,6 +63,9 @@ export const Calendar: React.FC<CalendarProps> = ({
   max,
   isDateDisabled,
   markers,
+  shadedDays,
+  shadedLabel,
+  onMonthChange,
   weekStartsOn = 0,
   initialMonth,
   today,
@@ -82,6 +91,11 @@ export const Calendar: React.FC<CalendarProps> = ({
     moved.current = false;
     gridRef.current?.querySelector<HTMLButtonElement>(`button[data-iso="${focused}"]`)?.focus();
   }, [focused, month, autoFocus]);
+
+  useEffect(() => {
+    onMonthChange?.(month);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the month changes
+  }, [month.year, month.month]);
 
   const disabled = (iso: string) => !isWithin(iso, min, max) || Boolean(isDateDisabled?.(iso));
   const weeks = monthGrid(month, weekStartsOn);
@@ -142,6 +156,10 @@ export const Calendar: React.FC<CalendarProps> = ({
                 const between = range ? inRange(cell.iso, range) && !selected : false;
                 const marker = markers?.[cell.iso];
                 const isToday = cell.iso === todayValue;
+                const shaded = Boolean(shadedDays?.has(cell.iso)) && !selected && !between;
+                const tip = [marker?.title, shadedDays?.has(cell.iso) ? shadedLabel : undefined]
+                  .filter(Boolean)
+                  .join(" · ");
                 return (
                   <td key={cell.iso} className="p-0 text-center" role="gridcell" aria-selected={selected || undefined}>
                     <button
@@ -149,9 +167,10 @@ export const Calendar: React.FC<CalendarProps> = ({
                       data-iso={cell.iso}
                       tabIndex={cell.iso === focused ? 0 : -1}
                       disabled={isDisabled}
-                      aria-label={formatDisplayDate(cell.iso, { weekday: true }) + (marker?.title ? `, ${marker.title}` : "")}
+                      aria-label={formatDisplayDate(cell.iso, { weekday: true }) + (tip ? `, ${tip}` : "")}
                       aria-current={isToday ? "date" : undefined}
-                      title={marker?.title}
+                      title={tip || undefined}
+                      data-shaded={shaded || undefined}
                       onClick={() => {
                         setFocused(cell.iso);
                         onSelect(cell.iso);
@@ -161,6 +180,7 @@ export const Calendar: React.FC<CalendarProps> = ({
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fw-focus",
                         cell.inMonth ? "text-fw-text" : "text-fw-text-subtle",
                         !selected && !isDisabled && "hover:bg-fw-muted",
+                        shaded && "bg-fw-primary-soft font-medium text-fw-primary-text hover:bg-fw-primary-soft",
                         between && "rounded-none bg-fw-primary-soft text-fw-primary-text",
                         selected && "bg-fw-primary font-semibold text-white",
                         isToday && !selected && "font-semibold text-fw-primary-text ring-1 ring-inset ring-fw-primary/30",

@@ -221,6 +221,24 @@ test("dispose removes every marker and listener", () => {
   assert.equal(map.zoom, 10, "nothing happens after dispose");
 });
 
+test("dispose survives Google throwing on detach (key refused) and still drops every overlay", () => {
+  const { port } = make();
+  port.setPoints("workers", [worker("a"), worker("b")], { color: "#000", radius: 8 });
+  port.setLine("trail", [[55, 25], [56, 26]], { color: "#3b82f6", width: 3 });
+  for (const m of Marker.all) {
+    Object.defineProperty(m, "map", {
+      set() {
+        throw new TypeError("Cannot read properties of undefined (reading 'getRootNode')");
+      },
+      get() {
+        return undefined;
+      },
+    });
+  }
+  assert.doesNotThrow(() => port.dispose());
+  port.setLine("trail", [[55, 25], [56, 26]], { color: "#000", width: 3 });
+});
+
 test("fitBounds pads, then caps the zoom when the map is idle", () => {
   const { map, port } = make();
   port.fitBounds([55, 25, 55.001, 25.001], { padding: 40, maxZoom: 17 });

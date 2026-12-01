@@ -28,7 +28,7 @@ import { ScheduledJobsPanel } from "../features/admin/ScheduledJobsPanel";
 import { ManagedListsPanel } from "../features/lookups/ManagedListsPanel";
 import { addLookupValue, lookupLoaded, useLookup } from "../features/lookups/useLookup";
 import { isBudgetOnly, splitBudgetOnly, valueKey } from "../features/lookups/lookupUtils";
-import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SkeletonText, useDialogs, useToast } from "../ui";
+import { ApiError, DatePicker, EmptyState, HScroll, Modal, problemFromBody, SkeletonText, useDialogs, useToast } from "../ui";
 
 interface SettingItem {
   id: string;
@@ -632,7 +632,7 @@ export const Settings: React.FC = () => {
       </div>
 
       {/* Tabs navigation */}
-      <div className="flex border-b border-slate-200 bg-white px-3 rounded-t-xl overflow-x-auto">
+      <HScroll className="border-b border-slate-200 bg-white px-3 rounded-t-xl" aria-label="Settings sections">
         {[
           { id: "company", label: "Company Settings", icon: Building2 },
           { id: "timerules", label: "Time Rules", icon: Clock },
@@ -656,7 +656,7 @@ export const Settings: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 py-3 px-4 text-sm font-medium border-b-2 whitespace-nowrap transition ${
+              className={`flex shrink-0 items-center gap-2 py-3 px-4 text-sm font-medium border-b-2 whitespace-nowrap transition ${
                 isActive
                   ? "border-indigo-600 text-indigo-600"
                   : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
@@ -667,7 +667,7 @@ export const Settings: React.FC = () => {
             </button>
           );
         })}
-      </div>
+      </HScroll>
 
       {/* Status & Error Alerts */}
       {errorMessage && (

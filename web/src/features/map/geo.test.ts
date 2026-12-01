@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  boundsOfAll,
   bboxOf,
   checkPolygon,
   closeRing,
@@ -174,4 +175,11 @@ test("thumbnailPath fits the polygon into the box and keeps holes", async () => 
   assert.ok(nums.every((n) => n >= 0 && n <= 40), d);
   assert.equal(thumbnailPath(null), null);
   assert.equal(thumbnailPath({ type: "Polygon", coordinates: [[[1, 1], [2, 2]]] }), null);
+});
+
+test("boundsOfAll fits every polygon, and is null for none", () => {
+  const a: GeoJSON.Polygon = { type: "Polygon", coordinates: [[[55.3, 25.2], [55.31, 25.2], [55.31, 25.21], [55.3, 25.2]]] };
+  const b: GeoJSON.Polygon = { type: "Polygon", coordinates: [[[55.1, 25.0], [55.12, 25.0], [55.12, 25.05], [55.1, 25.0]]] };
+  assert.deepEqual(boundsOfAll([a, b]), [55.1, 25.0, 55.31, 25.21]);
+  assert.equal(boundsOfAll([]), null);
 });
