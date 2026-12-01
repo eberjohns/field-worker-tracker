@@ -182,7 +182,7 @@ Near-real-time view of in-scope workers' **last known verified position** (not a
 - Updates arrive over the SSE stream with a polling fallback; a connection indicator shows "live" or "refreshing every 30 s".
 - Each worker card shows **two ages**: the position's age (event time) and the device's last contact, so "last location 3 h ago, last contact 25 min ago" is distinguishable from a phone that has been offline for days (events may be uploaded a day or more later). Stale positions are visibly dimmed. Scope-filtered like everything else.
 - **Ages read as people say them** (v1.42.0, one helper `dates.formatRelativeAge` for the card, the list and the marker tooltip): "just now" under a minute, "5 min ago", "3 h ago" up to 24 h, then "2 days ago", "3 weeks ago", months and years. Hovering shows the exact site-local date and time.
-- **Polygons** come from `GET /live/boundaries` (scoped; drawn and imported boundaries alike). **Zoom to all boundaries** (top left of the map) fits every loaded polygon.
+- **Polygons** come from `GET /live/boundaries` (scoped; drawn and imported boundaries alike). **Zoom to all boundaries** (top right of the map, clear of Google's map type switch at the top left) fits every loaded polygon.
 - **Trail date picker:** days with recorded positions for the selected worker are shaded (one request per visible month, scoped like the trail); other days stay plain and selectable.
 
 ### 3.14 Pending Visits (`/pending-visits`)

@@ -92,3 +92,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.40.0** | 2026-11-30 | `docs/v1.1-documents` | `e62a477` | New branch 'docs/v1.1-documents' |
 | **v1.41.0** | 2026-11-30 | `fix/scheduler-and-sync-gaps` | `c36dd4a` | New branch 'fix/scheduler-and-sync-gaps' |
 | **v1.42.0** | 2026-12-01 | `fix/map-and-scroll-polish` | `a49b731` | New branch 'fix/map-and-scroll-polish' |
+| **v1.42.1** | 2026-12-01 | `fix/map-and-scroll-polish` | `9624134` | Commit on 'fix/map-and-scroll-polish' |
