@@ -2,14 +2,17 @@
 
 import asyncio
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
+from datetime import date as date_type
 from typing import Any
 from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from geoalchemy2.functions import ST_AsGeoJSON
+from pydantic import BaseModel
+from sqlalchemy import false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import get_country_timezone, site_today
@@ -27,9 +30,10 @@ from fw.modules.events.live_publisher import (
 )
 from fw.modules.identity import User, get_current_user
 from fw.modules.jobs import Worksite
-from fw.modules.org import Group, Zone
+from fw.modules.org import Accommodation, Employee, Group, Zone
 from fw.modules.scheduling import AccessScope, unmaterialised_template_slots
 from fw.modules.scheduling.models import ScheduledWork
+from fw.modules.scheduling.scope import SITE_WORK_STATUSES
 
 logger = structlog.get_logger(__name__)
 
@@ -310,3 +314,127 @@ async def get_worker_day_trail(
                 }
             )
     return trail
+
+
+# --- Boundaries on the live map -------------------------------------------------------------
+
+
+class LiveBoundary(BaseModel):
+    id: UUID
+    entity_type: str  # WORKSITE | ACCOMMODATION
+    code: str
+    name: str
+    boundary_geojson: dict[str, Any]
+
+
+class LiveBoundariesResponse(BaseModel):
+    worksites: list[LiveBoundary]
+    accommodations: list[LiveBoundary]
+
+
+@router.get("/boundaries", response_model=LiveBoundariesResponse)
+async def get_live_boundaries(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> LiveBoundariesResponse:
+    """Every boundary the live map can show the caller (DEC-57).
+
+    Admin: all active worksites and accommodations with a boundary. Others: their worksites,
+    the worksites where workers they see today are scheduled, and those workers'
+    accommodations. Only rows with a boundary are returned.
+    """
+    ws_stmt = select(
+        Worksite.id, Worksite.job_number, Worksite.job_name, ST_AsGeoJSON(Worksite.boundary)
+    ).where(Worksite.is_active.is_(True), Worksite.boundary.is_not(None))
+    acc_stmt = select(
+        Accommodation.id,
+        Accommodation.accommodation_code,
+        Accommodation.name,
+        ST_AsGeoJSON(Accommodation.boundary),
+    ).where(Accommodation.is_active.is_(True), Accommodation.boundary.is_not(None))
+
+    if current_user.role != "ADMIN":
+        scope = await AccessScope.resolve(session, current_user)
+        today = site_today()
+        people = await scope.operations_ids_on(session, today) or set()
+        if current_user.employee_id is not None:
+            people.add(current_user.employee_id)
+        site_ids = set(scope.worksite_ids)
+        if people:
+            rows = await session.execute(
+                select(ScheduledWork.worksite_id).where(
+                    ScheduledWork.employee_id.in_(list(people)),
+                    ScheduledWork.work_date == today,
+                    ScheduledWork.status.in_(SITE_WORK_STATUSES),
+                )
+            )
+            site_ids |= {r for r in rows.scalars().all() if r is not None}
+        ws_stmt = ws_stmt.where(Worksite.id.in_(list(site_ids)) if site_ids else false())
+        acc_stmt = acc_stmt.where(
+            Accommodation.id.in_(
+                select(Employee.accommodation_id).where(Employee.id.in_(list(people)))
+            )
+            if people
+            else false()
+        )
+
+    def _rows(kind: str, rows: Any) -> list[LiveBoundary]:
+        return [
+            LiveBoundary(id=i, entity_type=kind, code=c, name=n, boundary_geojson=json.loads(g))
+            for i, c, n, g in rows
+            if g
+        ]
+
+    worksites = _rows(
+        "WORKSITE", (await session.execute(ws_stmt.order_by(Worksite.job_number))).all()
+    )
+    accommodations = _rows(
+        "ACCOMMODATION",
+        (await session.execute(acc_stmt.order_by(Accommodation.accommodation_code))).all(),
+    )
+    return LiveBoundariesResponse(worksites=worksites, accommodations=accommodations)
+
+
+# --- Days with a trail ----------------------------------------------------------------------
+
+
+class TrailDaysResponse(BaseModel):
+    month: str
+    dates: list[date_type]
+
+
+@router.get("/trail/{employee_id}/days", response_model=TrailDaysResponse)
+async def get_worker_trail_days(
+    employee_id: UUID,
+    month: str = Query(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="YYYY-MM"),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> TrailDaysResponse:
+    """The site-local dates in a month with recorded positions for one worker (to shade the
+    trail date picker). Scoped like the trail: each date is kept only if the caller may open
+    that day's trail (DEC-57 site-day rule)."""
+    year, mon = int(month[:4]), int(month[5:])
+    first = date_type(year, mon, 1)
+    last = date_type(year + (mon == 12), mon % 12 + 1, 1) - timedelta(days=1)
+    tz = get_country_timezone()
+    start_utc = datetime.combine(first, time.min, tzinfo=tz).astimezone(UTC)
+    end_utc = datetime.combine(last + timedelta(days=1), time.min, tzinfo=tz).astimezone(UTC)
+    local_day = func.date(func.timezone(str(tz), MobileEventLog.event_timestamp_utc))
+    rows = await session.execute(
+        select(local_day)
+        .where(
+            MobileEventLog.employee_id == employee_id,
+            MobileEventLog.latitude.is_not(None),
+            MobileEventLog.longitude.is_not(None),
+            MobileEventLog.event_timestamp_utc >= start_utc,
+            MobileEventLog.event_timestamp_utc < end_utc,
+        )
+        .distinct()
+    )
+    days = sorted(d for d in rows.scalars().all() if d is not None)
+
+    if days and current_user.role != "ADMIN" and current_user.employee_id != employee_id:
+        scope = await AccessScope.resolve(session, current_user)
+        site_days = await scope.site_days(session, first, last)
+        days = [d for d in days if scope.employee_day_access(employee_id, d, site_days)]
+    return TrailDaysResponse(month=month, dates=days)

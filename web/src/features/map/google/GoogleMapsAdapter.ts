@@ -120,8 +120,17 @@ export class GoogleMapsAdapter implements MapPort {
 
   /** Removes everything this page drew; the map itself goes back to the pool. */
   dispose(): void {
-    for (const id of [...this.overlays.keys()]) this.removeOverlay(id);
     this.disposed = true;
+    for (const id of [...this.overlays.keys()]) {
+      // When Google refuses the key (referrer, quota) its own setters can throw on detach. The
+      // map is being dropped anyway; a throw here would crash the page instead of showing the
+      // "Map unavailable" panel.
+      try {
+        this.removeOverlay(id);
+      } catch {
+        this.overlays.delete(id);
+      }
+    }
   }
 
   // --- camera ----------------------------------------------------------------------------------
@@ -239,7 +248,7 @@ export class GoogleMapsAdapter implements MapPort {
     if (this.disposed) return;
     const zoom = this.map.getZoom() ?? 0;
     o.lastZoom = zoom;
-    const wanted = new Map<string, { position: LngLat; color: string; label?: string; radius?: number }>();
+    const wanted = new Map<string, { position: LngLat; color: string; label?: string; radius?: number; title?: string }>();
     o.props.clear();
     o.clusterZoom.clear();
 
@@ -258,7 +267,11 @@ export class GoogleMapsAdapter implements MapPort {
 
     for (const g of groups) {
       if (g.kind === "point") {
-        wanted.set(g.item.key, { position: g.position, color: colorFor(o.style.color, g.item.props) });
+        wanted.set(g.item.key, {
+          position: g.position,
+          color: colorFor(o.style.color, g.item.props),
+          title: o.opts.title?.(g.item.props),
+        });
         o.props.set(g.item.key, g.item.props);
       } else {
         const cs = clusterStyle(g.count);
@@ -279,6 +292,7 @@ export class GoogleMapsAdapter implements MapPort {
       const clusterStroke: PointStyle = { ...o.style, strokeColor: "#ffffff", strokeWidth: 2, halo: undefined };
       if (existing) {
         existing.position = toLatLng(w.position);
+        existing.title = w.title ?? "";
         const el = existing.content as HTMLElement | null;
         if (el && el.dataset.color !== w.color) {
           existing.content = dotElement(w.color, w.label !== undefined ? clusterStroke : o.style, w.label, w.radius);
@@ -292,6 +306,7 @@ export class GoogleMapsAdapter implements MapPort {
         position: toLatLng(w.position),
         content: dotElement(w.color, isCluster ? clusterStroke : o.style, w.label, w.radius),
         gmpClickable: clickable,
+        title: w.title ?? "",
       });
       if (clickable) {
         marker.addListener("click", () => {

@@ -25,6 +25,8 @@ export {
   type ProblemInfo,
 } from "./errors";
 export { Field, controlClass, type FieldProps } from "./Field";
+export { HScroll, fadeSides, wheelDelta, type FadeSide, type HScrollProps } from "./HScroll";
+export { installScrollActivity } from "./scrollActivity";
 export { LookupSelect, type LookupSelectProps } from "./LookupSelect";
 export { Menu, type MenuAction, type MenuEntry, type MenuProps } from "./Menu";
 export { Modal, type ModalProps, type ModalSize } from "./Modal";

@@ -6,6 +6,8 @@ import {
   addMonthsToIso,
   daysInMonth,
   formatDisplayDate,
+  formatRelativeAge,
+  formatSiteDateTime,
   formatRange,
   inRange,
   isValidIso,
@@ -142,5 +144,37 @@ describe("calendar keys", () => {
     assert.equal(moveByKey("2026-11-25", "Home"), "2026-11-23");
     assert.equal(moveByKey("2026-11-25", "End"), "2026-11-29");
     assert.equal(moveByKey("2026-11-25", "a"), null);
+  });
+});
+
+describe("formatRelativeAge", () => {
+  it("switches units at the boundaries", () => {
+    assert.equal(formatRelativeAge(0), "just now");
+    assert.equal(formatRelativeAge(59), "just now");
+    assert.equal(formatRelativeAge(60), "1 min ago");
+    assert.equal(formatRelativeAge(59 * 60 + 59), "59 min ago");
+    assert.equal(formatRelativeAge(60 * 60), "1 h ago");
+    assert.equal(formatRelativeAge(23 * 3600 + 3599), "23 h ago");
+    assert.equal(formatRelativeAge(24 * 3600), "1 day ago");
+    assert.equal(formatRelativeAge(2 * 86400 + 5), "2 days ago");
+    assert.equal(formatRelativeAge(7 * 86400 - 1), "6 days ago");
+    assert.equal(formatRelativeAge(7 * 86400), "1 week ago");
+    assert.equal(formatRelativeAge(21 * 86400), "3 weeks ago");
+    assert.equal(formatRelativeAge(60 * 86400), "2 months ago");
+    assert.equal(formatRelativeAge(400 * 86400), "1 year ago");
+  });
+  it("says Never for missing or negative ages", () => {
+    assert.equal(formatRelativeAge(-1), "Never");
+    assert.equal(formatRelativeAge(null), "Never");
+    assert.equal(formatRelativeAge(Number.NaN), "Never");
+  });
+});
+
+describe("formatSiteDateTime", () => {
+  it("shows the site-local date and time with the zone", () => {
+    // 20:30 UTC on 30 Nov is 00:30 on 1 Dec in Dubai.
+    assert.equal(formatSiteDateTime("2026-11-30T20:30:00Z", "Asia/Dubai"), "1 Dec 2026, 00:30 (Asia/Dubai)");
+    assert.equal(formatSiteDateTime("2026-11-30T20:30:00Z", "Asia/Riyadh"), "30 Nov 2026, 23:30 (Asia/Riyadh)");
+    assert.equal(formatSiteDateTime(null), "");
   });
 });

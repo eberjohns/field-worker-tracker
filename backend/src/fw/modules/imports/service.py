@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
+from fw.core.config import get_settings
 from fw.core.errors import AppError
 from fw.core.events import HolidayChanged, TimeRuleChanged, event_bus
 from fw.modules.audit import AuditService
@@ -60,6 +61,7 @@ from fw.modules.scheduling import LeaveRequest
 from fw.modules.scheduling.events import LeaveApprovedEvent
 from fw.modules.scheduling.materialise import RosterMaterialiser
 from fw.modules.settings import CompanySettingValue, PublicHoliday, SettingsService, TimeRule
+from fw.rules.geo_bounds import OUTSIDE_MESSAGE, SWAPPED_MESSAGE, boundary_country_issue
 from fw.rules.grades import INVALID_GRADE_CODE, InvalidGradeCodeError, try_base_grade_code
 from fw.rules.groups import INVALID_GROUP_CODE, is_group_code
 from fw.rules.hierarchy import HierarchyRuleViolation, validate_reporting_link
@@ -117,6 +119,27 @@ def to_json_serializable(val: Any) -> Any:
     return val
 
 
+def _flag_boundary_country(
+    polygon: dict[str, Any] | None,
+    country: str,
+    row_codes: list[str],
+    row_messages: list[dict[str, Any]],
+    row_status: str,
+) -> str:
+    """Swapped longitude/latitude is an error; points outside the country are a warning."""
+    issue = boundary_country_issue(polygon, country) if polygon else None
+    if issue is None:
+        return row_status
+    message = (SWAPPED_MESSAGE if issue == "SWAPPED_AXES" else OUTSIDE_MESSAGE).format(
+        country=country
+    )
+    row_codes.append(issue)
+    row_messages.append({"field": "boundary_polygon", "code": issue, "message": message})
+    if issue == "SWAPPED_AXES":
+        return "ERROR"
+    return row_status if row_status == "ERROR" else "WARNING"
+
+
 class ImportService:
     @staticmethod
     async def parse_and_preview(
@@ -163,6 +186,7 @@ class ImportService:
         # Managed lists (DEC-60), loaded once for the whole preview.
         lookup_lists = await LookupService.lists_for_import(session)
         staff_rows = lookup_lists[STAFF_GRADE_DESCRIPTION]
+        deployment_country = get_settings().DEPLOYMENT_COUNTRY
         active_staff_types = [r.value for r in staff_rows.values() if r.is_active]
         grade_rows = lookup_lists[GRADE_CODE]
 
@@ -702,6 +726,9 @@ class ImportService:
                             row_status = "ERROR"
                         else:
                             normalized_dict["boundary_polygon"]["value"] = parsed_poly
+                            row_status = _flag_boundary_country(
+                                parsed_poly, deployment_country, row_codes, row_messages, row_status
+                            )
 
                     if acc_code in existing_accommodations:
                         acc = existing_accommodations[acc_code]
@@ -1173,6 +1200,14 @@ class ImportService:
                             row_status = "ERROR"
                         else:
                             normalized_dict["boundary_polygon"]["value"] = ws_parsed_poly
+                            ws_country = (normalized_dict.get("country") or {}).get("value")
+                            row_status = _flag_boundary_country(
+                                ws_parsed_poly,
+                                ws_country or deployment_country,
+                                row_codes,
+                                row_messages,
+                                row_status,
+                            )
 
                     if job_num and job_num in existing_worksites:
                         ws_obj = existing_worksites[job_num]

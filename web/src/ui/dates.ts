@@ -251,3 +251,46 @@ export function moveByKey(iso: string, key: string, weekStartsOn = 0): string | 
       return null;
   }
 }
+
+// --- Relative time ("5 min ago") ---------------------------------------------------------------
+
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const WEEK = 7 * DAY;
+
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+
+/**
+ * Human-readable age for "last contact" and similar: "just now" (under 1 min), "5 min ago",
+ * "3 h ago" (from 1 h to under 24 h), "2 days ago" (from 24 h), "3 weeks ago" (from 7 days),
+ * "2 months ago" (from 60 days), "1 year ago" (from 365 days). Negative or missing: "Never".
+ */
+export function formatRelativeAge(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return "Never";
+  const s = Math.floor(seconds);
+  if (s < MINUTE) return "just now";
+  if (s < HOUR) return `${Math.floor(s / MINUTE)} min ago`;
+  if (s < DAY) return `${Math.floor(s / HOUR)} h ago`;
+  if (s < WEEK) return plural(Math.floor(s / DAY), "day");
+  if (s < 60 * DAY) return plural(Math.floor(s / WEEK), "week");
+  if (s < 365 * DAY) return plural(Math.floor(s / (30 * DAY)), "month");
+  return plural(Math.floor(s / (365 * DAY)), "year");
+}
+
+/** Exact date and time in the site's time zone, for hover text: "1 Dec 2026, 14:05 (Asia/Dubai)". */
+export function formatSiteDateTime(iso: string | null | undefined, timeZone = "Asia/Dubai"): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const text = d.toLocaleString("en-GB", {
+    timeZone,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  return `${text} (${timeZone})`;
+}

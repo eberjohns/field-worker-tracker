@@ -383,6 +383,7 @@ class EventsService:
             )
 
         return LivePositionsResponse(
+            time_zone=str(get_country_timezone()),
             items=items,
             active_count=active_count,
             offline_count=offline_count,

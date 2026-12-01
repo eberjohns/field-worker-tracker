@@ -15641,6 +15641,128 @@
         }
       }
     },
+    "/api/v1/live/boundaries": {
+      "get": {
+        "tags": [
+          "live"
+        ],
+        "summary": "Get Live Boundaries",
+        "description": "Every boundary the live map can show the caller (DEC-57).\n\nAdmin: all active worksites and accommodations with a boundary. Others: their worksites,\nthe worksites where workers they see today are scheduled, and those workers'\naccommodations. Only rows with a boundary are returned.",
+        "operationId": "get_live_boundaries_api_v1_live_boundaries_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveBoundariesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/live/trail/{employee_id}/days": {
+      "get": {
+        "tags": [
+          "live"
+        ],
+        "summary": "Get Worker Trail Days",
+        "description": "The site-local dates in a month with recorded positions for one worker (to shade the\ntrail date picker). Scoped like the trail: each date is kept only if the caller may open\nthat day's trail (DEC-57 site-day rule).",
+        "operationId": "get_worker_trail_days_api_v1_live_trail__employee_id__days_get",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Employee Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "description": "YYYY-MM",
+              "title": "Month"
+            },
+            "description": "YYYY-MM"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrailDaysResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pending-visits": {
       "get": {
         "tags": [
@@ -20282,6 +20404,14 @@
             },
             "type": "array",
             "title": "Errors"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/BoundaryImportError"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
           }
         },
         "type": "object",
@@ -25301,6 +25431,65 @@
         ],
         "title": "LeaveTakenWorkerSummary"
       },
+      "LiveBoundariesResponse": {
+        "properties": {
+          "worksites": {
+            "items": {
+              "$ref": "#/components/schemas/LiveBoundary"
+            },
+            "type": "array",
+            "title": "Worksites"
+          },
+          "accommodations": {
+            "items": {
+              "$ref": "#/components/schemas/LiveBoundary"
+            },
+            "type": "array",
+            "title": "Accommodations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "worksites",
+          "accommodations"
+        ],
+        "title": "LiveBoundariesResponse"
+      },
+      "LiveBoundary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "entity_type": {
+            "type": "string",
+            "title": "Entity Type"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "boundary_geojson": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Boundary Geojson"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "entity_type",
+          "code",
+          "name",
+          "boundary_geojson"
+        ],
+        "title": "LiveBoundary"
+      },
       "LivePositionItem": {
         "properties": {
           "employee_id": {
@@ -25567,6 +25756,11 @@
             "type": "string",
             "format": "date-time",
             "title": "As Of"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "default": "Asia/Dubai"
           }
         },
         "type": "object",
@@ -33346,6 +33540,28 @@
           "user"
         ],
         "title": "TokenResponse"
+      },
+      "TrailDaysResponse": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Dates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "dates"
+        ],
+        "title": "TrailDaysResponse"
       },
       "UserRead": {
         "properties": {

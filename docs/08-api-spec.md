@@ -77,8 +77,8 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | PUT | /worksites/{id}/boundary | A E | GeoJSON Polygon; validates (valid ring, area > 0, SRID 4326) and emits `SITE_BOUNDARY` sync changes |
 | POST | /worksites/{id}/copy-boundary | A E | Copy boundary polygon from source worksite into this worksite |
 | POST | /worksites/{id}/copy-boundary-to | A E | Copy this worksite's boundary to target worksites list (`target_worksite_ids`) |
-| GET | /boundary-queue | A E | worksites and accommodations with no boundary yet, with progress counts; each links to the boundary editor |
-| POST | /boundaries/import | A | boundary file import (GeoJSON/JSON text matched to worksites and accommodations); Admin only (DEC-61); Engineers keep drawing and editing on the map and the boundary queue |
+| GET | /boundary-queue | A E | worksites and accommodations by boundary status (`status` = UNSET by default, SET or ALL), with progress counts; each links to the boundary editor. Not used by the Live Map (since v1.42.0 it reads `/live/boundaries`) |
+| POST | /boundaries/import | A | boundary file import (GeoJSON/JSON text matched to worksites and accommodations); Admin only (DEC-61); Engineers keep drawing and editing on the map and the boundary queue. Since v1.42.0 a polygon whose coordinates look like latitude/longitude (swapped) is refused (`SWAPPED_AXES`, row skipped), and one with points outside the country's box is saved with an entry in `warnings` (`OUTSIDE_COUNTRY`). `PUT /worksites/{id}/boundary` and `PUT /accommodations/{id}/boundary` return 422 `SWAPPED_AXES` for the same check |
 | GET/POST | /worksites/{id}/job-items | A E (write; E in scope, else 404), scope (read) | |
 | PATCH | /job-items/{id} | A, E (in scope, else 404) | `is_active` is Admin only: 403 `FORBIDDEN` for anyone else (DEC-61); Admin also has `/deactivate` and `/reactivate` |
 | POST | /job-items/validation-preview | A E | checks for an unsaved item (wizard rows), saves nothing: body `{country, item: JobItemCreate}` -> `{calculated_activities_per_year, calculated_annual_hours, expected_occurrences_count, days_per_occurrence, daily_hours_split, eligible_workers_count}`; occurrences are the slots create would generate (item window, occurrence horizon); 422 `INVALID_JOB_ITEM` when no slots can be planned |
@@ -201,10 +201,12 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET | /exports/{id} | requester | export job status, progress, and download URL |
 | GET | /exports/{id}/download | requester | download exported report file |
 | GET | /dashboard/summary | any | role-aware statistics: today's attendance, active/offline workers, pending visits (`pending_visits_count`, open; `pending_visits_escalated_count`, open and at least `pending_visit_escalation_days` past due), late arrivals, overtime hours today (site-day rule for today); alerts, documents and pending approvals follow the crew chain; `unassigned_worksites_count` (Admin only, else null) |
-| GET | /live/positions | A E S V scope | last known verified position per worker with age, `live_state`, tracking state, site; filters `supervisor_id, group_id, state` |
+| GET | /live/positions | A E S V scope | last known verified position per worker with age, `live_state`, tracking state, site; filters `supervisor_id, group_id, state`; `time_zone` (site-local zone for showing exact times, v1.42.0) |
+| GET | /live/boundaries | A E S V scope | the Live Map's polygons (v1.42.0): active worksites and accommodations that have a boundary, as GeoJSON (`[lng, lat]`). Admin: all. Others: the worksites in their scope, plus the worksites where their people are scheduled today and those people's accommodations |
 | POST | /live/stream-ticket | A E S V | returns a one-time, short-lived ticket (30 s) for the stream |
 | GET | /live/stream?ticket= | A E S V scope | Server-Sent Events: `position` and `state` updates for the user's scope; heartbeat every 20 s; client falls back to polling `/live/positions` every 30 s |
 | GET | /live/trail/{employee_id} | A E S V scope | Chronological GPS breadcrumb trail of mobile event logs for day route playback |
+| GET | /live/trail/{employee_id}/days?month=YYYY-MM | A E S V scope | the site-local dates in that month with at least one recorded position (v1.42.0), scoped like the trail itself (a Supervisor sees only days the worker spent on their worksites); the trail date picker shades them |
 | POST | /documents/check-alerts | A | Evaluates document expiry lead days and creates DOC_EXPIRY alerts |
 | POST | /imports | A | upload workbook (multipart) -> batch. The whole Master Data Import is Admin only (DEC-61, 23 Nov 2026): every `/imports` route returns 403 to other roles, so there are no Engineer-skipped sheets or settings any more |
 | GET | /imports/{id}/preview | A | per-sheet counts, row-level errors/warnings; `INVALID_GRADE_CODE` for unparseable grades |
@@ -392,10 +394,12 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | POST | `/api/v1/leave-requests/{leave_id}/bulk-cover` | A E S | bulk cover leave request |
 | POST | `/api/v1/leave-requests/{leave_id}/cancel` | A E S V | cancel leave request |
 | POST | `/api/v1/leave-requests/{leave_id}/reject` | A E S | reject leave request |
+| GET | `/api/v1/live/boundaries` | any signed-in | get live boundaries |
 | GET | `/api/v1/live/positions` | any signed-in | get live positions |
 | GET | `/api/v1/live/stream` | stream ticket (from POST /live/stream-ticket) | live position stream |
 | POST | `/api/v1/live/stream-ticket` | any signed-in | generate stream ticket |
 | GET | `/api/v1/live/trail/{employee_id}` | any signed-in | get worker day trail |
+| GET | `/api/v1/live/trail/{employee_id}/days` | any signed-in | get worker trail days |
 | GET | `/api/v1/lookups/{list_key}` | any signed-in | list lookup values |
 | POST | `/api/v1/lookups/{list_key}` | A | add lookup value |
 | PATCH | `/api/v1/lookups/{list_key}/{value_id}` | A | update lookup value |

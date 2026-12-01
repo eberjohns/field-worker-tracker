@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 30 Nov 2026, v1.41.0 (`fix/scheduler-and-sync-gaps`)._
+_Last updated: 1 Dec 2026, v1.42.0 (`fix/map-and-scroll-polish`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -57,11 +57,11 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan, runs the timed jobs itself with catch-up on wake); Blueprint for new environments; Settings → System shows the scheduled jobs | PR #46; runbook 09 |
 | Client documents v1.1 | `docs/v1.1/`: SRS, architecture and database schema, each with "changes since v1.0"; numbered docs 01–07, 12–14 and 17 corrected against the code; Procrastinate removed (`tzdata` pinned) | Docs PR (30 Nov) |
 
-**Open PRs, merge in this order:** #53 (imports by header name), #54 (Batch 10 C designed screens), #55 (holiday sync, DEC-69), #56 (holiday working day, contract 1.3.0, DEC-70), #57 (v1.1 documents), then this PR (scheduler and sync gaps).
+**Open PRs, merge in this order:** #59, the re-land of #58 (scheduler and sync gaps: #58 was merged into its stacked base after #57 had gone to `main`, so its commit never reached `main`), then this PR (Live Map boundaries, relative ages, trail days, scrollbars).
 
 ## 3. What's left (the queue, in order)
 
-1. **Full audit** (owner, 30 Nov): findings only, each with severity and a proposed fix. Already noted for it: the automatic month-end draft is never triggered; `retention_purge` deletes `sync_changes` older than 60 days without raising `sync_cursor_floor` (a phone offline longer silently misses changes); the coverage view counts 0 required staff on holidays while templates and standing work schedule them; NFR gaps in doc 14 (upload size, security headers, session limit, CI scans, statement timeout, `audit_logs` not guarded in the database); `test_job_budget_vs_actual` is order-dependent.
+1. **Full audit** (owner, 30 Nov): findings only, each with severity and a proposed fix. Already noted for it: the automatic month-end draft is never triggered; `retention_purge` deletes `sync_changes` older than 60 days without raising `sync_cursor_floor` (a phone offline longer silently misses changes); the coverage view counts 0 required staff on holidays while templates and standing work schedule them; NFR gaps in doc 14 (upload size, security headers, session limit, CI scans, statement timeout, `audit_logs` not guarded in the database); `test_job_budget_vs_actual` is order-dependent. From the Live Map batch: `GET /live/trail/{id}` loads every event the worker ever sent and filters by day in Python; check the stored boundaries on Render for swapped coordinates (read-only `ST_AsText(ST_Centroid(boundary))`).
 
 **On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 

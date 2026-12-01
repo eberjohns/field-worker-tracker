@@ -404,6 +404,8 @@ class BoundaryImportResponse(BaseModel):
     updated_count: int
     skipped_count: int
     errors: list[BoundaryImportError]
+    # Saved, but worth a look: points outside the deployment country.
+    warnings: list[BoundaryImportError] = []
 
 
 class BoundaryExportItem(BaseModel):

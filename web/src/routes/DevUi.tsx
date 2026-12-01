@@ -24,6 +24,7 @@ import {
   Modal,
   NumberField,
   PageHeader,
+  HScroll,
   ScrollArea,
   Select,
   Skeleton,
@@ -517,7 +518,7 @@ export const DevUi: React.FC = () => {
           </div>
         </Section>
 
-        <Section id="scroll-area" title="ScrollArea (thin scrollbar on hover)">
+        <Section id="scroll-area" title="ScrollArea (thin scrollbar on hover or scroll) and HScroll (strip, no scrollbar)">
           <ScrollArea maxHeight={160} className="w-72 rounded-fw-lg border border-fw-border">
             <ul className="divide-y divide-fw-border text-fw-sm">
               {Array.from({ length: 20 }, (_, i) => (
@@ -536,6 +537,13 @@ export const DevUi: React.FC = () => {
               ))}
             </div>
           </ScrollArea>
+          <HScroll className="w-72 gap-2 border-b border-fw-border" aria-label="Example strip">
+            {Array.from({ length: 10 }, (_, i) => (
+              <button key={i} type="button" className="shrink-0 whitespace-nowrap px-3 py-2 text-fw-sm text-fw-text-muted">
+                Section {i + 1}
+              </button>
+            ))}
+          </HScroll>
         </Section>
       </div>
     </div>

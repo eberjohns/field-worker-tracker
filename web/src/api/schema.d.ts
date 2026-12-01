@@ -3886,6 +3886,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/live/boundaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Live Boundaries
+         * @description Every boundary the live map can show the caller (DEC-57).
+         *
+         *     Admin: all active worksites and accommodations with a boundary. Others: their worksites,
+         *     the worksites where workers they see today are scheduled, and those workers'
+         *     accommodations. Only rows with a boundary are returned.
+         */
+        get: operations["get_live_boundaries_api_v1_live_boundaries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/trail/{employee_id}/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Worker Trail Days
+         * @description The site-local dates in a month with recorded positions for one worker (to shade the
+         *     trail date picker). Scoped like the trail: each date is kept only if the caller may open
+         *     that day's trail (DEC-57 site-day rule).
+         */
+        get: operations["get_worker_trail_days_api_v1_live_trail__employee_id__days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pending-visits": {
         parameters: {
             query?: never;
@@ -5428,6 +5474,11 @@ export interface components {
             skipped_count: number;
             /** Errors */
             errors: components["schemas"]["BoundaryImportError"][];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: components["schemas"]["BoundaryImportError"][];
         };
         /** BoundaryQueueItemResponse */
         BoundaryQueueItemResponse: {
@@ -7390,6 +7441,31 @@ export interface components {
             /** Total Calendar Days */
             total_calendar_days: number;
         };
+        /** LiveBoundariesResponse */
+        LiveBoundariesResponse: {
+            /** Worksites */
+            worksites: components["schemas"]["LiveBoundary"][];
+            /** Accommodations */
+            accommodations: components["schemas"]["LiveBoundary"][];
+        };
+        /** LiveBoundary */
+        LiveBoundary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Entity Type */
+            entity_type: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Boundary Geojson */
+            boundary_geojson: {
+                [key: string]: unknown;
+            };
+        };
         /** LivePositionItem */
         LivePositionItem: {
             /**
@@ -7484,6 +7560,11 @@ export interface components {
              * Format: date-time
              */
             as_of: string;
+            /**
+             * Time Zone
+             * @default Asia/Dubai
+             */
+            time_zone: string;
         };
         /** LiveWorkersSummaryItem */
         LiveWorkersSummaryItem: {
@@ -10586,6 +10667,13 @@ export interface components {
             /** Must Change Password */
             must_change_password: boolean;
             user: components["schemas"]["UserRead"];
+        };
+        /** TrailDaysResponse */
+        TrailDaysResponse: {
+            /** Month */
+            month: string;
+            /** Dates */
+            dates: string[];
         };
         /** UserRead */
         UserRead: {
@@ -18986,6 +19074,73 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_live_boundaries_api_v1_live_boundaries_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveBoundariesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_worker_trail_days_api_v1_live_trail__employee_id__days_get: {
+        parameters: {
+            query: {
+                /** @description YYYY-MM */
+                month: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrailDaysResponse"];
                 };
             };
             /** @description Validation Error */

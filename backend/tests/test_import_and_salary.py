@@ -352,9 +352,12 @@ async def test_salary_structure_effective_date_and_difference(admin_client):
     assert sal1["effective_from"] == expected_eff1
     assert float(sal1["salary_portion"]) == 1700.00
 
-    # 2. Update with salary raise
+    # 2. Update with salary raise, a month after the first (a fixed date collided with the
+    #    default from December 2026 on, replacing the first row instead of adding one).
+    eff1 = date.fromisoformat(expected_eff1)
+    eff2 = date(eff1.year + (eff1.month == 12), eff1.month % 12 + 1, 1)
     sal_payload2 = {
-        "effective_from": "2027-01-01",
+        "effective_from": str(eff2),
         "standard_hours": 8.0,
         "basic_salary": 1800.00,
         "special_allowance": 300.00,
@@ -373,7 +376,7 @@ async def test_salary_structure_effective_date_and_difference(admin_client):
     assert len(hist["history"]) >= 2
     # Latest change difference: 2100 - 1700 = 400.00
     assert float(hist["last_change_difference"]) == 400.00
-    assert hist["last_change_date"] == "2027-01-01"
+    assert hist["last_change_date"] == str(eff2)
 
     # 4. Check list salary structures endpoint
     list_resp = await client.get("/api/v1/salary-structures")
