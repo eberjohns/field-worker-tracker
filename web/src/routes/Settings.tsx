@@ -58,7 +58,19 @@ interface TimeRuleItem {
   notes: string | null;
   is_active: boolean;
   version: number;
+  /** Company-wide, all sites, no end date: the bottom layer (v1.44.0). */
+  is_default?: boolean;
+  /** For a default rule, the planned points it leaves empty (should be none). */
+  missing_default_times?: string[];
 }
+
+const POINT_NAMES: Record<string, string> = {
+  accommodation_start: "accommodation start",
+  first_site_start: "first site start",
+  break_minutes: "break",
+  last_site_end: "last site end",
+  accommodation_end: "accommodation end",
+};
 
 interface ConsentPolicyItem {
   id: string;
@@ -780,6 +792,30 @@ export const Settings: React.FC = () => {
               </button>
             )}
           </div>
+
+          <p className="text-xs text-slate-500">
+            The <strong className="text-slate-700">company default rule</strong> (Company, All sites, no end date) sets all
+            five planned times. Seasons, drivers, crews and single workers override only the times they set and inherit the
+            rest.
+          </p>
+
+          {timeRules
+            .filter((r) => r.is_active && r.is_default && (r.missing_default_times?.length ?? 0) > 0)
+            .map((r) => (
+              <div
+                key={r.id}
+                role="alert"
+                className="flex items-start gap-2.5 p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-sm"
+              >
+                <AlertCircle className="w-5 h-5 flex-shrink-0 text-amber-600" />
+                <span>
+                  Company default rule <strong>{r.name}</strong>
+                  {r.country ? ` (${r.country})` : ""} is missing:{" "}
+                  {(r.missing_default_times ?? []).map((f) => POINT_NAMES[f] ?? f).join(", ")}. Days use the company
+                  default settings for these until the rule is completed. Edit the rule and set all five times.
+                </span>
+              </div>
+            ))}
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
             <table className="w-full text-left text-sm text-slate-600">

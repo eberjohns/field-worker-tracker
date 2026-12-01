@@ -27,3 +27,23 @@ class LookupValueCreate(BaseModel):
 class LookupValueUpdate(BaseModel):
     is_active: bool
     version: int
+
+
+class LookupFilterOption(BaseModel):
+    """A value present in the data a filter applies to. ``retired``: deactivated in the list."""
+
+    value: str
+    retired: bool = False
+
+
+class LookupValueUsage(BaseModel):
+    """What uses a managed-list value, shown before it is deactivated."""
+
+    value: str
+    employees: int = Field(0, description="Active employees with this value")
+    job_items: int = Field(0, description="Active job items on active worksites with this value")
+    budget_only_countries: list[str] = Field(
+        default_factory=list,
+        description="Countries whose budget-only roles setting lists this value",
+    )
+    is_last_active: bool = Field(False, description="Deactivating it would leave the list empty")

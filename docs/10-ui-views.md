@@ -81,7 +81,7 @@ Each widget links to the filtered list.
 | Device & tracking alerts | `TRACKING_INTERRUPTED`, `STALE_DEVICE`, `NO_ACTIVITY`, `CONSENT_WITHDRAWN` alerts | Devices | Admin, Engineer, Superintendent |
 
 ### 3.3 Employees
-**List** (`/employees`): grouped by Supervisor (toggle to flat). Columns: Tally ID, name, role, SGD, grade code (Admin/Engineer), supervisor, superintendent, engineer, weekly off, accommodation, active. Bulk-select -> **Bulk update** dialog (accommodation, break minutes, weekly off day).
+**List** (`/employees`): the staff type and grade filters list the values employees have, retired ones marked "(retired)" (v1.44.1). grouped by Supervisor (toggle to flat). Columns: Tally ID, name, role, SGD, grade code (Admin/Engineer), supervisor, superintendent, engineer, weekly off, accommodation, active. Bulk-select -> **Bulk update** dialog (accommodation, break minutes, weekly off day).
 **Detail** (`/employees/:id`) tabs:
 1. *Profile* - editable per role; weekly off day editable inline.
 2. *Hierarchy* - supervisor, superintendent(s) and engineer(s) (several allowed), and team members.
@@ -120,6 +120,7 @@ Each widget links to the filtered list.
 ### 3.5 Planner (`/planner`)   (full design: `design/D1-rebuilt-planner-specification.md`, `design/D2-leave-and-reassignment.md`)
 - **Roster** (default): workers down, days across (Mon-Sat plus Sunday), each cell a list of **site chips with hours** or a marker (SKIPPED holiday, WEEKLY_OFF, ON_LEAVE, TO_BE_COVERED, FREE). Row totals show allocated vs standard hours; filters by supervisor, engineer, group, staff type; compact and expanded modes; **export to Excel in the client's layout**.
 - **Coverage** view: job-centred (worksite > item > day cells with assigned/required, TO_BE_COVERED slots).
+- **Header** (Operational and Base Planner, owner 1 Dec 2026; `features/planner/PlannerHeader.tsx`): compact and sticky, about 90 px on a 1440×900 screen. There is no in-page title (the top bar names the page); the description is in an info tooltip. Row 1 is the toolbar: week navigation with Current Week, Coverage / Worker Roster, crew filter, search, sort, Undo/Redo as icon buttons. It stays one line and scrolls sideways on a phone. Row 2 holds the actions (Request Reassignment, Reassignments history, Export Roster, Export Assignments, Import Assignments), which collapse into a **More** menu below the md breakpoint, then status pills (draft mode, saving, view only) and a **Legend** popover. The Base Planner has no week or actions.
 - **Extra staff on leave** (19 Nov meeting item 5): a worker added in the Operational Planner (not from a template) who is on approved leave shows the same **TO_BE_COVERED / Leave Gap** label as a base-planned worker, tagged "Extra Staff", and appears in Staffing Gaps until covered. The cover picker leaves out workers on leave and workers already on a conflicting job that day.
 - **Export Assignments / Import Assignments** (Operational Planner header, Admin, Engineer, Superintendent; meeting item 6): export the week in view as .xlsx. The import takes the same file, runs **Check file** first (what would be added, what already exists, row errors), then **Import** adds only new assignments. Nothing existing is changed or removed. It replaces the old "Import Schedule" link to the Master Data Import, which has no assignments sheet.
 - **Year plan**: standing assignments by job item with date range and weekday pattern; the **workers side panel** lists workers with allocated hours this week/month against standard hours and leave, ranked by grade group (exact staff type first).
@@ -130,6 +131,7 @@ Each widget links to the filtered list.
 ### 3.6 Attendance   (daily table layout: `design/D3-time-rules-and-attendance-report.md`)
 **List** (`/attendance`): date range, supervisor, employee, review status, business status, flags. Columns: date, employee, planned vs actual first entry/last exit, break, worked, variation (signed), OT, assigned/completed, business chip, review chip, flags.
 **Exceptions queue** (`/attendance/exceptions`): PENDING_REVIEW items grouped by supervisor; filters by flag; bulk-open next.
+**Planned Times** (detail drawer, v1.44.0): the five planned points, each with where it came from: the time rule's name and scope, "Company default settings", or "Salary structure (crew break)". Calculations made before v1.44.0 show "Not recorded" until the day is recalculated with changed inputs.
 **Detail / timeline** (`/attendance/:id`):
 - Header: employee, date, chips, calculation version selector.
 - **Planned vs actual** table (accommodation departure, first-site entry, break, last-site exit, accommodation return, total period, worked, variation).
@@ -155,6 +157,8 @@ Hub listing the reports available to the role (15 reports: daily attendance, mon
 ### 3.10 Settings (`/settings`)
 Tabs: *Company* (settings by group, per-country values, every change effective-dated with history), **Time rules** (`design/D3-time-rules-and-attendance-report.md`: planned times and break for the company, a team, the drivers or one person, by season and outdoor/indoor), **Public holidays** (see below), **Budget-only staff types** (tick the types found in job items), *Provision values*, **Default password**, **Consent notice** (versions per language).
 Banner on every change: "affects dates from <start date>; earlier days and approved payroll are unchanged".
+**Managed lists** tab (v1.44.1): a line at the top explains that deactivate means retired (can't be chosen for new records; existing records keep it). Deactivate first shows how many active employees and job items use the value and whether it is a budget-only role; the last active staff type can't be deactivated. A worksite's Job Items tab has a staff type filter built from its items.
+**Time rules** tab (v1.44.0): a line explains the company default rule and inheritance, and an amber warning names any active company default rule that is missing a planned time (for example one imported before v1.43.0).
 
 **Public holidays** (Batch 10 C, `design/mockups/10c-public-holidays.png`). The page's own Country select (the configured countries, AE and SA) and Year select replace the Settings header's filters on this tab, with a Year | Month toggle.
 - **Year view:** 12 mini month calendars with the holiday days highlighted (a lighter green when subject to moon sighting). Clicking a month name opens it in Month view.
@@ -172,7 +176,7 @@ Users list (invite, resend, deactivate). Each row shows the person's name with t
 A mobile login refused with `DEVICE_MISMATCH` raises the Admin alert **Sign-in from another phone** (`DEVICE_MISMATCH_ATTEMPT`, one per worker per day, with the device model and the number of attempts), listed with the device and tracking alerts on the dashboard.
 
 ### 3.15 Documents (`/documents`)
-Admin's expiry section (also visible read-only to other roles in scope): documents (Visa, Passport, Emirates ID, Labour Card, Driving Licence) by employee with expiry date, days left and status (OK / expiring within `document_expiry_lead_days` / expired), filters by type and supervisor, and a count tile on the dashboard. Dates are optional per employee and can be added or edited later here or on the employee's Documents tab.
+Admin's expiry section (also visible read-only to other roles in scope): documents (Visa, Passport, Emirates ID, Labour Card, Driving Licence) by employee with expiry date, days left and status (OK / expiring within `document_expiry_lead_days` / expired), filters by type and supervisor, and a count tile on the dashboard. Dates are optional per employee and can be added or edited later here or on the employee's Documents tab. Since v1.44.1 the page opens on **Expired and expiring** with the company lead days (the same list as the dashboard's Document expiry section, expired first in red), and alerts appear as soon as a document is added, edited or imported.
 
 ### 3.13 Live Map (`/live`)
 Near-real-time view of in-scope workers' **last known verified position** (not a continuous GPS stream; see `12-reports.md` section 4).

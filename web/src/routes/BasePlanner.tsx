@@ -3,7 +3,6 @@ import { cachedResponse, loadApi, peekApi, REFERENCE_STALE_MS } from "../api/api
 import { currencyForCountry, formatMoney } from "../features/format/money";
 import { useAuth } from "../context/AuthContext";
 import {
-  CalendarRange,
   Search,
   Building2,
   CheckCircle2,
@@ -17,8 +16,6 @@ import {
   AlertTriangle,
   Pin,
   ArrowUpDown,
-  Undo2,
-  Redo2,
   Eye,
 } from "lucide-react";
 import { usePlannerHistory } from "../hooks/usePlannerHistory";
@@ -29,7 +26,8 @@ import {
   BaseRosterTemplateCreate,
   CandidateRecommendation,
 } from "../features/planner/types";
-import { EmptyState, ensureOk, Modal, SkeletonTable, useToast } from "../ui";
+import { EmptyState, ensureOk, Modal, SkeletonTable, Tooltip, useToast } from "../ui";
+import { PlannerHeader, UndoRedo, toolbarBox } from "../features/planner/PlannerHeader";
 
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
 
@@ -576,144 +574,103 @@ export const BasePlanner: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full bg-slate-50">
-      {/* Top Controls Bar - Light Enterprise Styling */}
-      <header className="bg-white border-b border-slate-200 px-6 py-4 sticky top-0 z-20">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <CalendarRange className="h-6 w-6 text-indigo-600" />
-              <h1 className="text-xl font-bold text-slate-900">
-                Base Planner (Recurring Master Blueprint)
-              </h1>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                Master Schedule
-              </span>
-              {isRefreshing && (
-                <span className="text-xs text-indigo-600 flex items-center gap-1 font-medium bg-indigo-50/80 px-2 py-0.5 rounded border border-indigo-200 animate-pulse">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Saving & updating...
-                </span>
-              )}
-            </div>
-            <p className="text-sm text-slate-500 mt-1">
-              Configure permanent weekly staffing across contract validity dates. Click any weekday slot to assign workers.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Supervisor Crew Filter Dropdown */}
-            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 shadow-sm">
+      {/* Compact sticky header (owner, 1 Dec 2026): toolbar row, status and legend popover. */}
+      <PlannerHeader
+        description="Recurring master blueprint: the permanent weekly staffing across each contract's validity dates. Click any weekday slot to assign workers."
+        toolbar={
+          <>
+            <label className={toolbarBox} title="Supervisor crew">
               <UserCheck className="h-4 w-4 text-slate-400" />
-              <span className="text-xs font-semibold text-slate-700">Supervisor Crew:</span>
+              <span className="sr-only">Supervisor crew</span>
               <select
                 value={selectedSupervisorId}
                 onChange={(e) => setSelectedSupervisorId(e.target.value)}
-                className="text-xs bg-transparent border-0 font-medium text-slate-800 focus:outline-none cursor-pointer"
+                className="w-28 cursor-pointer border-0 bg-transparent text-xs font-medium text-slate-800 focus:outline-none"
               >
-                <option value="">All Crews (Company-Wide)</option>
+                <option value="">All crews</option>
                 {supervisorsList.map((sup) => (
                   <option key={sup.id} value={sup.id}>
                     {sup.name} ({sup.tally_id || "Crew"})
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
 
-            {/* Worksite Search */}
-            <div className="relative w-64">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <div className="relative w-56 shrink-0">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
                 placeholder="Search job number or site..."
+                aria-label="Search job number or site"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
+                className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
-            {/* Undo / Redo Buttons (localStorage-backed) */}
-            {canEditBasePlanner && (
-              <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => void plannerHistory.undo()}
-                  disabled={!plannerHistory.canUndo}
-                  className="flex items-center gap-1 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed border-r border-slate-200 transition"
-                  title={
-                    plannerHistory.undoLabel
-                      ? `Undo (Ctrl+Z): ${plannerHistory.undoLabel}`
-                      : "Nothing to undo (Ctrl+Z)"
-                  }
-                >
-                  <Undo2 className="h-3.5 w-3.5" />
-                  <span>Undo</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void plannerHistory.redo()}
-                  disabled={!plannerHistory.canRedo}
-                  className="flex items-center gap-1 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                  title={
-                    plannerHistory.redoLabel
-                      ? `Redo (Ctrl+Y): ${plannerHistory.redoLabel}`
-                      : "Nothing to redo (Ctrl+Y)"
-                  }
-                >
-                  <Redo2 className="h-3.5 w-3.5" />
-                  <span>Redo</span>
-                </button>
-              </div>
-            )}
-
-            {/* Worksite Sort Toggle */}
             <button
               type="button"
               onClick={() => setWorksiteSortOrder((prev) => (prev === "asc" ? "desc" : "asc"))}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-sm transition"
-              title="Toggle Worksite Job Number Sorting Order"
+              className={`${toolbarBox} text-xs font-semibold text-slate-700 hover:bg-slate-50`}
+              title="Sort worksites by job number"
             >
               <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
-              <span>Job # {worksiteSortOrder === "asc" ? "(Asc)" : "(Desc)"}</span>
+              <span className="whitespace-nowrap">Job # {worksiteSortOrder === "asc" ? "↑" : "↓"}</span>
             </button>
-          </div>
-        </div>
 
-        {!canEditBasePlanner && (
-          <div className="mt-3 p-2.5 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-700 flex items-center gap-2">
-            <Eye className="h-4 w-4 text-slate-500 shrink-0" />
-            <span>
-              <strong>View-Only Mode:</strong> Supervisors cannot modify the recurring Base Planner directly. Use{" "}
-              <strong>Operational Planner</strong> to stage and submit temporary reassignment requests for approval.
-            </span>
-          </div>
-        )}
-
-        {historyToast && (
-          <div className="mt-2.5 px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-medium text-indigo-800 inline-flex items-center gap-2">
-            <CheckCircle2 className="h-3.5 w-3.5 text-indigo-600" />
-            {historyToast}
-          </div>
-        )}
-
-        {/* Legend */}
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 mt-3 pt-3 border-t border-slate-100">
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-indigo-50 border border-indigo-300"></span>
-            <span className="font-medium text-slate-700">Base Blueprint Shift</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full ring-2 ring-cyan-500"></span>
-            <span>Recommended Target Slot</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-            <span className="text-emerald-700 font-medium">Quota Met</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
-            <span className="text-amber-700 font-medium">Rest Day Warning</span>
-          </div>
-        </div>
-      </header>
+            {canEditBasePlanner && (
+              <UndoRedo
+                onUndo={() => void plannerHistory.undo()}
+                onRedo={() => void plannerHistory.redo()}
+                canUndo={plannerHistory.canUndo}
+                canRedo={plannerHistory.canRedo}
+                undoLabel={plannerHistory.undoLabel}
+                redoLabel={plannerHistory.redoLabel}
+              />
+            )}
+          </>
+        }
+        status={
+          <>
+            {!canEditBasePlanner && (
+              <Tooltip
+                side="bottom"
+                content={
+                  <span className="block max-w-xs">
+                    Supervisors can't change the recurring Base Planner. Use the Operational Planner to stage and submit
+                    temporary reassignment requests for approval.
+                  </span>
+                }
+              >
+                <span className="flex items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                  <Eye className="h-3 w-3" /> View only
+                </span>
+              </Tooltip>
+            )}
+            {historyToast && (
+              <span className="hidden items-center gap-1 whitespace-nowrap rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-800 sm:flex">
+                <CheckCircle2 className="h-3 w-3 text-indigo-600" />
+                {historyToast}
+              </span>
+            )}
+            {isRefreshing && (
+              <span className="flex items-center gap-1 whitespace-nowrap rounded border border-indigo-200 bg-indigo-50/80 px-2 py-0.5 text-[11px] font-medium text-indigo-600">
+                <Loader2 className="h-3 w-3 animate-spin" /> Saving...
+              </span>
+            )}
+          </>
+        }
+        legend={[
+          {
+            key: "base",
+            swatch: <span className="h-3 w-3 rounded border border-indigo-300 bg-indigo-50" />,
+            label: <span className="font-medium text-slate-700">Base blueprint shift</span>,
+          },
+          { key: "target", swatch: <span className="h-2.5 w-2.5 rounded-full ring-2 ring-cyan-500" />, label: "Recommended target slot" },
+          { key: "quota", swatch: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />, label: <span className="font-medium text-emerald-700">Quota met</span> },
+          { key: "rest", swatch: <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />, label: <span className="font-medium text-amber-700">Rest day warning</span> },
+        ]}
+      />
 
       {/* Main Grid Content */}
       <main className="flex-1 overflow-auto p-6 space-y-6">

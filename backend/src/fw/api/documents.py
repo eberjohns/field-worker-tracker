@@ -29,16 +29,21 @@ async def list_expiring_documents(
         description="Filter by document type (VISA, PASSPORT, EMIRATES_ID, LABOUR_CARD, DRIVING_LICENCE)",
     ),
     supervisor_id: UUID | None = Query(None, description="Filter by supervisor"),
+    due_only: bool = Query(
+        False, description="Only expired and expiring documents (the dashboard's list)"
+    ),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> ExpiringDocumentsResponse:
-    """Retrieve expiring and expired documents with validity indicators."""
+    """Documents with validity indicators, expired first. Lead days default to the company
+    setting (returned as ``within_days``)."""
     return await OrgService.get_expiring_documents(
         session=session,
         user=current_user,
         within_days=within_days,
         document_type=document_type,
         supervisor_id=supervisor_id,
+        due_only=due_only,
     )
 
 

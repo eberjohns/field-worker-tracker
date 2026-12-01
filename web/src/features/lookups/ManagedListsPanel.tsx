@@ -1,10 +1,17 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { EmptyState } from "../../ui";
+import { EmptyState, problemFromBody, useDialogs } from "../../ui";
 import { ListChecks } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { AddLookupValueForm } from "../../components/lookups/AddLookupValueForm";
 import { refreshLookup } from "./useLookup";
-import { LIST_LABELS, canManageLists, type ListKey, type LookupValue } from "./lookupUtils";
+import {
+  LIST_LABELS,
+  canManageLists,
+  deactivateLines,
+  type ListKey,
+  type LookupUsage,
+  type LookupValue,
+} from "./lookupUtils";
 
 const SOURCE_LABEL: Record<string, string> = {
   SEED: "Seed / existing data",
@@ -21,6 +28,7 @@ const SOURCE_LABEL: Record<string, string> = {
  */
 export const ManagedListsPanel: React.FC = () => {
   const { token, user } = useAuth();
+  const dialogs = useDialogs();
   const [listKey, setListKey] = useState<ListKey>("staff_grade_description");
   const [rows, setRows] = useState<LookupValue[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +56,39 @@ export const ManagedListsPanel: React.FC = () => {
 
   const toggle = async (row: LookupValue) => {
     if (!row.id || row.version === null) return;
+    const auth: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    if (row.is_active) {
+      // Before retiring: what uses it, and refuse the last active value (owner, 1 Dec 2026).
+      setBusyId(row.id);
+      let usage: LookupUsage | null = null;
+      try {
+        const res = await fetch(`/api/v1/lookups/${listKey}/${row.id}/usage`, { headers: auth });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(problemFromBody(res.status, body, "Could not check where it is used.").message);
+        usage = body as LookupUsage;
+      } catch (e: any) {
+        setError(e.message || "Could not check where it is used.");
+      } finally {
+        setBusyId(null);
+      }
+      if (!usage) return;
+      if (usage.is_last_active) {
+        setError(`'${row.value}' is the last active staff type. Add another one before deactivating it.`);
+        return;
+      }
+      const ok = await dialogs.confirm({
+        title: `Deactivate '${row.value}'?`,
+        message: (
+          <ul className="list-disc space-y-1 pl-4">
+            {deactivateLines(usage).map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        ),
+        confirmLabel: "Deactivate",
+      });
+      if (!ok) return;
+    }
     setBusyId(row.id);
     try {
       const res = await fetch(`/api/v1/lookups/${listKey}/${row.id}`, {
@@ -59,7 +100,7 @@ export const ManagedListsPanel: React.FC = () => {
         body: JSON.stringify({ is_active: !row.is_active, version: row.version }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(typeof body?.detail === "string" ? body.detail : "Update failed.");
+      if (!res.ok) throw new Error(problemFromBody(res.status, body, "Update failed.").message);
       await load();
       await refreshLookup(listKey, token);
     } catch (e: any) {
@@ -100,6 +141,11 @@ export const ManagedListsPanel: React.FC = () => {
         </div>
       </div>
 
+      <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        <span className="font-semibold text-slate-700">Deactivate means retired:</span> it can&apos;t be chosen for
+        new records; existing records keep it. Filters still list a retired value, marked &quot;(retired)&quot;.
+      </p>
+
       {canEdit && (
         <div className="max-w-md">
           <AddLookupValueForm
@@ -130,7 +176,7 @@ export const ManagedListsPanel: React.FC = () => {
               <tr key={`${r.id ?? "in-use"}-${r.value}`} className={r.is_active ? "" : "text-slate-400"}>
                 <td className={`px-3 py-2 ${listKey === "grade_code" ? "font-mono" : ""}`}>{r.value}</td>
                 <td className="px-3 py-2">{SOURCE_LABEL[r.source] ?? r.source}</td>
-                <td className="px-3 py-2">{r.is_active ? "Active" : "Deactivated"}</td>
+                <td className="px-3 py-2">{r.is_active ? "Active" : "Retired"}</td>
                 {canEdit && (
                   <td className="px-3 py-2 text-right">
                     {r.id && (

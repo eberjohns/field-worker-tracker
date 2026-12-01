@@ -151,3 +151,45 @@ export function isBudgetOnly(saved: readonly string[], value: string): boolean {
   const key = valueKey(value);
   return saved.some((v) => valueKey(v) === key);
 }
+
+/** A filter option: a value present in the data being filtered (owner, 1 Dec 2026). */
+export interface FilterOption {
+  value: string;
+  retired: boolean;
+}
+
+/** "Hedge Trimmer (retired)" for a value deactivated in the list; filters still offer it. */
+export function filterOptionLabel(o: FilterOption): string {
+  return o.retired ? `${o.value} (retired)` : o.value;
+}
+
+/** What uses a value, from GET /lookups/{list}/{id}/usage. */
+export interface LookupUsage {
+  value: string;
+  employees: number;
+  job_items: number;
+  budget_only_countries: string[];
+  is_last_active: boolean;
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** The lines of the deactivate confirm. */
+export function deactivateLines(u: LookupUsage): string[] {
+  const lines = [
+    `Used by ${plural(u.employees, "active employee", "active employees")} and ${plural(
+      u.job_items,
+      "active job item",
+      "active job items",
+    )}. They keep it.`,
+  ];
+  lines.push(
+    u.budget_only_countries.length
+      ? `It is in the budget-only roles setting (${u.budget_only_countries.join(", ")}); it stays there until you remove it.`
+      : "It is not in the budget-only roles setting.",
+  );
+  lines.push("Once retired it can't be chosen for new records. Filters still list it as \"(retired)\".");
+  return lines;
+}

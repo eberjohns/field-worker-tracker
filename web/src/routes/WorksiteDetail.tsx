@@ -3,6 +3,8 @@ import { fetchApi, loadApi, peekApi, REFERENCE_STALE_MS } from "../api/apiCache"
 import { currencyForCountry, formatMoney } from "../features/format/money";
 import { RenewalLabel } from "../components/worksites/RenewalLabel";
 import { useParams, Link } from "@tanstack/react-router";
+import { useFilterOptions } from "../features/lookups/useLookup";
+import { filterOptionLabel } from "../features/lookups/lookupUtils";
 import { useAuth } from "../context/AuthContext";
 import {
   Building2,
@@ -120,6 +122,9 @@ export const WorksiteDetail: React.FC = () => {
 
   // Batch 3: Admin Lifecycle Modals (Deactivate / Reactivate Worksite or Job Item)
   const [showDeactivatedItems, setShowDeactivatedItems] = useState(false);
+  // Staff type filter: the values on this site's items, retired ones marked (owner, 1 Dec 2026).
+  const [itemStaffTypeFilter, setItemStaffTypeFilter] = useState("");
+  const itemStaffTypeOptions = useFilterOptions("staff_grade_description", "job_items", token, worksiteId);
   const [lifecycleTarget, setLifecycleTarget] = useState<{
     entity: "worksite" | "job_item";
     action: "deactivate" | "reactivate";
@@ -1072,6 +1077,21 @@ export const WorksiteDetail: React.FC = () => {
               Each job item specifies frequency, staff grade, required headcount, and shift hours.
             </span>
             <div className="flex items-center gap-3">
+              {itemStaffTypeOptions.length > 1 && (
+                <select
+                  value={itemStaffTypeFilter}
+                  onChange={(e) => setItemStaffTypeFilter(e.target.value)}
+                  aria-label="Staff type"
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="">All staff types</option>
+                  {itemStaffTypeOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {filterOptionLabel(o)}
+                    </option>
+                  ))}
+                </select>
+              )}
               {user?.role === "ADMIN" && (
                 <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
                   <input
@@ -1133,6 +1153,7 @@ export const WorksiteDetail: React.FC = () => {
                       ? showDeactivatedItems || item.is_active !== false
                       : item.is_active !== false
                   )
+                  .filter((item: any) => !itemStaffTypeFilter || item.staff_grade_description === itemStaffTypeFilter)
                   .map((item: any) => (
                   <tr
                     key={item.id}

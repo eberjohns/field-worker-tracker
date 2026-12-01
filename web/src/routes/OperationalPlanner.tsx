@@ -19,7 +19,6 @@ import {
   FileText,
   Plus,
   Undo2,
-  Redo2,
   Pin,
   Filter,
   RotateCcw,
@@ -32,6 +31,7 @@ import {
   Layers,
 } from "lucide-react";
 import { usePlannerHistory } from "../hooks/usePlannerHistory";
+import { PlannerHeader, UndoRedo, toolbarBox } from "../features/planner/PlannerHeader";
 import { AssignmentsImportDialog } from "../features/planner/AssignmentsImportDialog";
 import {
   OperationalCoverageResponse,
@@ -1582,98 +1582,49 @@ export const OperationalPlanner: React.FC = () => {
     // Below lg (phones, small tablets) the page flows and the shell scrolls; the roster
     // table then scrolls sideways only, so the controls never squeeze it to nothing.
     <div className="flex flex-col lg:flex-1 lg:min-h-0 bg-slate-50">
-      {/* Top Controls Bar - Light Enterprise Styling */}
-      <header className="bg-white border-b border-slate-200 px-4 py-4 md:px-6 lg:sticky lg:top-0 z-20">
-        {/* The title gets its own row until the screen is wide enough for title and controls side by side. */}
-        <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <CalendarDays className="h-6 w-6 text-indigo-600" />
-              <h1 className="text-xl font-bold text-slate-900">
-                Operational Planner (Live Daily Schedule)
-              </h1>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                Live Operations
-              </span>
-              {isSupervisorDraftMode && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
-                  <Layers className="h-3.5 w-3.5" />
-                  Draft Request Mode (Approval Required)
-                </span>
-              )}
-              {historyToast && (
-                <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200">
-                  {historyToast}
-                </span>
-              )}
-              {isRefreshing && (
-                <span className="text-xs text-indigo-600 flex items-center gap-1 font-medium bg-indigo-50/80 px-2 py-0.5 rounded border border-indigo-200 animate-pulse">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Saving & updating...
-                </span>
-              )}
+      {/* Compact sticky header (owner, 1 Dec 2026): toolbar row, actions row, legend popover. */}
+      <PlannerHeader
+        description={
+          isSupervisorDraftMode
+            ? "Draft request mode: click any cell to stage temporary reassignments into your Draft Batch, then submit them all at once for Engineer or Superintendent approval."
+            : "Live daily schedule: active shifts, leave covers, base shift removals and operational adjustments for the week."
+        }
+        toolbar={
+          <>
+            <div className={toolbarBox}>
+              <button onClick={handlePrevWeek} title="Previous week" aria-label="Previous week" className="rounded p-0.5 text-slate-600 hover:bg-slate-100">
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="whitespace-nowrap px-1 text-xs font-semibold text-slate-800">{formatReadableWeek(weekStartDate)}</span>
+              <button onClick={handleNextWeek} title="Next week" aria-label="Next week" className="rounded p-0.5 text-slate-600 hover:bg-slate-100">
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button
+                onClick={handleCurrentWeek}
+                className="ml-0.5 whitespace-nowrap rounded bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 hover:bg-slate-200"
+              >
+                Current Week
+              </button>
             </div>
-            <p className="text-sm text-slate-500 mt-1">
-              {isSupervisorDraftMode
-                ? "Click any cell to stage temporary reassignments into your Draft Batch, then submit all at once for Engineer / Superintendent approval."
-                : "Active shifts, leave covers, base shift removals and operational adjustments."}
-            </p>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Undo / Redo Buttons */}
-            {(canDirectEdit || isSupervisorDraftMode) && (
-              <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1 shadow-sm">
-                <button
-                  type="button"
-                  onClick={() => activeHistory.undo()}
-                  disabled={!activeHistory.canUndo || activeHistory.isApplying}
-                  title={
-                    activeHistory.undoLabel
-                      ? `Undo: ${activeHistory.undoLabel} (Ctrl+Z)`
-                      : "Undo (Ctrl+Z)"
-                  }
-                  className="flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                >
-                  <Undo2 className="h-3.5 w-3.5" />
-                  <span>Undo</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => activeHistory.redo()}
-                  disabled={!activeHistory.canRedo || activeHistory.isApplying}
-                  title={
-                    activeHistory.redoLabel
-                      ? `Redo: ${activeHistory.redoLabel} (Ctrl+Y)`
-                      : "Redo (Ctrl+Y)"
-                  }
-                  className="flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                >
-                  <Redo2 className="h-3.5 w-3.5" />
-                  <span>Redo</span>
-                </button>
-              </div>
-            )}
-            {/* Lens Switcher */}
-            <div className="bg-slate-100 p-1 rounded-lg flex items-center text-xs font-semibold">
+            <div className="flex shrink-0 items-center rounded-lg bg-slate-100 p-0.5 text-xs font-semibold" role="group" aria-label="View">
               <button
                 type="button"
                 onClick={() => setActiveLens("COVERAGE")}
-                className={`px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 ${
-                  activeLens === "COVERAGE"
-                    ? "bg-white text-indigo-700 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
+                aria-pressed={activeLens === "COVERAGE"}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 transition-all ${
+                  activeLens === "COVERAGE" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 <Building2 className="h-3.5 w-3.5" />
-                Coverage View (Jobs)
+                Coverage
               </button>
               <button
                 type="button"
                 onClick={() => setActiveLens("ROSTER")}
-                className={`px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 ${
-                  activeLens === "ROSTER"
-                    ? "bg-white text-indigo-700 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
+                aria-pressed={activeLens === "ROSTER"}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 transition-all ${
+                  activeLens === "ROSTER" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 <Users className="h-3.5 w-3.5" />
@@ -1681,179 +1632,168 @@ export const OperationalPlanner: React.FC = () => {
               </button>
             </div>
 
-            {/* Supervisor Crew Filter Dropdown */}
-            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 shadow-sm">
+            <label className={toolbarBox} title="Supervisor crew">
               <UserCheck className="h-4 w-4 text-slate-400" />
-              <span className="text-xs font-semibold text-slate-700">Supervisor Crew:</span>
+              <span className="sr-only">Supervisor crew</span>
               <select
                 value={selectedSupervisorId}
                 onChange={(e) => setSelectedSupervisorId(e.target.value)}
-                className="text-xs bg-transparent border-0 font-medium text-slate-800 focus:outline-none cursor-pointer"
+                className="w-28 cursor-pointer border-0 bg-transparent text-xs font-medium text-slate-800 focus:outline-none"
               >
-                <option value="">All Crews (Company-Wide)</option>
+                <option value="">All crews</option>
                 {supervisorsList.map((sup) => (
                   <option key={sup.id} value={sup.id}>
                     {sup.name} ({sup.tally_id || "Crew"})
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
 
-            {/* Week Navigator */}
-            <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1 shadow-sm">
-              <button
-                onClick={handlePrevWeek}
-                title="Previous Week"
-                className="p-1 rounded hover:bg-slate-100 text-slate-600"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span className="font-semibold text-xs px-2 text-slate-800">
-                {formatReadableWeek(weekStartDate)}
-              </span>
-              <button
-                onClick={handleNextWeek}
-                title="Next Week"
-                className="p-1 rounded hover:bg-slate-100 text-slate-600"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-              <button
-                onClick={handleCurrentWeek}
-                className="ml-1 text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 hover:bg-slate-200"
-              >
-                Current Week
-              </button>
-            </div>
-
-            {/* Worksite Search (Coverage View) */}
             {activeLens === "COVERAGE" && (
               <>
-                <div className="relative w-56">
-                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <div className="relative w-40 shrink-0">
+                  <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search worksite..."
+                    aria-label="Search worksite"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
+                    className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => setWorksiteSortOrder((prev) => (prev === "asc" ? "desc" : "asc"))}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-sm transition"
-                  title="Toggle Worksite Job Number Sorting Order"
+                  className={`${toolbarBox} text-xs font-semibold text-slate-700 hover:bg-slate-50`}
+                  title="Sort worksites by job number"
                 >
                   <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
-                  <span>Job # {worksiteSortOrder === "asc" ? "(Asc)" : "(Desc)"}</span>
+                  <span className="whitespace-nowrap">Job # {worksiteSortOrder === "asc" ? "↑" : "↓"}</span>
                 </button>
               </>
             )}
 
-            {/* Reassignments History Toggle Button */}
-            <button
-              type="button"
-              onClick={() => setShowReassignmentsHistory(!showReassignmentsHistory)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
-                showReassignmentsHistory
-                  ? "bg-purple-100 text-purple-800 border-purple-300"
-                  : "bg-white text-slate-700 hover:bg-slate-50 border-slate-200 shadow-2xs"
-              }`}
-              title="View recent temporary reassignments and audit history"
-            >
-              <Clock className="h-3.5 w-3.5 text-purple-600" />
-              Reassignments ({recentReassignments.length})
-            </button>
-
-            {/* Request Reassignment Action Button */}
-            <button
-              type="button"
-              onClick={() => {
-                setReassignError(null);
-                setReassignSuccess(null);
-                setReassignPreview(null);
-                setReassignmentModalOpen(true);
-              }}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 shadow-sm transition cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Request Reassignment
-            </button>
-
-            {/* Export Roster (.xlsx) */}
-            <button
-              type="button"
-              onClick={handleExportRoster}
-              disabled={exportingRoster}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 shadow-2xs transition cursor-pointer disabled:opacity-50"
-              title="Export weekly roster to Excel"
-            >
-              <Download className="h-3.5 w-3.5 text-slate-500" />
-              {exportingRoster ? "Exporting..." : "Export Roster"}
-            </button>
-
-            {/* Job item assignments: export the week, import the same layout (meeting item 6) */}
-            {canEditPlanner && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleExportAssignments}
-                  disabled={exportingAssignments}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 shadow-2xs transition cursor-pointer disabled:opacity-60"
-                  title="Export this week's job item assignments (.xlsx); the import accepts the same file"
-                >
-                  <Download className="h-3.5 w-3.5 text-slate-500" />
-                  {exportingAssignments ? "Exporting..." : "Export Assignments"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAssignmentsImportOpen(true)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
-                  title="Add assignments from an Export Assignments file"
-                >
-                  <Upload className="h-3.5 w-3.5 text-slate-500" />
-                  Import Assignments
-                </button>
-                <AssignmentsImportDialog
-                  open={assignmentsImportOpen}
-                  onClose={() => setAssignmentsImportOpen(false)}
-                  token={token}
-                  onImported={() => fetchOperationalData(true)}
-                />
-              </>
+            {(canDirectEdit || isSupervisorDraftMode) && (
+              <UndoRedo
+                onUndo={() => activeHistory.undo()}
+                onRedo={() => activeHistory.redo()}
+                canUndo={activeHistory.canUndo}
+                canRedo={activeHistory.canRedo}
+                undoLabel={activeHistory.undoLabel}
+                redoLabel={activeHistory.redoLabel}
+                busy={activeHistory.isApplying}
+              />
             )}
-          </div>
-        </div>
-
-        {/* Legend */}
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 mt-3 pt-3 border-t border-slate-100">
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-indigo-50 border border-dashed border-indigo-400 opacity-60"></span>
-            <span>Base Blueprint (Muted)</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-indigo-600 shadow-sm"></span>
-            <span className="font-semibold text-slate-700">Operational Override / Cover (Solid)</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-rose-50 border border-dashed border-rose-400"></span>
-            <span className="text-rose-700 font-semibold line-through">Removed Base Shift</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-amber-50 border border-dashed border-amber-400"></span>
-            <span className="text-amber-700 font-semibold">TO_BE_COVERED (Leave Gap)</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-            <span className="text-emerald-700 font-medium">Quota Met</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-purple-100 text-purple-700">Excess</span>
-            <span>Excess Visit</span>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+        actions={[
+          {
+            key: "request",
+            label: "Request Reassignment",
+            icon: <Plus className="h-3.5 w-3.5" />,
+            primary: true,
+            onSelect: () => {
+              setReassignError(null);
+              setReassignSuccess(null);
+              setReassignPreview(null);
+              setReassignmentModalOpen(true);
+            },
+          },
+          {
+            key: "history",
+            label: `Reassignments (${recentReassignments.length})`,
+            icon: <Clock className="h-3.5 w-3.5 text-purple-600" />,
+            pressed: showReassignmentsHistory,
+            title: "Recent temporary reassignments and their history",
+            onSelect: () => setShowReassignmentsHistory(!showReassignmentsHistory),
+          },
+          {
+            key: "export-roster",
+            label: exportingRoster ? "Exporting..." : "Export Roster",
+            icon: <Download className="h-3.5 w-3.5 text-slate-500" />,
+            disabled: exportingRoster,
+            title: "Export the weekly roster to Excel",
+            onSelect: handleExportRoster,
+          },
+          ...(canEditPlanner
+            ? [
+                {
+                  key: "export-assignments",
+                  label: exportingAssignments ? "Exporting..." : "Export Assignments",
+                  icon: <Download className="h-3.5 w-3.5 text-slate-500" />,
+                  disabled: exportingAssignments,
+                  title: "Export this week's job item assignments (.xlsx); the import accepts the same file",
+                  onSelect: handleExportAssignments,
+                },
+                {
+                  key: "import-assignments",
+                  label: "Import Assignments",
+                  icon: <Upload className="h-3.5 w-3.5 text-slate-500" />,
+                  title: "Add assignments from an Export Assignments file",
+                  onSelect: () => setAssignmentsImportOpen(true),
+                },
+              ]
+            : []),
+        ]}
+        status={
+          <>
+            {isSupervisorDraftMode && (
+              <span className="hidden items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 sm:flex">
+                <Layers className="h-3 w-3" />
+                Draft mode
+              </span>
+            )}
+            {historyToast && (
+              <span className="hidden whitespace-nowrap rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 sm:inline">
+                {historyToast}
+              </span>
+            )}
+            {isRefreshing && (
+              <span className="flex items-center gap-1 whitespace-nowrap rounded border border-indigo-200 bg-indigo-50/80 px-2 py-0.5 text-[11px] font-medium text-indigo-600">
+                <Loader2 className="h-3 w-3 animate-spin" /> Saving...
+              </span>
+            )}
+          </>
+        }
+        legend={[
+          {
+            key: "base",
+            swatch: <span className="h-3 w-3 rounded border border-dashed border-indigo-400 bg-indigo-50 opacity-60" />,
+            label: "Base blueprint (muted)",
+          },
+          {
+            key: "override",
+            swatch: <span className="h-3 w-3 rounded bg-indigo-600 shadow-sm" />,
+            label: <span className="font-semibold text-slate-700">Operational override / cover (solid)</span>,
+          },
+          {
+            key: "removed",
+            swatch: <span className="h-3 w-3 rounded border border-dashed border-rose-400 bg-rose-50" />,
+            label: <span className="font-semibold text-rose-700 line-through">Removed base shift</span>,
+          },
+          {
+            key: "gap",
+            swatch: <span className="h-3 w-3 rounded border border-dashed border-amber-400 bg-amber-50" />,
+            label: <span className="font-semibold text-amber-700">To be covered (leave gap)</span>,
+          },
+          { key: "quota", swatch: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />, label: <span className="font-medium text-emerald-700">Quota met</span> },
+          {
+            key: "excess",
+            swatch: <span className="rounded bg-purple-100 px-1 text-[9px] font-bold text-purple-700">Ex</span>,
+            label: "Excess visit",
+          },
+        ]}
+      >
+        {canEditPlanner && (
+          <AssignmentsImportDialog
+            open={assignmentsImportOpen}
+            onClose={() => setAssignmentsImportOpen(false)}
+            token={token}
+            onImported={() => fetchOperationalData(true)}
+          />
+        )}
+      </PlannerHeader>
 
       {/* Reassignments History Tray */}
       {showReassignmentsHistory && (

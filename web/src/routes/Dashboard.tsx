@@ -28,6 +28,7 @@ import {
   sectionsForRole,
   type ActionSectionKey,
 } from "../features/dashboard/actionSections";
+import { dueDocumentRows, type DueDocument } from "../features/dashboard/docExpiry";
 
 interface AlertItem {
   id: string;
@@ -58,6 +59,7 @@ export const Dashboard: React.FC = () => {
   const [visits, setVisits] = useState<{ count: number; items: any[] }>({ count: 0, items: [] });
   const [unassignedList, setUnassignedList] = useState<any[]>([]);
   const [myRequests, setMyRequests] = useState<any[]>([]);
+  const [dueDocs, setDueDocs] = useState<DueDocument[]>([]);
 
   const sections = new Set(sectionsForRole(user?.role));
 
@@ -80,13 +82,16 @@ export const Dashboard: React.FC = () => {
       has("unassigned") ? `/api/v1/worksites?unassigned=true&limit=${n}` : null,
       isSupervisor ? "/api/v1/reassignment-requests" : null,
       isSupervisor ? "/api/v1/leave-requests" : null,
+      // The same list as the Documents page (owner, 1 Dec 2026).
+      has("docExpiry") ? "/api/v1/documents/expiring?due_only=true" : null,
     ];
     let cancelled = false;
     const apply = (results: any[]) => {
       if (cancelled) return;
-      const [alertData, sumData, bData, leavePage, reassignPage, attPage, visitPage, unassigned, reassignList, leaveList] =
+      const [alertData, sumData, bData, leavePage, reassignPage, attPage, visitPage, unassigned, reassignList, leaveList, docsData] =
         results;
       setAlerts(alertData || []);
+      if (docsData) setDueDocs(docsData.items || []);
       if (sumData) setDashboardSummary(sumData);
       if (bData) setBoundaryQueue({ count: bData.unset_count ?? bData.total_count ?? 0, items: bData.items || [] });
       const counts = leavePage?.counts ?? reassignPage?.counts ?? attPage?.counts;
@@ -117,7 +122,7 @@ export const Dashboard: React.FC = () => {
   }, [token, user]);
 
   const coverAlerts = alerts.filter((a) => a.alert_type === "COVER_NEEDED");
-  const docExpiryAlerts = alerts.filter((a) => a.alert_type === "DOC_EXPIRY");
+  const dueDocCount = dueDocs.filter((d) => d.status !== "OK").length;
   const deviceAlerts = alerts.filter((a) => DEVICE_ALERT_TYPES.has(a.alert_type));
   // DEC-57: Admin-only count of worksites nobody but Admin can see.
   const cards = mapDashboardSummary(dashboardSummary);
@@ -138,22 +143,15 @@ export const Dashboard: React.FC = () => {
       <ActionSection
         title="Document expiry"
         icon={icon(FileText, "text-amber-600")}
-        count={docExpiryAlerts.length}
-        rows={newest(docExpiryAlerts).map((a) => {
-          const daysLeft = Number(a.details?.days_left ?? 0);
-          return {
-            id: a.id,
-            primary: a.title,
-            secondary: `Expiry: ${a.details?.expiry_date || "N/A"}`,
-            meta: (
-              <span className={daysLeft < 0 ? "font-bold text-rose-700" : "font-semibold text-amber-700"}>
-                {daysLeft < 0 ? `Expired ${Math.abs(daysLeft)}d ago` : `${daysLeft}d left`}
-              </span>
-            ),
-          };
-        })}
+        count={dueDocCount}
+        rows={dueDocumentRows(dueDocs).map((d) => ({
+          id: d.id,
+          primary: d.primary,
+          secondary: d.secondary,
+          meta: <span className={d.expired ? "font-bold text-rose-700" : "font-semibold text-amber-700"}>{d.when}</span>,
+        }))}
         viewAll={{ to: "/documents" }}
-        emptyText="No documents expiring soon."
+        emptyText="No documents expired or expiring soon."
       />
     ),
     cover: (

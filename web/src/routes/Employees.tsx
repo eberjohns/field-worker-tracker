@@ -25,6 +25,8 @@ import {
   AlertCircle,
   Banknote,
 } from "lucide-react";
+import { useFilterOptions } from "../features/lookups/useLookup";
+import { filterOptionLabel } from "../features/lookups/lookupUtils";
 import { LookupSelect } from "../components/lookups/LookupSelect";
 import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SkeletonTable, useToast } from "../ui";
 
@@ -71,7 +73,10 @@ export const Employees: React.FC = () => {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"active" | "inactive" | "all">("active");
-  const [staffGrades, setStaffGrades] = useState<string[]>([]);
+  const [gradeFilter, setGradeFilter] = useState<string>("");
+  // Filters list the values present on employees, retired ones marked (owner, 1 Dec 2026).
+  const staffTypeOptions = useFilterOptions("staff_grade_description", "employees", token);
+  const gradeOptions = useFilterOptions("grade_code", "employees", token);
   const [accommodationFilter, setAccommodationFilter] = useState<string>("");
   const [groupBySupervisor, setGroupBySupervisor] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -185,6 +190,7 @@ export const Employees: React.FC = () => {
       } else if (roleFilter) {
         params.set("role", roleFilter);
       }
+      if (gradeFilter) params.set("grade_code", gradeFilter);
       if (accommodationFilter === "assigned") params.set("has_accommodation", "true");
       else if (accommodationFilter === "unassigned") params.set("has_accommodation", "false");
       else if (accommodationFilter) params.set("accommodation_id", accommodationFilter);
@@ -383,24 +389,10 @@ export const Employees: React.FC = () => {
   };
 
   useEffect(() => {
-    const fetchStaffGrades = async () => {
-      try {
-        const res = await fetch("/api/v1/settings/staff-grades", {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        if (res.ok) setStaffGrades(await res.json());
-      } catch (err) {
-        console.error("Failed to load staff grades:", err);
-      }
-    };
-    fetchStaffGrades();
-  }, [token]);
-
-  useEffect(() => {
     fetchEmployees();
     fetchHierarchy();
     fetchAccommodations();
-  }, [search, roleFilter, accommodationFilter, statusFilter]);
+  }, [search, roleFilter, gradeFilter, accommodationFilter, statusFilter]);
 
   useEffect(() => {
     if (!createModalOpen || !createFormData.tally_id.trim() || !token) {
@@ -1036,15 +1028,28 @@ export const Employees: React.FC = () => {
               <option value="role:SUPERVISOR">Supervisor</option>
               <option value="role:WORKER">Worker</option>
             </optgroup>
-            {staffGrades.length > 0 && (
+            {staffTypeOptions.length > 0 && (
               <optgroup label="Staff Grade Descriptions">
-                {staffGrades.map((g) => (
-                  <option key={`sgd:${g}`} value={`sgd:${g}`}>
-                    {g}
+                {staffTypeOptions.map((o) => (
+                  <option key={`sgd:${o.value}`} value={`sgd:${o.value}`}>
+                    {filterOptionLabel(o)}
                   </option>
                 ))}
               </optgroup>
             )}
+          </select>
+          <select
+            value={gradeFilter}
+            onChange={(e) => setGradeFilter(e.target.value)}
+            aria-label="Grade code"
+            className="border border-slate-200 rounded-lg text-sm px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="">All grades</option>
+            {gradeOptions.map((o) => (
+              <option key={o.value} value={o.value}>
+                {filterOptionLabel(o)}
+              </option>
+            ))}
           </select>
         </div>
 

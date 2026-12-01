@@ -1416,6 +1416,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lookups/{list_key}/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Filter Options
+         * @description Options for a filter (owner, 1 Dec 2026): the distinct values present in the data being
+         *     filtered, each flagged ``retired`` when the list has it deactivated. Create and edit dropdowns
+         *     use ``GET /lookups/{list_key}`` (active values) instead.
+         */
+        get: operations["lookup_filter_options_api_v1_lookups__list_key__filter_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lookups/{list_key}/{value_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Value Usage
+         * @description What uses a value (Admin, shown in the deactivate confirm): active employees, active job
+         *     items on active worksites, and the countries whose budget-only roles list it.
+         */
+        get: operations["lookup_value_usage_api_v1_lookups__list_key___value_id__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lookups/{list_key}/{value_id}": {
         parameters: {
             query?: never;
@@ -4041,7 +4084,8 @@ export interface paths {
         };
         /**
          * List Expiring Documents
-         * @description Retrieve expiring and expired documents with validity indicators.
+         * @description Documents with validity indicators, expired first. Lead days default to the company
+         *     setting (returned as ``within_days``).
          */
         get: operations["list_expiring_documents_api_v1_documents_expiring_get"];
         put?: never;
@@ -6589,6 +6633,11 @@ export interface components {
             ok_count: number;
             /** Total Count */
             total_count: number;
+            /**
+             * Within Days
+             * @default 30
+             */
+            within_days: number;
         };
         /** GenerateOccurrencesRequest */
         GenerateOccurrencesRequest: {
@@ -7609,6 +7658,19 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * LookupFilterOption
+         * @description A value present in the data a filter applies to. ``retired``: deactivated in the list.
+         */
+        LookupFilterOption: {
+            /** Value */
+            value: string;
+            /**
+             * Retired
+             * @default false
+             */
+            retired: boolean;
+        };
         /** LookupValueCreate */
         LookupValueCreate: {
             /** Value */
@@ -7650,6 +7712,37 @@ export interface components {
             is_active: boolean;
             /** Version */
             version: number;
+        };
+        /**
+         * LookupValueUsage
+         * @description What uses a managed-list value, shown before it is deactivated.
+         */
+        LookupValueUsage: {
+            /** Value */
+            value: string;
+            /**
+             * Employees
+             * @description Active employees with this value
+             * @default 0
+             */
+            employees: number;
+            /**
+             * Job Items
+             * @description Active job items on active worksites with this value
+             * @default 0
+             */
+            job_items: number;
+            /**
+             * Budget Only Countries
+             * @description Countries whose budget-only roles setting lists this value
+             */
+            budget_only_countries?: string[];
+            /**
+             * Is Last Active
+             * @description Deactivating it would leave the list empty
+             * @default false
+             */
+            is_last_active: boolean;
         };
         /** MapUsageIncrement */
         MapUsageIncrement: {
@@ -10576,6 +10669,16 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Is Default
+             * @description Company-wide, all sites, no end date: the bottom layer narrower rules override.
+             */
+            readonly is_default: boolean;
+            /**
+             * Missing Default Times
+             * @description For a company default rule, the planned points it leaves empty (should be none).
+             */
+            readonly missing_default_times: string[];
         };
         /** TimeRuleResolveResponse */
         TimeRuleResolveResponse: {
@@ -14467,6 +14570,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LookupValueRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_filter_options_api_v1_lookups__list_key__filter_options_get: {
+        parameters: {
+            query: {
+                source: "employees" | "job_items";
+                /** @description job_items: one worksite's items */
+                worksite_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                list_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupFilterOption"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_value_usage_api_v1_lookups__list_key___value_id__usage_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                list_key: string;
+                value_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupValueUsage"];
                 };
             };
             /** @description Validation Error */
@@ -19362,6 +19536,8 @@ export interface operations {
                 document_type?: string | null;
                 /** @description Filter by supervisor */
                 supervisor_id?: string | null;
+                /** @description Only expired and expiring documents (the dashboard's list) */
+                due_only?: boolean;
             };
             header?: {
                 authorization?: string | null;
