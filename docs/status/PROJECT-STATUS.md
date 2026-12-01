@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 1 Dec 2026, v1.42.0 (`fix/map-and-scroll-polish`)._
+_Last updated: 1 Dec 2026, v1.43.0 (`fix/import-time-rule-times`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -57,7 +57,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan, runs the timed jobs itself with catch-up on wake); Blueprint for new environments; Settings → System shows the scheduled jobs | PR #46; runbook 09 |
 | Client documents v1.1 | `docs/v1.1/`: SRS, architecture and database schema, each with "changes since v1.0"; numbered docs 01–07, 12–14 and 17 corrected against the code; Procrastinate removed (`tzdata` pinned) | Docs PR (30 Nov) |
 
-**Open PRs, merge in this order:** #59, the re-land of #58 (scheduler and sync gaps: #58 was merged into its stacked base after #57 had gone to `main`, so its commit never reached `main`), then this PR (Live Map boundaries, relative ages, trail days, scrollbars).
+**Open PRs, merge in this order:** #59, the re-land of #58 (scheduler and sync gaps: #58 was merged into its stacked base after #57 had gone to `main`, so its commit never reached `main`), then #60 (Live Map boundaries, relative ages, trail days, scrollbars), then this PR (imported time rules keep their times).
 
 ## 3. What's left (the queue, in order)
 

@@ -1,6 +1,10 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.43.0] - 2026-12-01
+### Fixed
+- **Imported time rules lost their times.** The master import's `Time_Rules` commit saved the rule with only its break and hours change: `accommodation_start`, `first_site_start`, `last_site_end`, `accommodation_end` and `notes` were read and shown in the preview but never stored. The day then fell back to the company default times field by field, so an imported Drivers Day (05:30–18:30) planned drivers on the normal day. Rules imported before this fix keep their empty times: re-import after a reset, or fill them in Settings > Time Rules.
+
 ## [1.42.0] - 2026-12-01
 ### Added
 - **Live Map:** "Zoom to all boundaries" fits every loaded polygon. The trail date picker shades the days with recorded positions for the selected worker (`GET /live/trail/{employee_id}/days?month=YYYY-MM`, scoped like the trail).

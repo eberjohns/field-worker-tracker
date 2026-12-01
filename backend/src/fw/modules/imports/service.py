@@ -104,6 +104,20 @@ def to_date_obj(val: Any) -> date | None:
     return None
 
 
+def to_time_obj(val: Any) -> time | None:
+    """Convert a normalised time (a `time`, or its stored text "HH:MM[:SS]") to a time."""
+    if val is None or val == "":
+        return None
+    if isinstance(val, time):
+        return val
+    if isinstance(val, str):
+        try:
+            return time.fromisoformat(val.strip())
+        except ValueError:
+            return None
+    return None
+
+
 def to_json_serializable(val: Any) -> Any:
     """Recursively convert date, time, Decimal, UUID to JSON-serializable types."""
     if isinstance(val, (date, datetime, time)):
@@ -2134,10 +2148,17 @@ class ImportService:
                             applies_to=r_applies,
                             start_date=r_start,
                             end_date=r_end,
+                            accommodation_start=to_time_obj(
+                                r.normalized.get("accommodation_start")
+                            ),
+                            first_site_start=to_time_obj(r.normalized.get("first_site_start")),
                             break_minutes=r.normalized.get("break_minutes"),
+                            last_site_end=to_time_obj(r.normalized.get("last_site_end")),
+                            accommodation_end=to_time_obj(r.normalized.get("accommodation_end")),
                             standard_hours_change_minutes=r.normalized.get(
                                 "standard_hours_change_minutes", 0
                             ),
+                            notes=r.normalized.get("notes"),
                             created_by_user_id=user_id,
                         )
                     )
