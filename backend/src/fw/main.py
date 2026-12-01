@@ -1,3 +1,4 @@
+import asyncio
 import gc
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -40,6 +41,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     register_notification_handlers()
     register_reports_listeners()
     await live_position_broadcaster.start_listener()
+    scheduler_task: asyncio.Task[None] | None = None
+    scheduler = None
+    if settings.RUN_SCHEDULER_IN_API:
+        # The timed jobs on hosting without a worker container: the first pass catches
+        # up on what was missed while the instance slept (runbook 09).
+        from fw.worker import WorkerScheduler
+
+        scheduler = WorkerScheduler()
+        scheduler_task = asyncio.create_task(scheduler.start())
     # Everything loaded so far (modules, models, routes: about 265,000 objects) lives as long as
     # the process. Freezing it keeps the garbage collector from scanning it on every full
     # collection; during a payroll draft that cut the longest pause from 425 to 270 ms
@@ -51,6 +61,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     finally:
         from fw.modules.tasks import shutdown_background_jobs
 
+        if scheduler is not None and scheduler_task is not None:
+            scheduler.stop()
+            try:
+                await asyncio.wait_for(scheduler_task, timeout=10)
+            except (TimeoutError, asyncio.CancelledError):
+                scheduler_task.cancel()
         await shutdown_background_jobs()
         await live_position_broadcaster.stop_listener()
 

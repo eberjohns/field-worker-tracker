@@ -434,7 +434,7 @@ One row per yearly archive file: `year`, `file_name`, `file_path`, `file_size_by
 _All columns of `archive_records`:_ `id`, `year`, `file_name`, `file_path`, `file_size_bytes`, `sha256_checksum`, `encryption_algo`, `record_count`, `status`, `archived_at`, `verified_at`, `purged_at`, `purged_record_count`, `details`, `created_at`.
 
 ### sync_changes (mobile change log)
-`id bigint generated always as identity` (**the cursor**), `employee_id`, `entity_type`, `entity_id` text, `entity_version` int, `op`, `payload` jsonb, `priority` smallint (0 normal, 1 affects today/tomorrow), `created_at`. Indexes (employee_id, id). A device cursor below the setting `sync_cursor_floor` gets `SNAPSHOT_REQUIRED` and must take a new snapshot. Compaction (deleting old rows and advancing the floor) is **not implemented yet**: nothing deletes rows or advances the floor.
+`id bigint generated always as identity` (**the cursor**), `employee_id`, `entity_type`, `entity_id` text, `entity_version` int, `op`, `payload` jsonb, `priority` smallint (0 normal, 1 affects today/tomorrow), `created_at`. Indexes (employee_id, id). A device cursor below the setting `sync_cursor_floor` gets `SNAPSHOT_REQUIRED` and must take a new snapshot. The daily `retention_purge` job deletes rows older than 60 days, but nothing advances `sync_cursor_floor`, so a phone offline for longer is not told to take a new snapshot and misses the deleted changes (audit finding).
 
 _All columns of `sync_changes`:_ `id`, `employee_id`, `entity_type`, `entity_id`, `entity_version`, `op`, `payload`, `priority`, `created_at`.
 
@@ -459,6 +459,9 @@ _All columns of `generated_reports`:_ `id`, `report_key`, `country`, `period_sta
 `environment` (APP_ENV), `month` (first day of the month), `kind` (MAP_LOAD | GEOCODE), `count`, `updated_at`. Unique (`environment`, `month`, `kind`); incremented by an upsert. Counts only, no user, place or position. Soft limits are company settings `map_loads_soft_limit_month` (7,200) and `geocodes_soft_limit_month` (2,400), effective 2026-01-01 (migration 0028).
 
 _All columns of `map_usage_counters`:_ `id`, `environment`, `month`, `kind`, `count`, `updated_at`.
+
+### scheduled_job_runs (timed-job state, migration 0032)
+One row per timed job (`job_name` PK, for example `day_close_AE`, `roster_materialise`): `last_started_at`, `last_success_at`, `last_covered_date` (day-based jobs: the last site day done), `last_failure_at`, `last_error`, `last_result` jsonb, `success_count`. Written by the scheduler after each run and read to decide what is due, so any runner (worker container or API with `RUN_SCHEDULER_IN_API`) catches up after a gap. Shown in Settings → System.
 
 ### background_jobs (on-demand jobs with progress, Batch 9 step 4)
 `kind` (e.g. `payroll_draft`), `dedupe_key` (one QUEUED or RUNNING job per key: partial unique index `uq_background_jobs_active_key`), `status` (QUEUED | RUNNING | SUCCEEDED | FAILED | INTERRUPTED), `params` jsonb, `phase`, `progress_done`, `progress_total`, `result` jsonb, `error_code`, `error_message`, `created_by_user_id` (FK users, SET NULL), `created_at`, `started_at`, `finished_at`, `heartbeat_at`. Index (`kind`, `status`). A QUEUED or RUNNING job whose `heartbeat_at` is over 2 minutes old is stored as INTERRUPTED (its process stopped). Rows are small and kept; a retention rule can come with the audit.

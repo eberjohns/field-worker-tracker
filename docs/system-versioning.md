@@ -90,3 +90,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.38.0** | 2026-11-30 | `feat/holiday-sync` | `f8bc513` | New branch 'feat/holiday-sync' |
 | **v1.39.0** | 2026-11-30 | `fix/holiday-working-dayplan` | `67d1dbc` | New branch 'fix/holiday-working-dayplan' |
 | **v1.40.0** | 2026-11-30 | `docs/v1.1-documents` | `e62a477` | New branch 'docs/v1.1-documents' |
+| **v1.41.0** | 2026-11-30 | `fix/scheduler-and-sync-gaps` | `c36dd4a` | New branch 'fix/scheduler-and-sync-gaps' |

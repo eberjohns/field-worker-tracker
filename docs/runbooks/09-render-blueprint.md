@@ -44,7 +44,8 @@ Apply these once in the Render dashboard. Nothing here needs the Blueprint.
    - remove the migration part from the Docker Command, or clear it to use the Dockerfile's CMD.
 
    The pre-deploy command is better: if it fails, the old version keeps serving.
-5. **Delete leftover variables**, none of which is read any more: `PUSH_BACKEND`, `FCM_CREDENTIALS`, `EMAIL_BACKEND`, `SMTP_HOST`, `SMTP_PORT`, `MAP_STYLE_STREETS_URL`, `MAP_STYLE_SATELLITE_URL`, `MAP_API_KEY`.
+5. **Add `RUN_SCHEDULER_IN_API` = `true`** (Environment). Without it the timed jobs never run on Render (section 8).
+6. **Delete leftover variables**, none of which is read any more: `PUSH_BACKEND`, `FCM_CREDENTIALS`, `EMAIL_BACKEND`, `SMTP_HOST`, `SMTP_PORT`, `MAP_STYLE_STREETS_URL`, `MAP_STYLE_SATELLITE_URL`, `MAP_API_KEY`.
 
 **Static site `field-worker-tracker-1`**
 1. **Settings → Redirects/Rewrites.** Two rules, in this order (section 4):
@@ -101,5 +102,18 @@ Because of rule 1, the browser calls its own origin (`/api/...`), and Render for
 
 ## 7. Not in the Blueprint
 - **The database:** managed separately, and referenced through `DATABASE_URL`.
-- **The background worker** (`python -m fw.worker` in docker-compose): add it as a `type: worker` service only if a deployment needs it.
+- **The background worker** (`python -m fw.worker` in docker-compose): not needed on Render, because the API runs the jobs (section 8). A paid plan may add it as a `type: worker` service instead; then set `RUN_SCHEDULER_IN_API` to `false` (or leave it: the lock keeps one runner).
 - **Local file storage** (`LOCAL_STORAGE_PATH` for generated reports and archives) is on the instance's disk. On Render's free plan that disk is wiped on every deploy and restart; a persistent disk needs a paid plan.
+
+## 8. Scheduled jobs on Render (`RUN_SCHEDULER_IN_API`)
+The timed jobs normally run in the separate worker process (`python -m fw.worker`): future-dated profile changes, no-activity and silent-phone alerts, day close, pending visits, the Base Planner roster fill, document expiry, retention clean-up and the yearly archive. Render's free plan runs only the API, so:
+
+- **`RUN_SCHEDULER_IN_API=true`** (set by `render.yaml`) makes the API process run the same scheduler, every 60 seconds.
+- **One runner at a time.** Every runner takes a PostgreSQL advisory lock before a pass. A second API instance, a worker container, or the Admin button simply skips while another pass is running.
+- **Catch-up on wake.** A free instance sleeps after about 15 minutes without requests and wakes on the next one. Each job's last successful run is stored in the database (`scheduled_job_runs`), so the first pass after waking runs what was missed:
+  - day close and pending visits for **every missed site day**, oldest first, at most 31 days back;
+  - the other daily jobs once;
+  - the alerts if 15 minutes have passed.
+- **While the instance sleeps nothing runs.** Day close for yesterday happens at the first request of the morning, not at midnight. That is fine for attendance (the data is the same), but the no-activity alert can only fire while the instance is awake. A paid plan without sleeping, or an outside uptime ping, avoids this.
+- **Check it:** Settings → System → **Scheduled jobs** shows each job's last success, the last day done and what is due. **Run due jobs now** runs what is due at once (Admin; refused while a pass is running).
+- **Production** (docker-compose.prod or a paid host) keeps the separate worker container and leaves `RUN_SCHEDULER_IN_API` false. With `uvicorn --workers 4` each worker process would start a scheduler; the lock keeps them to one at a time, but the worker container is the cleaner setup.

@@ -17659,6 +17659,106 @@
         }
       }
     },
+    "/api/v1/scheduled-jobs": {
+      "get": {
+        "tags": [
+          "scheduled-jobs"
+        ],
+        "summary": "List Scheduled Jobs",
+        "description": "Each timed job: due or not, the days still to process, last success and last failure.",
+        "operationId": "list_scheduled_jobs_api_v1_scheduled_jobs_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledJobsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scheduled-jobs/run-due": {
+      "post": {
+        "tags": [
+          "scheduled-jobs"
+        ],
+        "summary": "Run Due Jobs Now",
+        "description": "Run every due job now, with the same lock as the scheduler (409 while it is running).",
+        "operationId": "run_due_jobs_now_api_v1_scheduled_jobs_run_due_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDueJobsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/background-jobs": {
       "get": {
         "tags": [
@@ -30351,6 +30451,28 @@
         "title": "RetentionPurgeResult",
         "description": "Summary of purged records from retention run."
       },
+      "RunDueJobsResponse": {
+        "properties": {
+          "ran": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Ran"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledJobStatus"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ran",
+          "jobs"
+        ],
+        "title": "RunDueJobsResponse"
+      },
       "SalaryRevisionCreate": {
         "properties": {
           "code": {
@@ -31282,6 +31404,141 @@
           "effective_from"
         ],
         "title": "SalaryStructureListItem"
+      },
+      "ScheduledJobStatus": {
+        "properties": {
+          "job_name": {
+            "type": "string",
+            "title": "Job Name"
+          },
+          "due": {
+            "type": "boolean",
+            "title": "Due"
+          },
+          "pending_days": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Pending Days"
+          },
+          "last_started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Started At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "last_covered_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Covered Date"
+          },
+          "last_failure_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Result"
+          },
+          "success_count": {
+            "type": "integer",
+            "title": "Success Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_name",
+          "due",
+          "pending_days",
+          "last_started_at",
+          "last_success_at",
+          "last_covered_date",
+          "last_failure_at",
+          "last_error",
+          "last_result",
+          "success_count"
+        ],
+        "title": "ScheduledJobStatus"
+      },
+      "ScheduledJobsResponse": {
+        "properties": {
+          "runs_in_api": {
+            "type": "boolean",
+            "title": "Runs In Api"
+          },
+          "deployment_country": {
+            "type": "string",
+            "title": "Deployment Country"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledJobStatus"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs_in_api",
+          "deployment_country",
+          "jobs"
+        ],
+        "title": "ScheduledJobsResponse"
       },
       "ScheduledWorkBatchCreate": {
         "properties": {

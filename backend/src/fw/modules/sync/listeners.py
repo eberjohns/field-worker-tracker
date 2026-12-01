@@ -37,7 +37,6 @@ from fw.modules.sync.geo import compute_geofence_circle
 from fw.modules.sync.schemas import (
     AccommodationPayload,
     DayPlanPayload,
-    DayPlanPlannedTimes,
     GeofenceCircle,
     JobItemSummary,
     JobPayload,
@@ -48,7 +47,6 @@ from fw.modules.sync.schemas import (
 from fw.modules.sync.service import (
     SyncService,
     _geometry_to_geojson,
-    _subtract_minutes_from_time_str,
 )
 
 logger = structlog.get_logger(__name__)
@@ -278,9 +276,14 @@ async def handle_scheduled_work_changed(event: ScheduledWorkChanged, session: As
 
 
 async def _write_day_plans(
-    session: AsyncSession, plan_dates: dict[UUID, set[date]], today: date
+    session: AsyncSession,
+    plan_dates: dict[UUID, set[date]],
+    today: date,
+    *,
+    working_only: bool = False,
 ) -> None:
-    """Send each worker the DAY_PLAN of the given dates, resolved like the snapshot does."""
+    """Send each worker the DAY_PLAN of the given dates, resolved like the snapshot does
+    (``working_only``: skip the days that resolve to anything but WORKING)."""
     wanted = {e: {d for d in ds if in_sync_window(d, today)} for e, ds in plan_dates.items()}
     wanted = {e: ds for e, ds in wanted.items() if ds}
     if not wanted:
@@ -293,6 +296,8 @@ async def _write_day_plans(
     plans = await resolve_day_plans(session, employees, {d for ds in wanted.values() for d in ds})
     for emp in employees:
         for d in sorted(wanted[emp.id]):
+            if working_only and plans[(emp.id, d)].status != "WORKING":
+                continue
             await SyncService.write_sync_change(
                 session=session,
                 employee_id=emp.id,
@@ -335,49 +340,51 @@ async def handle_holiday_changed(event: HolidayChanged, session: AsyncSession) -
 
 
 async def handle_time_rule_changed(event: TimeRuleChanged, session: AsyncSession) -> None:
-    """When time rules or seasonal hours change, update DAY_PLAN for active workers."""
-    now = datetime.now(UTC)
-    today = now.date()
-    window_end = today + timedelta(days=30)
+    """A time rule changed: re-send the working DAY_PLANs it can touch (owner, 30 Nov 2026).
 
-    emp_query = select(Employee).where(
-        Employee.country == event.country,
-        Employee.is_active.is_(True),
+    Workers: the rule's scope (the employee; the team, meaning workers with an active reporting
+    line to the scope manager; drivers; or everyone), in its country or all countries. Dates:
+    the rule's range inside the sync window (today .. today + 30). Each plan is resolved like
+    the snapshot (``fw.modules.sync.day_plans``); only working days are sent, because only they
+    carry planned times. Leave, weekly off and holiday days do not depend on time rules.
+    """
+    today = datetime.now(UTC).date()
+    start = event.start_date if isinstance(event.start_date, date) else today
+    end = event.end_date if isinstance(event.end_date, date) else today + timedelta(days=30)
+    dates = (
+        {
+            start + timedelta(days=n)
+            for n in range((end - start).days + 1)
+            if in_sync_window(start + timedelta(days=n), today)
+        }
+        if start <= end
+        else set()
     )
-    res = await session.execute(emp_query)
-    employees = list(res.scalars().all())
-
-    for emp in employees:
-        # Update day plans in window
-        cur = today
-        while cur <= window_end:
-            is_urgent = (cur - today).days <= 1
-            alarm_time = _subtract_minutes_from_time_str("05:00", 30)
-            day_payload = DayPlanPayload(
-                work_date=cur.isoformat(),
-                status="WORKING",
-                marker=None,
-                planned=DayPlanPlannedTimes(
-                    accommodation_start="05:00",
-                    first_site_start="06:00",
-                    break_minutes=30,
-                    last_site_end="15:30",
-                    accommodation_end="17:00",
-                ),
-                standard_hours=8,
-                alarm_time=alarm_time,
+    if not dates:
+        return
+    stmt = select(Employee.id).where(Employee.is_active.is_(True))
+    if event.country:
+        stmt = stmt.where(Employee.country == event.country)
+    scope = (event.scope_type or "COMPANY").upper()
+    if scope == "EMPLOYEE":
+        if event.scope_employee_id is None:
+            return
+        stmt = stmt.where(Employee.id == event.scope_employee_id)
+    elif scope == "TEAM":
+        if event.scope_employee_id is None:
+            return
+        stmt = stmt.where(
+            Employee.id.in_(
+                select(EmployeeReportingLine.employee_id).where(
+                    EmployeeReportingLine.manager_id == event.scope_employee_id,
+                    EmployeeReportingLine.is_active.is_(True),
+                )
             )
-            await SyncService.write_sync_change(
-                session=session,
-                employee_id=emp.id,
-                entity_type="DAY_PLAN",
-                entity_id=cur.isoformat(),
-                entity_version=1,
-                op="UPSERT",
-                payload=day_payload.model_dump(mode="json"),
-                priority=1 if is_urgent else 0,
-            )
-            cur += timedelta(days=1)
+        )
+    elif scope == "DRIVERS":
+        stmt = stmt.where(Employee.is_driver.is_(True))
+    emp_ids = (await session.execute(stmt)).scalars().all()
+    await _write_day_plans(session, {e: set(dates) for e in emp_ids}, today, working_only=True)
 
 
 async def handle_worksite_boundary_changed(

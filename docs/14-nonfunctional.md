@@ -30,7 +30,7 @@ Detailed schedule and the legal rationale: `legal/04-data-inventory-retention-DP
 - **Raw location events**: 13 months in the live database, then an **encrypted yearly archive** kept for a fixed period decided with counsel (proposal 5 years), then deletion. (The client asked to keep location and attendance records permanently; this needs legal agreement, see `legal/01-human-actions.md`.)
 - **Attendance, payroll, reports, approvals, audit**: kept live for 7 years (small tables), then anonymised. Generated reports are kept with them.
 - **Yearly clean-up**: after the year's payroll is approved, an Admin runs the archive: export the year's raw events and derived detail to encrypted files with checksums, **download an encrypted copy to a local machine and store a second copy in cloud storage**, verify by restoring a sample, then purge from the live database. Archives are never deleted without a legal decision.
-- `sync_changes`: 60 days (compaction is not implemented yet; audit).
+- `sync_changes`: 60 days (deleted daily by `retention_purge`; the cursor floor is not advanced yet, see the audit).
 - Employees leaving: kept at least 2 years after end of service (UAE labour law), then anonymised.
 
 ## 5. Backup and recovery
@@ -73,6 +73,6 @@ Web: keyboard navigation, focus visibility, ARIA on the scheduler, contrast. Eng
 - **Saudi stack**: separate, inside the Kingdom, when Saudi goes live (AWS and Azure Saudi regions were announced for late 2026; confirm availability, PostGIS support and the legal position at that time).
 - **Application hosting**: one container host in the same region as the database for the pilot; two instances behind a load balancer for production.
 - **Portability**: plain PostgreSQL + PostGIS; moving provider is a dump and restore.
-- **Pilot (as built)**: Render, with a static site for the web, one Docker web service for the API (free plan) and Render PostgreSQL (`render.yaml`, runbook 09). Not the production hosting: no worker process, temporary disk, region outside the UAE.
+- **Pilot (as built)**: Render, with a static site for the web, one Docker web service for the API (free plan) and Render PostgreSQL (`render.yaml`, runbook 09). Not the production hosting: no worker container (the API runs the timed jobs, `RUN_SCHEDULER_IN_API`, and catches up when the free instance wakes), temporary disk, region outside the UAE.
 
 - Cost, backups and recovery targets: sections 5 and 9.

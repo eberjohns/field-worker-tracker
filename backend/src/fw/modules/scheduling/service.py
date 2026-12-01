@@ -428,10 +428,9 @@ class SchedulingService:
         if item.end_date:
             target_end = min(target_end, item.end_date)
 
-        holidays = await self.get_public_holidays(
-            item.worksite.country, payload.start_date, target_end
-        )
-
+        # Public holidays are scheduled as normal, as the Base Planner does (ADR-032): the hours
+        # worked on them are OT2 (DEC-01) and the phone gets a working day flagged as a holiday
+        # (DEC-70). Weekly off days are still skipped.
         assigned_hours = standing.hours_per_day or item.hours_per_occurrence_per_staff
         created_count = 0
 
@@ -491,13 +490,10 @@ class SchedulingService:
                     else:
                         target_date = occ.due_date or occ.window_start
 
-                # Adjust for worker weekly off or public holiday
+                # Move off the worker's weekly off day (public holidays are worked as normal)
                 while target_date <= occ.window_end:
                     weekday_code = INT_TO_WEEKDAY[target_date.weekday()]
                     if emp.weekly_off_day and weekday_code == emp.weekly_off_day:
-                        target_date += timedelta(days=1)
-                        continue
-                    if target_date in holidays:
                         target_date += timedelta(days=1)
                         continue
                     break
@@ -535,8 +531,7 @@ class SchedulingService:
                 start_date=payload.start_date,
                 end_date=target_end,
                 weekday_pattern=standing.weekday_pattern,
-                public_holidays=holidays,
-                skip_public_holidays=True,
+                skip_public_holidays=False,
                 weekly_off_day=emp.weekly_off_day,
             )
             for slot in slots:

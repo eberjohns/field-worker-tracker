@@ -4366,6 +4366,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scheduled-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Scheduled Jobs
+         * @description Each timed job: due or not, the days still to process, last success and last failure.
+         */
+        get: operations["list_scheduled_jobs_api_v1_scheduled_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scheduled-jobs/run-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Due Jobs Now
+         * @description Run every due job now, with the same lock as the scheduler (409 while it is running).
+         */
+        post: operations["run_due_jobs_now_api_v1_scheduled_jobs_run_due_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/background-jobs": {
         parameters: {
             query?: never;
@@ -9417,6 +9457,15 @@ export interface components {
              */
             completed_at: string;
         };
+        /** RunDueJobsResponse */
+        RunDueJobsResponse: {
+            /** Ran */
+            ran: {
+                [key: string]: unknown;
+            };
+            /** Jobs */
+            jobs: components["schemas"]["ScheduledJobStatus"][];
+        };
         /** SalaryRevisionCreate */
         SalaryRevisionCreate: {
             /** Code */
@@ -9847,6 +9896,40 @@ export interface components {
              * @default 0.00
              */
             difference: string;
+        };
+        /** ScheduledJobStatus */
+        ScheduledJobStatus: {
+            /** Job Name */
+            job_name: string;
+            /** Due */
+            due: boolean;
+            /** Pending Days */
+            pending_days: string[];
+            /** Last Started At */
+            last_started_at: string | null;
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Last Covered Date */
+            last_covered_date: string | null;
+            /** Last Failure At */
+            last_failure_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Result */
+            last_result: {
+                [key: string]: unknown;
+            } | null;
+            /** Success Count */
+            success_count: number;
+        };
+        /** ScheduledJobsResponse */
+        ScheduledJobsResponse: {
+            /** Runs In Api */
+            runs_in_api: boolean;
+            /** Deployment Country */
+            deployment_country: string;
+            /** Jobs */
+            jobs: components["schemas"]["ScheduledJobStatus"][];
         };
         /** ScheduledWorkBatchCreate */
         ScheduledWorkBatchCreate: {
@@ -19765,6 +19848,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnonymisationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scheduled_jobs_api_v1_scheduled_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledJobsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_due_jobs_now_api_v1_scheduled_jobs_run_due_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDueJobsResponse"];
                 };
             };
             /** @description Validation Error */

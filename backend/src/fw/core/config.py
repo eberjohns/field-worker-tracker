@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     RATE_LIMIT_LOGIN_MAX_ATTEMPTS: int = 5
     RATE_LIMIT_LOGIN_WINDOW_MINUTES: int = 15
 
+    # Single-process hosting (Render): the API process also runs the timed jobs of
+    # fw.worker. An advisory lock keeps one runner active anywhere; production keeps the
+    # separate worker container and leaves this false (runbook 09).
+    RUN_SCHEDULER_IN_API: bool = False
+
     LOG_LEVEL: str = "INFO"
 
     # Speed measuring (Batch 9): Server-Timing header and a request_timing log line per request.

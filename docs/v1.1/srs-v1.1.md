@@ -178,7 +178,7 @@ Each requirement has an ID (for example FR-PL-03) and uses "must". Values such a
 - **FR-PL-01** The **Base Planner** must hold a recurring weekly blueprint per job item: which workers, on which weekdays (or on a 2- to 4-week or 1- to 3-month cycle), for how many hours.
 - **FR-PL-02** The blueprint must be filled into the real schedule automatically, from tomorrow to 4 weeks ahead, and kept filled every day. It must skip the worker's weekly off day and approved leave, respect all dates and permanent-job clashes, and **schedule public holidays as normal**. A day changed by hand must never be overwritten by the blueprint.
 - **FR-PL-03** The **Operational Planner** must show the live week: the blueprint, covers, extra shifts, removed shifts and days to be covered. Authorised users must be able to add, move, cover and remove shifts for a day.
-- **FR-PL-04** Standing assignments (one worker on one job item for a date range) must create daily work on the job's working days.
+- **FR-PL-04** Standing assignments (one worker on one job item for a date range) must create daily work on the job's working days, public holidays included (worked as overtime OT2, as in the Base Planner).
 - **FR-PL-05** Each roster day must show why there is no work: Free, Weekly off, Leave, Public holiday, To be covered, or No boundary.
 - **FR-PL-06** Each worker's planned hours must be shown against their standard hours, which a time rule may reduce (for example −2 hours in Ramadan). Going over must show as planned overtime (a warning); going under shows free hours.
 - **FR-PL-07** Suggestions for a job item must list active, available, in-scope workers of the item's grade group, exact staff type first. Workers who recently worked at the site, belong to the same supervisor, or have more free hours rank higher. An empty list shows a neutral message.
@@ -381,14 +381,12 @@ Each requirement has an ID (for example FR-PL-03) and uses "must". Values such a
 
 ---
 
-## 6. Known limitations of the pilot (release 1.39)
+## 6. Known limitations of the pilot (release 1.41)
 
 These are being addressed. None of them changes the requirements above.
 - The automatic month-end draft (FR-PY-04) is started by Admin from the Payroll page; the timed start is not yet switched on.
-- The Render pilot runs no background worker (NFR-16), so day close, the daily schedule fill and future-dated profile changes don't run there by themselves.
-- A changed time rule reaches phones with their next full sync, not through the change feed.
-- Standing assignments (FR-PL-04) skip public holidays, while the Base Planner schedules them as normal (FR-PL-02).
-- Old phone change records are not yet cleaned up after 60 days.
+- On the Render pilot the server runs the timed jobs itself (day close, the daily schedule fill, profile changes, alerts). The free plan sleeps when idle, so they run late and catch up when it wakes; alerts can only fire while it is awake.
+- Phone change records older than 60 days are deleted, but a phone offline for longer is not yet told to take a fresh copy.
 
 ---
 
