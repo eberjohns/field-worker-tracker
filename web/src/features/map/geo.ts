@@ -149,6 +149,17 @@ export function bboxOf(geom: GeoJSON.Polygon | GeoJSON.LineString | GeoJSON.Poin
   return b;
 }
 
+/** One box around every polygon (the Live Map's "Zoom to all boundaries"), or null when none. */
+export function boundsOfAll(polygons: readonly GeoJSON.Polygon[]): BBox | null {
+  let out: BBox | null = null;
+  for (const poly of polygons) {
+    const b = bboxOf(poly);
+    if (!b) continue;
+    out = out ? [Math.min(out[0], b[0]), Math.min(out[1], b[1]), Math.max(out[2], b[2]), Math.max(out[3], b[3])] : b;
+  }
+  return out;
+}
+
 /** Rough country boxes for the swapped-axis check (ADR-009: one deployment per country). */
 export const COUNTRY_BOUNDS: Record<string, BBox> = {
   AE: [51.0, 22.4, 56.6, 26.4],

@@ -49,6 +49,8 @@ export interface PointOverlayOptions {
   cluster?: ClusterOptions;
   /** Called with the clicked point's properties. Clicking a cluster zooms into it. */
   onClick?: (properties: Record<string, unknown>) => void;
+  /** Hover text for a single point, from its properties (clusters show none). */
+  title?: (properties: Record<string, unknown>) => string;
 }
 
 export interface PlaceResult {

@@ -1,9 +1,9 @@
 {
-  "version": "1.41.0",
+  "version": "1.42.0",
   "major": 1,
-  "minor": 41,
+  "minor": 42,
   "patch": 0,
-  "last_branch": "fix/scheduler-and-sync-gaps",
-  "last_commit": "c36dd4a",
-  "updated_at": "2026-11-30T18:11:08.428087+00:00"
+  "last_branch": "fix/map-and-scroll-polish",
+  "last_commit": "a49b731",
+  "updated_at": "2026-12-01T03:44:46.402651+00:00"
 }

@@ -17,6 +17,9 @@ export interface DatePickerProps {
   max?: string | null;
   isDateDisabled?: (iso: string) => boolean;
   markers?: CalendarProps["markers"];
+  shadedDays?: CalendarProps["shadedDays"];
+  shadedLabel?: CalendarProps["shadedLabel"];
+  onMonthChange?: CalendarProps["onMonthChange"];
   placeholder?: string;
   required?: boolean;
   disabled?: boolean;
@@ -60,6 +63,9 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   max,
   isDateDisabled,
   markers,
+  shadedDays,
+  shadedLabel,
+  onMonthChange,
   placeholder = "dd/mm/yyyy",
   required,
   disabled,
@@ -185,6 +191,9 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           max={max}
           isDateDisabled={isDateDisabled}
           markers={markers}
+          shadedDays={shadedDays}
+          shadedLabel={shadedLabel}
+          onMonthChange={onMonthChange}
           autoFocus
         />
       </Popover>

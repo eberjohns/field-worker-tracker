@@ -1,6 +1,19 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.42.0] - 2026-12-01
+### Added
+- **Live Map:** "Zoom to all boundaries" fits every loaded polygon. The trail date picker shades the days with recorded positions for the selected worker (`GET /live/trail/{employee_id}/days?month=YYYY-MM`, scoped like the trail).
+- **Ages as people say them:** one helper (`dates.formatRelativeAge`) for the Live Map card, list and marker tooltip: "just now", "5 min ago", "3 h ago", "2 days ago", "3 weeks ago". Hover shows the exact site-local time (`time_zone` on `/live/positions`).
+- **Swapped coordinates are refused.** Boundary import, the import preview (`Worksites`/`Accommodations` `boundary_polygon`) and the boundary editor's save refuse polygons whose latitude and longitude look swapped (`SWAPPED_AXES`); points outside the country are saved with a warning (`OUTSIDE_COUNTRY`).
+### Changed
+- **Scrollbars blend in:** thin, no track, no arrows, theme colour (light and dark), invisible until the area is hovered, focused or scrolling. Horizontal tab strips (Settings, Reports, `Tabs`) show no scrollbar: a soft edge fade, and wheel, drag and arrow-key scrolling (`<HScroll>`).
+### Fixed
+- **Live Map boundaries missing.** The map loaded polygons from `/boundary-queue`, whose default became "no boundary yet" on 4 Nov, so it received only entities without boundaries; Supervisors and Viewers got a 403 and saw none. It now reads the scoped `GET /live/boundaries`.
+- The Boundaries page's "All Statuses" filter showed only entities without a boundary (it sent no status; the server default is UNSET).
+- The Live Map summary chips always showed 0 (they read a `summary` key the API doesn't send).
+- When Google refused the map key, the Live Map crashed the page while removing markers instead of showing "Map unavailable".
+
 ## [1.41.0] - 2026-11-30
 ### Added
 - **Scheduler on single-process hosting.** New setting `RUN_SCHEDULER_IN_API` (default false; `true` in `render.yaml`): the API process runs the same timed jobs as the worker container. A PostgreSQL advisory lock keeps one runner active anywhere (worker, API instances, the Admin button).

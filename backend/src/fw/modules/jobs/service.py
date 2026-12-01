@@ -21,6 +21,7 @@ from sqlalchemy import distinct, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, lazyload, selectinload
 
+from fw.core.config import get_settings
 from fw.core.errors import AppError
 from fw.core.events import AccommodationBoundaryChanged, WorksiteBoundaryChanged, event_bus
 from fw.modules.audit import AuditService
@@ -52,6 +53,7 @@ from fw.modules.jobs.schemas import (
 from fw.modules.lookups import LookupService
 from fw.modules.org import Accommodation, Employee, Group, Zone
 from fw.modules.settings import SettingsService
+from fw.rules.geo_bounds import OUTSIDE_MESSAGE, SWAPPED_MESSAGE, boundary_country_issue
 from fw.rules.jobs import (
     InvalidJobNumberError,
     OccurrenceSlot,
@@ -801,6 +803,17 @@ class JobsService:
             )
 
     @staticmethod
+    def _reject_swapped(polygon: dict[str, Any], country: str | None) -> None:
+        """422 ``SWAPPED_AXES`` when the points are latitude first (they would land far outside
+        the country, for the UAE near Finland, and never show on the map)."""
+        if boundary_country_issue(polygon, country) == "SWAPPED_AXES":
+            raise AppError(
+                "SWAPPED_AXES",
+                SWAPPED_MESSAGE.format(country=country),
+                status_code=422,
+            )
+
+    @staticmethod
     def _parse_polygon_input(raw: Any) -> dict[str, Any]:
         """Parse raw polygon input from GeoJSON dict, GeoJSON string, or WKT string."""
         if isinstance(raw, dict):
@@ -858,6 +871,8 @@ class JobsService:
             raise AppError(
                 "EMPTY_COORDINATES", "Polygon coordinates cannot be empty.", status_code=422
             )
+
+        JobsService._reject_swapped(polygon_geom, ws.country)
 
         exterior_ring = coords[0]
         if len(exterior_ring) < 4:
@@ -1035,6 +1050,8 @@ class JobsService:
             raise AppError("ACCOMMODATION_NOT_FOUND", "Accommodation not found.", status_code=404)
 
         polygon_geom = JobsService._extract_polygon_geojson(geojson_dict)
+        # Accommodations carry no country: one deployment per country (ADR-009).
+        JobsService._reject_swapped(polygon_geom, get_settings().DEPLOYMENT_COUNTRY)
         json_str = json.dumps(polygon_geom)
         geom_expr = ST_SetSRID(ST_GeomFromGeoJSON(json_str), 4326)
 
@@ -1271,6 +1288,8 @@ class JobsService:
         updated_count = 0
         skipped_count = 0
         errors: list[BoundaryImportError] = []
+        warnings: list[BoundaryImportError] = []
+        deployment_country = get_settings().DEPLOYMENT_COUNTRY
 
         for idx, item in enumerate(items, start=1):
             entity_type = (item.entity_type or "").upper().strip()
@@ -1326,6 +1345,15 @@ class JobsService:
                         actor_role=actor_role,
                     )
                     updated_count += 1
+                    if boundary_country_issue(geojson_dict, ws.country) == "OUTSIDE_COUNTRY":
+                        warnings.append(
+                            BoundaryImportError(
+                                row=idx,
+                                code=code,
+                                entity_type="WORKSITE",
+                                reason=OUTSIDE_MESSAGE.format(country=ws.country),
+                            )
+                        )
                 except Exception as e:
                     errors.append(
                         BoundaryImportError(
@@ -1361,6 +1389,16 @@ class JobsService:
                         actor_role=actor_role,
                     )
                     updated_count += 1
+                    issue = boundary_country_issue(geojson_dict, deployment_country)
+                    if issue == "OUTSIDE_COUNTRY":
+                        warnings.append(
+                            BoundaryImportError(
+                                row=idx,
+                                code=code,
+                                entity_type="ACCOMMODATION",
+                                reason=OUTSIDE_MESSAGE.format(country=deployment_country),
+                            )
+                        )
                 except Exception as e:
                     errors.append(
                         BoundaryImportError(
@@ -1387,6 +1425,7 @@ class JobsService:
             updated_count=updated_count,
             skipped_count=skipped_count,
             errors=errors,
+            warnings=warnings,
         )
 
     @staticmethod

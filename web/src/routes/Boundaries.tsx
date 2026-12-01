@@ -58,6 +58,8 @@ interface BoundaryImportResponse {
   updated_count: number;
   skipped_count: number;
   errors: BoundaryImportError[];
+  /** Saved, but with points outside the deployment country. */
+  warnings?: BoundaryImportError[];
 }
 
 function parseImportText(text: string): { entity_type: string; code: string; polygon: string }[] {
@@ -225,7 +227,8 @@ export const Boundaries: React.FC = () => {
     try {
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
       const params = new URLSearchParams({ limit: "200" });
-      if (statusFilter !== "ALL") params.set("status", statusFilter);
+      // Always send it: the server's default is UNSET, so "All" must say ALL.
+      params.set("status", statusFilter);
       if (typeFilter !== "ALL") params.set("entity_type", typeFilter);
       const res = await fetch(`/api/v1/boundary-queue?${params.toString()}`, { headers });
       if (res.ok) {
@@ -762,6 +765,26 @@ export const Boundaries: React.FC = () => {
                             <span className="text-slate-400">({err.entity_type})</span>
                           </div>
                           <span className="text-amber-700 text-[11px]">{err.reason}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {(importResult.warnings?.length ?? 0) > 0 && (
+                  <div className="border border-sky-200 rounded-lg overflow-hidden">
+                    <div className="bg-sky-50 px-3 py-2 font-bold text-sky-800 text-[11px] border-b border-sky-200">
+                      Saved, please check ({importResult.warnings?.length})
+                    </div>
+                    <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 text-2xs">
+                      {importResult.warnings?.map((w, idx) => (
+                        <div key={idx} className="p-2 flex items-start justify-between bg-white">
+                          <div>
+                            <span className="font-mono font-bold text-slate-700">Row {w.row}:</span>{" "}
+                            <span className="font-mono text-indigo-700 font-bold">{w.code}</span>{" "}
+                            <span className="text-slate-400">({w.entity_type})</span>
+                          </div>
+                          <span className="text-sky-700 text-[11px]">{w.reason}</span>
                         </div>
                       ))}
                     </div>

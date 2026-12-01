@@ -9,10 +9,12 @@ import {
   RefreshCw,
   X,
   Navigation,
+  Maximize2,
 } from "lucide-react";
 import { MapContainer } from "../features/map";
+import { boundsOfAll } from "../features/map/geo";
 import type { MapPort } from "../features/map/port";
-import { DatePicker, EmptyState, SkeletonTable, SkeletonText } from "../ui";
+import { DatePicker, EmptyState, SkeletonTable, SkeletonText, dates } from "../ui";
 
 interface TodayAssignment {
   worksite_id?: string;
@@ -62,15 +64,25 @@ interface TrailPoint {
   server_site_name?: string | null;
 }
 
-function formatAge(seconds: number): string {
-  if (seconds < 0) return "Never";
-  if (seconds < 60) return `${seconds}s ago`;
-  const mins = Math.floor(seconds / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  const remMins = mins % 60;
-  return `${hours}h ${remMins}m ago`;
+interface LiveBoundary {
+  id: string;
+  entity_type: "WORKSITE" | "ACCOMMODATION";
+  code: string;
+  name: string;
+  boundary_geojson: GeoJSON.Polygon;
 }
+
+/** "5 min ago", with the exact site-local time on hover. */
+const Age: React.FC<{ seconds: number; at?: string | null; timeZone: string; className?: string }> = ({
+  seconds,
+  at,
+  timeZone,
+  className,
+}) => (
+  <span className={className} title={at ? dates.formatSiteDateTime(at, timeZone) : undefined}>
+    {dates.formatRelativeAge(seconds)}
+  </span>
+);
 
 export const LiveMap: React.FC = () => {
   const { token } = useAuth();
@@ -86,6 +98,10 @@ export const LiveMap: React.FC = () => {
   const [isReplaying, setIsReplaying] = useState(false);
   const [replayIndex, setReplayIndex] = useState(0);
   const [replaySpeed, setReplaySpeed] = useState<number>(5);
+  const [timeZone, setTimeZone] = useState("Asia/Dubai");
+  const [boundaries, setBoundaries] = useState<LiveBoundary[]>([]);
+  // Days with recorded positions, per "employee:YYYY-MM", for shading the trail date picker.
+  const [trailDays, setTrailDays] = useState<Record<string, string[]>>({});
 
   // Filters
   const [search, setSearch] = useState("");
@@ -112,7 +128,16 @@ export const LiveMap: React.FC = () => {
       if (res.ok) {
         const data = await res.json();
         setWorkers(data.items || []);
-        if (data.summary) {
+        if (typeof data.time_zone === "string") setTimeZone(data.time_zone);
+        if (typeof data.total_count === "number") {
+          setSummary({
+            total: data.total_count,
+            active: data.active_count || 0,
+            no_recent_signal: data.offline_count || 0,
+            location_disabled: data.disabled_count || 0,
+            not_scheduled: data.not_scheduled_count || 0,
+          });
+        } else if (data.summary) {
           setSummary({
             total: data.summary.total || 0,
             active: data.summary.active || 0,
@@ -218,15 +243,19 @@ export const LiveMap: React.FC = () => {
     const loadBoundaries = async () => {
       try {
         const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-        const res = await fetch("/api/v1/boundary-queue?limit=200", { headers });
+        // Every boundary in the caller's scope (DEC-57). Not /boundary-queue: that is the Admin
+        // set-up queue, which lists the entities *without* a boundary by default.
+        const res = await fetch("/api/v1/live/boundaries", { headers });
         if (!res.ok) return;
-        const data = await res.json();
+        const data: { worksites: LiveBoundary[]; accommodations: LiveBoundary[] } = await res.json();
         if (!isMounted || !mapInstance) return;
 
         const siteFeatures: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
         const accFeatures: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
+        const all = [...(data.worksites || []), ...(data.accommodations || [])];
+        setBoundaries(all);
 
-        (data.items || []).forEach((item: any) => {
+        all.forEach((item) => {
           if (item.boundary_geojson) {
             const feat: GeoJSON.Feature<GeoJSON.Polygon> = {
               type: "Feature",
@@ -271,6 +300,39 @@ export const LiveMap: React.FC = () => {
     };
   }, [mapInstance, token]);
 
+  const zoomToBoundaries = () => {
+    const box = boundsOfAll(boundaries.map((b) => b.boundary_geojson));
+    if (box && mapInstance) mapInstance.fitBounds(box, { padding: 60, maxZoom: 17 });
+  };
+
+  // Days with positions in the trail picker's visible month: one small request per month.
+  const loadTrailDays = useCallback(
+    async (ym: { year: number; month: number }) => {
+      if (!selectedWorkerId) return;
+      const month = `${ym.year}-${String(ym.month).padStart(2, "0")}`;
+      const key = `${selectedWorkerId}:${month}`;
+      if (trailDays[key]) return;
+      try {
+        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch(`/api/v1/live/trail/${selectedWorkerId}/days?month=${month}`, { headers });
+        if (!res.ok) return;
+        const body: { dates: string[] } = await res.json();
+        setTrailDays((prev) => ({ ...prev, [key]: body.dates }));
+      } catch {
+        // Shading is a hint only; the picker still works without it.
+      }
+    },
+    [selectedWorkerId, token, trailDays],
+  );
+  const shadedTrailDays = React.useMemo(() => {
+    const out = new Set<string>();
+    if (!selectedWorkerId) return out;
+    for (const [key, list] of Object.entries(trailDays)) {
+      if (key.startsWith(`${selectedWorkerId}:`)) list.forEach((d) => out.add(d));
+    }
+    return out;
+  }, [trailDays, selectedWorkerId]);
+
   // 4. Update Worker GeoJSON Source & Clusters on Map
   useEffect(() => {
     if (!mapInstance) return;
@@ -309,12 +371,18 @@ export const LiveMap: React.FC = () => {
       },
       {
         cluster: { maxZoom: 13, radius: 40 },
+        title: (props) => {
+          const w = workers.find((x) => x.employee_id === props.employee_id);
+          if (!w) return String(props.name ?? "");
+          const exact = dates.formatSiteDateTime(w.last_contact_at, timeZone);
+          return `${w.name} (${w.tally_id}) · last contact ${dates.formatRelativeAge(w.contact_age_seconds)}${exact ? ` · ${exact}` : ""}`;
+        },
         onClick: (props) => {
           if (typeof props.employee_id === "string") setSelectedWorkerId(props.employee_id);
         },
       },
     );
-  }, [mapInstance, workers]);
+  }, [mapInstance, workers, timeZone]);
 
   // 5. Fetch Trail points when worker or trailDate changes
   useEffect(() => {
@@ -511,6 +579,17 @@ export const LiveMap: React.FC = () => {
             onMapReady={(map) => setMapInstance(map)}
             onMapUnmount={() => setMapInstance(null)}
           />
+          {mapInstance && boundaries.length > 0 && (
+            <button
+              type="button"
+              onClick={zoomToBoundaries}
+              className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              title={`Fit all ${boundaries.length} boundaries in view`}
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              Zoom to all boundaries
+            </button>
+          )}
         </div>
 
         {/* Side Panel for Worker List & Details */}
@@ -608,9 +687,13 @@ export const LiveMap: React.FC = () => {
 
                       {/* Two Ages: Fix Age and Contact Age */}
                       <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2">
-                        <span>GPS: {formatAge(worker.age_seconds)}</span>
+                        <span>
+                          GPS: <Age seconds={worker.age_seconds} at={worker.event_timestamp_utc} timeZone={timeZone} />
+                        </span>
                         <span>•</span>
-                        <span>Contact: {formatAge(worker.contact_age_seconds)}</span>
+                        <span>
+                          Contact: <Age seconds={worker.contact_age_seconds} at={worker.last_contact_at} timeZone={timeZone} />
+                        </span>
                       </div>
 
                       {worker.today_assignments && worker.today_assignments.length > 0 && (
@@ -647,11 +730,21 @@ export const LiveMap: React.FC = () => {
               <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-200">
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">Position Age</span>
-                  <span className="font-semibold text-slate-800">{formatAge(selectedWorker.age_seconds)}</span>
+                  <Age
+                    className="font-semibold text-slate-800"
+                    seconds={selectedWorker.age_seconds}
+                    at={selectedWorker.event_timestamp_utc}
+                    timeZone={timeZone}
+                  />
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">Device Contact</span>
-                  <span className="font-semibold text-slate-800">{formatAge(selectedWorker.contact_age_seconds)}</span>
+                  <Age
+                    className="font-semibold text-slate-800"
+                    seconds={selectedWorker.contact_age_seconds}
+                    at={selectedWorker.last_contact_at}
+                    timeZone={timeZone}
+                  />
                 </div>
                 <div className="col-span-2 pt-1 border-t border-slate-200/60 flex items-center justify-between">
                   <span className="text-slate-500">Verdict:</span>
@@ -672,6 +765,9 @@ export const LiveMap: React.FC = () => {
                   <DatePicker
                     value={trailDate}
                     onChange={(iso) => setTrailDate(iso)}
+                    shadedDays={shadedTrailDays}
+                    shadedLabel="Positions recorded"
+                    onMonthChange={loadTrailDays}
                     aria-label="Journey trail date"
                     size="sm"
                   />

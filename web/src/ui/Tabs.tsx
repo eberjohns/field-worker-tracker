@@ -1,6 +1,7 @@
 import React, { useId, useRef } from "react";
 import { CountBadge } from "./Badge";
 import { cn } from "./cn";
+import { HScroll } from "./HScroll";
 import { nextEnabledIndex } from "./keyboard";
 
 export interface TabItem {
@@ -48,7 +49,7 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, value, onChange, idBase, size 
     refs.current[next]?.focus();
   };
   return (
-    <div role="tablist" aria-label={ariaLabel} onKeyDown={onKeyDown} className={cn("flex gap-1 border-b border-fw-border", className)}>
+    <HScroll role="tablist" aria-label={ariaLabel} onKeyDown={onKeyDown} className={cn("gap-1 border-b border-fw-border", className)}>
       {tabs.map((t, i) => {
         const selected = t.id === value;
         return (
@@ -66,7 +67,7 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, value, onChange, idBase, size 
             disabled={t.disabled}
             onClick={() => onChange(t.id)}
             className={cn(
-              "-mb-px inline-flex items-center gap-1.5 border-b-2 font-medium transition-colors",
+              "-mb-px inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 font-medium transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fw-focus focus-visible:ring-offset-1",
               size === "sm" ? "px-2 py-1.5 text-fw-xs" : "px-3 py-2 text-fw-sm",
               selected
@@ -81,7 +82,7 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, value, onChange, idBase, size 
           </button>
         );
       })}
-    </div>
+    </HScroll>
   );
 };
 
