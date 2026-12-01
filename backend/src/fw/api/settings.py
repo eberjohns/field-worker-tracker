@@ -40,9 +40,10 @@ from fw.modules.settings import (
     TimeRuleResolveResponse,
     TimeRuleUpdate,
     WinningFieldSourceRead,
+    load_default_times,
 )
 from fw.rules.lookups import STAFF_GRADE_DESCRIPTION
-from fw.rules.time_rules import WorkerContext
+from fw.rules.time_rules import WorkerContext, fill_default_times
 
 router = APIRouter(tags=["settings"])
 
@@ -315,6 +316,9 @@ async def resolve_time_rules(
         target_date=date_val,
         is_outdoor=is_outdoor,
     )
+    # The same fill as attendance and the phone's day plan: points no rule sets come from the
+    # company default settings, and say so.
+    fill_default_times(resolved, await load_default_times(session, employee.country))
 
     winning_sources_read = {
         k: WinningFieldSourceRead(

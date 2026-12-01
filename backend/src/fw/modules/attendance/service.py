@@ -52,6 +52,7 @@ from fw.rules.time_rules import (
     break_source,
     fill_default_times,
     needs_default_times,
+    planned_sources,
     resolve_time_schedule,
 )
 
@@ -446,6 +447,8 @@ class AttendanceService:
             "has_accommodation": employee.accommodation_id is not None,
             "break_minutes_used": calc_result.break_minutes_used,
             "break_source": calc_result.break_source,
+            # Which rule (or default) supplied each planned point (owner, 1 Dec 2026).
+            "planned_sources": planned_sources(resolved_schedule, effective_break_source),
         }
         source_event_ids = [ev.event_id for ev in day_events]
 

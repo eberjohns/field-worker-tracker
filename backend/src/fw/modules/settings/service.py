@@ -17,10 +17,12 @@ from fw.modules.settings.schemas import (
     TimeRuleUpdate,
 )
 from fw.rules.time_rules import (
+    DEFAULT_RULE_FIELDS,
     DefaultTimes,
     ResolvedTimeSchedule,
     TimeRuleDefinition,
     WorkerContext,
+    missing_default_fields,
 )
 from fw.rules.time_rules import (
     resolve_time_schedule as domain_resolve_time_schedule,
@@ -90,6 +92,31 @@ async def load_default_times(session: AsyncSession, country: str) -> DefaultTime
             await get("default_accommodation_end") or "17:00", time(17, 0)
         ),
     )
+
+
+_FIELD_LABELS = {
+    "accommodation_start": "accommodation start",
+    "first_site_start": "first site start",
+    "break_minutes": "break",
+    "last_site_end": "last site end",
+    "accommodation_end": "accommodation end",
+}
+
+
+def require_complete_default_rule(rule: Any) -> None:
+    """A company default rule (company-wide, all sites, no end date) must set all five planned
+    points; narrower rules override only what they set and inherit the rest from it."""
+    missing = missing_default_fields(rule)
+    if missing:
+        names = ", ".join(_FIELD_LABELS[f] for f in DEFAULT_RULE_FIELDS if f in missing)
+        raise AppError(
+            code="DEFAULT_RULE_INCOMPLETE",
+            message=(
+                "A company default rule (company-wide, all sites, no end date) must set all "
+                f"five planned times. Missing: {names}."
+            ),
+            status_code=422,
+        )
 
 
 class SettingsService:
@@ -336,6 +363,8 @@ class SettingsService:
                     status_code=403,
                 )
 
+        require_complete_default_rule(payload)
+
         rule = TimeRule(
             name=payload.name,
             country=payload.country,
@@ -417,6 +446,9 @@ class SettingsService:
             val = getattr(payload, attr)
             if val is not None:
                 setattr(rule, attr, val)
+
+        if rule.is_active:
+            require_complete_default_rule(rule)
 
         rule.version += 1
         await session.flush()

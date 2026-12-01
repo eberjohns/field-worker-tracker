@@ -33150,6 +33150,21 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "description": "Company-wide, all sites, no end date: the bottom layer narrower rules override.",
+            "readOnly": true
+          },
+          "missing_default_times": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Default Times",
+            "description": "For a company default rule, the planned points it leaves empty (should be none).",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -33172,7 +33187,9 @@
           "is_active",
           "version",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "is_default",
+          "missing_default_times"
         ],
         "title": "TimeRuleRead"
       },

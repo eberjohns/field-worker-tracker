@@ -10576,6 +10576,16 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Is Default
+             * @description Company-wide, all sites, no end date: the bottom layer narrower rules override.
+             */
+            readonly is_default: boolean;
+            /**
+             * Missing Default Times
+             * @description For a company default rule, the planned points it leaves empty (should be none).
+             */
+            readonly missing_default_times: string[];
         };
         /** TimeRuleResolveResponse */
         TimeRuleResolveResponse: {

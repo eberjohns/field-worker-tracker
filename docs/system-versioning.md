@@ -94,3 +94,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.42.0** | 2026-12-01 | `fix/map-and-scroll-polish` | `a49b731` | New branch 'fix/map-and-scroll-polish' |
 | **v1.43.0** | 2026-12-01 | `fix/import-time-rule-times` | `9624134` | New branch 'fix/import-time-rule-times' |
 | **v1.43.1** | 2026-12-01 | `fix/import-time-rule-times` | `b491782` | Commit on 'fix/import-time-rule-times' |
+| **v1.44.0** | 2026-12-01 | `fix/planner-header-and-time-rules` | `8bb2a19` | New branch 'fix/planner-header-and-time-rules' |

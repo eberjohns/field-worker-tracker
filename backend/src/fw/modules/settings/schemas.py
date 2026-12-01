@@ -2,7 +2,9 @@ from datetime import date, datetime, time
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+
+from fw.rules.time_rules import is_default_rule, missing_default_fields
 
 
 class CompanySettingRead(BaseModel):
@@ -47,6 +49,18 @@ class TimeRuleRead(BaseModel):
     version: int
     created_at: datetime
     updated_at: datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def is_default(self) -> bool:
+        """Company-wide, all sites, no end date: the bottom layer narrower rules override."""
+        return is_default_rule(self.scope_type, self.applies_to, self.end_date)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def missing_default_times(self) -> list[str]:
+        """For a company default rule, the planned points it leaves empty (should be none)."""
+        return missing_default_fields(self)
 
 
 class TimeRuleCreate(BaseModel):

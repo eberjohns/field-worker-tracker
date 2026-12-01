@@ -132,7 +132,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 |---|---|---|---|
 | GET | /events | A E S V scope | raw events; filters `employee_id, date, type, flags` (read-only). Non-admins must give `employee_id` and `event_date`, and that employee-day must be in scope (site-day rule) |
 | GET | /attendance | scope | list; filters `from, to, employee_id, supervisor_id, review_status, business_status, flag` |
-| GET | /attendance/{id} | scope | current calculation, planned vs actual, comments, approvals |
+| GET | /attendance/{id} | scope | current calculation, planned vs actual, comments, approvals. Since v1.44.0 `inputs_snapshot.planned_sources` says, for each planned point, which time rule (`kind: TIME_RULE`, `label`, `rule_id`, `scope_type`), the company defaults (`COMPANY_DEFAULT`) or, for the break, the salary structure (`SALARY_STRUCTURE`) supplied it; older calculations don't have it |
 | GET | /attendance/{id}/calculations | scope | all versions |
 | GET | /attendance/{id}/timeline | scope | derived timeline (events, visits, gaps, observed/inferred) |
 | POST | /attendance/{id}/comments | A E S V | operational comment |
@@ -163,7 +163,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET | /settings/staff-grades | any signed-in role | deprecated: the staff type list (managed list plus values in use), used by the budget-only checklist (DEC-60) |
 | POST | /map-usage | any signed-in role | the browser reports one Google Maps use `{ kind: MAP_LOAD|GEOCODE, count: 1..50 }`; adds to this environment's monthly counter; 204 (ADR-033) |
 | GET | /map-usage?months=1..24 | A | `{ environment, months: [{ month, map_loads, geocodes }], soft_limits, warnings }`, newest month first, months with no use as zeros; a warning when this month reaches a soft limit (Settings > System) |
-| GET/POST/PATCH | /time-rules | A (all), E (their scope), others read | planned times, break, standard-hours change, season, scope (company / team / drivers / employee), applies to all/outdoor/indoor; `GET /time-rules/resolve?employee_id=&date=` shows the effective plan and which rule won. Create, edit (old and new range) and deactivate re-send the affected workers' working `DAY_PLAN`s in the sync change log (30 Nov 2026) |
+| GET/POST/PATCH | /time-rules | A (all), E (their scope), others read | planned times, break, standard-hours change, season, scope (company / team / drivers / employee), applies to all/outdoor/indoor; `GET /time-rules/resolve?employee_id=&date=` shows the effective plan and which rule won (since v1.44.0 completed with the company default settings, like attendance, with those points marked `DEFAULT`). Create, edit (old and new range) and deactivate re-send the affected workers' working `DAY_PLAN`s in the sync change log (30 Nov 2026). A company default rule (COMPANY, ALL, no end date) without all five planned points is refused with 422 `DEFAULT_RULE_INCOMPLETE` (v1.44.0); each rule in the list carries `is_default` and `missing_default_times` |
 | GET/POST | /consent-policies | read: any signed-in; publish: A (DEC-67) | publish location consent notice versions (per language) |
 | GET | /public-holidays?country=&year= | any signed-in | one row per holiday date; `is_tentative` = subject to moon sighting (Batch 10 C) |
 | POST | /public-holidays | A (DEC-67) | `{holiday_date, to_date?, name, country, is_tentative}`: one row per date up to `to_date` (at most 14 days); returns the rows (201). 409 `DUPLICATE_HOLIDAY` when a date is taken |

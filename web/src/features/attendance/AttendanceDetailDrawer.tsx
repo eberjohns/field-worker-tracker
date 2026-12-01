@@ -20,6 +20,7 @@ import {
 } from "./formatters";
 import { useAuth } from "../../context/AuthContext";
 import { ManualTimesModal } from "./ManualTimesModal";
+import { plannedRows, sourceText } from "./plannedSources";
 import { EmptyState, problemFromBody, SkeletonTable, SkeletonText } from "../../ui";
 
 interface AttendanceDetailDrawerProps {
@@ -284,6 +285,33 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
                   Planned: {formatMinutes(calc?.planned_total_minutes)}
                 </div>
               </div>
+            </div>
+
+            {/* Planned times and the rule that supplied each (owner, 1 Dec 2026) */}
+            <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-2">
+              <h3 className="font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-slate-500" /> Planned Times
+              </h3>
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="text-[10px] uppercase text-slate-500">
+                    <th className="py-1 font-semibold">Point</th>
+                    <th className="py-1 font-semibold">Planned</th>
+                    <th className="py-1 font-semibold">From</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {plannedRows(calc).map((row) => (
+                    <tr key={row.key}>
+                      <td className="py-1.5 text-slate-600">{row.label}</td>
+                      <td className="py-1.5 font-mono font-semibold text-slate-900">{row.value}</td>
+                      <td className={`py-1.5 ${row.source ? "text-slate-700" : "text-slate-400 italic"}`}>
+                        {sourceText(row.source)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
             {/* Overtime & Day Classification */}

@@ -1,6 +1,14 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.44.0] - 2026-12-01
+### Changed
+- **Planner header, compact and sticky** (Operational and Base Planner): no in-page title, and the description is in an info tooltip. One toolbar row (week, Coverage / Worker Roster, crew, search, sort, Undo/Redo icons); one row of actions that collapses into **More** on narrow screens; the legend is in a **Legend** popover. 91 px instead of 266 px (Operational, 1440×900) and 639 px (phone).
+- **Time rules: the company default rule is complete, narrower rules inherit.** A company default rule (COMPANY, ALL, no end date) must set all five planned times: on create, edit and import (`DEFAULT_RULE_INCOMPLETE`). Settings warns about an active default rule that is missing one. Points no rule sets come from the company default settings point by point (before, only when a site time was missing).
+- **Attendance shows where each planned time came from** (Planned Times in the detail drawer; `inputs_snapshot.planned_sources`). The Settings resolver check shows the same filled times as attendance.
+### Fixed
+- A time rule's 0-minute break (e.g. Ramadan) was replaced by the default 30 minutes in attendance and the phone's day plan. Mobile note `docs/mobile/note-2026-12-01-zero-minute-break.md` (no contract change).
+
 ## [1.43.0] - 2026-12-01
 ### Fixed
 - **Imported time rules lost their times.** The master import's `Time_Rules` commit saved the rule with only its break and hours change: `accommodation_start`, `first_site_start`, `last_site_end`, `accommodation_end` and `notes` were read and shown in the preview but never stored. The day then fell back to the company default times field by field, so an imported Drivers Day (05:30–18:30) planned drivers on the normal day. Rules imported before this fix keep their empty times: re-import after a reset, or fill them in Settings > Time Rules.

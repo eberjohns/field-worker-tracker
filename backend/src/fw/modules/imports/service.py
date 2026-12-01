@@ -15,6 +15,7 @@ import json
 from collections import defaultdict
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
@@ -88,6 +89,7 @@ from fw.rules.lookups import (
     value_key,
 )
 from fw.rules.payroll import compute_next_payroll_month_start
+from fw.rules.time_rules import DEFAULT_RULE_FIELDS, missing_default_fields
 
 
 def to_date_obj(val: Any) -> date | None:
@@ -1147,6 +1149,28 @@ class ImportService:
                                 }
                             )
                             row_status = "ERROR"
+
+                    # A company default rule must set all five planned points (owner, 1 Dec).
+                    tr_view = SimpleNamespace(
+                        **{
+                            k: normalized_dict.get(k, {}).get("value")
+                            for k in ("scope_type", "applies_to", "end_date", *DEFAULT_RULE_FIELDS)
+                        }
+                    )
+                    tr_missing = missing_default_fields(tr_view)
+                    if tr_missing:
+                        row_codes.append("DEFAULT_RULE_INCOMPLETE")
+                        row_messages.append(
+                            {
+                                "field": tr_missing[0],
+                                "code": "DEFAULT_RULE_INCOMPLETE",
+                                "message": (
+                                    "A company default rule (COMPANY, ALL, no end date) must set "
+                                    "all five planned times; missing: " + ", ".join(tr_missing)
+                                ),
+                            }
+                        )
+                        row_status = "ERROR"
 
                     tr_key = (r_name, r_scope, scope_emp_id, r_start)
                     if tr_key in existing_time_rules:
