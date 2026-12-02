@@ -48,6 +48,7 @@ from fw.modules.jobs import (
     WorksiteSupervisorBulkAssignResult,
     WorksiteSupervisorProposal,
     WorksiteSupervisorRead,
+    WorksiteTimeRuleOption,
     WorksiteUpdate,
 )
 from fw.modules.org import DeactivateRequest, EntityLifecycleResponse, ReactivateRequest
@@ -328,6 +329,18 @@ async def export_worksites_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/worksites/time-rule-options", response_model=list[WorksiteTimeRuleOption])
+async def worksite_time_rule_options(
+    job_number: str = Query(..., min_length=3),
+    country: str | None = Query(None, pattern="^(AE|SA)$"),
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> list[WorksiteTimeRuleOption]:
+    """Active Worksites time rules a new worksite can join, same job kind first (F1, owner
+    2 Dec 2026). Admin only, like creating a worksite (DEC-61)."""
+    return await JobsService.worksite_time_rule_options(session, job_number, country)
 
 
 @router.post("/worksites", response_model=WorksiteResponse, status_code=status.HTTP_201_CREATED)

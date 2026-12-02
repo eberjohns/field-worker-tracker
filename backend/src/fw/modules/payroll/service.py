@@ -2420,6 +2420,38 @@ class PayrollService:
         )
 
     @staticmethod
+    async def missing_previous_month_drafts(
+        session: AsyncSession,
+    ) -> list[tuple[str, date, date]]:
+        """(country, period start, period end) for each country with active staff whose
+        previous month has no payroll run yet, judged by that country's site date.
+
+        The draft is manual (owner, 2 Dec 2026, audit H6): the Admin dashboard shows a reminder
+        from the 1st of each month until the previous month's draft exists.
+        """
+        countries = (
+            (
+                await session.execute(
+                    select(Employee.country)
+                    .where(Employee.is_active.is_(True), Employee.role != "ADMIN")
+                    .distinct()
+                )
+            )
+            .scalars()
+            .all()
+        )
+        missing: list[tuple[str, date, date]] = []
+        for country in sorted(c for c in countries if c):
+            first_of_month = site_today(country).replace(day=1)
+            prev_end = first_of_month - timedelta(days=1)
+            prev_start = prev_end.replace(day=1)
+            if not await PayrollRepository.get_latest_run_for_period(
+                session, prev_start, prev_end, country
+            ):
+                missing.append((country, prev_start, prev_end))
+        return missing
+
+    @staticmethod
     async def check_auto_draft_runs(
         session: AsyncSession,
         as_of_date: date | None = None,

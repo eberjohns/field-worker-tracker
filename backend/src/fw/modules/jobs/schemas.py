@@ -145,6 +145,21 @@ class WorksiteCreate(WorksiteBase):
 
     job_items: list[JobItemCreate] = Field(default_factory=list, max_length=MAX_WIZARD_JOB_ITEMS)
     supervisor_ids: list[UUID] = Field(default_factory=list)
+    # F1 (owner, 2 Dec 2026): active Worksites time rules to add the new site to.
+    time_rule_ids: list[UUID] = Field(default_factory=list)
+
+
+class WorksiteTimeRuleOption(BaseModel):
+    """An active Worksites time rule a new worksite can join (F1, Add Worksite wizard)."""
+
+    id: UUID
+    name: str
+    country: str | None = None
+    start_date: date
+    end_date: date | None = None
+    site_count: int
+    kinds: list[str]  # job kinds (A, B, C) of the rule's current sites
+    same_kind: bool  # a site of the new worksite's kind is already in the rule
 
 
 class JobNumberCheck(BaseModel):

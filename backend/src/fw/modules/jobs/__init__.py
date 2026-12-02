@@ -39,6 +39,7 @@ from fw.modules.jobs.schemas import (
     WorksiteSupervisorPair,
     WorksiteSupervisorProposal,
     WorksiteSupervisorRead,
+    WorksiteTimeRuleOption,
     WorksiteUpdate,
 )
 from fw.modules.jobs.service import JobsService
@@ -74,6 +75,7 @@ __all__ = [
     "Worksite",
     "JobNumberCheck",
     "WorksiteCreate",
+    "WorksiteTimeRuleOption",
     "WorksiteDetailResponse",
     "WorksiteResponse",
     "WorksiteSupervisor",

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from fw.core.clock import get_country_timezone
+from fw.core.errors import AppError
 from fw.modules.attendance.models import (
     AttendanceApproval,
     AttendanceCalculation,
@@ -566,7 +567,6 @@ class AttendanceService:
         MANUAL_TIMES and sent to review; the old versions stay. Audited.
         """
         from fw.core.clock import site_today
-        from fw.core.errors import AppError
         from fw.modules.audit import AuditService
 
         employee = await session.get(Employee, employee_id)
@@ -739,6 +739,15 @@ class AttendanceService:
 
         if decision == "REJECTED" and not request.comment:
             raise ValueError("Comment is required when rejecting attendance")
+
+        # Audit 2026-12-01 M1: approved attended minutes feed job costing and reports, so a
+        # day inside an approved payroll month can't be decided again.
+        if await AttendanceService.is_payroll_locked(session, record.employee_id, record.work_date):
+            raise AppError(
+                code="PAYROLL_LOCKED",
+                message="Payroll for this day is approved; its attendance can no longer change.",
+                status_code=409,
+            )
 
         approval = AttendanceApproval(
             attendance_id=attendance_id,

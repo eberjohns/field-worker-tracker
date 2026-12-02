@@ -31,5 +31,7 @@ async def resolve_alert(
     session: AsyncSession = Depends(get_db),
 ) -> AlertResponse:
     """Resolve an open alert."""
-    alert = await NotificationService.resolve_alert(session, alert_id, current_user)
+    alert = await NotificationService.resolve_alert(
+        session, alert_id, current_user, note=payload.note if payload else None
+    )
     return AlertResponse.model_validate(alert)

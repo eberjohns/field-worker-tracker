@@ -21,6 +21,7 @@ from sqlalchemy import distinct, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, lazyload, selectinload
 
+from fw.core.clock import site_today
 from fw.core.config import get_settings
 from fw.core.errors import AppError
 from fw.core.events import AccommodationBoundaryChanged, WorksiteBoundaryChanged, event_bus
@@ -48,11 +49,12 @@ from fw.modules.jobs.schemas import (
     WorksiteDetailResponse,
     WorksiteResponse,
     WorksiteSupervisorRead,
+    WorksiteTimeRuleOption,
     WorksiteUpdate,
 )
 from fw.modules.lookups import LookupService
 from fw.modules.org import Accommodation, Employee, Group, Zone
-from fw.modules.settings import SettingsService
+from fw.modules.settings import SettingsService, TimeRule
 from fw.rules.geo_bounds import OUTSIDE_MESSAGE, SWAPPED_MESSAGE, boundary_country_issue
 from fw.rules.jobs import (
     InvalidJobNumberError,
@@ -668,7 +670,103 @@ class JobsService:
                     item.sub_item_code,
                 ) from exc
 
+        await JobsService.add_site_to_time_rules(
+            session, ws, payload.time_rule_ids, actor_user_id, actor_role
+        )
         return await JobsService.get_worksite(session, ws.id)
+
+    @staticmethod
+    async def worksite_time_rule_options(
+        session: AsyncSession, job_number: str, country: str | None
+    ) -> list[WorksiteTimeRuleOption]:
+        """Active Worksites time rules (not ended before today) a new site in ``country`` can
+        join, same job kind first (F1, owner 2 Dec 2026)."""
+        kind = job_number.strip().upper()[2:3]
+        today = site_today(country)
+        stmt = select(TimeRule).where(
+            TimeRule.is_active.is_(True),
+            TimeRule.scope_type == "WORKSITES",
+            or_(TimeRule.end_date.is_(None), TimeRule.end_date >= today),
+        )
+        if country:
+            stmt = stmt.where(or_(TimeRule.country.is_(None), TimeRule.country == country))
+        rules = (await session.execute(stmt.order_by(TimeRule.name))).scalars().all()
+        site_ids = {w for r in rules for w in r.worksite_ids}
+        numbers = dict(
+            (
+                await session.execute(
+                    select(Worksite.id, Worksite.job_number).where(Worksite.id.in_(site_ids))
+                )
+            ).all()
+        )
+        options = []
+        for r in rules:
+            kinds = sorted({numbers[w][2] for w in r.worksite_ids if w in numbers})
+            options.append(
+                WorksiteTimeRuleOption(
+                    id=r.id,
+                    name=r.name,
+                    country=r.country,
+                    start_date=r.start_date,
+                    end_date=r.end_date,
+                    site_count=len(r.worksite_ids),
+                    kinds=kinds,
+                    same_kind=bool(kind) and kind in kinds,
+                )
+            )
+        return sorted(options, key=lambda o: (not o.same_kind, o.name.lower()))
+
+    @staticmethod
+    async def add_site_to_time_rules(
+        session: AsyncSession,
+        ws: Worksite,
+        rule_ids: list[UUID],
+        actor_user_id: UUID | None,
+        actor_role: str | None,
+    ) -> None:
+        """Add a newly created worksite to the chosen Worksites time rules (F1).
+
+        The site is new, so it has no scheduled or attended days yet: no approved payroll or
+        phone day plan can change. Each rule must be an active, not-ended Worksites rule of the
+        site's country (or of every country).
+        """
+        if not rule_ids:
+            return
+        allowed = {
+            o.id
+            for o in await JobsService.worksite_time_rule_options(
+                session, ws.job_number, ws.country
+            )
+        }
+        for rule_id in dict.fromkeys(rule_ids):
+            if rule_id not in allowed:
+                raise AppError(
+                    "INVALID_TIME_RULE",
+                    "A chosen time rule is not an active Worksites rule for this country.",
+                    status_code=422,
+                    extra={"field": "time_rule_ids", "time_rule_id": str(rule_id)},
+                )
+            rule = (
+                await session.execute(select(TimeRule).where(TimeRule.id == rule_id))
+            ).scalar_one()
+            before = [str(w) for w in rule.worksite_ids]
+            rule.set_worksites([*rule.worksite_ids, ws.id])
+            rule.version += 1
+            await AuditService.log_action(
+                session=session,
+                action="UPDATE_TIME_RULE",
+                entity_type="time_rule",
+                entity_id=str(rule.id),
+                diff={
+                    "worksite_added": {"id": str(ws.id), "job_number": ws.job_number},
+                    "sites_before": len(before),
+                    "sites_after": len(rule.worksite_ids),
+                },
+                actor_user_id=actor_user_id,
+                actor_role=actor_role,
+                reason="Added when the worksite was created (F1)",
+            )
+        await session.flush()
 
     @staticmethod
     async def check_job_number(session: AsyncSession, job_number: str) -> JobNumberCheck:

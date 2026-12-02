@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 2 Dec 2026, v1.45.2 (`feat/time-rule-levels-and-fixes`)._
+_Last updated: 2 Dec 2026, v1.48.0 (`fix/correctness-must-fix`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -29,7 +29,8 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Standing assignments on holidays | Scheduled as normal (OT2), like Base Planner templates (30 Nov) | ADR-032 |
 | Time rules on phones | Create, edit, deactivate and import re-send the affected working day plans on the next incremental sync (30 Nov) | DEC-70 |
 | Security must-fix (audit #65) | Stored copies of the default password (audit entries, import rows, replaced setting versions) are scrubbed by a migration; The default password is never returned by any API; Admin sees it masked with Change, other roles not at all. An account still on a default can only change its password (server-enforced on every web route). Workers can't use the web API. Pay and cost settings are Admin-only to read. The roster and its export follow DEC-57. Staging and production refuse development or short secrets (2 Dec) | — |
-| Payroll draft (H6) | Stays manual: Admin triggers it; a dashboard reminder from the 1st until last month's draft exists (2 Dec; correctness PR) | — |
+| Payroll draft (H6) | Stays manual: Admin creates it; from the 1st of each month the Dashboard shows Admin a reminder per country until last month's draft exists; docs corrected (2 Dec; correctness PR) | DEC-45 |
+| New worksite and time rules (F1) | A new worksite is offered the active Worksites time rules; same job kind ticked by default in the wizard; an import warns per new site about the same-kind rules it isn't in (2 Dec) | — |
 | Managed lists (#63) | Usage counts in the deactivate confirm count active records only; deactivating a budget-only role leaves the budget-only setting unchanged, and the confirm says so (2 Dec) | — |
 | Time rule levels | Employee > Drivers > Worksites > Company season > Company default; no team or outdoor/indoor rules (migrated); mixed day: start from the first site, end from the last, longest break; Admin edits company, season and drivers rules, Engineers and Superintendents worksite and employee rules in scope; no change inside an approved payroll month (2 Dec) | DEC-71 |
 | Timed jobs on Render | `RUN_SCHEDULER_IN_API=true`: the API runs the jobs under an advisory lock and catches up missed days on wake; production keeps the worker container (30 Nov) | — |
@@ -67,10 +68,11 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 
 Audit 2026-12-01 (#65) accepted on 2 Dec. Fix order, one PR each, each from the latest main (no stacked PRs):
 
-1. **Security PR** (`fix/security-must-fix`, this batch): C1, H1, H2, H3, H5, each with tests. Read-only check of the accounts still on a default password: `tools/default_password_accounts.py` (Tally IDs only).
-2. **Correctness PR** (next): F1 (a new worksite, by wizard or import, is offered the active Worksites time rules of its job kind); the Mediums that touch pay, attendance, permissions or data loss (M1 decisions on locked days, M2 unscoped leave/reassignment detail and standing assignments, M3 Admin-only alert resolve, M4 draft reports outside the payroll transaction; the PR lists what it leaves); H6: the payroll draft stays manual, with a dashboard reminder from the 1st until the previous month's draft exists, and docs that say it is automatic corrected.
-3. **Later (after the pilot):** H4 resync-required for phones offline more than 60 days (a sync contract change: plan it with a mobile team note first); M5 upload size limits; M6 the live trail query; M7 the doc-14 NFR gaps; the Lows (L1 UTC "today", L2 unseen failures, L3 deployment-country jobs, L4 order-dependent test, L5 doc drift).
-4. Then the pilot user-guide docs PR.
+1. **Security PR**: done (#66, merged and deployed on Render).
+2. **Correctness PR** (`fix/correctness-must-fix`, this batch): F1 (a new worksite, by wizard or import, is offered the active Worksites time rules of its job kind); the Mediums that touch pay, attendance, permissions or data loss (M1 decisions on locked days, M2 unscoped leave/reassignment detail and standing assignments, M3 Admin-only alert resolve, M4 draft reports outside the payroll transaction; the PR lists what it leaves); H6: the payroll draft stays manual, with a dashboard reminder from the 1st until the previous month's draft exists, and docs that say it is automatic corrected. Included: M1, M2, M3, M4, H6, F1. Left for later: M5, M6, M7 (they don't touch pay, attendance, permissions or data loss).
+3. **VPS deployment batch** (next): `APP_ENV=production` and real secrets (H5); an emergency Admin password reset tool run on the server (`docker compose exec … python tools/…`) in case the only Admin is locked out.
+4. **Later (after the pilot):** H4 resync-required for phones offline more than 60 days (a sync contract change: plan it with a mobile team note first); M5 upload size limits; M6 the live trail query; M7 the doc-14 NFR gaps; the Lows (L1 UTC "today", L2 unseen failures, L3 deployment-country jobs, L4 order-dependent test, L5 doc drift).
+5. Then the pilot user-guide docs PR.
 
 Owner, 2 Dec: stored copies of the default password are scrubbed (migration 0034: audit entries, import rows, replaced setting versions; counts only). After #66 merges: update #65 from main and relabel its version, then the correctness PR. **The VPS deployment batch comes after the correctness PR** (it must set `APP_ENV=production` and real secrets: H5).
 

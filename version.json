@@ -1,9 +1,9 @@
 {
-  "version": "1.46.1",
+  "version": "1.48.0",
   "major": 1,
-  "minor": 46,
-  "patch": 1,
-  "last_branch": "fix/security-must-fix",
-  "last_commit": "e2858b3",
-  "updated_at": "2026-12-02T06:15:59.227753+00:00"
+  "minor": 48,
+  "patch": 0,
+  "last_branch": "fix/correctness-must-fix",
+  "last_commit": "142fe83",
+  "updated_at": "2026-12-02T06:53:49.668918+00:00"
 }

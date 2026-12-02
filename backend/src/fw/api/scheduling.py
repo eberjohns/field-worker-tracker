@@ -151,7 +151,9 @@ async def list_standing_assignments(
 ) -> list[StandingAssignmentRead]:
     """List active standing team assignments."""
     service = SchedulingService(session)
-    return await service.list_standing_assignments(job_item_id=job_item_id, employee_id=employee_id)
+    return await service.list_standing_assignments(
+        job_item_id=job_item_id, employee_id=employee_id, current_user=current_user
+    )
 
 
 @router.post(
@@ -551,7 +553,7 @@ async def get_leave_request(
 ) -> LeaveRequestResponse:
     """Fetch single leave request by ID."""
     service = SchedulingService(session)
-    return await service.get_leave_request(leave_id)
+    return await service.get_leave_request(leave_id, current_user=current_user)
 
 
 @router.post("/leave-requests/{leave_id}/approve", response_model=LeaveRequestResponse)
@@ -663,7 +665,7 @@ async def get_reassignment_request(
 ) -> ReassignmentResponse:
     """Fetch reassignment request by ID."""
     service = SchedulingService(session)
-    return await service.get_reassignment_request(request_id)
+    return await service.get_reassignment_request(request_id, current_user=current_user)
 
 
 @router.post(

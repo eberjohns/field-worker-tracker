@@ -51,3 +51,15 @@ describe("Dashboard summary mapping", () => {
     assert.equal(cards.live.active, 0);
   });
 });
+
+describe("payroll draft reminders (H6)", () => {
+  it("maps the Admin reminders and defaults to none", () => {
+    assert.deepEqual(mapDashboardSummary({}).payrollDraftReminders, []);
+    assert.deepEqual(
+      mapDashboardSummary({
+        payroll_draft_reminders: [{ country: "AE", period_start: "2026-11-01", period_end: "2026-11-30" }],
+      }).payrollDraftReminders,
+      [{ country: "AE", periodStart: "2026-11-01", periodEnd: "2026-11-30" }],
+    );
+  });
+});

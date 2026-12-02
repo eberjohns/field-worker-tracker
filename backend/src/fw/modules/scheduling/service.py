@@ -684,8 +684,13 @@ class SchedulingService:
         self,
         job_item_id: UUID | None = None,
         employee_id: UUID | None = None,
+        current_user: User | None = None,
     ) -> list[StandingAssignmentRead]:
-        """List active standing assignments."""
+        """List active standing assignments.
+
+        With ``current_user`` (DEC-57, audit 2026-12-01 M2): a non-Admin sees the assignments of
+        workers in their directory and the assignments on their worksites' job items.
+        """
         stmt = (
             select(StandingAssignment)
             .where(StandingAssignment.is_active.is_(True))
@@ -699,6 +704,19 @@ class SchedulingService:
             stmt = stmt.where(StandingAssignment.job_item_id == job_item_id)
         if employee_id:
             stmt = stmt.where(StandingAssignment.employee_id == employee_id)
+        if current_user is not None:
+            scope = await AccessScope.resolve(self.session, current_user)
+            directory = await scope.directory_ids(self.session)
+            sites = scope.worksite_filter
+            if directory is not None and sites is not None:
+                stmt = stmt.where(
+                    or_(
+                        StandingAssignment.employee_id.in_(directory),
+                        StandingAssignment.job_item_id.in_(
+                            select(JobItem.id).where(JobItem.worksite_id.in_(sites))
+                        ),
+                    )
+                )
 
         rows = (await self.session.execute(stmt)).scalars().all()
         return [
@@ -3373,8 +3391,14 @@ class SchedulingService:
             updated_at=leave.updated_at,
         )
 
-    async def get_leave_request(self, leave_id: UUID) -> LeaveRequestResponse:
-        """Fetch leave request by ID with employee and user metadata."""
+    async def get_leave_request(
+        self, leave_id: UUID, current_user: User | None = None
+    ) -> LeaveRequestResponse:
+        """Fetch leave request by ID with employee and user metadata.
+
+        With ``current_user``: 404 outside their request scope, the list's rule (DEC-57, audit
+        2026-12-01 M2).
+        """
         stmt = (
             select(LeaveRequest)
             .where(LeaveRequest.id == leave_id)
@@ -3388,6 +3412,10 @@ class SchedulingService:
         leave = (await self.session.execute(stmt)).scalar_one_or_none()
         if not leave:
             raise AppError(code="NOT_FOUND", message="Leave request not found", status_code=404)
+        if current_user is not None:
+            _, request_ids = await self.request_scope(current_user)
+            if request_ids is not None and leave.employee_id not in request_ids:
+                raise AppError(code="NOT_FOUND", message="Leave request not found", status_code=404)
 
         return self._build_leave_response(leave)
 
@@ -4170,8 +4198,14 @@ class SchedulingService:
 
         return await self.get_reassignment_request(req.id)
 
-    async def get_reassignment_request(self, request_id: UUID) -> ReassignmentResponse:
-        """Fetch reassignment request by ID with metadata."""
+    async def get_reassignment_request(
+        self, request_id: UUID, current_user: User | None = None
+    ) -> ReassignmentResponse:
+        """Fetch reassignment request by ID with metadata.
+
+        With ``current_user``: 404 unless the original or the new worker is in their request
+        scope, the list's rule (DEC-57, audit 2026-12-01 M2).
+        """
         stmt = (
             select(ReassignmentRequest)
             .where(ReassignmentRequest.id == request_id)
@@ -4188,6 +4222,14 @@ class SchedulingService:
             raise AppError(
                 code="NOT_FOUND", message="Reassignment request not found", status_code=404
             )
+        if current_user is not None:
+            _, request_ids = await self.request_scope(current_user)
+            if request_ids is not None and not (
+                req.original_employee_id in request_ids or req.new_employee_id in request_ids
+            ):
+                raise AppError(
+                    code="NOT_FOUND", message="Reassignment request not found", status_code=404
+                )
 
         return ReassignmentResponse(
             id=req.id,

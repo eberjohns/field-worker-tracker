@@ -230,6 +230,55 @@ def _flag_boundary_country(
 
 class ImportService:
     @staticmethod
+    async def _warn_new_sites_outside_time_rules(
+        session: AsyncSession, rows: list[ImportRow]
+    ) -> int:
+        """Add a TIME_RULES_NOT_JOINED warning to each new worksite row (F1); returns how many
+        rows newly became warnings."""
+        new_sites = [
+            r for r in rows if r.sheet == "Worksites" and r.action == "NEW" and r.status != "ERROR"
+        ]
+        if not new_sites:
+            return 0
+        in_file: dict[str, set[str]] = {}
+        for r in rows:
+            if r.sheet == "Time_Rules" and r.status != "ERROR":
+                name = str(r.normalized.get("rule_name") or "").strip()
+                in_file.setdefault(name, set()).update(
+                    split_job_numbers(r.normalized.get("worksites"))
+                )
+        became_warning = 0
+        for r in new_sites:
+            job = str(r.normalized.get("job_number") or "").strip().upper()
+            country = r.normalized.get("country")
+            options = await JobsService.worksite_time_rule_options(
+                session, job, str(country) if country else None
+            )
+            missing = [
+                o.name for o in options if o.same_kind and job not in in_file.get(o.name, set())
+            ]
+            if not missing:
+                continue
+            r.codes = [*r.codes, "TIME_RULES_NOT_JOINED"]
+            r.messages = [
+                *r.messages,
+                {
+                    "field": "job_number",
+                    "code": "TIME_RULES_NOT_JOINED",
+                    "message": (
+                        f"New site {job} is not in these Worksites time rules for its job kind: "
+                        + ", ".join(missing)
+                        + ". Add it in Settings > Time rules (or the Time_Rules sheet) if they "
+                        "should apply."
+                    ),
+                },
+            ]
+            if r.status == "OK":
+                r.status = "WARNING"
+                became_warning += 1
+        return became_warning
+
+    @staticmethod
     async def parse_and_preview(
         session: AsyncSession,
         file_bytes: bytes,
@@ -290,6 +339,7 @@ class ImportService:
             "SKIPPED": 0,
         }
         sheet_counts: dict[str, dict[str, int]] = {}
+        preview_rows_made: list[ImportRow] = []
 
         # Pre-load existing database entities for comparison
         existing_groups = {
@@ -1683,6 +1733,15 @@ class ImportService:
                     raw_row={k: str(v) for k, v in raw_dict.items() if v is not None},
                 )
                 session.add(ir)
+                preview_rows_made.append(ir)
+
+        # F1 (owner, 2 Dec 2026): a new worksite gets a warning listing the active Worksites
+        # time rules of its job kind that it won't be in (rules this file's Time_Rules sheet
+        # already gives it are left out).
+        added = await ImportService._warn_new_sites_outside_time_rules(session, preview_rows_made)
+        counts["WARNING"] += added
+        if added:
+            sheet_counts["Worksites"]["warnings"] += added
 
         # Batch summary
         can_commit = counts["ERROR"] == 0 and total_rows > 0

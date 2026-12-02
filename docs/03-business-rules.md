@@ -76,7 +76,7 @@ Detailed algorithms live in docs 04, 05 and 06.
 - **BR-PY-07** Employee payroll and employer cost are shown separately. Provisions are employer cost, not cash to the employee.
 - **BR-PY-08** Finalized payroll is an immutable snapshot.
 - **BR-PY-09** Deductions apply per DEC-30: missed hours deduct at basic / 208 per hour (`missed_hours * (basic / 208)`). Net pay = gross pay - deductions **[DEC-30]**.
-- **BR-PY-10** Month-end: `payroll_auto_run_delay_days` (5) after month-end the system creates a **draft** payroll and the month-end reports; Admin re-runs as needed and **approves**; events uploaded after approval are ignored for that month; abnormal cases are handled outside the system **[DEC-45]**.
+- **BR-PY-10** Month-end: Admin creates the **draft** payroll for the previous month from the Payroll page; creating it also generates the month-end reports. The draft is **manual** (owner, 2 Dec 2026, audit H6): from the 1st of each month the Admin dashboard shows a reminder until the previous month's draft exists; Admin re-runs as needed and **approves**; events uploaded after approval are ignored for that month; abnormal cases are handled outside the system **[DEC-45]**.
 - **BR-PY-11** The job budget uses the salary revision file (grade cost with its own provisions) and the job items; it is for display and comparison only **[DEC-29]**.
 
 ## 7. Settings and overrides
