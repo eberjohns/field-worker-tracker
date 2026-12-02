@@ -23,6 +23,7 @@ from fw.modules.identity import User, get_current_user
 from fw.modules.jobs import JobsService, Worksite
 from fw.modules.notifications.models import Alert
 from fw.modules.org import OrgService
+from fw.modules.payroll import PayrollService
 from fw.modules.scheduling import AccessScope, unmaterialised_template_slots
 from fw.modules.scheduling.models import LeaveRequest, ReassignmentRequest, ScheduledWork
 
@@ -47,6 +48,12 @@ class LiveWorkersSummaryItem(BaseModel):
     total: int = 0
 
 
+class PayrollDraftReminder(BaseModel):
+    country: str
+    period_start: str
+    period_end: str
+
+
 class DashboardSummaryResponse(BaseModel):
     today_date: str
     attendance: AttendanceSummaryItem
@@ -59,6 +66,9 @@ class DashboardSummaryResponse(BaseModel):
     expiring_documents_count: int
     pending_approvals_count: int
     unassigned_worksites_count: int | None = None  # Admin only (DEC-57)
+    # Admin only (owner, 2 Dec 2026, audit H6): the payroll draft is manual; from the 1st of
+    # each month until the previous month's draft exists, one entry per country.
+    payroll_draft_reminders: list[PayrollDraftReminder] | None = None
 
 
 @router.get("/summary", response_model=DashboardSummaryResponse)
@@ -215,6 +225,14 @@ async def get_dashboard_summary(
     unassigned_worksites_count = (
         await JobsService.count_unassigned_worksites(session) if scope.unrestricted else None
     )
+    payroll_draft_reminders = (
+        [
+            PayrollDraftReminder(country=c, period_start=str(start), period_end=str(end))
+            for c, start, end in await PayrollService.missing_previous_month_drafts(session)
+        ]
+        if scope.unrestricted
+        else None
+    )
 
     return DashboardSummaryResponse(
         today_date=str(local_today),
@@ -235,6 +253,7 @@ async def get_dashboard_summary(
         pending_visits_count=pending_visits_count,
         pending_visits_escalated_count=pending_visits_escalated_count,
         unassigned_worksites_count=unassigned_worksites_count,
+        payroll_draft_reminders=payroll_draft_reminders,
         late_arrivals_count=late_arrivals_count,
         overtime_hours_today=round(ot_minutes_total / 60.0, 1),
         open_alerts_count=open_alerts_count,

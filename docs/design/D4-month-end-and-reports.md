@@ -7,7 +7,7 @@ Users: Admin (run, re-run, approve), Engineers (read in scope), all roles (opera
 Month ends (31 Oct)  ->  +5 days (setting)  ->  DRAFT run + reports  ->  Admin reviews / re-runs  ->  Admin APPROVES  ->  final reports stored
                          phones keep uploading                           (picks up everything uploaded so far)       later uploads ignored for this month
 ```
-1. **Automatic draft** `payroll_auto_run_delay_days` after month-end: payroll draft for the previous calendar month and the month-end reports (listed in 12 section 7). Admins and Engineers get an in-app notification.
+1. **Manual draft** (owner, 2 Dec 2026, audit H6): Admin creates the payroll draft for the previous calendar month, which also creates the month-end reports (listed in 12 section 7). From the 1st of each month the Admin dashboard reminds Admin until it exists.
 2. **Draft page**: totals; an **Issues** panel (attendance rows still pending review - overtime not yet approved; workers without a salary structure; missing standard hours; workers with events but no assignment); records table per worker with the numbers behind each figure.
 3. **Re-run**: Admin can re-run any number of times before approval; each run replaces the draft, earlier drafts kept in history with the time they ran.
 4. **Approve**: Admin confirms (dialog shows totals and unresolved issues). The system writes immutable per-worker snapshots, locks the month's attendance versions, generates the final reports (a new version) and marks the run APPROVED. Approved runs are read-only.
@@ -39,4 +39,4 @@ FieldWorkerTracker_Daily-Attendance_AE_2026-10_generated-2026-11-06.xlsx 2026-10
 In Payroll and Cost: per worksite the **contract budget** (from the revision file and job items, manual override optional), cumulative actual, pro-rated budget, variance; the note explains budget provisions come from the revision file and actual from company settings.
 
 ## Acceptance
-Draft appears automatically on the configured day; re-run changes figures when new events are uploaded; approval locks and snapshots; later events do not change the approved run; every report file listed, named correctly and re-downloadable; visibility rules enforced.
+Admin is reminded until the draft exists; re-run changes figures when new events are uploaded; approval locks and snapshots; later events do not change the approved run; every report file listed, named correctly and re-downloadable; visibility rules enforced.

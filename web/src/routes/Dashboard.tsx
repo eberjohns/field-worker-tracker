@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { EmptyState } from "../ui";
+import { AlertBanner, EmptyState } from "../ui";
 import { loadAll } from "../api/apiCache";
 import { Link } from "@tanstack/react-router";
 import {
@@ -42,6 +42,9 @@ interface AlertItem {
   created_at: string;
   details: Record<string, any>;
 }
+
+const monthLabel = (iso: string): string =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
 export const Dashboard: React.FC = () => {
   const { token, user } = useAuth();
@@ -277,6 +280,24 @@ export const Dashboard: React.FC = () => {
           Real-time field operations status, pending coverage alerts, and workforce requests.
         </p>
       </div>
+
+      {/* Payroll draft reminder (Admin; owner 2 Dec 2026, audit H6): the draft is manual. */}
+      {cards.payrollDraftReminders.length > 0 && (
+        <AlertBanner
+          tone="warning"
+          title="Payroll draft not created yet"
+          action={
+            <Link to="/payroll" className="text-sm font-semibold text-amber-900 underline underline-offset-2">
+              Open Payroll
+            </Link>
+          }
+        >
+          {cards.payrollDraftReminders
+            .map((r) => `${monthLabel(r.periodStart)} (${r.country})`)
+            .join(", ")}
+          : create the draft from Payroll. Drafts are not created automatically.
+        </AlertBanner>
+      )}
 
       {/* Real-time Field Operations Overview */}
       {dashboardSummary && (
