@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
@@ -34,6 +35,14 @@ from fw.modules.settings import (
     SettingsService,
 )
 from fw.rules.lookups import STAFF_GRADE_DESCRIPTION
+from fw.rules.password import PasswordPolicyViolation, validate_password_strength
+from fw.rules.settings_visibility import (
+    MASK,
+    SECRET_SETTING_KEYS,
+    can_read_setting,
+    mask_setting_diff,
+    shown_setting_value,
+)
 
 router = APIRouter(tags=["settings"])
 
@@ -74,7 +83,25 @@ async def list_resolved_settings(
     settings = await SettingsService.list_settings_resolved(
         session=session, country=country, as_of=as_of
     )
-    return [CompanySettingRead.model_validate(s) for s in settings]
+    # Audit 2026-12-01 C1/H2: the default password and pay/cost settings are Admin only, and
+    # the default password is never returned, even to Admin (masked).
+    return [_shown(s) for s in settings if can_read_setting(s.setting_key, current_user.role)]
+
+
+def _shown(row: Any) -> CompanySettingRead:
+    read = CompanySettingRead.model_validate(row)
+    if read.setting_key in SECRET_SETTING_KEYS:
+        read = read.model_copy(update={"value": shown_setting_value(read.setting_key, read.value)})
+    return read
+
+
+def _require_readable(key: str, user: User) -> None:
+    if not can_read_setting(key, user.role):
+        raise AppError(
+            code="FORBIDDEN",
+            message="Only administrators can see this setting.",
+            status_code=403,
+        )
 
 
 @router.get("/settings/staff-grades", response_model=list[str])
@@ -98,6 +125,19 @@ async def update_setting(
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> CompanySettingRead:
+    if key in SECRET_SETTING_KEYS:
+        # The value is shown masked, so a save of the mask itself (or a blank) is a mistake.
+        new_pw = payload.value if isinstance(payload.value, str) else None
+        if new_pw is None or new_pw == MASK:
+            raise AppError(
+                code="VALIDATION_ERROR",
+                message="Enter the new default password as text.",
+                status_code=422,
+            )
+        try:
+            validate_password_strength(new_pw)
+        except PasswordPolicyViolation as err:
+            raise AppError(code=err.code, message=err.message, status_code=422) from err
     row = await SettingsService.set_setting(
         session=session,
         key=key,
@@ -112,17 +152,20 @@ async def update_setting(
         action="UPDATE_SETTING",
         entity_type="company_setting",
         entity_id=f"{key}:{payload.country or 'GLOBAL'}",
-        diff={
-            "key": key,
-            "country": payload.country,
-            "value": payload.value,
-            "effective_from": str(row.effective_from),
-        },
+        diff=mask_setting_diff(
+            {
+                "key": key,
+                "country": payload.country,
+                "value": payload.value,
+                "effective_from": str(row.effective_from),
+            }
+        )
+        or {},
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )
     await session.commit()
-    return CompanySettingRead.model_validate(row)
+    return _shown(row)
 
 
 @router.get("/settings/{key}/history", response_model=list[CompanySettingRead])
@@ -132,8 +175,9 @@ async def get_setting_history(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> list[CompanySettingRead]:
+    _require_readable(key, current_user)
     rows = await SettingsService.get_setting_history(session=session, key=key, country=country)
-    return [CompanySettingRead.model_validate(r) for r in rows]
+    return [_shown(r) for r in rows]
 
 
 # --- Public Holidays ---

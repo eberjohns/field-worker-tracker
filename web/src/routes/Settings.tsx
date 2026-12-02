@@ -99,6 +99,9 @@ interface ResolvedSchedule {
   }>;
 }
 
+// Settings the server never returns in clear (audit 2026-12-01 C1): shown masked, Admin only.
+const SECRET_KEYS = new Set(["default_password"]);
+
 export const Settings: React.FC = () => {
   const dialogs = useDialogs();
   const toast = useToast();
@@ -220,8 +223,13 @@ export const Settings: React.FC = () => {
   // Handlers
   const handleOpenEditSetting = (item: SettingItem) => {
     setEditSettingModal(item);
+    // The default password is never sent by the server (shown masked); start empty.
     setSettingNewValue(
-      typeof item.value === "object" ? JSON.stringify(item.value) : String(item.value)
+      SECRET_KEYS.has(item.setting_key)
+        ? ""
+        : typeof item.value === "object"
+          ? JSON.stringify(item.value)
+          : String(item.value)
     );
     setSettingEffectiveFrom(new Date().toISOString().split("T")[0]);
   };
@@ -231,7 +239,12 @@ export const Settings: React.FC = () => {
     setErrorMessage(null);
 
     let parsedValue: any = settingNewValue;
-    try {
+    if (SECRET_KEYS.has(editSettingModal.setting_key)) {
+      if (settingNewValue.trim().length < 8) {
+        setErrorMessage("The default password needs at least 8 characters.");
+        return;
+      }
+    } else try {
       parsedValue = JSON.parse(settingNewValue);
     } catch {
       // fallback to number or string
@@ -624,7 +637,7 @@ export const Settings: React.FC = () => {
                             onClick={() => handleOpenEditSetting(item)}
                             className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 rounded transition"
                           >
-                            Update
+                            {SECRET_KEYS.has(item.setting_key) ? "Change" : "Update"}
                           </button>
                         )}
                         <button
@@ -1104,9 +1117,12 @@ export const Settings: React.FC = () => {
           <div className="space-y-4">
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">New Value</label>
+                <label className="block font-medium text-slate-700 mb-1">
+                  {SECRET_KEYS.has(editSettingModal.setting_key) ? "New default password" : "New Value"}
+                </label>
                 <input
-                  type="text"
+                  type={SECRET_KEYS.has(editSettingModal.setting_key) ? "password" : "text"}
+                  autoComplete="new-password"
                   value={settingNewValue}
                   onChange={(e) => setSettingNewValue(e.target.value)}
                   className="w-full border border-slate-200 rounded-lg p-2 font-mono text-xs focus:ring-1 focus:ring-indigo-500"

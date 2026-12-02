@@ -15,7 +15,7 @@ Base path `/api/v1`. The mobile endpoints are specified separately in `mobile/sy
 { "type": "about:blank", "title": "Validation failed", "status": 422, "code": "VALIDATION_ERROR",
   "detail": "...", "errors": [ { "field": "required_staff_count", "code": "MUST_BE_POSITIVE", "message": "..." } ] }
 ```
-Common codes: `UNAUTHENTICATED` 401, `FORBIDDEN` 403, `OUT_OF_SCOPE` 403, `ACCOUNT_LOCKED` 403 (DEC-66), `NOT_FOUND` 404, `VERSION_CONFLICT` 409, `CONFLICT` 409, `WARNINGS_NEED_ACKNOWLEDGEMENT` 409, `VALIDATION_ERROR` 400/422. There is no rate limiting; repeated wrong passwords lock the account instead (DEC-66).
+Common codes: `UNAUTHENTICATED` 401, `FORBIDDEN` 403, `OUT_OF_SCOPE` 403, `ACCOUNT_LOCKED` 403 (DEC-66), `PASSWORD_CHANGE_REQUIRED` 403 and `WEB_ACCESS_NOT_ALLOWED` 403 (audit 2026-12-01), `NOT_FOUND` 404, `VERSION_CONFLICT` 409, `CONFLICT` 409, `WARNINGS_NEED_ACKNOWLEDGEMENT` 409, `VALIDATION_ERROR` 400/422. There is no rate limiting; repeated wrong passwords lock the account instead (DEC-66).
 - **Warnings** on scheduling writes: response `200/201` includes `"warnings": [{ "code": "WEEKLY_OFF", "message": "..." }]`. Requests that proceed past warnings send `"acknowledge_warnings": ["WEEKLY_OFF"]`; unacknowledged warnings return `409 WARNINGS_NEED_ACKNOWLEDGEMENT` with the list.
 - **Long operations**: report generation and the payroll draft run in the background and return `202` with a job to poll (v1.25.0). Imports run in the request.
 - **Audit**: every state-changing call writes an `audit_logs` entry; `X-Reason` header or `reason` body field is required where noted (reassignments, rejections, overrides).
@@ -26,11 +26,17 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 ### Auth and account
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
-| POST | /auth/login | public | username (employee ID) + password -> tokens; `PASSWORD_CHANGE_REQUIRED` while the default password is still set |
-| POST | /auth/change-password | any | change own password (required at first login) |
-| POST | /auth/refresh | cookie | rotate refresh token |
-| POST | /auth/logout | any | revoke session |
-| GET | /auth/me | any | current user, role, scope summary |
+| POST | /auth/login | A E S V | username (employee ID) + password -> tokens; a worker gets `403 WEB_ACCESS_NOT_ALLOWED` (workers use the phone app) |
+| POST | /auth/change-password | A E S V | change own password (required at first login) |
+| POST | /auth/refresh | cookie | rotate refresh token (refused for workers like login) |
+| POST | /auth/logout | A E S V | revoke session |
+| GET | /auth/me | A E S V | current user, role, scope summary; `must_change_password` tells the web to show the change form |
+
+**Web API guard (audit 2026-12-01 C1, H1; v1.46.0).** Every route outside `/mobile/*` refuses:
+- a worker token: `403 WEB_ACCESS_NOT_ALLOWED`;
+- an account still on the default password (`must_change_password`): `403 PASSWORD_CHANGE_REQUIRED`, except `/auth/me`, `/auth/change-password` and `/auth/logout`. The flag is read from the account on each request, so the token issued at login works as soon as the password is changed.
+
+The phone routes keep their own checks (sync contract), and `GET /mobile/me/payroll` accepts any signed-in role as before.
 
 ### Employees
 | Method | Path | Roles | Purpose |
@@ -93,7 +99,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 ### Scheduling
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
-| GET | /roster?week_start=&supervisor_id=&engineer_id=&group_id= | scope | **weekly roster**: workers x days, each cell = site chips with hours, or a marker (SKIPPED, WEEKLY_OFF, ON_LEAVE, TO_BE_COVERED, FREE); row totals vs standard hours; `?format=xlsx` exports in the client's layout |
+| GET | /roster?week_start=&supervisor_id=&engineer_id=&group_id= | scope | **weekly roster**: workers x days, each cell = site chips with hours, or a marker (SKIPPED, WEEKLY_OFF, ON_LEAVE, TO_BE_COVERED, FREE); row totals vs standard hours; `?format=xlsx` exports in the client's layout. DEC-57: a non-Admin sees, and exports, only the workers in their directory scope (crew plus workers on their worksites) (audit 2026-12-01 H3, v1.46.0) |
 | GET/POST/PATCH | /standing-assignments | A E S (write), scope (read) | year plan: worker <-> job item for a date range; `POST /standing-assignments/{id}/end` ends it from a date |
 | GET | /occurrences/{id}/recommendations?date=, /job-items/{id}/recommendations?date= | A E S V | ranked candidates with reasons and warnings |
 | POST | /scheduled-work | A E S | create assignment (warnings + ack) |
@@ -157,9 +163,9 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET | /grades | any signed-in role | deprecated: the active grade list (base codes with a line in an ACTIVE revision), naturally sorted (DEC-58, DEC-60) |
 | GET | /salary-revisions/{code} | A | revision detail with grade lines, planned hourly cost and `display_grade_code` (e.g. `G3C-2026`); also `GET /salary-revisions/{code}/export-template` (A) |
 | POST | /salary-revisions/diff | A | side-by-side diff comparing incoming revision lines against base revision |
-| GET | /settings?country=&as_of= | A (write), E (read) | settings resolved for a date (default today) |
-| PUT | /settings/{key} | A | adds a new effective-dated value `{ value, country?, effective_from }` (never edits in place) |
-| GET | /settings/{key}/history | any signed-in | all values with their effective ranges |
+| GET | /settings?country=&as_of= | A (write), E (read) | settings resolved for a date (default today). Non-Admins don't get `default_password` or the pay and cost keys (doc 16 §2.1); Admin gets `default_password` as `********` (audit 2026-12-01 C1, H2) |
+| PUT | /settings/{key} | A | adds a new effective-dated value `{ value, country?, effective_from }` (never edits in place). `default_password`: text of 8+ characters (`422` for the mask, a blank or a short value); the response and the audit entry show it as `********` |
+| GET | /settings/{key}/history | any signed-in | all values with their effective ranges; `403` for a non-Admin on `default_password` or a pay key; `default_password` values are masked |
 | GET | /settings/staff-grades | any signed-in role | deprecated: the staff type list (managed list plus values in use), used by the budget-only checklist (DEC-60) |
 | POST | /map-usage | any signed-in role | the browser reports one Google Maps use `{ kind: MAP_LOAD|GEOCODE, count: 1..50 }`; adds to this environment's monthly counter; 204 (ADR-033) |
 | GET | /map-usage?months=1..24 | A | `{ environment, months: [{ month, map_loads, geocodes }], soft_limits, warnings }`, newest month first, months with no use as zeros; a warning when this month reaches a soft limit (Settings > System) |
@@ -210,7 +216,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | POST | /documents/check-alerts | A | Evaluates document expiry lead days and creates DOC_EXPIRY alerts (expired ones too); also runs after import commit/rollback and document add/edit, refreshes and resolves stale alerts (v1.44.1) |
 | POST | /imports | A | upload workbook (multipart) -> batch. The whole Master Data Import is Admin only (DEC-61, 23 Nov 2026): every `/imports` route returns 403 to other roles, so there are no Engineer-skipped sheets or settings any more |
 | GET | /imports/{id}/preview | A | per-sheet counts, row-level errors/warnings; `INVALID_GRADE_CODE` for unparseable grades |
-| POST | /imports/{id}/commit | A | commit in one transaction -> job |
+| POST | /imports/{id}/commit | A | commit in one transaction -> job; `409 IMPORT_PREVIEW_EXPIRED` when a Company_Settings default-password row was scrubbed (upload again) |
 | GET | /imports/{id}/errors.xlsx | A | downloadable error report |
 | POST | /imports/{id}/rollback | A | rollback a committed batch (if safe) |
 | GET | /imports/template | A | download the template workbook (every sheet) |

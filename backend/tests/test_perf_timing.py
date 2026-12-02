@@ -39,8 +39,23 @@ def _probe_app() -> FastAPI:
 
 def test_on_only_when_asked_and_never_in_production() -> None:
     assert perf_timing_active(Settings(APP_ENV="local", PERF_TIMING_ENABLED=True))
-    assert perf_timing_active(Settings(APP_ENV="staging", PERF_TIMING_ENABLED=True))
-    assert not perf_timing_active(Settings(APP_ENV="production", PERF_TIMING_ENABLED=True))
+    # Staging and production refuse development secrets (audit 2026-12-01 H5).
+    assert perf_timing_active(
+        Settings(
+            APP_ENV="staging",
+            PERF_TIMING_ENABLED=True,
+            JWT_SECRET="j" * 40,
+            ARCHIVE_ENCRYPTION_KEY="a" * 40,
+        )
+    )
+    assert not perf_timing_active(
+        Settings(
+            APP_ENV="production",
+            PERF_TIMING_ENABLED=True,
+            JWT_SECRET="j" * 40,
+            ARCHIVE_ENCRYPTION_KEY="a" * 40,
+        )
+    )
     assert not perf_timing_active(Settings(APP_ENV="local", PERF_TIMING_ENABLED=False))
 
 

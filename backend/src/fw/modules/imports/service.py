@@ -90,6 +90,7 @@ from fw.rules.lookups import (
     value_key,
 )
 from fw.rules.payroll import compute_next_payroll_month_start
+from fw.rules.settings_visibility import MASK, is_secret_import_row, masked_import_payload
 from fw.rules.time_rules import DEFAULT_RULE_FIELDS, missing_default_fields
 
 
@@ -2158,6 +2159,17 @@ class ImportService:
         for r in sheet_to_rows.get("Company_Settings", []):
             s_key = r.normalized.get("setting_key")
             s_val = r.normalized.get("value")
+            secret_row = is_secret_import_row(r.sheet, r.natural_key, r.normalized)
+            if secret_row and (s_val == MASK or not str(s_val or "").strip()):
+                # Stored previews were scrubbed (migration 0034): the value is gone.
+                raise AppError(
+                    code="IMPORT_PREVIEW_EXPIRED",
+                    message=(
+                        "This preview no longer holds the default password. "
+                        "Upload the workbook again to import it."
+                    ),
+                    status_code=409,
+                )
             s_unit = r.normalized.get("unit")
             s_country = r.normalized.get("country")
             s_eff = to_date_obj(r.normalized.get("effective_from"))
@@ -2233,6 +2245,11 @@ class ImportService:
                     effective_from=s_eff,
                     unit=s_unit,
                     created_by_user_id=user_id,
+                )
+            if secret_row:
+                # Audit 2026-12-01 C1: once applied, the stored import row keeps only the mask.
+                r.normalized, r.raw_row, r.diff = masked_import_payload(
+                    r.normalized, r.raw_row, r.diff
                 )
 
         await session.flush()

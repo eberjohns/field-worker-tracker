@@ -1,7 +1,7 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     LOCAL_STORAGE_PATH: str = "./storage"
     ARCHIVE_STORAGE_PATH: str = "./storage/archives"
     ARCHIVE_ENCRYPTION_KEY: str = "insecure-dev-archive-encryption-key-min-32-chars-ok"
+    # Earlier archive keys, newest first (JSON list). Restores try the current key, then these,
+    # so the key can be rotated without losing old archives; new archives use the current key.
+    ARCHIVE_ENCRYPTION_PREVIOUS_KEYS: list[str] = Field(default_factory=list)
     RATE_LIMIT_LOGIN_MAX_ATTEMPTS: int = 5
     RATE_LIMIT_LOGIN_WINDOW_MINUTES: int = 15
 
@@ -63,6 +66,50 @@ class Settings(BaseSettings):
     # Dev and staging only; ignored when APP_ENV is production (fw/core/perf.py).
     PERF_TIMING_ENABLED: bool = False
     PERF_SLOW_QUERY_MS: int = 100
+
+    @model_validator(mode="after")
+    def refuse_development_secrets(self) -> Self:
+        """Audit 2026-12-01 H5: staging and production refuse to start with a development,
+        empty or short JWT_SECRET or ARCHIVE_ENCRYPTION_KEY (the defaults are public)."""
+        if self.APP_ENV == "local":
+            return self
+        problems = [
+            problem
+            for name in ("JWT_SECRET", "ARCHIVE_ENCRYPTION_KEY")
+            if (problem := secret_problem(name, getattr(self, name)))
+        ]
+        if problems:
+            raise ValueError(
+                f"APP_ENV={self.APP_ENV} refuses to start: "
+                + "; ".join(problems)
+                + ". Set each to a long random value, for example the output of "
+                '`python -c "import secrets; print(secrets.token_urlsafe(48))"` '
+                "(runbook 09)."
+            )
+        return self
+
+
+MIN_SECRET_LENGTH = 32
+
+# Values committed to this public repository (defaults and docker-compose development values).
+DEVELOPMENT_SECRETS = frozenset(
+    {
+        "insecure-dev-secret-key-change-in-production-min-32-bytes",
+        "insecure-dev-archive-encryption-key-min-32-chars-ok",
+    }
+)
+
+
+def secret_problem(name: str, value: str | None) -> str | None:
+    """Why ``value`` can't be used as ``name`` outside local development, or None."""
+    v = (value or "").strip()
+    if not v:
+        return f"{name} is not set"
+    if v in DEVELOPMENT_SECRETS or "insecure-dev" in v or "change-in-production" in v:
+        return f"{name} is a development value"
+    if len(v) < MIN_SECRET_LENGTH:
+        return f"{name} is shorter than {MIN_SECRET_LENGTH} characters"
+    return None
 
 
 @lru_cache

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.db import get_db
 from fw.core.errors import AppError
-from fw.modules.identity import User, get_current_user, require_role
+from fw.modules.identity import User, get_current_user, get_current_user_any_role, require_role
 from fw.modules.lookups import LookupService
 from fw.modules.payroll.schemas import (
     PayrollRecordRead,
@@ -168,7 +168,7 @@ async def list_payroll_records(
 )
 async def get_mobile_payroll(
     period: str | None = Query(None, pattern=r"^\d{4}-\d{2}$"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_any_role),
     session: AsyncSession = Depends(get_db),
 ) -> WorkerMobilePayrollSlip | list[WorkerMobilePayrollSlip]:
     """Worker's own approved monthly payroll records (employer provisions stripped).

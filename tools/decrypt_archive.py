@@ -8,25 +8,33 @@ Usage:
 """
 
 import argparse
+import gzip
 import json
 import os
 import sys
 
-from fw.modules.archive.crypto import compute_sha256, decrypt_payload
+from fw.core.config import get_settings
+from fw.modules.archive.crypto import compute_sha256, decrypt_with_any
 
 
 def main():
     parser = argparse.ArgumentParser(description="Decrypt and inspect a Field Worker Tracker yearly archive package.")
     parser.add_argument("archive_file", help="Path to the encrypted .enc archive file")
     parser.add_argument("--output", "-o", default=None, help="Path to save the decrypted JSON file (optional)")
-    parser.add_argument("--key", "-k", default=None, help="Encryption key (defaults to ARCHIVE_ENCRYPTION_KEY or dev key)")
+    parser.add_argument(
+        "--key",
+        "-k",
+        default=None,
+        help="Encryption key (default: ARCHIVE_ENCRYPTION_KEY, then ARCHIVE_ENCRYPTION_PREVIOUS_KEYS, as the API reads them)",
+    )
     args = parser.parse_args()
 
     if not os.path.exists(args.archive_file):
         print(f"Error: Archive file not found: {args.archive_file}")
         sys.exit(1)
 
-    key = args.key or os.environ.get("ARCHIVE_ENCRYPTION_KEY") or "insecure-archive-key-change-in-production-min-32-bytes"
+    settings = get_settings()
+    keys = [args.key] if args.key else [settings.ARCHIVE_ENCRYPTION_KEY, *settings.ARCHIVE_ENCRYPTION_PREVIOUS_KEYS]
 
     with open(args.archive_file, "rb") as f:
         encrypted_bytes = f.read()
@@ -38,7 +46,9 @@ def main():
 
     print("Decrypting payload using AES-256-GCM...")
     try:
-        decrypted_bytes = decrypt_payload(encrypted_bytes, key)
+        decrypted_bytes = decrypt_with_any(encrypted_bytes, keys)
+        if decrypted_bytes[:2] == b"\x1f\x8b":  # archives are gzip-compressed JSON
+            decrypted_bytes = gzip.decompress(decrypted_bytes)
     except Exception as e:
         print(f"Decryption failed: {e}")
         print("Please verify that you provided the correct ARCHIVE_ENCRYPTION_KEY.")
@@ -53,13 +63,11 @@ def main():
     print("\n" + "=" * 60)
     print("ARCHIVE PACKAGE CONTENTS")
     print("=" * 60)
-    print(f"Archived Year:        {data.get('year')}")
-    print(f"Generated At (UTC):   {data.get('archived_at_utc')}")
-    print(f"Total Record Count:   {data.get('record_count')}")
-    counts = data.get("counts", {})
-    print(f"  - Raw Mobile Events: {counts.get('mobile_event_logs', 0):,}")
-    print(f"  - Site Visits:       {counts.get('site_visits', 0):,}")
-    print(f"  - Tracking Gaps:     {counts.get('tracking_gaps', 0):,}")
+    meta = data.get("metadata", {})
+    print(f"Archived Year:        {meta.get('year', data.get('year'))}")
+    print(f"Generated At (UTC):   {meta.get('generated_at', data.get('archived_at_utc'))}")
+    print(f"  - Raw Mobile Events: {meta.get('event_count', len(data.get('events', []))):,}")
+    print(f"  - Site Visits:       {meta.get('visit_count', len(data.get('visits', []))):,}")
     print("=" * 60)
 
     if args.output:

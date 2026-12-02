@@ -616,6 +616,7 @@ async def test_hierarchy_violations_audit_excel_and_actions():
             credential_hash="hash",
             role="ENGINEER",
             is_active=True,
+            must_change_password=False,
         )
         session.add(eng_user)
 

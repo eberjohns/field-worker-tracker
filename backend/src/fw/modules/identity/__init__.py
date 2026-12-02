@@ -1,6 +1,12 @@
 """Public interface for identity module."""
 
-from fw.modules.identity.dependencies import get_current_user, require_role
+from fw.modules.identity.dependencies import (
+    get_current_user,
+    get_current_user_any_role,
+    get_current_user_password_pending,
+    refuse_worker_on_web,
+    require_role,
+)
 from fw.modules.identity.lockout import (
     SETTING_LOCKOUT_MINUTES,
     SETTING_MAX_FAILED_ATTEMPTS,
@@ -38,6 +44,9 @@ __all__ = [
     "UserService",
     "UserUpdate",
     "get_current_user",
+    "get_current_user_any_role",
+    "get_current_user_password_pending",
+    "refuse_worker_on_web",
     "hash_password",
     "require_role",
     "verify_password",

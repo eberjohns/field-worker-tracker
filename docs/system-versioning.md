@@ -99,3 +99,5 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.45.0** | 2026-12-02 | `feat/time-rule-levels-and-fixes` | `fb48a81` | New branch 'feat/time-rule-levels-and-fixes' |
 | **v1.45.1** | 2026-12-02 | `feat/time-rule-levels-and-fixes` | `bfb23e9` | Commit on 'feat/time-rule-levels-and-fixes' |
 | **v1.45.2** | 2026-12-02 | `feat/time-rule-levels-and-fixes` | `610f14a` | Commit on 'feat/time-rule-levels-and-fixes' |
+| **v1.46.0** | 2026-12-02 | `fix/security-must-fix` | `ff4c046` | New branch 'fix/security-must-fix' |
+| **v1.46.1** | 2026-12-02 | `fix/security-must-fix` | `e2858b3` | Commit on 'fix/security-must-fix' |

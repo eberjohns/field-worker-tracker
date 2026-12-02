@@ -16,7 +16,8 @@ from fw.modules.identity import (
     TokenResponse,
     User,
     UserRead,
-    get_current_user,
+    get_current_user_password_pending,
+    refuse_worker_on_web,
 )
 from fw.modules.org import ScopeService
 from fw.modules.settings import SettingsService
@@ -58,6 +59,7 @@ async def login(
         default_password_max_days=int(max_days),
         policy=policy,
     )
+    await _refuse_worker_session(session, user, raw_refresh_token)
 
     # Set httpOnly refresh cookie
     response.set_cookie(
@@ -90,7 +92,7 @@ async def login(
 @router.post("/change-password", response_model=UserRead)
 async def change_password(
     request: PasswordChangeRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_password_pending),
     session: AsyncSession = Depends(get_db),
 ) -> UserRead:
     default_password = await SettingsService.get_setting(
@@ -131,6 +133,7 @@ async def refresh_tokens(
         session=session,
         raw_refresh_token=refresh_token,
     )
+    await _refuse_worker_session(session, user, new_raw_refresh)
 
     response.set_cookie(
         key="refresh_token",
@@ -153,7 +156,7 @@ async def refresh_tokens(
 async def logout(
     response: Response,
     refresh_token: str | None = Cookie(None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_password_pending),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
     if refresh_token:
@@ -173,7 +176,7 @@ async def logout(
 
 @router.get("/me")
 async def get_me(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_password_pending),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
@@ -184,3 +187,14 @@ async def get_me(
             "scoped_employee_count": len(scoped_ids) if scoped_ids is not None else "ALL",
         },
     }
+
+
+async def _refuse_worker_session(session: AsyncSession, user: User, raw_refresh: str) -> None:
+    """Audit 2026-12-01 H1: workers use the phone app. A web sign-in (or refresh) by a worker
+    is refused, and the session it just opened is closed again."""
+    try:
+        refuse_worker_on_web(user)
+    except AppError:
+        await AuthService.revoke_session(session, raw_refresh)
+        await session.commit()
+        raise

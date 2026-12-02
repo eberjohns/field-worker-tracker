@@ -78,7 +78,9 @@ async def get_weekly_roster(
     service = SchedulingService(session)
 
     if format and format.lower() == "xlsx":
-        excel_bytes = await service.export_roster_excel(week_start=week_start)
+        excel_bytes = await service.export_roster_excel(
+            week_start=week_start, current_user=current_user
+        )
         filename = f"roster_{week_start.isoformat()}.xlsx"
         return Response(
             content=excel_bytes,
@@ -94,6 +96,7 @@ async def get_weekly_roster(
         staff_type=staff_type,
         grade_group=grade_group,
         problems_only=problems_only,
+        current_user=current_user,
     )
 
 
