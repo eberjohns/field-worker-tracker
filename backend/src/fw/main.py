@@ -4,9 +4,10 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import structlog
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
@@ -22,6 +23,19 @@ from fw.core.errors import (
 )
 from fw.core.logging import setup_logging
 from fw.core.perf import perf_timing_active
+from fw.rules.password import PasswordPolicyViolation
+
+
+async def password_policy_handler(request: Request, exc: PasswordPolicyViolation) -> JSONResponse:
+    """A refused new password (too short, or the temporary one again): 400 with its code, as
+    the web and the phone app expect (sync contract: ``PASSWORD_TOO_SHORT``,
+    ``CANNOT_REUSE_DEFAULT_PASSWORD``). It surfaced as a 500 before 2 Dec 2026."""
+    return await problem_exception_handler(
+        request,
+        ProblemDetailsException(
+            status_code=400, title="Password not accepted", detail=exc.message, code=exc.code
+        ),
+    )
 
 
 @asynccontextmanager
@@ -130,6 +144,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(ProblemDetailsException, problem_exception_handler)  # type: ignore
     app.add_exception_handler(RequestValidationError, validation_exception_handler)  # type: ignore
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)  # type: ignore
+    app.add_exception_handler(PasswordPolicyViolation, password_policy_handler)  # type: ignore
     app.add_exception_handler(Exception, generic_exception_handler)
 
     # Register routers

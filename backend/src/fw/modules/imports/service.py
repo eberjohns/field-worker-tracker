@@ -29,7 +29,6 @@ from fw.core.config import get_settings
 from fw.core.errors import AppError
 from fw.core.events import HolidayChanged, TimeRuleChanged, event_bus
 from fw.modules.audit import AuditService
-from fw.modules.identity import User, hash_password
 from fw.modules.imports.models import ImportBatch, ImportRow
 from fw.modules.imports.registry import SHEET_REGISTRY
 from fw.modules.imports.schemas import (
@@ -46,9 +45,13 @@ from fw.modules.org import (
     Employee,
     EmployeeDocument,
     EmployeeReportingLine,
+    FirstPasswordSlip,
     Group,
     OrgService,
     Zone,
+    awaiting_count,
+    create_awaiting_accounts,
+    issue_first_passwords,
 )
 from fw.modules.payroll import (
     EmployeeSalary,
@@ -90,7 +93,11 @@ from fw.rules.lookups import (
     value_key,
 )
 from fw.rules.payroll import compute_next_payroll_month_start
-from fw.rules.settings_visibility import MASK, is_secret_import_row, masked_import_payload
+from fw.rules.settings_visibility import (
+    RETIRED_SETTING_KEYS,
+    is_secret_import_row,
+    masked_import_payload,
+)
 from fw.rules.time_rules import DEFAULT_RULE_FIELDS, missing_default_fields
 
 
@@ -1237,7 +1244,24 @@ class ImportService:
                     s_country = normalized_dict["country"]["value"]
                     s_eff = normalized_dict["effective_from"]["value"]
                     s_val = normalized_dict["value"]["value"]
-                    if (s_key, s_country, s_eff) in existing_settings:
+                    if s_key in RETIRED_SETTING_KEYS:
+                        # Old workbooks still carry the company default password: not an
+                        # error, the row is simply not imported (owner, 2 Dec 2026).
+                        row_action = "SKIPPED"
+                        row_codes.append("SETTING_RETIRED")
+                        row_messages.append(
+                            {
+                                "field": "setting_key",
+                                "code": "SETTING_RETIRED",
+                                "message": (
+                                    "No longer used: every account gets its own temporary "
+                                    "password. This row is skipped; you can delete it."
+                                ),
+                            }
+                        )
+                        if row_status == "OK":
+                            row_status = "WARNING"
+                    elif (s_key, s_country, s_eff) in existing_settings:
                         s_obj = existing_settings[(s_key, s_country, s_eff)]
                         # Compare json string or raw
                         if str(s_val) != str(s_obj.value):
@@ -1732,6 +1756,11 @@ class ImportService:
                     ),
                     raw_row={k: str(v) for k, v in raw_dict.items() if v is not None},
                 )
+                if is_secret_import_row(ir.sheet, ir.natural_key, ir.normalized):
+                    # A retired default password from an old workbook: never stored.
+                    ir.normalized, ir.raw_row, ir.diff = masked_import_payload(
+                        ir.normalized, ir.raw_row, ir.diff
+                    )
                 session.add(ir)
                 preview_rows_made.append(ir)
 
@@ -1796,6 +1825,9 @@ class ImportService:
                 status=batch.status,
                 committed_at=batch.committed_at or datetime.now(UTC),
                 summary=batch.summary,
+                accounts_awaiting_first_password=await awaiting_count(
+                    session, await ImportService.batch_tally_ids(session, batch.id)
+                ),
             )
 
         # Check errors
@@ -1892,12 +1924,8 @@ class ImportService:
             a.accommodation_code: a.id
             for a in (await session.execute(select(Accommodation))).scalars().all()
         }
-        default_pwd = await SettingsService.get_setting(
-            session,
-            key="default_password",
-            default="ChangeMe123!",
-        )
-        default_pwd_hash = hash_password(str(default_pwd))
+        # Employees that may need an account (made after the loop, awaiting a first password).
+        account_candidates: list[Employee] = []
 
         for r in sheet_to_rows.get("Employees", []):
             if r.action in ("NEW", "UPDATED", "REACTIVATED"):
@@ -1978,23 +2006,13 @@ class ImportService:
                                 )
                             )
 
-                # Provision user account for web roles
-                if emp.role in ("SUPERVISOR", "SUPERINTENDENT", "ENGINEER", "ADMIN"):
-                    u_stmt = select(User).where(User.username == emp.tally_id)
-                    user_rec = (await session.execute(u_stmt)).scalar_one_or_none()
-                    if not user_rec:
-                        session.add(
-                            User(
-                                employee_id=emp.id,
-                                username=emp.tally_id,
-                                credential_hash=default_pwd_hash,
-                                role=emp.role,
-                                must_change_password=True,
-                                is_active=True,
-                            )
-                        )
+                account_candidates.append(emp)
 
         await session.flush()
+        # Every role, workers included, gets an account awaiting its first password; the Admin
+        # downloads the hand-out after the commit (owner, 2 Dec 2026). Phones no longer create
+        # accounts.
+        await create_awaiting_accounts(session, account_candidates)
 
         # 5. Employee_Reporting
         all_emps = (await session.execute(select(Employee))).scalars().all()
@@ -2218,17 +2236,13 @@ class ImportService:
         for r in sheet_to_rows.get("Company_Settings", []):
             s_key = r.normalized.get("setting_key")
             s_val = r.normalized.get("value")
-            secret_row = is_secret_import_row(r.sheet, r.natural_key, r.normalized)
-            if secret_row and (s_val == MASK or not str(s_val or "").strip()):
-                # Stored previews were scrubbed (migration 0034): the value is gone.
-                raise AppError(
-                    code="IMPORT_PREVIEW_EXPIRED",
-                    message=(
-                        "This preview no longer holds the default password. "
-                        "Upload the workbook again to import it."
-                    ),
-                    status_code=409,
+            if is_secret_import_row(r.sheet, r.natural_key, r.normalized):
+                # The retired default password (migration 0035): never imported, and the row
+                # keeps only the mask.
+                r.normalized, r.raw_row, r.diff = masked_import_payload(
+                    r.normalized, r.raw_row, r.diff
                 )
+                continue
             s_unit = r.normalized.get("unit")
             s_country = r.normalized.get("country")
             s_eff = to_date_obj(r.normalized.get("effective_from"))
@@ -2304,11 +2318,6 @@ class ImportService:
                     effective_from=s_eff,
                     unit=s_unit,
                     created_by_user_id=user_id,
-                )
-            if secret_row:
-                # Audit 2026-12-01 C1: once applied, the stored import row keeps only the mask.
-                r.normalized, r.raw_row, r.diff = masked_import_payload(
-                    r.normalized, r.raw_row, r.diff
                 )
 
         await session.flush()
@@ -2738,7 +2747,60 @@ class ImportService:
             status=batch.status,
             committed_at=commit_now,
             summary=batch.summary,
+            accounts_awaiting_first_password=await awaiting_count(
+                session,
+                [
+                    str(t)
+                    for t in (
+                        r.normalized.get("tally_id") for r in sheet_to_rows.get("Employees", [])
+                    )
+                    if t
+                ],
+            ),
         )
+
+    @staticmethod
+    async def batch_tally_ids(session: AsyncSession, batch_id: UUID) -> list[str]:
+        """Tally IDs on the batch's Employees sheet."""
+        rows = await session.execute(
+            select(ImportRow.normalized).where(
+                ImportRow.batch_id == batch_id, ImportRow.sheet == "Employees"
+            )
+        )
+        return [str(n["tally_id"]) for (n,) in rows.all() if n and n.get("tally_id")]
+
+    @staticmethod
+    async def issue_batch_first_passwords(
+        session: AsyncSession, batch_id: UUID
+    ) -> list[FirstPasswordSlip]:
+        """First passwords for the accounts this committed batch made that still await one.
+
+        Generated now and not stored; a second call finds nobody left.
+        """
+        batch = await session.get(ImportBatch, batch_id)
+        if batch is None:
+            raise AppError(code="NOT_FOUND", message="Import batch not found.", status_code=404)
+        if batch.status != "COMMITTED":
+            raise AppError(
+                code="IMPORT_NOT_COMMITTED",
+                message="Commit the import first.",
+                status_code=409,
+            )
+        tally_ids = await ImportService.batch_tally_ids(session, batch_id)
+        employees = (
+            (
+                await session.execute(
+                    select(Employee)
+                    .where(Employee.tally_id.in_(tally_ids))
+                    .order_by(Employee.tally_id)
+                )
+            )
+            .scalars()
+            .all()
+            if tally_ids
+            else []
+        )
+        return await issue_first_passwords(session, list(employees), create_missing=False)
 
     @staticmethod
     async def rollback_batch(

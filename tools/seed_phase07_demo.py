@@ -1,11 +1,12 @@
 """Seed script for Phase 07 demo and mobile tester proxy.
 
 Provisions:
-1. Company settings for mobile default password and day plan.
+1. Company settings for the day plan.
 2. Active Consent Policy.
 3. Accommodation (Warsan Staff Accommodation) with polygon boundary.
 4. Worksite (Dubai Marina Towers) with polygon boundary and Job Item.
-5. Worker (2001 - Ravi Varghese) with default password 'Welcome123!' (must_change_password=True).
+5. Worker (2001) with the known scratch password 'Welcome123!' (must_change_password=True);
+   set directly on the account (there is no company default password since 2 Dec 2026).
 6. Admin user (ADMIN001) with 'Admin123!'.
 7. ScheduledWork items for the next 7 days for worker 2001.
 """
@@ -34,7 +35,6 @@ async def seed():
     async with async_session_factory() as session:
         # 1. Company Settings
         settings_to_seed = [
-            ("mobile_default_password", "Welcome123!"),
             ("day_plan_alarm_lead_minutes", 30),
             ("day_plan_window_days_ahead", 30),
             ("sync_retention_days", 30),

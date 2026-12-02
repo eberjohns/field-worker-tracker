@@ -4,6 +4,7 @@ This guide explains how **Field Worker Tracker (FWT)** handles:
 1. Changing an employee's **Tally ID** (e.g., transitioning a newly onboarded worker from a temporary probation ID to a permanent Tally payroll number).
 2. What happens to the **old Tally ID**, why historical records stay intact, and the **reuse guardrail**.
 3. **Admin-only Deactivation** and **Option A Clean Reactivation** for Employees, Worksites, and Job Items.
+4. **Passwords** (Admin): temporary passwords for new accounts, resets and first-password hand-outs (DEC-72).
 
 ---
 
@@ -115,3 +116,32 @@ Therefore, FWT implements **Option A (Clean Reactivation)**:
 ### 3.4 Visibility of Deactivated Records (Admin-Only)
 - **Non-Admin roles (`ENGINEER`, `SUPERINTENDENT`, `SUPERVISOR`, `WORKER`):** Never see deactivated Employees, Worksites, Job Items, or Accommodations. Server-side list/export endpoints force `is_active = True` for non-admins, and direct detail lookups on deactivated records return `HTTP 404`.
 - **Admin (`ADMIN`):** Sees an explicit **Status Filter (`Active` / `Deactivated` / `All`)** on the **Employees** and **Worksites** pages, plus a **"Show Deactivated Items"** toggle on **Worksite Detail → Job Items**, allowing Admins to inspect history, export DSARs, or trigger Clean Reactivation at any time.
+
+---
+
+## 4. Passwords (Admin)
+
+There is **no company default password** (DEC-72, 2 Dec 2026). Every account gets its **own random temporary password**, for example `Kp7m-4Xq9-Wt2z`. It is never stored where anyone can read it back, and it isn't in any log or audit entry. The person must change it at their first sign-in, on the web or on the phone. If they don't within `default_password_max_days` (7 days), the account locks until you issue a new one.
+
+### 4.1 Where a temporary password comes from
+
+| Situation | What you do | What you get |
+|---|---|---|
+| You add one employee (Employees → Add employee) | Save | A dialog shows the password **once**, with **Copy**. Hand it over in person. |
+| Someone forgot their password, or it expired | Employee → Devices & Security → **Reset password** (or Users → Reset password) | A new password, shown **once**. The old one stops working and the person is signed out everywhere. |
+| An import added people | Imports → after the commit, **Download first passwords** | A ZIP, **once**: a printable PDF (one page group per supervisor, one slip per person with name, Tally ID, password and valid-until date, cut lines) and the same list as a CSV. |
+| A crew never got their passwords, or the import file was lost | The supervisor's profile → Devices & Security → **Crew first passwords** | The same ZIP, for their direct reports who have no password yet. Once. |
+
+Accounts made by an import show **Not handed out yet** on the Users page. Nobody can sign in to them until you download their first passwords.
+
+### 4.2 Handing out slips
+
+1. Print the PDF. Each page group is for one supervisor.
+2. Give each supervisor their pages. The supervisor cuts along the lines and gives each worker **only their own** slip.
+3. Delete the ZIP and the CSV once the slips are out. They can't be downloaded again, so a lost slip means **Reset password** for that person.
+
+### 4.3 What you can't do
+
+- **See a password again.** Close the dialog and it's gone; issue a new one instead.
+- **Reset the Admin account here.** The only Admin is reset on the server: `docker compose exec api python tools/admin_account.py reset` (runbook 11).
+- **Set a shared password for everyone.** The old `default_password` setting is retired; an old workbook's row for it is skipped with a warning.

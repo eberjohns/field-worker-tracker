@@ -1,9 +1,9 @@
 {
-  "version": "1.49.1",
+  "version": "1.50.0",
   "major": 1,
-  "minor": 49,
-  "patch": 1,
-  "last_branch": "feat/vps-deploy",
-  "last_commit": "8c6a685",
-  "updated_at": "2026-12-02T08:28:59.069127+00:00"
+  "minor": 50,
+  "patch": 0,
+  "last_branch": "feat/temp-passwords",
+  "last_commit": "d429300",
+  "updated_at": "2026-12-02T14:16:49.960216+00:00"
 }

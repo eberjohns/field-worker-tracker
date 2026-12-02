@@ -45,7 +45,7 @@ It provides:
 ## Quick start
 1. Start the database, backend and web (root `README.md`).
 2. Load data, either:
-   - **the demo** (recommended): reset, import `tools/demo_data/FieldWorkerTracker_Demo_Import.xlsx`, run `tools/seed_demo_activity.py` (`docs/runbooks/07-demo-data.md`). Workers 2001–2024 sign in with their Tally ID and the default password; or
+   - **the demo** (recommended): reset, import `tools/demo_data/FieldWorkerTracker_Demo_Import.xlsx`, run `tools/seed_demo_activity.py` (`docs/runbooks/07-demo-data.md`). Workers 2001–2024 sign in with their Tally ID and the demo password the generator sets (`Demo-Worker-2026`, or `FW_DEMO_WORKER_PASSWORD`); or
    - **the small Phase 07 seed:** `uv run --directory backend python ../tools/seed_phase07_demo.py` (worker `2001`, password `Welcome123!`, one site and one camp, 30 days of shifts). Use it only on a scratch database.
 3. Serve the proxy and open it:
    ```bash

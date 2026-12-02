@@ -1061,11 +1061,9 @@ async def test_single_standalone_admin_guardrails():
 
 @db_required
 @pytest.mark.asyncio
-async def test_unified_default_password_and_staff_grades_union():
-    """Verify unified default_password for mobile/web and staff-grades union (employees + job_items)."""
-    from fw.modules.settings import SettingsService
-    from fw.modules.sync import SyncService
-
+async def test_staff_grades_union():
+    """Staff grades are the union of employees and job items. (The unified default password
+    this test also covered was retired on 2 Dec 2026: per-account temporary passwords.)"""
     ctx = await seed_batch3_context()
     extra_ji_id = uuid4()
     unique_job_grade = f"Contract Specialist {ctx['tag']}"
@@ -1090,21 +1088,6 @@ async def test_unified_default_password_and_staff_grades_union():
                 )
             )
             await session.commit()
-
-            # Verify SyncService.get_default_password reads unified default_password setting
-            prev = await SettingsService.get_setting(session, key="default_password", default=None)
-            await SettingsService.set_setting(
-                session,
-                key="default_password",
-                value="UnifiedPass!99",
-                effective_from=date(2026, 1, 1),
-            )
-            await session.flush()
-            resolved = await SyncService.get_default_password(session)
-            assert resolved == "UnifiedPass!99"
-            # Roll back setting change so we don't mutate local DB state
-            await session.rollback()
-            _ = prev
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             admin_headers = {"Authorization": f"Bearer {ctx['admin_token']}"}

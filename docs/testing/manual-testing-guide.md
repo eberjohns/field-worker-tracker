@@ -13,7 +13,7 @@ Mark each check Pass / Fail / Blocked and write the Tally ID, the date and what 
    - generate the activity: `uv run --directory backend python ../tools/seed_demo_activity.py` (about 4 minutes).
 3. Serve the mobile proxy: `python -m http.server 8085 --directory tools/mobile-proxy`.
 
-**Demo people used below** (all mock; the default password is in the import's Company_Settings sheet, and everyone must change it at first sign-in):
+**Demo people used below** (all mock; each person's temporary password is in the import's one-time first-password download, and everyone must change it at first sign-in):
 
 | Role | Tally ID | Notes |
 |---|---|---|
@@ -30,11 +30,12 @@ Planted scenarios P1–P12 (late arrival, early leave, OT1, OT2 through a reassi
 
 | # | Steps | Expected |
 |---|---|---|
-| 1.1 | Sign in as 2701 with the default password | Forced to the change-password screen; after changing it, the Overview opens |
+| 1.1 | Sign in as 2701 with the temporary password from the first-password download | Forced to the change-password screen; the same password again is refused; after changing it, the Overview opens |
 | 1.2 | As Admin, Users page | Every account with its username (Tally ID) **and the employee's name**; `ADMIN001` has no employee |
 | 1.3 | Sign in as 2702 with a wrong password 5 times | The 5th attempt (and the next ones for 15 minutes) says the account is locked (`ACCOUNT_LOCKED`) |
 | 1.4 | As Admin, Users → Unlock on 2702 | 2702 signs in at once with the right password; the audit log shows the failures, the lock and the unlock |
-| 1.5 | As Admin, Employees → 2703 → Reset password | 2703 signs in with the default password and must change it. After `default_password_max_days` (7) without a change, the default no longer works until another reset |
+| 1.5 | As Admin, Employees → 2703 → Reset password | A dialog shows a new temporary password once (Copy works; closing loses it). 2703 signs in with it and must change it. After `default_password_max_days` (7) without a change, the account locks until another reset |
+| 1.5a | As Admin, Imports → commit a workbook with new employees → Download first passwords | A ZIP with printable slips per supervisor and a CSV; a second download says nobody is left |
 | 1.6 | Local only: submit the login form with both fields blank | Signs in as `ADMIN001` (dev shortcut, `backend/README.md`); in any other environment it's rejected |
 
 ## 2. Roles, scope and Admin-only actions (DEC-57, DEC-61, DEC-47)

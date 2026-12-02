@@ -118,28 +118,6 @@ class SyncService:
         return int(cursor_res.scalar() or 0)
 
     @staticmethod
-    async def get_default_password(session: AsyncSession) -> str:
-        """Resolve the single unified company default password (web & mobile, DEC-53)."""
-        unified = await SettingsService.get_setting(session, key="default_password", default=None)
-        if unified is not None:
-            if isinstance(unified, dict) and "value" in unified:
-                return str(unified["value"])
-            if str(unified).strip():
-                return str(unified).strip()
-
-        # Legacy fallback if an older DB explicitly seeded mobile_default_password
-        legacy = await SettingsService.get_setting(
-            session, key="mobile_default_password", default=None
-        )
-        if legacy is not None:
-            if isinstance(legacy, dict) and "value" in legacy:
-                return str(legacy["value"])
-            if str(legacy).strip():
-                return str(legacy).strip()
-
-        return "Welcome123!"
-
-    @staticmethod
     async def get_sync_cursor_floor(session: AsyncSession) -> int:
         query = select(CompanySettingValue).where(
             CompanySettingValue.setting_key == "sync_cursor_floor"
@@ -203,29 +181,16 @@ class SyncService:
         user_res = await session.execute(user_query)
         user = user_res.scalar_one_or_none()
 
-        default_pwd = await SyncService.get_default_password(session)
-
-        # Auto-provision user if employee exists and password matches default password
+        # No account, no sign-in: accounts are made by Admin (new employee, import, crew
+        # hand-out) with their own temporary password. Phones no longer create them (contract
+        # 1.4.0, owner 2 Dec 2026).
         if not user:
-            if request.password == default_pwd:
-                user = User(
-                    username=employee.tally_id,
-                    credential_hash=hash_password(request.password),
-                    role=employee.role or "WORKER",
-                    employee_id=employee.id,
-                    must_change_password=True,
-                    is_active=True,
-                )
-                session.add(user)
-                await session.flush()
-            else:
-                spend_password_check(request.password)
-                raise invalid
-        else:
-            await LoginGuard.ensure_not_locked(session, user, policy, now)
-            if not verify_password(request.password, user.credential_hash):
-                await LoginGuard.record_failure(session, user, policy, now, "mobile", audit)
-                raise invalid
+            spend_password_check(request.password)
+            raise invalid
+        await LoginGuard.ensure_not_locked(session, user, policy, now)
+        if not verify_password(request.password, user.credential_hash):
+            await LoginGuard.record_failure(session, user, policy, now, "mobile", audit)
+            raise invalid
 
         if not user.is_active:
             raise AppError(
@@ -357,8 +322,8 @@ class SyncService:
                 status_code=400,
             )
 
-        default_pwd = await SyncService.get_default_password(session)
-        validate_password_strength(request.new_password, default_password=default_pwd)
+        # The new password can't be the temporary (old) one: CANNOT_REUSE_DEFAULT_PASSWORD.
+        validate_password_strength(request.new_password, default_password=request.old_password)
 
         user.credential_hash = hash_password(request.new_password)
         user.must_change_password = False

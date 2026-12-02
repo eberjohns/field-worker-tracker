@@ -462,7 +462,14 @@ async def test_reset_database_reseeds_default_settings() -> None:
         rows = (await session.execute(select(CompanySettingValue))).scalars().all()
         keys = {(r.setting_key, r.country) for r in rows}
         assert {(k, c) for k, c, _, _ in DEFAULT_COMPANY_SETTINGS} <= keys
-        assert ("default_password", None) in keys
+        # The company default password is retired (2 Dec 2026): not re-seeded.
+        assert not {k for k, _ in keys} & {"default_password", "mobile_default_password"}
+        # ADMIN001 comes back with the resetting Admin's own password, not a known one.
+        from fw.modules.identity import verify_password
+
+        admin = (await session.execute(select(User).where(User.role == "ADMIN"))).scalars().one()
+        assert verify_password("Admin@1234", admin.credential_hash)
+        assert not verify_password("ChangeMe123!", admin.credential_hash)
         # Managed lists (DEC-60): staff types back to the seed; grades return with the next import.
         from fw.modules.lookups import LookupValue
         from fw.rules.lookups import SEED_STAFF_TYPES

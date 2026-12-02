@@ -1,7 +1,8 @@
 """Who may read which company setting (audit 2026-12-01, C1 and H2; owner 2 Dec 2026).
 
-- The company default password is never returned by any API: Admin sees it masked (and can
-  change it), every other role doesn't see the row at all.
+- The company default password was retired on 2 Dec 2026 (per-account temporary passwords,
+  migration 0035). Its keys can't be set any more; any copy left in old audit entries or import
+  rows is still shown masked.
 - Pay and cost settings (doc 16 §2.1: overtime rates and divisors, HR overhead, provisions,
   gratuity and leave-salary bases) are Admin-only to read as well as to write.
 """
@@ -10,7 +11,13 @@ from typing import Any, Final
 
 MASK: Final[str] = "********"
 
-SECRET_SETTING_KEYS: Final[frozenset[str]] = frozenset({"default_password"})
+# Retired settings: refused by the settings API, skipped by imports (owner, 2 Dec 2026).
+RETIRED_SETTING_KEYS: Final[frozenset[str]] = frozenset(
+    {"default_password", "mobile_default_password"}
+)
+
+# Never shown in plain text (old audit entries, import rows).
+SECRET_SETTING_KEYS: Final[frozenset[str]] = RETIRED_SETTING_KEYS
 
 PAY_SETTING_KEYS: Final[frozenset[str]] = frozenset(
     {
@@ -62,7 +69,7 @@ def mask_value_fields(diff: dict[str, Any]) -> dict[str, Any]:
 
 
 def is_secret_import_row(sheet: str, natural_key: str, normalized: dict[str, Any]) -> bool:
-    """A Company_Settings import row that carries the default password."""
+    """A Company_Settings import row that carries a (retired) default password."""
     if sheet != "Company_Settings":
         return False
     raw = normalized.get("setting_key")

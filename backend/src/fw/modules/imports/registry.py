@@ -1422,7 +1422,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "country": None,
                 "effective_from": "2026-01-01",
                 "status": "PROPOSED_DEFAULT",
-                "description": "Days before mandatory password change expires after reset",
+                "description": "Days a temporary password stays valid; after that the account locks until Admin resets it",
             },
             {
                 "setting_key": "budget_only_staff_types",
@@ -1495,15 +1495,6 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "effective_from": "2026-01-01",
                 "status": "PROPOSED_DEFAULT",
                 "description": "Planned return and arrival time back at accommodation camp",
-            },
-            {
-                "setting_key": "default_password",
-                "value": "Welcome@123",
-                "unit": "text",
-                "country": None,
-                "effective_from": "2026-01-01",
-                "status": "PROPOSED_DEFAULT",
-                "description": "Single unified initial login password for all web and mobile accounts (DEC-53)",
             },
             {
                 "setting_key": "company_name",

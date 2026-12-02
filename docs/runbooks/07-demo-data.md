@@ -27,7 +27,7 @@ To keep your own data, point `DATABASE_URL` and `DATABASE_MIGRATOR_URL` at a sep
 uv run --directory backend python ../tools/reset_database.py
 ```
 
-This does the same as Settings > Reset database (Admin). It clears every master and transactional table, then creates the standalone Admin `ADMIN001` (password `ChangeMe123!`), the default company settings and the managed lists.
+It clears every master and transactional table, then creates the standalone Admin `ADMIN001` (password `ChangeMe123!`, this local tool only), the default company settings and the managed lists. Settings > Reset database (Admin) does the same, except that `ADMIN001` keeps the password of the Admin who reset.
 
 ## 3. Import the demo workbook
 
@@ -36,10 +36,10 @@ This does the same as Settings > Reset database (Admin). It clears every master 
 3. Check the preview (0 errors), then commit.
 
 **What the import creates:**
-- 4 crews (32 people), 23 sites, 57 job items, worksite supervisors, time rules, AE/SA public holidays, salaries and the company settings, including the default password;
-- a user account for each supervisor, superintendent and engineer, with username = Tally ID.
+- 4 crews (32 people), 23 sites, 57 job items, worksite supervisors, time rules, AE/SA public holidays, salaries and the company settings. The workbook's old `default_password` row is skipped with a `SETTING_RETIRED` warning: expected (DEC-72);
+- an account for **every** person (username = Tally ID), workers included, each **awaiting its first password**. After the commit, Imports shows **Download first passwords**: a ZIP with printable slips per supervisor and a CSV. It works **once**. Keep it while you demo (it's mock data), or issue passwords later per person (Reset password) or per crew (Crew first passwords on the supervisor's profile).
 
-**Workers get their user on their first phone login.** Since v1.22.0 the master import also reads the **Leave** sheet (approved unless its `status` says PENDING), so step 1 of the generator finds the leave already there and skips it.
+Phones no longer create accounts. Since v1.22.0 the master import also reads the **Leave** sheet (approved unless its `status` says PENDING), so step 1 of the generator finds the leave already there and skips it.
 
 ## 4. Generate the activity
 
@@ -67,7 +67,7 @@ The full range (1 Oct to 23 Nov: about 1,100 worker-days and 71,000 events) take
    - One Operational Planner shift per worker, day and item (`create_operational_shift`), from `--from` to `--to` + 30 days. Public holidays and weekly offs are skipped. Each shift first passes the scheduler's own validation, and any error stops the run.
    - The shifts carry the note "Demo plan (generated)". Running again adds only what's missing.
 3. **Phones.** Each worker, the driver included, logs in once through the mobile login service on a device called `DEMO-<tally>`, then accepts the current consent version. Supervisors, superintendents and engineers get no device.
-   - The login uses the default password. If a worker already changed it, set `FW_DEMO_WORKER_PASSWORD`.
+   - Workers who haven't chosen a password yet (awaiting the hand-out, or still on a temporary one) get the **demo password** `Demo-Worker-2026` (or `FW_DEMO_WORKER_PASSWORD`) through the same service Admin uses (`issue_for_employee`), still flagged to change it. This replaces a temporary password from the hand-out file. A worker who chose their own password is signed in only if it is `FW_DEMO_WORKER_PASSWORD`.
    - A worker bound to another device (for example the simulator) stops the run. Reset that binding first (step 6).
 4. **Events.** For each planned working day:
    - **Shape of the day:** camp pings; leave camp about 06:20; transit pings; ENTRY, pings every 8–12 minutes and EXIT at each site in plan order (the 30-minute break is taken on site); back at camp about 16:00.
@@ -113,11 +113,11 @@ Imported data, user accounts and anything made by hand stay. The payroll draft i
 
 | Who | Username | First sign-in |
 |---|---|---|
-| Admin | `ADMIN001` | `ChangeMe123!` from the reset; change it |
-| Engineers 2901, 2902; superintendents 2801, 2802; supervisors 2701–2704 | Tally ID | the default password (Settings > Company settings, `default_password`); they must change it on first sign-in |
-| Workers | Tally ID (phone only) | created by the generator's phone login with the default password, flagged to change it |
+| Admin | `ADMIN001` | `ChangeMe123!` from `tools/reset_database.py`; change it |
+| Engineers 2901, 2902; superintendents 2801, 2802; supervisors 2701–2704 | Tally ID | the temporary password from the import's first-password download (or Reset password on the employee: shown once); they must change it on first sign-in |
+| Workers | Tally ID (phone only) | `Demo-Worker-2026` once the generator has run (step 3 of section 4), flagged to change it; before that, the hand-out file |
 
-The default password expires after `default_password_max_days` (7). After that, or to put one person back, an Admin uses **Reset password** on the employee (`POST /employees/{id}/reset-password`).
+Temporary passwords expire after `default_password_max_days` (7). After that, or to put one person back, an Admin uses **Reset password** on the employee and gets a new temporary password, shown once (DEC-72).
 
 ## 6. Play today in the simulator
 

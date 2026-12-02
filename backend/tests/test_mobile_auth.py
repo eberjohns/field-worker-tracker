@@ -46,14 +46,17 @@ async def test_mobile_login_device_binding_and_password_workflow():
             staff_grade_description="Gardener",
         )
         session.add(emp)
-        await session.commit()
-        from fw.modules.sync import SyncService
+        await session.flush()
+        # Admin made the account (2 Dec 2026): its own temporary password, not a default.
+        from fw.modules.org import issue_for_employee
 
-        default_pwd = await SyncService.get_default_password(session)
+        _, issued, _ = await issue_for_employee(session, emp)
+        default_pwd = issued.password
+        await session.commit()
 
     try:
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            # 1. First login with unified company default password
+            # 1. First login with the temporary password Admin issued
             login_payload = {
                 "tally_id": tally_id,
                 "password": default_pwd,
@@ -182,10 +185,11 @@ async def test_admin_device_reset_allows_rebinding():
         await session.flush()
 
         from fw.modules.identity import UserService
-        from fw.modules.sync import SyncService
+        from fw.modules.org import issue_for_employee
 
         admin = await UserService.get_or_create_system_admin(session)
-        default_pwd = await SyncService.get_default_password(session)
+        _, issued, _ = await issue_for_employee(session, emp)
+        default_pwd = issued.password
         await session.commit()
 
     admin_token = AuthService.create_access_token(admin)

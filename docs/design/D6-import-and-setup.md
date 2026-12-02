@@ -31,7 +31,7 @@ Job        Name                         Zone        Status
 Draw: search a place (by name) to focus the map, switch to satellite, draw the polygon, see area and a validity check, save, and go to the next. **A boundary can be copied to other jobs** at the same property (A and B jobs often share one). Until drawn, a site shows a warning in the planner and phones skip geofencing for it.
 
 ## Accounts
-Created from the employees import: username = worker ID, company default password, forced change at first login. Admin screen: users list, **reset to default** (Admin only), lock status, device binding (model, OS, app version, last seen), reset binding.
+Created from the employees import: username = worker ID, company default password, forced change at first login. Admin screen: users list, **reset to default** (Admin only), lock status, device binding (model, OS, app version, last seen), reset binding. *(Superseded 2 Dec 2026 by DEC-72: each account gets its own temporary password, shown or downloaded once.)*
 
 ## Acceptance
 A file with new, changed, unchanged, duplicate and invalid rows previews correctly with field-level diffs; `_` clears an optional field and is refused on a required one; commit is atomic; boundary queue progresses and copy works; password reset and binding reset work and are audited.

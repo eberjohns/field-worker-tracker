@@ -12,8 +12,9 @@ from fw.core.clock import get_system_clock, site_today
 from fw.core.errors import AppError
 from fw.core.events import EmployeeProfileChanged, event_bus
 from fw.modules.audit import AuditLog, AuditService
-from fw.modules.identity import User, hash_password
+from fw.modules.identity import IssuedPassword, User
 from fw.modules.lookups import LookupService
+from fw.modules.org.first_passwords import issue_for_employee
 from fw.modules.org.models import (
     Accommodation,
     Employee,
@@ -337,10 +338,10 @@ class OrgService:
     async def create_employee(
         session: AsyncSession,
         data: EmployeeCreate,
-        default_password: str,
         actor_user_id: UUID,
         actor_role: str,
-    ) -> Employee:
+    ) -> tuple[Employee, IssuedPassword]:
+        """The employee and its account, with the account's temporary password (shown once)."""
         clean_tally = data.tally_id.strip()
         if data.role.strip().upper() == "ADMIN":
             raise AppError(
@@ -399,16 +400,9 @@ class OrgService:
         session.add(employee)
         await session.flush()
 
-        # Create linked user account with default password (DEC-53)
-        user = User(
-            employee_id=employee.id,
-            username=employee.tally_id,
-            credential_hash=hash_password(default_password),
-            role=employee.role,
-            must_change_password=True,
-        )
-        session.add(user)
-        await session.flush()
+        # Linked account with its own temporary password (owner, 2 Dec 2026; was DEC-53's
+        # company default).
+        _, issued, _ = await issue_for_employee(session, employee)
 
         await AuditService.log_action(
             session=session,
@@ -419,7 +413,7 @@ class OrgService:
             actor_user_id=actor_user_id,
             actor_role=actor_role,
         )
-        return employee
+        return employee, issued
 
     @staticmethod
     async def update_employee(

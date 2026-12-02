@@ -89,11 +89,6 @@ export const System: React.FC = () => {
       return;
     }
 
-    if (newPassword === "ChangeMe123!" || newPassword === "Welcome123!") {
-      setPasswordError("New password cannot be the system default password.");
-      return;
-    }
-
     setSubmittingPassword(true);
     try {
       await changePassword(currentPassword, newPassword);
@@ -239,7 +234,7 @@ export const System: React.FC = () => {
                 </div>
                 <ul className="list-disc pl-5 space-y-1 text-slate-500">
                   <li>Minimum 8 characters</li>
-                  <li>Cannot be the company default password</li>
+                  <li>Must differ from your current (or temporary) password</li>
                   <li>Audit trail records all password change timestamps for security compliance</li>
                 </ul>
               </div>

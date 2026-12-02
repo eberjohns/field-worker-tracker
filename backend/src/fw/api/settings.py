@@ -35,9 +35,8 @@ from fw.modules.settings import (
     SettingsService,
 )
 from fw.rules.lookups import STAFF_GRADE_DESCRIPTION
-from fw.rules.password import PasswordPolicyViolation, validate_password_strength
 from fw.rules.settings_visibility import (
-    MASK,
+    RETIRED_SETTING_KEYS,
     SECRET_SETTING_KEYS,
     can_read_setting,
     mask_setting_diff,
@@ -83,9 +82,14 @@ async def list_resolved_settings(
     settings = await SettingsService.list_settings_resolved(
         session=session, country=country, as_of=as_of
     )
-    # Audit 2026-12-01 C1/H2: the default password and pay/cost settings are Admin only, and
-    # the default password is never returned, even to Admin (masked).
-    return [_shown(s) for s in settings if can_read_setting(s.setting_key, current_user.role)]
+    # Audit 2026-12-01 H2: pay/cost settings are Admin only. Retired keys (the old default
+    # password, migration 0035) are never listed.
+    return [
+        _shown(s)
+        for s in settings
+        if s.setting_key not in RETIRED_SETTING_KEYS
+        and can_read_setting(s.setting_key, current_user.role)
+    ]
 
 
 def _shown(row: Any) -> CompanySettingRead:
@@ -125,19 +129,15 @@ async def update_setting(
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> CompanySettingRead:
-    if key in SECRET_SETTING_KEYS:
-        # The value is shown masked, so a save of the mask itself (or a blank) is a mistake.
-        new_pw = payload.value if isinstance(payload.value, str) else None
-        if new_pw is None or new_pw == MASK:
-            raise AppError(
-                code="VALIDATION_ERROR",
-                message="Enter the new default password as text.",
-                status_code=422,
-            )
-        try:
-            validate_password_strength(new_pw)
-        except PasswordPolicyViolation as err:
-            raise AppError(code=err.code, message=err.message, status_code=422) from err
+    if key in RETIRED_SETTING_KEYS:
+        raise AppError(
+            code="SETTING_RETIRED",
+            message=(
+                "The company default password is no longer used: every new account and every "
+                "reset gets its own temporary password."
+            ),
+            status_code=422,
+        )
     row = await SettingsService.set_setting(
         session=session,
         key=key,
@@ -417,7 +417,9 @@ async def reset_database(
             status_code=403,
         )
 
-    await reset_to_bootstrap_state(session)
+    # ADMIN001 comes back with the password of the Admin who reset (just verified above), so
+    # no known password is ever left on the only Admin.
+    await reset_to_bootstrap_state(session, admin_credential_hash=current_user.credential_hash)
 
     await session.commit()
     return {
@@ -429,7 +431,9 @@ async def reset_database(
     }
 
 
-async def reset_to_bootstrap_state(session: AsyncSession) -> None:
+async def reset_to_bootstrap_state(
+    session: AsyncSession, admin_credential_hash: str | None = None
+) -> None:
     """Clear every master and transactional table and re-create the bootstrap state: ADMIN001
     (a standalone Admin user, no employee row), the default company settings and managed lists.
 
@@ -494,8 +498,9 @@ async def reset_to_bootstrap_state(session: AsyncSession) -> None:
         await session.execute(text(f"DELETE FROM {table};"))
 
     now = datetime.now(UTC)
-    default_pwd = "ChangeMe123!"
-    cred_hash = hash_password(default_pwd)
+    # ``tools/reset_database.py`` (local and demo only, refused in production) has no signed-in
+    # Admin: ADMIN001 gets the development password there.
+    cred_hash = admin_credential_hash or hash_password("ChangeMe123!")
     await session.execute(
         text(
             """
@@ -517,9 +522,3 @@ async def reset_to_bootstrap_state(session: AsyncSession) -> None:
     # Managed lists (DEC-60): staff types back to the seed; the grade list is empty like the
     # revisions and returns with the next salary revision.
     await LookupService.reseed(session)
-    await SettingsService.set_setting(
-        session,
-        key="default_password",
-        value=default_pwd,
-        effective_from=date(2026, 1, 1),
-    )

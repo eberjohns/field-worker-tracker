@@ -115,7 +115,6 @@ async def test_auth_service_change_password_clears_must_change_flag() -> None:
         session=session,
         user=user,
         request=req,
-        default_password="DefaultPass123!",
     )
 
     assert updated_user.must_change_password is False
