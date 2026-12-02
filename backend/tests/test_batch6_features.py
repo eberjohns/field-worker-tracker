@@ -54,8 +54,14 @@ async def get_admin_user_and_token(session) -> tuple[User, str]:
             role="ADMIN",
             is_active=True,
             employee_id=None,
+            must_change_password=False,
         )
         session.add(admin_user)
+        await session.commit()
+        await session.refresh(admin_user)
+    elif admin_user.must_change_password:
+        # The server refuses accounts still on a default password (audit 2026-12-01 C1).
+        admin_user.must_change_password = False
         await session.commit()
         await session.refresh(admin_user)
     token = AuthService.create_access_token(admin_user)
@@ -84,6 +90,7 @@ async def create_user_with_token(session, role: str, name: str | None = None) ->
         role=role,
         is_active=True,
         employee_id=emp.id,
+        must_change_password=False,
     )
     session.add(user)
     await session.commit()

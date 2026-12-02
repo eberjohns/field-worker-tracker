@@ -119,6 +119,7 @@ async def _create_test_user(
         credential_hash=hash_password("Password123!"),
         role=role,
         is_active=True,
+        must_change_password=False,
     )
     session.add(user)
     await session.commit()
@@ -506,7 +507,7 @@ async def test_worker_mobile_own_approved_payroll(db_session: AsyncSession):
 
         # Before approval, worker has 0 approved records
         w_resp_before = await client.get(
-            "/api/v1/payroll/my-records",
+            "/api/v1/mobile/me/payroll",
             headers={"Authorization": f"Bearer {worker_token}"},
         )
         assert w_resp_before.status_code == 200
@@ -520,7 +521,7 @@ async def test_worker_mobile_own_approved_payroll(db_session: AsyncSession):
 
         # After approval, worker receives approved slip
         w_resp_after = await client.get(
-            "/api/v1/payroll/my-records",
+            "/api/v1/mobile/me/payroll",
             headers={"Authorization": f"Bearer {worker_token}"},
         )
         assert w_resp_after.status_code == 200
@@ -535,13 +536,14 @@ async def test_worker_mobile_own_approved_payroll(db_session: AsyncSession):
         assert "final_total_staff_cost" not in slip
 
         # Mobile contract: the worker's own payslip endpoint keeps working while payroll
-        # runs/records became Admin only (Batch 5.3b, DEC-47).
-        m_resp = await client.get(
-            "/api/v1/mobile/me/payroll",
+        # runs/records became Admin only (Batch 5.3b, DEC-47). The web route
+        # /payroll/my-records refuses worker tokens (audit 2026-12-01 H1).
+        web_resp = await client.get(
+            "/api/v1/payroll/my-records",
             headers={"Authorization": f"Bearer {worker_token}"},
         )
-        assert m_resp.status_code == 200
-        assert any(s["status"] == "APPROVED" for s in m_resp.json())
+        assert web_resp.status_code == 403
+        assert web_resp.json()["code"] == "WEB_ACCESS_NOT_ALLOWED"
         runs_resp = await client.get(
             "/api/v1/payroll/runs", headers={"Authorization": f"Bearer {worker_token}"}
         )

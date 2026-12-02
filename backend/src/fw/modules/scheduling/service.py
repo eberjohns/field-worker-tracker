@@ -1464,8 +1464,13 @@ class SchedulingService:
         staff_type: str | None = None,
         grade_group: str | None = None,
         problems_only: bool = False,
+        current_user: User | None = None,
     ) -> RosterResponse:
-        """Fetch weekly roster grid (Workers x Days) with site chips and day markers."""
+        """Fetch weekly roster grid (Workers x Days) with site chips and day markers.
+
+        Scoped like the Operational Planner roster (DEC-57, audit 2026-12-01 H3): a non-Admin
+        sees their directory (own crew plus the workers on their worksites).
+        """
         week_end = week_start + timedelta(days=6)
 
         # Fetch employees matching scope and filters (excluding Admin system users)
@@ -1482,16 +1487,28 @@ class SchedulingService:
             emp_stmt = emp_stmt.where(Employee.staff_grade_description.ilike(f"%{staff_type}%"))
         if grade_group:
             emp_stmt = emp_stmt.where(Employee.grade_code.ilike(f"{grade_group}%"))
+        directory: set[UUID] | None = None
+        if current_user is not None:
+            directory = await (await AccessScope.resolve(self.session, current_user)).directory_ids(
+                self.session
+            )
+            if directory is not None:
+                emp_stmt = emp_stmt.where(Employee.id.in_(directory))
 
         employees = (await self.session.execute(emp_stmt)).scalars().all()
 
-        # Query all active scheduled work for the week
+        # Query all active scheduled work for the week (only the workers in view when scoped)
         sw_stmt = (
             select(ScheduledWork)
             .where(
                 ScheduledWork.work_date >= week_start,
                 ScheduledWork.work_date <= week_end,
                 ScheduledWork.status == "ACTIVE",
+                *(
+                    [ScheduledWork.employee_id.in_([e.id for e in employees])]
+                    if directory is not None
+                    else []
+                ),
             )
             .options(
                 selectinload(ScheduledWork.job_item),
@@ -1676,9 +1693,12 @@ class SchedulingService:
             workers=worker_rows,
         )
 
-    async def export_roster_excel(self, week_start: date) -> bytes:
-        """Generate Excel workbook bytes matching client's weekly layout."""
-        roster = await self.get_weekly_roster(week_start=week_start)
+    async def export_roster_excel(
+        self, week_start: date, current_user: User | None = None
+    ) -> bytes:
+        """Generate Excel workbook bytes matching client's weekly layout (the same scope as the
+        roster view)."""
+        roster = await self.get_weekly_roster(week_start=week_start, current_user=current_user)
 
         excel_rows: list[ExcelRosterWorkerRow] = []
         for w in roster.workers:

@@ -24,7 +24,16 @@ All production secrets must be retrieved from **Azure Key Vault** at startup or 
 | `DATABASE_URL` | Application pool credentials (`fw_app`) | 90 days / staff change |
 | `DATABASE_MIGRATOR_URL` | Schema migration credentials (`fw_migrator`) | 90 days / staff change |
 | `JWT_SECRET` | HS256 JWT access and refresh token signing key | Annual / on breach |
-| `ARCHIVE_ENCRYPTION_KEY` | AES-256-GCM master key for yearly archive packages | Master KMS key |
+| `ARCHIVE_ENCRYPTION_KEY` | AES-256-GCM master key for yearly archive packages | Master KMS key; rotation in runbook 10 |
+| `ARCHIVE_ENCRYPTION_PREVIOUS_KEYS` | Earlier archive keys after a rotation (JSON list, newest first) | Keep until no archive needs them |
+
+**Startup check (audit 2026-12-01 H5, v1.46.0).** With `APP_ENV=staging` or `production` the API (and anything that loads its settings, such as Alembic and the worker) refuses to start when `JWT_SECRET` or `ARCHIVE_ENCRYPTION_KEY` is missing, shorter than 32 characters, or a development value from this repository. The error names the variable. Generate each with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"   # 64 characters
+```
+
+`docker-compose.prod.yml` also refuses to start the containers when either variable is unset. Changing `JWT_SECRET` signs everyone out (tokens are re-issued at the next sign-in); it doesn't touch any data.
 
 ---
 

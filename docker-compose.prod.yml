@@ -28,8 +28,8 @@ services:
       - APP_ENV=production
       - DEPLOYMENT_COUNTRY=${DEPLOYMENT_COUNTRY:-AE}
       - DATABASE_URL=${DATABASE_URL}
-      - JWT_SECRET=${JWT_SECRET}
-      - ARCHIVE_ENCRYPTION_KEY=${ARCHIVE_ENCRYPTION_KEY}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET to a random value of 32+ characters}
+      - ARCHIVE_ENCRYPTION_KEY=${ARCHIVE_ENCRYPTION_KEY:?Set ARCHIVE_ENCRYPTION_KEY to a random value of 32+ characters}
       - CORS_ORIGINS=${CORS_ORIGINS:-https://fieldtracker.example.com}
       - LOG_LEVEL=INFO
     healthcheck:
@@ -66,8 +66,8 @@ services:
       - APP_ENV=production
       - DEPLOYMENT_COUNTRY=${DEPLOYMENT_COUNTRY:-AE}
       - DATABASE_URL=${DATABASE_URL}
-      - JWT_SECRET=${JWT_SECRET}
-      - ARCHIVE_ENCRYPTION_KEY=${ARCHIVE_ENCRYPTION_KEY}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET to a random value of 32+ characters}
+      - ARCHIVE_ENCRYPTION_KEY=${ARCHIVE_ENCRYPTION_KEY:?Set ARCHIVE_ENCRYPTION_KEY to a random value of 32+ characters}
     deploy:
       resources:
         limits:

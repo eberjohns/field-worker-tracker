@@ -1,9 +1,33 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
-## [1.46.0] - 2026-12-02
+## [1.47.0] - 2026-12-02
 ### Added
 - **Full audit** `docs/reviews/audit-2026-12-01.md` (findings only, on `main` @ `ff4c046`): 1 Critical (the company default password is readable by every signed-in user, on screen and through the API, and accounts still on it can use the web API), 6 High (workers' phone tokens accepted on the web API; cost settings visible to every role; roster and its export unscoped; sync cursor floor never raised after the 60-day purge; public default `JWT_SECRET` not refused in production; automatic payroll draft never runs), 7 Medium, 5 Low, owner checks and the proposed must-fix order. No code change.
+- Already fixed on `main` when this merged: C1, H1, H2, H3, H5 (v1.46.x, #66), plus the owner's scrub of stored default passwords. The rest is queued in `docs/status/PROJECT-STATUS.md` §3.
+
+## [1.46.1] - 2026-12-02
+### Security (owner, 2 Dec: scrub stored copies; confirm the web flow)
+- **Migration `0034_scrub_default_password`** (data only, idempotent; prints and audits counts only, action `SECRET_SCRUBBED`): masks the default password in `audit_logs` (setting-change entries for `default_password` / `mobile_default_password`, and any diff holding a default password as a string), in Company_Settings `import_rows` (normalized value, raw cell, diff) of every batch, and in earlier `company_setting_values` versions that a later version has replaced. The version in force and future-dated ones keep their value. Defaults compared: every stored version plus the built-in one. Downgrade does nothing.
+- **Imports:** after a commit, the stored Company_Settings row for the default password keeps only the mask; committing a preview whose value was scrubbed fails with `409 IMPORT_PREVIEW_EXPIRED` (upload the workbook again).
+- **Web sign-in on a default password:** after sign-in the page stays on the **Password Change Required** screen ("Your account still uses the company default password. Choose a new password to continue: nothing else in the app is available until you do."), with the password just typed as the current one; no reload, and the hard-coded `ChangeMe123!` fallback and placeholder are gone. A `403 PASSWORD_CHANGE_REQUIRED` mid-session (for example after an Admin reset) switches to the same screen. A worker's web sign-in shows "Workers sign in on the phone app, not on the web."
+- The "Dev Shortcut" hint on the sign-in page shows only in development builds (the server already allowed the blank sign-in only with `APP_ENV=local`). The voluntary password page no longer names the built-in default.
+
+## [1.46.0] - 2026-12-02
+### Security (audit 2026-12-01 must-fix, owner 2 Dec)
+- **C1, default password.** Never returned by any API: `GET /settings` and `/settings/{key}/history` leave it out for non-Admins (history `403`) and show `********` to Admin; the `PUT` response, new audit entries, existing audit entries (masked when read, not rewritten) and import previews mask it too. `PUT /settings/default_password` needs text of 8+ characters and refuses the mask. Settings > Company shows it masked with a **Change** button (password field).
+- **C1, forced change on the server.** Every web route refuses an account with `must_change_password` (`403 PASSWORD_CHANGE_REQUIRED`) except `/auth/me`, `/auth/change-password` and `/auth/logout`; the flag is read from the account on each request.
+- **C1, check.** `tools/default_password_accounts.py`: read-only list of the accounts whose password is a current, earlier or built-in default, by Tally ID (no names, no passwords).
+- **H1.** Worker tokens are refused on every non-mobile route (`403 WEB_ACCESS_NOT_ALLOWED`), and a worker's web login or refresh is refused and its session closed. `GET /mobile/me/payroll` is unchanged (mobile contract unchanged); `GET /payroll/my-records` (no caller) now refuses workers.
+- **H2.** Pay and cost settings (doc 16 §2.1, all but `currency` and `default_salary_revision_code`) are Admin-only to read: left out of `GET /settings` and `403` on their history for other roles. The list is `fw/rules/settings_visibility.py`.
+- **H3.** `GET /roster` and its `?format=xlsx` export are scoped by DEC-57 (directory scope: crew plus workers on my worksites), like the Operational Planner roster.
+- **H5.** With `APP_ENV=staging` or `production` the settings refuse to load (API, worker, Alembic) when `JWT_SECRET` or `ARCHIVE_ENCRYPTION_KEY` is empty, shorter than 32 characters or a development value, naming the variable. `docker-compose.prod.yml` requires both.
+### Added
+- `ARCHIVE_ENCRYPTION_PREVIOUS_KEYS` (JSON list): archive verify/restore tries the current key, then these, so the key can be rotated without losing old archives (runbook 10).
+### Fixed
+- `tools/decrypt_archive.py` used a fallback key that didn't match the app's, didn't gunzip the payload and printed fields the archive doesn't have; it now reads the same keys as the API.
+### Tests
+- `tests/test_security_must_fix.py` (12 tests). Test users are created with `must_change_password=False` (the model default is `True`, which the server now refuses); tests that used worker tokens on web routes use the phone route.
 
 ## [1.45.2] - 2026-12-02
 ### Removed

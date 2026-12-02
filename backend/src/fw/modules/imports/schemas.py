@@ -4,7 +4,9 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from fw.rules.settings_visibility import MASK, SECRET_SETTING_KEYS, mask_value_fields
 
 
 class ImportBatchRead(BaseModel):
@@ -36,6 +38,27 @@ class ImportRowRead(BaseModel):
     messages: list[dict[str, Any]] = Field(default_factory=list)
     diff: dict[str, Any] = Field(default_factory=dict)
     normalized: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _mask_secret_settings(self) -> "ImportRowRead":
+        """Audit 2026-12-01 C1: a Company_Settings row for the default password never shows
+        its value in a preview or batch listing (the stored row keeps it for the commit)."""
+        if self.sheet != "Company_Settings":
+            return self
+        raw_key = self.normalized.get("setting_key")
+        key = raw_key.get("value") if isinstance(raw_key, dict) else raw_key
+        if key not in SECRET_SETTING_KEYS and not self.natural_key.startswith(
+            tuple(SECRET_SETTING_KEYS)
+        ):
+            return self
+        normalized = dict(self.normalized)
+        if isinstance(normalized.get("value"), dict):
+            normalized["value"] = {**normalized["value"], "value": MASK}
+        elif "value" in normalized:
+            normalized["value"] = MASK
+        self.normalized = normalized
+        self.diff = mask_value_fields(self.diff)
+        return self
 
 
 class ImportPreviewResponse(BaseModel):

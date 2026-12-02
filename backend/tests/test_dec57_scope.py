@@ -74,6 +74,7 @@ async def _person(session, role: str, label: str) -> tuple[Employee, str]:
             role=role,
             is_active=True,
             employee_id=emp.id,
+            must_change_password=False,
         )
         session.add(user)
         await session.flush()

@@ -58,6 +58,7 @@ async def test_user_update_optimistic_locking_conflict() -> None:
         credential_hash="hash",
         role="WORKER",
         version=3,
+        must_change_password=False,
     )
 
     mock_result = MagicMock()

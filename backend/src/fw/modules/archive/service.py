@@ -19,6 +19,7 @@ from fw.core.errors import AppError
 from fw.modules.archive.crypto import (
     compute_sha256,
     decrypt_payload,
+    decrypt_with_any,
     encrypt_payload,
 )
 from fw.modules.archive.models import ArchiveRecord
@@ -207,7 +208,10 @@ class ArchiveService:
 
         # Decrypt check
         try:
-            decrypted = decrypt_payload(encrypted_data, settings.ARCHIVE_ENCRYPTION_KEY)
+            decrypted = decrypt_with_any(
+                encrypted_data,
+                [settings.ARCHIVE_ENCRYPTION_KEY, *settings.ARCHIVE_ENCRYPTION_PREVIOUS_KEYS],
+            )
             payload = json.loads(gzip.decompress(decrypted).decode("utf-8"))
             event_count = payload.get("metadata", {}).get("event_count", 0)
         except Exception as err:

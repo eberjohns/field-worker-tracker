@@ -18,6 +18,7 @@ async def test_admin_has_unrestricted_scope() -> None:
         username="ADMIN001",
         role="ADMIN",
         credential_hash="hash",
+        must_change_password=False,
     )
 
     scope = await ScopeService.get_scoped_employee_ids(session, admin_user)
@@ -34,6 +35,7 @@ async def test_worker_scope_limited_to_self() -> None:
         username="WRK001",
         role="WORKER",
         credential_hash="hash",
+        must_change_password=False,
     )
 
     scope = await ScopeService.get_scoped_employee_ids(session, worker_user)
@@ -54,6 +56,7 @@ async def test_supervisor_and_engineer_transitive_scope() -> None:
         username="ENG001",
         role="ENGINEER",
         credential_hash="hash",
+        must_change_password=False,
     )
     supervisor_user = User(
         id=uuid4(),
@@ -61,6 +64,7 @@ async def test_supervisor_and_engineer_transitive_scope() -> None:
         username="SUP001",
         role="SUPERVISOR",
         credential_hash="hash",
+        must_change_password=False,
     )
 
     # Reporting chain: Supervisor reports to Engineer; Workers report to Supervisor

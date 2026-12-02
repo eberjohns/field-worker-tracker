@@ -63,3 +63,20 @@ def decrypt_payload(encrypted_package: bytes, secret: str | bytes) -> bytes:
         raise ValueError(
             "Archive decryption failed: authentication tag mismatch or corrupted file."
         ) from err
+
+
+def decrypt_with_any(encrypted_package: bytes, secrets: list[str]) -> bytes:
+    """Decrypt with the first key that fits: the current key, then earlier keys (rotation).
+
+    Raises:
+        ValueError: If no key opens the package.
+    """
+    last: ValueError | None = None
+    for secret in secrets:
+        if not secret:
+            continue
+        try:
+            return decrypt_payload(encrypted_package, secret)
+        except ValueError as err:
+            last = err
+    raise last or ValueError("No archive encryption key is configured.")

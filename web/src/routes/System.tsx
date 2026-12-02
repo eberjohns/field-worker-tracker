@@ -238,7 +238,7 @@ export const System: React.FC = () => {
                 </div>
                 <ul className="list-disc pl-5 space-y-1 text-slate-500">
                   <li>Minimum 8 characters</li>
-                  <li>Cannot be the initial default password (e.g. <code>ChangeMe123!</code>)</li>
+                  <li>Cannot be the company default password</li>
                   <li>Audit trail records all password change timestamps for security compliance</li>
                 </ul>
               </div>

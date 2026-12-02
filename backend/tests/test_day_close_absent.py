@@ -139,6 +139,7 @@ async def _user(session: AsyncSession, emp: Employee, role: str) -> tuple[User, 
         credential_hash=hash_password("Password123!"),
         role=role,
         is_active=True,
+        must_change_password=False,
     )
     session.add(user)
     await session.commit()
