@@ -133,73 +133,50 @@ async def test_settings_list_hides_secret_and_pay_keys_from_non_admins(client) -
         assert hist.status_code == 403, hist.text
 
 
-async def test_admin_sees_default_password_masked_everywhere(client) -> None:
+async def test_retired_default_password_is_never_listed(client) -> None:
+    # A row left over (seeded here) is never listed, and its history stays masked.
     await _seed_settings()
     admin = await _admin_token()
     resp = await client.get("/api/v1/settings", headers=_h(admin))
     assert resp.status_code == 200, resp.text
     rows = {r["setting_key"]: r for r in resp.json()}
-    assert rows["default_password"]["value"] == MASK
+    assert "default_password" not in rows
     assert "ot1_multiplier" in rows
     assert SECRET not in resp.text
 
     hist = await client.get("/api/v1/settings/default_password/history", headers=_h(admin))
     assert hist.status_code == 200, hist.text
-    assert hist.json() and all(r["value"] == MASK for r in hist.json())
+    assert all(r["value"] == MASK for r in hist.json())
     assert SECRET not in hist.text
 
 
-async def test_changing_default_password_masks_response_and_audit(client) -> None:
+async def test_retired_default_password_cannot_be_set(client) -> None:
     admin = await _admin_token()
-    new_value = f"Dummy-{uuid4().hex[:8]}"
     effective = (site_today("AE") + timedelta(days=3650)).isoformat()
-    try:
+    for key in ("default_password", "mobile_default_password"):
         resp = await client.put(
-            "/api/v1/settings/default_password",
-            json={"value": new_value, "country": None, "effective_from": effective},
+            f"/api/v1/settings/{key}",
+            json={
+                "value": f"Dummy-{uuid4().hex[:8]}",
+                "country": None,
+                "effective_from": effective,
+            },
             headers=_h(admin),
         )
-        assert resp.status_code == 200, resp.text
-        assert resp.json()["value"] == MASK
-        assert new_value not in resp.text
-
-        logs = await client.get(
-            "/api/v1/audit-logs",
-            params={"action": "UPDATE_SETTING", "limit": 50},
-            headers=_h(admin),
-        )
-        assert logs.status_code == 200, logs.text
-        assert new_value not in logs.text
-
-        async with async_session_factory() as session:
-            stored = (
-                await session.execute(
-                    select(AuditLog)
-                    .where(AuditLog.action == "UPDATE_SETTING")
-                    .order_by(AuditLog.id.desc())
-                    .limit(1)
-                )
-            ).scalar_one()
-            assert stored.diff["key"] == "default_password"
-            assert stored.diff["value"] == MASK  # new rows are written masked
-
-        # The mask itself, a blank or a short value is refused.
-        for bad in (MASK, "", "short"):
-            r = await client.put(
-                "/api/v1/settings/default_password",
-                json={"value": bad, "country": None, "effective_from": effective},
-                headers=_h(admin),
-            )
-            assert r.status_code == 422, (bad, r.text)
-    finally:
-        async with async_session_factory() as session:
+        assert resp.status_code == 422, resp.text
+        assert resp.json()["code"] == "SETTING_RETIRED"
+    async with async_session_factory() as session:
+        stored = (
             await session.execute(
-                delete(CompanySettingValue).where(
-                    CompanySettingValue.setting_key == "default_password",
+                select(CompanySettingValue).where(
                     CompanySettingValue.effective_from == date.fromisoformat(effective),
+                    CompanySettingValue.setting_key.in_(
+                        ["default_password", "mobile_default_password"]
+                    ),
                 )
             )
-            await session.commit()
+        ).all()
+        assert stored == []
 
 
 async def test_audit_rows_written_before_the_fix_are_shown_masked() -> None:
@@ -470,7 +447,7 @@ async def test_migration_0034_scrubs_stored_default_passwords_once() -> None:
 
     try:
         _alembic("downgrade", "0033_time_rule_levels")
-        out = _alembic("upgrade", "head")
+        out = _alembic("upgrade", "0034_scrub_default_password")
         assert old_pw not in out and new_pw not in out  # only counts are printed
 
         async with async_session_factory() as session:
@@ -520,7 +497,7 @@ async def test_migration_0034_scrubs_stored_default_passwords_once() -> None:
 
         # Idempotent: a second run changes nothing and logs nothing.
         _alembic("downgrade", "0033_time_rule_levels")
-        _alembic("upgrade", "head")
+        _alembic("upgrade", "0034_scrub_default_password")
         async with async_session_factory() as session:
             after = (
                 (
@@ -532,6 +509,35 @@ async def test_migration_0034_scrubs_stored_default_passwords_once() -> None:
                 .all()
             )
             assert len(after) == before
+
+        # 0035 (2 Dec 2026) then retires the setting: every version is gone, and the audit
+        # entry holds counts only.
+        out = _alembic("upgrade", "head")
+        assert old_pw not in out and new_pw not in out
+        async with async_session_factory() as session:
+            left = (
+                await session.execute(
+                    select(CompanySettingValue).where(
+                        CompanySettingValue.setting_key.in_(
+                            ["default_password", "mobile_default_password"]
+                        )
+                    )
+                )
+            ).all()
+            assert left == []
+            retired = (
+                (
+                    await session.execute(
+                        select(AuditLog)
+                        .where(AuditLog.action == "SETTING_RETIRED")
+                        .order_by(AuditLog.id.desc())
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            assert retired is not None and retired.diff["rows_removed"] >= 3
+            assert old_pw not in str(retired.diff) and new_pw not in str(retired.diff)
     finally:
         async with async_session_factory() as session:
             await session.execute(delete(ImportRow).where(ImportRow.id == ids[3]))
@@ -576,23 +582,21 @@ async def _settings_batch(admin_id, value: str, country: str, eff: date) -> tupl
         return batch.id, row.id
 
 
-async def test_import_commit_masks_the_row_and_refuses_a_scrubbed_preview() -> None:
-    from fw.core.errors import AppError
+async def test_import_skips_a_retired_default_password_row_and_masks_it() -> None:
     from fw.modules.imports.service import ImportService
 
     country, eff = "ZY", date(2003, 1, 1)
     async with async_session_factory() as session:
         admin, _ = await get_admin_user_and_token(session)
     value = f"Imp-{uuid4().hex[:8]}"
-    ok_batch, ok_row = await _settings_batch(admin.id, value, country, eff)
-    bad_batch, bad_row = await _settings_batch(admin.id, MASK, country, date(2004, 1, 1))
+    batch_id, row_id = await _settings_batch(admin.id, value, country, eff)
     try:
         async with async_session_factory() as session:
-            await ImportService.commit_batch(session, ok_batch, admin.id)
+            await ImportService.commit_batch(session, batch_id, admin.id)
             await session.commit()
         async with async_session_factory() as session:
             row = (
-                await session.execute(select(ImportRow).where(ImportRow.id == ok_row))
+                await session.execute(select(ImportRow).where(ImportRow.id == row_id))
             ).scalar_one()
             assert row.normalized["value"] == MASK and row.raw_row["value"] == MASK
             stored = (
@@ -600,27 +604,12 @@ async def test_import_commit_masks_the_row_and_refuses_a_scrubbed_preview() -> N
                     select(CompanySettingValue).where(
                         CompanySettingValue.setting_key == "default_password",
                         CompanySettingValue.country == country,
-                        CompanySettingValue.effective_from == eff,
                     )
                 )
-            ).scalar_one()
-            assert stored.value == value  # the setting itself gets the real value
-
-        async with async_session_factory() as session:
-            with pytest.raises(AppError) as err:
-                await ImportService.commit_batch(session, bad_batch, admin.id)
-            assert err.value.code == "IMPORT_PREVIEW_EXPIRED"
-            await session.rollback()
+            ).all()
+            assert stored == []  # never imported (migration 0035 retired the key)
     finally:
         async with async_session_factory() as session:
-            await session.execute(delete(ImportRow).where(ImportRow.id.in_([ok_row, bad_row])))
-            await session.execute(
-                delete(ImportBatch).where(ImportBatch.id.in_([ok_batch, bad_batch]))
-            )
-            await session.execute(
-                delete(CompanySettingValue).where(
-                    CompanySettingValue.setting_key == "default_password",
-                    CompanySettingValue.country == country,
-                )
-            )
+            await session.execute(delete(ImportRow).where(ImportRow.id == row_id))
+            await session.execute(delete(ImportBatch).where(ImportBatch.id == batch_id))
             await session.commit()

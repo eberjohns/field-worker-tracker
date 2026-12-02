@@ -167,7 +167,11 @@ export interface paths {
         /** List Employees */
         get: operations["list_employees_api_v1_employees_get"];
         put?: never;
-        /** Create Employee */
+        /**
+         * Create Employee
+         * @description Creates the employee and its account. The response carries the account's temporary
+         *     password, once (owner, 2 Dec 2026).
+         */
         post: operations["create_employee_api_v1_employees_post"];
         delete?: never;
         options?: never;
@@ -246,10 +250,36 @@ export interface paths {
         put?: never;
         /**
          * Reset Employee Password
-         * @description Admin resets an employee's user/device password to company default.
-         *     Auto-provisions the user account if not yet created.
+         * @description Admin gives the employee's account a new temporary password, returned once.
+         *
+         *     Creates the account if the employee has none yet. The password is never stored in plain
+         *     text, logged or audited, and no other endpoint returns it (owner, 2 Dec 2026).
          */
         post: operations["reset_employee_password_api_v1_employees__employee_id__reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/first-passwords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue Crew First Passwords
+         * @description First passwords for one crew, as a ZIP (printable PDF slips + CSV), downloaded once.
+         *
+         *     Covers everyone reporting directly to ``manager_id`` who has no account yet or whose
+         *     account still awaits its first password. The passwords are generated now and not stored;
+         *     a second call finds nobody left (409). Re-issue a single person with Reset password.
+         */
+        post: operations["issue_crew_first_passwords_api_v1_employees_first_passwords_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -718,7 +748,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reset Password */
+        /**
+         * Reset Password
+         * @description A new temporary password for the account, returned once (owner, 2 Dec 2026).
+         *
+         *     Not for the Admin account itself: that one is reset on the server (runbook 11).
+         */
         post: operations["reset_password_api_v1_users__user_id__reset_password_post"];
         delete?: never;
         options?: never;
@@ -1573,6 +1608,28 @@ export interface paths {
          * @description Commit an uploaded and previewed import batch in a single atomic transaction.
          */
         post: operations["commit_import_batch_api_v1_imports__batch_id__commit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{batch_id}/first-passwords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download Import First Passwords
+         * @description First passwords for the accounts this import made, as a ZIP (printable PDF slips per
+         *     supervisor + CSV). Downloadable once: the passwords are generated now and not stored, so a
+         *     second call finds nobody left (409 ``NO_ACCOUNTS_AWAITING``).
+         */
+        post: operations["download_import_first_passwords_api_v1_imports__batch_id__first_passwords_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6072,6 +6129,74 @@ export interface components {
              */
             confirm_reuse: boolean;
         };
+        /**
+         * EmployeeCreatedRead
+         * @description A new employee with its account's temporary password: returned once, never again.
+         */
+        EmployeeCreatedRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Tally Id */
+            tally_id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Role */
+            role: string;
+            /** Grade Code */
+            grade_code?: string | null;
+            /** Staff Grade Description */
+            staff_grade_description?: string | null;
+            /** Accommodation Id */
+            accommodation_id?: string | null;
+            /** Weekly Off Day */
+            weekly_off_day?: string | null;
+            /** Is Driver */
+            is_driver: boolean;
+            /** Country */
+            country: string;
+            /** Break Override Minutes */
+            break_override_minutes?: number | null;
+            /** Join Date */
+            join_date?: string | null;
+            /** Employment End Date */
+            employment_end_date?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Version */
+            version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Read Only
+             * @description True when the caller sees this employee only through a worksite (DEC-57): view and comment only
+             * @default false
+             */
+            read_only: boolean;
+            /** Username */
+            username: string;
+            /** Temporary Password */
+            temporary_password: string;
+            /**
+             * Temporary Password Expires At
+             * Format: date-time
+             */
+            temporary_password_expires_at: string;
+        };
         /** EmployeeDeactivationImpactResponse */
         EmployeeDeactivationImpactResponse: {
             /**
@@ -6503,6 +6628,17 @@ export interface components {
              */
             within_days: number;
         };
+        /**
+         * FirstPasswordsRequest
+         * @description Hand out first passwords to one crew: everyone reporting directly to ``manager_id``.
+         */
+        FirstPasswordsRequest: {
+            /**
+             * Manager Id
+             * Format: uuid
+             */
+            manager_id: string;
+        };
         /** GenerateOccurrencesRequest */
         GenerateOccurrencesRequest: {
             /** From Date */
@@ -6737,6 +6873,11 @@ export interface components {
             summary?: {
                 [key: string]: unknown;
             };
+            /**
+             * Accounts Awaiting First Password
+             * @default 0
+             */
+            accounts_awaiting_first_password: number;
         };
         /** ImportPreviewResponse */
         ImportPreviewResponse: {
@@ -9459,7 +9600,12 @@ export interface components {
             /** Admin Password */
             admin_password: string;
         };
-        /** ResetPasswordResponse */
+        /**
+         * ResetPasswordResponse
+         * @description An Admin reset or a new account: the temporary password, shown once.
+         *
+         *     It is never stored in plain text and no other endpoint returns it.
+         */
         ResetPasswordResponse: {
             /** Message */
             message: string;
@@ -9468,6 +9614,18 @@ export interface components {
              * @default true
              */
             must_change_password: boolean;
+            /**
+             * Username
+             * @default
+             */
+            username: string;
+            /**
+             * Temporary Password
+             * @default
+             */
+            temporary_password: string;
+            /** Expires At */
+            expires_at?: string | null;
         };
         /**
          * RetentionPurgeRequest
@@ -10706,6 +10864,11 @@ export interface components {
             is_active: boolean;
             /** Must Change Password */
             must_change_password: boolean;
+            /**
+             * Awaiting First Password
+             * @default false
+             */
+            awaiting_first_password: boolean;
             /** Last Login At */
             last_login_at?: string | null;
             /** Locked Until */
@@ -11726,7 +11889,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmployeeRead"];
+                    "application/json": components["schemas"]["EmployeeCreatedRead"];
                 };
             };
             /** @description Validation Error */
@@ -11857,6 +12020,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetPasswordResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_crew_first_passwords_api_v1_employees_first_passwords_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstPasswordsRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -14762,6 +14960,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportCommitResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_import_first_passwords_api_v1_imports__batch_id__first_passwords_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

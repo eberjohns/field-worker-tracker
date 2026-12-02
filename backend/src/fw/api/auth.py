@@ -95,16 +95,10 @@ async def change_password(
     current_user: User = Depends(get_current_user_password_pending),
     session: AsyncSession = Depends(get_db),
 ) -> UserRead:
-    default_password = await SettingsService.get_setting(
-        session,
-        key="default_password",
-        default="ChangeMe123!",
-    )
     updated_user = await AuthService.change_password(
         session=session,
         user=current_user,
         request=request,
-        default_password=str(default_password),
     )
     await AuditService.log_action(
         session=session,

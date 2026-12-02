@@ -25,7 +25,7 @@ The mobile application:
 ## 2. Authentication & Device Binding Lifecycle
 
 ### Step 1: Login (`POST /api/v1/mobile/auth/login`)
-- Workers authenticate with their Employee ID (`tally_id`) and password (new workers start with the company default password, e.g., `Welcome123!`).
+- Workers authenticate with their Employee ID (`tally_id`) and password (new workers start with their own temporary password from the Admin, on a printed slip; contract rev 1.4.0).
 - Device metadata **must be nested under `"device"`**:
   ```json
   {
@@ -53,7 +53,7 @@ The mobile application:
     "new_password": "MyNewSecurePassword9"
   }
   ```
-- Rules: `new_password` must be **at least 8 characters** (`PASSWORD_TOO_SHORT`) and **cannot match the company default password** (`CANNOT_REUSE_DEFAULT_PASSWORD`). Wrong `old_password` returns `400 INVALID_CURRENT_PASSWORD`.
+- Rules: `new_password` must be **at least 8 characters** (`PASSWORD_TOO_SHORT`) and **cannot match the temporary (old) password** (`CANNOT_REUSE_DEFAULT_PASSWORD`). Wrong `old_password` returns `400 INVALID_CURRENT_PASSWORD`.
 - Response (`200 OK`): `{ "status": "PASSWORD_CHANGED", "server_time_utc": "..." }`.
 
 ### Step 3: Token Refresh & Logout
@@ -242,7 +242,7 @@ Open **[http://localhost:8085](http://localhost:8085)** to test:
 |---|---|
 | Employee ID (`tally_id`) | `2001` |
 | Worker Name | Ravi Varghese |
-| Initial Default Password | `Welcome123!` (must change on first login) |
+| Password | `Welcome123!` (set directly by this scratch seed; must change on first login) |
 | Worksite Assigned | `12A14301` ("Dubai Marina Towers Landscape") |
 | Accommodation | `WARSAN_01` ("Warsan Staff Accommodation Camp") |
 | Shift Schedule | Active shifts 07:00 – 16:00 for the next 7 days |

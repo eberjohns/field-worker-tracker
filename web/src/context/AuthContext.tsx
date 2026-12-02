@@ -46,7 +46,8 @@ if (typeof window !== "undefined" && !(window as any).__fwt_fetch_interceptor_in
     }
     if (response.status === 403) {
       // The server refuses every call but the password change while the account is still on
-      // the company default password (audit 2026-12-01 C1): show the change screen.
+      // a temporary password (audit 2026-12-01 C1; per-account since 2 Dec 2026): show the
+      // change screen.
       const body = await response
         .clone()
         .json()

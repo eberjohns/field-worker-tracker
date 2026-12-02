@@ -21,10 +21,11 @@ def is_default_password_expired(
     current_time_utc: datetime,
     max_days: int = 7,
 ) -> bool:
-    """Return True if the user is still on the default password and has exceeded max_days.
+    """Return True if the user is still on a temporary password and has exceeded max_days.
 
-    `default_issued_at` is when the current default password was given: the last Admin reset
-    (`password_changed_at`), else the account's creation. Counting from creation alone locked
+    `default_issued_at` is when the current temporary password was given: when it was issued
+    (`password_changed_at`), else the account's creation. (Accounts made before 2 Dec 2026 may
+    still be on the old company default; the same rule applies.) Counting from creation alone locked
     an old account again straight after a reset (19 Nov meeting item 7).
     """
     if not must_change_password or default_issued_at is None:
@@ -47,5 +48,5 @@ def validate_password_strength(
     if default_password and password == default_password:
         raise PasswordPolicyViolation(
             code="CANNOT_REUSE_DEFAULT_PASSWORD",
-            message="New password cannot be the company default password.",
+            message="Choose a new password: it can't be your temporary or current password.",
         )

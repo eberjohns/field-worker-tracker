@@ -588,6 +588,7 @@
           "employees"
         ],
         "summary": "Create Employee",
+        "description": "Creates the employee and its account. The response carries the account's temporary\npassword, once (owner, 2 Dec 2026).",
         "operationId": "create_employee_api_v1_employees_post",
         "parameters": [
           {
@@ -623,7 +624,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EmployeeRead"
+                  "$ref": "#/components/schemas/EmployeeCreatedRead"
                 }
               }
             }
@@ -876,7 +877,7 @@
           "employees"
         ],
         "summary": "Reset Employee Password",
-        "description": "Admin resets an employee's user/device password to company default.\nAuto-provisions the user account if not yet created.",
+        "description": "Admin gives the employee's account a new temporary password, returned once.\n\nCreates the account if the employee has none yet. The password is never stored in plain\ntext, logged or audited, and no other endpoint returns it (owner, 2 Dec 2026).",
         "operationId": "reset_employee_password_api_v1_employees__employee_id__reset_password_post",
         "parameters": [
           {
@@ -906,6 +907,66 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetPasswordResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/employees/first-passwords": {
+      "post": {
+        "tags": [
+          "employees"
+        ],
+        "summary": "Issue Crew First Passwords",
+        "description": "First passwords for one crew, as a ZIP (printable PDF slips + CSV), downloaded once.\n\nCovers everyone reporting directly to ``manager_id`` who has no account yet or whose\naccount still awaits its first password. The passwords are generated now and not stored;\na second call finds nobody left (409). Re-issue a single person with Reset password.",
+        "operationId": "issue_crew_first_passwords_api_v1_employees_first_passwords_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstPasswordsRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2747,6 +2808,7 @@
           "users"
         ],
         "summary": "Reset Password",
+        "description": "A new temporary password for the account, returned once (owner, 2 Dec 2026).\n\nNot for the Admin account itself: that one is reset on the server (runbook 11).",
         "operationId": "reset_password_api_v1_users__user_id__reset_password_post",
         "parameters": [
           {
@@ -6546,6 +6608,64 @@
                 "schema": {
                   "$ref": "#/components/schemas/ImportCommitResponse"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{batch_id}/first-passwords": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Download Import First Passwords",
+        "description": "First passwords for the accounts this import made, as a ZIP (printable PDF slips per\nsupervisor + CSV). Downloadable once: the passwords are generated now and not stored, so a\nsecond call finds nobody left (409 ``NO_ACCOUNTS_AWAITING``).",
+        "operationId": "download_import_first_passwords_api_v1_imports__batch_id__first_passwords_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -21909,6 +22029,192 @@
         ],
         "title": "EmployeeCreate"
       },
+      "EmployeeCreatedRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tally_id": {
+            "type": "string",
+            "title": "Tally Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "grade_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Code"
+          },
+          "staff_grade_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Grade Description"
+          },
+          "accommodation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accommodation Id"
+          },
+          "weekly_off_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Off Day"
+          },
+          "is_driver": {
+            "type": "boolean",
+            "title": "Is Driver"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "break_override_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Break Override Minutes"
+          },
+          "join_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Join Date"
+          },
+          "employment_end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employment End Date"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "read_only": {
+            "type": "boolean",
+            "title": "Read Only",
+            "description": "True when the caller sees this employee only through a worksite (DEC-57): view and comment only",
+            "default": false
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "temporary_password": {
+            "type": "string",
+            "title": "Temporary Password"
+          },
+          "temporary_password_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Temporary Password Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tally_id",
+          "name",
+          "role",
+          "is_driver",
+          "country",
+          "is_active",
+          "version",
+          "created_at",
+          "updated_at",
+          "username",
+          "temporary_password",
+          "temporary_password_expires_at"
+        ],
+        "title": "EmployeeCreatedRead",
+        "description": "A new employee with its account's temporary password: returned once, never again."
+      },
       "EmployeeDeactivationImpactResponse": {
         "properties": {
           "employee_id": {
@@ -23198,6 +23504,21 @@
         ],
         "title": "ExpiringDocumentsResponse"
       },
+      "FirstPasswordsRequest": {
+        "properties": {
+          "manager_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Manager Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "manager_id"
+        ],
+        "title": "FirstPasswordsRequest",
+        "description": "Hand out first passwords to one crew: everyone reporting directly to ``manager_id``."
+      },
       "GenerateOccurrencesRequest": {
         "properties": {
           "from_date": {
@@ -23732,6 +24053,11 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Summary"
+          },
+          "accounts_awaiting_first_password": {
+            "type": "integer",
+            "title": "Accounts Awaiting First Password",
+            "default": 0
           }
         },
         "type": "object",
@@ -30574,13 +30900,36 @@
             "type": "boolean",
             "title": "Must Change Password",
             "default": true
+          },
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "default": ""
+          },
+          "temporary_password": {
+            "type": "string",
+            "title": "Temporary Password",
+            "default": ""
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
           }
         },
         "type": "object",
         "required": [
           "message"
         ],
-        "title": "ResetPasswordResponse"
+        "title": "ResetPasswordResponse",
+        "description": "An Admin reset or a new account: the temporary password, shown once.\n\nIt is never stored in plain text and no other endpoint returns it."
       },
       "RetentionPurgeRequest": {
         "properties": {
@@ -33677,6 +34026,11 @@
           "must_change_password": {
             "type": "boolean",
             "title": "Must Change Password"
+          },
+          "awaiting_first_password": {
+            "type": "boolean",
+            "title": "Awaiting First Password",
+            "default": false
           },
           "last_login_at": {
             "anyOf": [

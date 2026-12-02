@@ -169,13 +169,16 @@ class LoginGuard:
             user,
             "LOCK_ACCOUNT",
             {"locked_until": locked_until.isoformat(), "channel": channel},
-            "Default password was not changed in time",
+            "Temporary password was not changed in time",
         )
         await session.flush()
         await session.commit()
         return AppError(
             code="ACCOUNT_LOCKED",
-            message="Default password was not changed in time. Account is locked. Please contact Admin.",
+            message=(
+                "The temporary password was not changed in time, so the account is locked. "
+                "Ask your Admin for a new one."
+            ),
             status_code=403,
             extra={
                 "reason": "DEFAULT_PASSWORD_EXPIRED",

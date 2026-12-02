@@ -34,7 +34,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 
 **Web API guard (audit 2026-12-01 C1, H1; v1.46.0).** Every route outside `/mobile/*` refuses:
 - a worker token: `403 WEB_ACCESS_NOT_ALLOWED`;
-- an account still on the default password (`must_change_password`): `403 PASSWORD_CHANGE_REQUIRED`, except `/auth/me`, `/auth/change-password` and `/auth/logout`. The flag is read from the account on each request, so the token issued at login works as soon as the password is changed.
+- an account still on a temporary password (`must_change_password`): `403 PASSWORD_CHANGE_REQUIRED`, except `/auth/me`, `/auth/change-password` and `/auth/logout`. The flag is read from the account on each request, so the token issued at login works as soon as the password is changed.
 
 The phone routes keep their own checks (sync contract), and `GET /mobile/me/payroll` accepts any signed-in role as before.
 
@@ -42,7 +42,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
 | GET | /employees | A E S V (scope) | list; filters `role, sgd, grade_code, manager_id` (any relationship)`, country, is_active, q` |
-| POST | /employees | A | create |
+| POST | /employees | A | create, with the account: the response adds `username`, `temporary_password` and `temporary_password_expires_at`, returned **once** (`no-store`, DEC-72) |
 | GET | /employees/{id} | scope | detail incl. reporting chain |
 | PATCH | /employees/{id} | A (all), E (weekly_off_day, accommodation_id, break_override_minutes) | update with `version` |
 | POST | /employees/bulk-update | A, E (scope) | set accommodation / break / weekly off for many; body `{ employee_ids, changes }` |
@@ -57,10 +57,11 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | GET/POST/PATCH | /employees/{id}/documents | A | document validity records |
 | GET | /employees/{id}/devices | A | registered devices, last seen, sync lag |
 | POST | /devices/{id}/revoke | A | revoke/reset registration |
-| POST | /employees/{id}/reset-password | A | Reset worker password to default; auto-provisions User account if not yet created |
+| POST | /employees/{id}/reset-password | A | New temporary password for the employee's account (creates the account if missing): `{ message, must_change_password, username, temporary_password, expires_at }`, returned **once** (`Cache-Control: no-store`; never stored in plain text, logged or audited). Signs out every session, clears any lock. `422` for an Admin-role employee (DEC-72) |
+| POST | /employees/first-passwords | A | `{ manager_id }`: first passwords for everyone reporting directly to that person who has no account yet or whose account awaits its first password. Returns a ZIP (`first-passwords-<date>.pdf`: printable slips grouped by supervisor, cut lines; `.csv`: `hand_out_by_tally_id, hand_out_by_name, tally_id, name, role, temporary_password, valid_until`). Generated now, not stored: a second call is `409 NO_ACCOUNTS_AWAITING`. Audited `FIRST_PASSWORDS_ISSUED` (Tally IDs only) |
 
 ### Users and accounts
-`GET /users` (each user also shows `locked_until`, `failed_attempts` and `employee_name`, the linked employee's name), `PATCH /users/{id}` (active/role), `POST /users/{id}/reset-password` (**Admin only**: sets the user back to the company default password and forces a change; applies to workers too; clears any lock), `POST /users/{id}/unlock` (**Admin only**, Batch 7: clears a sign-in lock and the failed-attempt count; audited `UNLOCK_ACCOUNT`; returns the user).
+`GET /users` (each user also shows `locked_until`, `failed_attempts` and `employee_name`, the linked employee's name), `PATCH /users/{id}` (active/role), `POST /users/{id}/reset-password` (**Admin only**: a new temporary password for the account, returned once as `temporary_password` with `expires_at`; forces a change, signs out every session, clears any lock; `422` for the Admin account, DEC-72). `GET /users` also shows `awaiting_first_password` (made by an import or a crew hand-out and not handed out yet), `POST /users/{id}/unlock` (**Admin only**, Batch 7: clears a sign-in lock and the failed-attempt count; audited `UNLOCK_ACCOUNT`; returns the user).
 
 **Login lockout (DEC-66)** on `POST /auth/login` and `POST /mobile/auth/login`: 5 wrong passwords in a row (`login_max_failed_attempts`) lock the account for 15 minutes (`login_lockout_minutes`). While locked: `403 ACCOUNT_LOCKED` with `reason` (`TOO_MANY_ATTEMPTS`, `DEFAULT_PASSWORD_EXPIRED` or `LOCKED`), `locked_until` (UTC) and, for a temporary lock, `locked_until_local` (site time); the lock is checked before the password. Success resets the count. An unknown user name gets the same 401 as a wrong password. Every lock is audited `LOCK_ACCOUNT`. No `429`.
 
@@ -165,9 +166,9 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | GET | /grades | any signed-in role | deprecated: the active grade list (base codes with a line in an ACTIVE revision), naturally sorted (DEC-58, DEC-60) |
 | GET | /salary-revisions/{code} | A | revision detail with grade lines, planned hourly cost and `display_grade_code` (e.g. `G3C-2026`); also `GET /salary-revisions/{code}/export-template` (A) |
 | POST | /salary-revisions/diff | A | side-by-side diff comparing incoming revision lines against base revision |
-| GET | /settings?country=&as_of= | A (write), E (read) | settings resolved for a date (default today). Non-Admins don't get `default_password` or the pay and cost keys (doc 16 §2.1); Admin gets `default_password` as `********` (audit 2026-12-01 C1, H2) |
-| PUT | /settings/{key} | A | adds a new effective-dated value `{ value, country?, effective_from }` (never edits in place). `default_password`: text of 8+ characters (`422` for the mask, a blank or a short value); the response and the audit entry show it as `********` |
-| GET | /settings/{key}/history | any signed-in | all values with their effective ranges; `403` for a non-Admin on `default_password` or a pay key; `default_password` values are masked |
+| GET | /settings?country=&as_of= | A (write), E (read) | settings resolved for a date (default today). Non-Admins don't get the pay and cost keys (doc 16 §2.1, audit 2026-12-01 H2). The retired `default_password` / `mobile_default_password` are never listed (DEC-72) |
+| PUT | /settings/{key} | A | adds a new effective-dated value `{ value, country?, effective_from }` (never edits in place). `default_password` and `mobile_default_password` are retired: `422 SETTING_RETIRED` (DEC-72) |
+| GET | /settings/{key}/history | any signed-in | all values with their effective ranges; `403` for a non-Admin on a pay key or a retired key; any retired `default_password` value left is shown masked |
 | GET | /settings/staff-grades | any signed-in role | deprecated: the staff type list (managed list plus values in use), used by the budget-only checklist (DEC-60) |
 | POST | /map-usage | any signed-in role | the browser reports one Google Maps use `{ kind: MAP_LOAD|GEOCODE, count: 1..50 }`; adds to this environment's monthly counter; 204 (ADR-033) |
 | GET | /map-usage?months=1..24 | A | `{ environment, months: [{ month, map_loads, geocodes }], soft_limits, warnings }`, newest month first, months with no use as zeros; a warning when this month reaches a soft limit (Settings > System) |
@@ -218,7 +219,8 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | POST | /documents/check-alerts | A | Evaluates document expiry lead days and creates DOC_EXPIRY alerts (expired ones too); also runs after import commit/rollback and document add/edit, refreshes and resolves stale alerts (v1.44.1) |
 | POST | /imports | A | upload workbook (multipart) -> batch. The whole Master Data Import is Admin only (DEC-61, 23 Nov 2026): every `/imports` route returns 403 to other roles, so there are no Engineer-skipped sheets or settings any more |
 | GET | /imports/{id}/preview | A | per-sheet counts, row-level errors/warnings; `INVALID_GRADE_CODE` for unparseable grades |
-| POST | /imports/{id}/commit | A | commit in one transaction -> job; `409 IMPORT_PREVIEW_EXPIRED` when a Company_Settings default-password row was scrubbed (upload again) |
+| POST | /imports/{id}/commit | A | commit in one transaction -> job. The response's `accounts_awaiting_first_password` counts the accounts this batch made that wait for their first password. A Company_Settings row for the retired default password is skipped (DEC-72) |
+| POST | /imports/{id}/first-passwords | A | once per batch: first passwords for the accounts the batch made that still await one, as a ZIP (PDF slips per supervisor + CSV, as `POST /employees/first-passwords`). `409 IMPORT_NOT_COMMITTED`; `409 NO_ACCOUNTS_AWAITING` once downloaded (DEC-72) |
 | GET | /imports/{id}/errors.xlsx | A | downloadable error report |
 | POST | /imports/{id}/rollback | A | rollback a committed batch (if safe) |
 | GET | /imports/template | A | download the template workbook (every sheet) |

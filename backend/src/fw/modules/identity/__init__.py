@@ -25,12 +25,24 @@ from fw.modules.identity.schemas import (
     UserUpdate,
 )
 from fw.modules.identity.service import AuthService, UserService, hash_password, verify_password
+from fw.modules.identity.temporary_passwords import (
+    IssuedPassword,
+    generate_temporary_password,
+    issue_temporary_password,
+    temporary_password_expires_at,
+    unusable_password_hash,
+)
 
 __all__ = [
     "SETTING_LOCKOUT_MINUTES",
     "SETTING_MAX_FAILED_ATTEMPTS",
     "AuditHook",
     "AuthService",
+    "IssuedPassword",
+    "generate_temporary_password",
+    "issue_temporary_password",
+    "temporary_password_expires_at",
+    "unusable_password_hash",
     "LockoutPolicy",
     "LoginGuard",
     "spend_password_check",

@@ -48,6 +48,11 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Made in bulk (import, crew) and not handed out yet: nobody can sign in until an Admin
+    # downloads the first-password sheet (owner, 2 Dec 2026).
+    awaiting_first_password: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
     password_changed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,

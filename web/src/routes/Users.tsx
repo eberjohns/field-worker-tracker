@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
+import { TemporaryPasswordDialog, issuedPasswordFrom, type IssuedPassword } from "../features/admin/TemporaryPassword";
 import { describeError, ensureOk, SkeletonTable, useDialogs, useToast } from "../ui";
 import { KeyRound, AlertCircle, RefreshCw, LockOpen } from "lucide-react";
 
@@ -10,6 +11,7 @@ interface UserItem {
   role: string;
   is_active: boolean;
   must_change_password: boolean;
+  awaiting_first_password?: boolean;
   last_login_at: string | null;
   locked_until: string | null;
   failed_attempts: number;
@@ -24,6 +26,7 @@ export const UsersAdmin: React.FC = () => {
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [issuedPassword, setIssuedPassword] = useState<IssuedPassword | null>(null);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -50,9 +53,9 @@ export const UsersAdmin: React.FC = () => {
 
   const handleResetPassword = async (userId: string, username: string) => {
     const ok = await dialogs.confirm({
-      title: "Reset password?",
-      message: `The password for '${username}' will be reset to the company default.`,
-      confirmLabel: "Reset password",
+      title: "Issue a new temporary password?",
+      message: `'${username}' gets a new temporary password, shown to you once. The current one stops working and every session is signed out.`,
+      confirmLabel: "Issue password",
       variant: "destructive",
     });
     if (!ok) return;
@@ -64,7 +67,7 @@ export const UsersAdmin: React.FC = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       await ensureOk(res, "Failed to reset password");
-      toast.success(`Password for user '${username}' has been reset to company default.`);
+      setIssuedPassword(issuedPasswordFrom(await res.json()));
       fetchUsers();
     } catch (err: any) {
       setErrorMessage(describeError(err, "Failed to reset password").message);
@@ -124,7 +127,7 @@ export const UsersAdmin: React.FC = () => {
               <tr>
                 <th className="p-4">User</th>
                 <th className="p-4">Role</th>
-                <th className="p-4">Default Password Flag</th>
+                <th className="p-4">Password</th>
                 <th className="p-4">Last Login</th>
                 <th className="p-4">Account Status</th>
                 <th className="p-4 text-right">Actions</th>
@@ -143,9 +146,13 @@ export const UsersAdmin: React.FC = () => {
                     </span>
                   </td>
                   <td className="p-4">
-                    {u.must_change_password ? (
+                    {u.awaiting_first_password ? (
+                      <span className="px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-700 font-medium">
+                        Not handed out yet
+                      </span>
+                    ) : u.must_change_password ? (
                       <span className="px-2 py-0.5 rounded text-xs bg-amber-100 text-amber-800 font-medium">
-                        Must Change (Default)
+                        Temporary: must change
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded text-xs bg-emerald-100 text-emerald-800 font-medium">
@@ -182,12 +189,14 @@ export const UsersAdmin: React.FC = () => {
                         <LockOpen className="h-3.5 w-3.5" /> Unlock account
                       </button>
                     )}
-                    <button
-                      onClick={() => handleResetPassword(u.id, u.username)}
-                      className="px-3 py-1.5 bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-200 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition"
-                    >
-                      <KeyRound className="h-3.5 w-3.5" /> Reset to Default
-                    </button>
+                    {u.role !== "ADMIN" && (
+                      <button
+                        onClick={() => handleResetPassword(u.id, u.username)}
+                        className="px-3 py-1.5 bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-200 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" /> Reset password
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -195,6 +204,7 @@ export const UsersAdmin: React.FC = () => {
           </table>
         )}
       </div>
+      <TemporaryPasswordDialog issued={issuedPassword} onClose={() => setIssuedPassword(null)} />
     </div>
   );
 };

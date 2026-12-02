@@ -18,6 +18,7 @@ class UserRead(BaseModel):
     role: str
     is_active: bool
     must_change_password: bool
+    awaiting_first_password: bool = False
     last_login_at: datetime | None = None
     locked_until: datetime | None = None
     failed_attempts: int = 0
@@ -44,5 +45,13 @@ class UserUpdate(BaseModel):
 
 
 class ResetPasswordResponse(BaseModel):
+    """An Admin reset or a new account: the temporary password, shown once.
+
+    It is never stored in plain text and no other endpoint returns it.
+    """
+
     message: str
     must_change_password: bool = True
+    username: str = ""
+    temporary_password: str = ""
+    expires_at: datetime | None = None

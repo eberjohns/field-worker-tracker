@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 2 Dec 2026, v1.49.1 (`feat/vps-deploy`, updated from main after #67)._
+_Last updated: 2 Dec 2026, v1.50.0 (`feat/temp-passwords`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -29,6 +29,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Standing assignments on holidays | Scheduled as normal (OT2), like Base Planner templates (30 Nov) | ADR-032 |
 | Time rules on phones | Create, edit, deactivate and import re-send the affected working day plans on the next incremental sync (30 Nov) | DEC-70 |
 | Security must-fix (audit #65) | Stored copies of the default password (audit entries, import rows, replaced setting versions) are scrubbed by a migration. The default password is never returned by any API; Admin sees it masked with Change, other roles not at all. An account still on a default can only change its password (server-enforced on every web route). Workers can't use the web API. Pay and cost settings are Admin-only to read. The roster and its export follow DEC-57. Staging and production refuse development or short secrets (2 Dec) | — |
+| Temporary passwords | No company default password. Every account gets its own random temporary password: shown once to Admin (Add employee, Reset password) or downloaded once as printable slips per supervisor plus CSV (after an import; Crew first passwords). Never stored in plain text, logged or audited; changed at first sign-in on web and phone; expires after 7 days. Imports make accounts for every role, awaiting the hand-out; phones no longer auto-provision. Setting deleted (migration 0035). Contract 1.4.0, behaviour only: the app needs no change (2 Dec) | DEC-72 |
 | Payroll draft (H6) | Stays manual: Admin creates it; from the 1st of each month the Dashboard shows Admin a reminder per country until last month's draft exists; docs corrected (2 Dec; correctness PR) | DEC-45 |
 | New worksite and time rules (F1) | A new worksite is offered the active Worksites time rules; same job kind ticked by default in the wizard; an import warns per new site about the same-kind rules it isn't in (2 Dec) | — |
 | Managed lists (#63) | Usage counts in the deactivate confirm count active records only; deactivating a budget-only role leaves the budget-only setting unchanged, and the confirm says so (2 Dec) | — |
@@ -70,11 +71,12 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 
 1. ~~**Security PR**~~ (#66, v1.46.x, merged and deployed on Render 2 Dec): C1, H1, H2, H3, H5; stored default passwords scrubbed (migration 0034); `tools/default_password_accounts.py` (read-only, Tally IDs only).
 2. ~~**Correctness PR**~~ (#67, v1.48.x, merged 2 Dec): F1 (new worksites offered the matching Worksites time rules, wizard and import), M1, M2, M3, M4, H6 (payroll draft stays manual; Admin dashboard reminder; docs corrected). Left for later: M5, M6, M7.
-3. **VPS deployment batch** (#68, `feat/vps-deploy`, this batch): the client's Contabo server (Ubuntu 24.04, 6 vCPU / 12 GB, shared with future modules). Shared edge proxy `infra/edge` (Caddy, ports 80/443, hostnames from env, CSP with Google Maps); `docker-compose.prod.yml` project `fwt` with no host ports (db, migrator, api with 3 uvicorn workers, worker, web, encrypted daily backups with rclone); `.env.production.example`; runbook 11 with hardening, deploy, update, rollback, backups, restore drill and new modules; `infra/smoke-test.sh`; `tools/admin_account.py` (first Admin and emergency reset); mobile note on the production base URL. Waiting on the client's answers (runbook 11, top checklist).
-4. **Later (after the pilot):** H4 resync-required for phones offline more than 60 days (a sync contract change: plan it with a mobile team note first); M5 upload size limits; M6 the live trail query; M7 the doc-14 NFR gaps; the Lows (L1 UTC "today", L2 unseen failures, L3 deployment-country jobs, L4 order-dependent test, L5 doc drift).
-5. Then the pilot user-guide docs PR.
+3. ~~**VPS deployment batch**~~ (#68, merged 2 Dec): the client's Contabo server (Ubuntu 24.04, 6 vCPU / 12 GB, shared with future modules). Shared edge proxy `infra/edge` (Caddy, ports 80/443, hostnames from env, CSP with Google Maps); `docker-compose.prod.yml` project `fwt` with no host ports (db, migrator, api with 3 uvicorn workers, worker, web, encrypted daily backups with rclone); `.env.production.example`; runbook 11 with hardening, deploy, update, rollback, backups, restore drill and new modules; `infra/smoke-test.sh`; `tools/admin_account.py` (first Admin and emergency reset); mobile note on the production base URL. Waiting on the client's answers (runbook 11, top checklist).
+4. **Temporary passwords** (`feat/temp-passwords`, this batch; asked for the correctness PR, which was already merged): per-account one-time passwords replace the company default (DEC-72, contract 1.4.0).
+5. **Later (after the pilot):** H4 resync-required for phones offline more than 60 days (a sync contract change: plan it with a mobile team note first); M5 upload size limits; M6 the live trail query; M7 the doc-14 NFR gaps; the Lows (L1 UTC "today", L2 unseen failures, L3 deployment-country jobs, L4 order-dependent test, L5 doc drift).
+6. Then the pilot user-guide docs PR (the admin guide there takes doc 19 §4, Passwords).
 
-**Owner checks:** Render `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY` and `APP_ENV` (since #66, staging/production refuse development or short secrets); the read-only boundary centroid query on Render.
+**Owner checks:** after the temporary-passwords PR deploys, workers who never signed in on a phone have **no account** (phones no longer create one): issue theirs per crew (supervisor's profile → Crew first passwords) before they need the app. Also Render `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY` and `APP_ENV` (since #66, staging/production refuse development or short secrets); the read-only boundary centroid query on Render.
 
 **On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 

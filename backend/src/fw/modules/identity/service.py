@@ -162,22 +162,17 @@ class AuthService:
         session: AsyncSession,
         user: User,
         request: PasswordChangeRequest,
-        default_password: str = "ChangeMe123!",
     ) -> User:
         current_valid = verify_password(request.current_password, user.credential_hash)
 
-        # On forced password change (first sign-in or after admin reset):
-        # Also accept default onboarding password if the user's credential hash matches default_password,
-        # or if in local development with blank credentials.
-        if not current_valid and user.must_change_password:
-            if verify_password(default_password, user.credential_hash):
-                current_valid = True
-            elif (
-                (settings := get_settings())
-                and settings.APP_ENV == "local"
-                and request.current_password == ""
-            ):
-                current_valid = True
+        # Local development only: a forced change accepts a blank current password.
+        if (
+            not current_valid
+            and user.must_change_password
+            and get_settings().APP_ENV == "local"
+            and request.current_password == ""
+        ):
+            current_valid = True
 
         if not current_valid:
             raise AppError(
@@ -186,7 +181,10 @@ class AuthService:
                 status_code=400,
             )
 
-        validate_password_strength(request.new_password, default_password=default_password)
+        # The new password can't be the temporary (or current) one.
+        validate_password_strength(
+            request.new_password, default_password=request.current_password or None
+        )
 
         user.credential_hash = hash_password(request.new_password)
         user.must_change_password = False
@@ -377,35 +375,3 @@ class UserService:
         user.version += 1
         await session.flush()
         return user, before
-
-    @staticmethod
-    async def reset_password_to_default(
-        session: AsyncSession,
-        user_id: UUID,
-        default_password: str,
-    ) -> User:
-        """Admin resets user password back to company default and forces password change."""
-        user = await UserService.get_by_id(session, user_id)
-        if not user:
-            raise AppError(code="NOT_FOUND", message="User not found.", status_code=404)
-
-        user.credential_hash = hash_password(default_password)
-        user.must_change_password = True
-        # The default password is issued now: the expiry window starts again from here.
-        user.password_changed_at = datetime.now(UTC)
-        user.locked_until = None
-        user.failed_attempts = 0
-        user.last_failed_login_at = None
-        user.version += 1
-        await session.flush()
-
-        # Revoke all sessions
-        sessions_query = select(UserSession).where(
-            UserSession.user_id == user.id,
-            UserSession.revoked_at.is_(None),
-        )
-        sessions_res = await session.execute(sessions_query)
-        for s in sessions_res.scalars().all():
-            s.revoked_at = datetime.now(UTC)
-        await session.flush()
-        return user

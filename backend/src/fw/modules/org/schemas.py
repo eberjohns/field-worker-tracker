@@ -168,6 +168,20 @@ class EmployeeRead(BaseModel):
     )
 
 
+class EmployeeCreatedRead(EmployeeRead):
+    """A new employee with its account's temporary password: returned once, never again."""
+
+    username: str
+    temporary_password: str
+    temporary_password_expires_at: datetime
+
+
+class FirstPasswordsRequest(BaseModel):
+    """Hand out first passwords to one crew: everyone reporting directly to ``manager_id``."""
+
+    manager_id: UUID
+
+
 class ReportingLineCreate(BaseModel):
     manager_id: UUID
     relationship: str = Field(..., description="SUPERVISOR, SUPERINTENDENT, or ENGINEER")

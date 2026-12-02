@@ -3,6 +3,7 @@ import { loadAll } from "../api/apiCache";
 import { currencyForCountry } from "../features/format/money";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "../context/AuthContext";
+import { TemporaryPasswordDialog, issuedPasswordFrom, type IssuedPassword } from "../features/admin/TemporaryPassword";
 import {
   Search,
   Filter,
@@ -138,6 +139,7 @@ export const Employees: React.FC = () => {
   });
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [issuedPassword, setIssuedPassword] = useState<IssuedPassword | null>(null);
   const [createTallyCheck, setCreateTallyCheck] = useState<any | null>(null);
   const [createConfirmReuse, setCreateConfirmReuse] = useState(false);
   const [includeInitialSalary, setIncludeInitialSalary] = useState(false);
@@ -465,6 +467,8 @@ export const Employees: React.FC = () => {
       }
 
       const created = await res.json();
+      // The account's temporary password, shown once (set first, so a later step's error can't lose it).
+      setIssuedPassword(issuedPasswordFrom(created));
 
       // Assign reporting lines if selected
       const reportingPromises = [];
@@ -1698,13 +1702,18 @@ export const Employees: React.FC = () => {
       )}
 
       {/* Add Employee Modal */}
+      <TemporaryPasswordDialog
+        title="Employee created: temporary password"
+        issued={issuedPassword}
+        onClose={() => setIssuedPassword(null)}
+      />
       {createModalOpen && (
         <Modal
           open
           onClose={() => setCreateModalOpen(false)}
           size="md"
           title={<span className="inline-flex items-center gap-2"><UserPlus className="h-5 w-5 text-indigo-600" /> Add New Employee</span>}
-          description="Creates employee profile and linked user account with default password."
+          description="Creates the employee and their account. You'll see the account's temporary password once, to hand over."
         >
           <div className="space-y-4">
             {createError && (

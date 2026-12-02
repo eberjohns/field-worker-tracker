@@ -73,6 +73,9 @@ WEEKDAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 ID_NAMESPACE = UUID("8d6f1c52-3b7e-4f0a-9c1d-5e2a7b9c0d11")  # deterministic event and batch ids
 
 DEVICE_PREFIX = "DEMO-"
+# Demo workers who haven't chosen a password get this one, flagged to change it (runbook 07).
+# Demo data only: the generator refuses to run where APP_ENV is production.
+DEMO_WORKER_PASSWORD = "Demo-Worker-2026"
 SHIFT_REASON = "Demo plan (generated)"
 REASSIGN_REASON = "Demo: works his weekly off at Le Pont (generated)"
 REVIEW_COMMENT = "Reviewed (demo data)"
@@ -177,6 +180,7 @@ class Summary:
     shifts_created: int = 0
     shifts_existing: int = 0
     devices_registered: int = 0
+    passwords_set: int = 0
     consents_recorded: int = 0
     events: Counter[str] = field(default_factory=Counter)
     refused: Counter[str] = field(default_factory=Counter)
@@ -812,13 +816,19 @@ async def ensure_p5_reassignment(
 
 async def ensure_devices(session: AsyncSession, ctx: Context, summary: Summary) -> dict[str, UUID]:
     """Log each worker in once through the mobile login service (binds ``DEMO-<tally>``) and
-    accept the current consent version. Returns tally -> registered device id."""
-    from fw.modules.org import RegisteredDevice
+    accept the current consent version. Returns tally -> registered device id.
+
+    Accounts have no shared default password any more (2 Dec 2026): a demo worker who hasn't
+    chosen a password yet (no account, awaiting the hand-out, or still on a temporary one) is
+    given the known demo password through the same service Admin uses (``issue_for_employee``),
+    still flagged to change it. Workers who chose their own password are signed in with it only
+    if it is ``FW_DEMO_WORKER_PASSWORD``.
+    """
+    from fw.modules.org import RegisteredDevice, account_for, issue_for_employee
     from fw.modules.sync import ConsentRecord, MobileLoginRequest, SyncService
     from fw.modules.sync.schemas import MobileDeviceRegistration, PlatformEnum
 
-    default_password = await SyncService.get_default_password(session)
-    fallback_password = os.environ.get("FW_DEMO_WORKER_PASSWORD")
+    demo_password = os.environ.get("FW_DEMO_WORKER_PASSWORD") or DEMO_WORKER_PASSWORD
     policy = await SyncService.get_consent_policy(session=session, language="en")
     devices: dict[str, UUID] = {}
     for tally in ctx.workers:
@@ -845,25 +855,20 @@ async def ensure_devices(session: AsyncSession, ctx: Context, summary: Summary) 
                 app_version="demo-generator",
                 os_version="Android 14",
             )
-            last_error: AppError | None = None
-            for password in (default_password, fallback_password):
-                if not password:
-                    continue
-                try:
-                    _, _, _, _, active = await SyncService.authenticate_mobile_worker(
-                        session,
-                        MobileLoginRequest(tally_id=tally, password=password, device=device),
-                    )
-                    last_error = None
-                    break
-                except AppError as exc:
-                    last_error = exc
-            if last_error is not None or active is None:
-                code = last_error.code if last_error else "LOGIN_FAILED"
-                raise GeneratorError(
-                    f"Mobile login refused for {tally} ({code}). The generator logs in with the "
-                    "default password; if it was changed, set FW_DEMO_WORKER_PASSWORD."
+            account = await account_for(session, emp)
+            if account is None or account.must_change_password:
+                await issue_for_employee(session, emp, password=demo_password)
+                summary.passwords_set += 1
+            try:
+                _, _, _, _, active = await SyncService.authenticate_mobile_worker(
+                    session,
+                    MobileLoginRequest(tally_id=tally, password=demo_password, device=device),
                 )
+            except AppError as exc:
+                raise GeneratorError(
+                    f"Mobile login refused for {tally} ({exc.code}). The worker chose their own "
+                    "password: set FW_DEMO_WORKER_PASSWORD to it, or reset it (Admin)."
+                ) from exc
             summary.devices_registered += 1
         devices[tally] = active.id
         consented = (
@@ -1778,6 +1783,11 @@ def print_summary(opts: Options, summary: Summary, names: dict[str, str]) -> Non
         f"Devices registered {summary.devices_registered}, consents recorded "
         f"{summary.consents_recorded}, worker-days played {summary.worker_days}"
     )
+    if summary.passwords_set:
+        print(
+            f"Demo password set for {summary.passwords_set} worker(s) who had none of their own "
+            f"(FW_DEMO_WORKER_PASSWORD, default {DEMO_WORKER_PASSWORD}; change at first sign-in)"
+        )
     print(
         "Events: "
         + (", ".join(f"{k} {v:,}" for k, v in sorted(summary.events.items())) or "none")

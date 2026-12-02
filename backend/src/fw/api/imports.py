@@ -8,7 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fw.core.clock import site_today
 from fw.core.db import get_db
+from fw.core.errors import AppError
+from fw.modules.audit import AuditService
 from fw.modules.identity import User, require_role
 from fw.modules.imports import (
     SHEET_REGISTRY,
@@ -23,6 +26,7 @@ from fw.modules.imports import (
     generate_import_template_bytes,
 )
 from fw.modules.lookups import LookupService
+from fw.modules.org import build_handout
 from fw.rules.lookups import GRADE_CODE, STAFF_GRADE_DESCRIPTION
 
 router = APIRouter(prefix="/imports", tags=["imports"])
@@ -200,6 +204,47 @@ async def commit_import_batch(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"code": "COMMIT_REJECTED", "message": str(e)},
         ) from e
+
+
+@router.post("/{batch_id}/first-passwords")
+async def download_import_first_passwords(
+    batch_id: UUID,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> Response:
+    """First passwords for the accounts this import made, as a ZIP (printable PDF slips per
+    supervisor + CSV). Downloadable once: the passwords are generated now and not stored, so a
+    second call finds nobody left (409 ``NO_ACCOUNTS_AWAITING``)."""
+    slips = await ImportService.issue_batch_first_passwords(session, batch_id)
+    if not slips:
+        raise AppError(
+            code="NO_ACCOUNTS_AWAITING",
+            message=(
+                "This import's first passwords were already downloaded (or it made no accounts). "
+                "To give someone a new one, use Reset password on their profile."
+            ),
+            status_code=409,
+        )
+    await AuditService.log_action(
+        session=session,
+        action="FIRST_PASSWORDS_ISSUED",
+        entity_type="import_batch",
+        entity_id=str(batch_id),
+        diff={"count": len(slips), "tally_ids": [s.tally_id for s in slips]},
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+    )
+    filename, content = build_handout(slips, site_today())
+    await session.commit()
+    return Response(
+        content=content,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "Pragma": "no-cache",
+        },
+    )
 
 
 @router.post("/{batch_id}/rollback", response_model=ImportRollbackResponse)

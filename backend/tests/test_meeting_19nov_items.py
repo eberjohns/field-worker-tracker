@@ -169,12 +169,9 @@ async def test_admin_reset_of_old_account_lets_user_log_in() -> None:
     async with _client() as client:
         res = await client.post(f"/api/v1/users/{user_id}/reset-password", headers=headers)
         assert res.status_code == 200, res.text
-        settings = await client.get("/api/v1/settings/values/default_password", headers=headers)
-        default_pw = "ChangeMe123!"
-        if settings.status_code == 200 and settings.json().get("value"):
-            default_pw = str(settings.json()["value"])
+        temporary = res.json()["temporary_password"]
         login = await client.post(
-            "/api/v1/auth/login", json={"username": username, "password": default_pw}
+            "/api/v1/auth/login", json={"username": username, "password": temporary}
         )
         assert login.status_code == 200, login.text
 

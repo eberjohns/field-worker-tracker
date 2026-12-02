@@ -99,7 +99,9 @@ interface ResolvedSchedule {
   }>;
 }
 
-// Settings the server never returns in clear (audit 2026-12-01 C1): shown masked, Admin only.
+// Settings the server never returns in clear (audit 2026-12-01 C1). The only one, the company
+// default password, was retired on 2 Dec 2026 and is no longer listed; kept so an old row could
+// never show in clear.
 const SECRET_KEYS = new Set(["default_password"]);
 
 export const Settings: React.FC = () => {
@@ -535,7 +537,7 @@ export const Settings: React.FC = () => {
           { id: "holidays", label: "Public Holidays", icon: Calendar },
           { id: "budget", label: "Budget-Only Roles", icon: Users },
           { id: "lists", label: "Managed Lists", icon: ListChecks },
-          { id: "password", label: "Default Password", icon: KeyRound },
+          { id: "password", label: "Passwords", icon: KeyRound },
           { id: "consent", label: "Consent Notice", icon: ShieldCheck },
           ...(user?.role === "ADMIN"
             ? [
@@ -974,12 +976,13 @@ export const Settings: React.FC = () => {
       {activeTab === "password" && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4 max-w-2xl">
           <div>
-            <h3 className="text-base font-semibold text-slate-900">Unified Default Password Policy</h3>
+            <h3 className="text-base font-semibold text-slate-900">Temporary passwords</h3>
             <p className="text-xs text-slate-500">
-              Per DEC-53: One single company default password (<code>default_password</code>)
-              applies to all web and mobile worker accounts on initial onboarding or admin reset.
-              Users are forced to change it on first login and locked out after{" "}
-              <code>default_password_max_days</code>.
+              There is no company default password. Every new account and every reset gets its own random temporary
+              password, shown to you once (Add employee, Reset password) or downloaded once as printable slips (after an
+              import, or Crew first passwords on a supervisor's profile). It is never stored in a form anyone can read
+              back. People must change it at their first sign-in; if they don't within{" "}
+              <code>default_password_max_days</code>, the account locks until you issue a new one.
             </p>
           </div>
 
@@ -991,7 +994,7 @@ export const Settings: React.FC = () => {
               </span>
             </div>
             <div className="flex justify-between items-center py-1">
-              <span className="text-slate-600 font-medium">Default Password Expiration:</span>
+              <span className="text-slate-600 font-medium">Temporary password valid for:</span>
               <span className="font-semibold text-slate-900">
                 {settings.find((s) => s.setting_key === "default_password_max_days")?.value || 7} days
               </span>
@@ -1084,7 +1087,7 @@ export const Settings: React.FC = () => {
                   and mobile device sessions.
                 </p>
                 <div className="mt-3 bg-white/80 border border-red-200 rounded-lg p-3 text-xs text-red-800 space-y-1 font-mono">
-                  <div>• Retains bootstrap administrator: <strong>ADMIN001</strong></div>
+                  <div>• Retains bootstrap administrator: <strong>ADMIN001</strong>, with your current password</div>
                   <div>• Retains standard company default settings (password rules, etc.)</div>
                   <div>• All transactional data and master records will be permanently wiped</div>
                 </div>

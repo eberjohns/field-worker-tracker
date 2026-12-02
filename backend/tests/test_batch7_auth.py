@@ -17,10 +17,9 @@ from fw.modules.audit.models import AuditLog
 from fw.modules.identity import AuthService, User, hash_password
 from fw.modules.imports.generator import generate_import_template_bytes
 from fw.modules.notifications.models import Alert
-from fw.modules.org import Employee, RegisteredDevice
+from fw.modules.org import Employee, RegisteredDevice, issue_for_employee
 from fw.modules.settings import CompanySettingValue, SettingsService
 from fw.modules.settings.defaults import DEFAULT_COMPANY_SETTINGS
-from fw.modules.sync import SyncService
 from tests.test_batch6_features import get_admin_user_and_token
 
 PASSWORD = "Correct-Horse-42"
@@ -242,9 +241,11 @@ async def _make_worker() -> tuple[Employee, str]:
             staff_grade_description="Gardener",
         )
         session.add(emp)
+        await session.flush()
+        # The account and its temporary password come from Admin (2 Dec 2026), not the phone.
+        _, issued, _ = await issue_for_employee(session, emp)
         await session.commit()
-        default_pwd = await SyncService.get_default_password(session)
-    return emp, default_pwd
+    return emp, issued.password
 
 
 def _mobile_payload(tally_id: str, password: str, device: str = "phone-a") -> dict:
