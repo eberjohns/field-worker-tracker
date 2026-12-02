@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 2 Dec 2026, v1.45.2 (`feat/time-rule-levels-and-fixes`)._
+_Last updated: 2 Dec 2026, v1.45.3 (`docs/audit-2026-12-01`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -59,11 +59,16 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan, runs the timed jobs itself with catch-up on wake); Blueprint for new environments; Settings → System shows the scheduled jobs | PR #46; runbook 09 |
 | Client documents v1.1 | `docs/v1.1/`: SRS, architecture and database schema, each with "changes since v1.0"; numbered docs 01–07, 12–14 and 17 corrected against the code; Procrastinate removed (`tzdata` pinned) | Docs PR (30 Nov) |
 
-**Open PRs:** #64 (time-rule levels and worksite rules, salary table currency; migration 0033). #61 and #63 were merged into their stacked base branches and never reached `main`; #64 targets `main` and carries their commits.
+**Open PRs:** the audit PR (`docs/audit-2026-12-01`, findings only). #61, #63 and #64 are in `main`. From now on every PR branches from the latest `main` and targets `main` (owner, 2 Dec); no stacking.
 
 ## 3. What's left (the queue, in order)
 
-1. **Full audit** (owner, 30 Nov): findings only, each with severity and a proposed fix. Already noted for it: the automatic month-end draft is never triggered; `retention_purge` deletes `sync_changes` older than 60 days without raising `sync_cursor_floor` (a phone offline longer silently misses changes); the coverage view counts 0 required staff on holidays while templates and standing work schedule them; NFR gaps in doc 14 (upload size, security headers, session limit, CI scans, statement timeout, `audit_logs` not guarded in the database); `test_job_budget_vs_actual` is order-dependent. From the Live Map batch: `GET /live/trail/{id}` loads every event the worker ever sent and filters by day in Python; check the stored boundaries on Render for swapped coordinates (read-only `ST_AsText(ST_Centroid(boundary))`). From the time-rule batch: attendance and the phone resolve rules without saying whether the site is outdoor, so OUTDOOR_ONLY / INDOOR_ONLY rules apply to every worker (a business rule is needed for a day with both kinds of site); PATCH can't clear a time rule field or its end date (null means "not sent").
+1. **Must-fix from the audit** ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md), 2 Dec: 1 Critical, 6 High, 7 Medium, 5 Low), in two PRs from `main`:
+   - **Security:** C1 (the default password is readable by every signed-in user and accounts on it work on the web API), H1 (workers' phone tokens accepted on the web API), H2 (cost settings Admin only), H3 (roster scope), M2 (record scope), M3 (alert resolve), H5 (refuse default secrets).
+   - **Correctness:** H4 (sync cursor floor after the purge), H6 (automatic payroll draft job), M1 (no review decisions on payroll-locked days), M4 (draft-time reports after commit), F1 (offer existing Worksites time rules when a worksite is created, owner 2 Dec).
+   - **Later:** M5 (upload limits), M6 (trail query), M7 (doc-14 NFR gaps), the Low items.
+   - **Owner checks:** Render `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY` and `APP_ENV`; the read-only boundary centroid query on Render.
+2. **User-guide docs PR** for the client pilot (`docs/user-guide/`: web guide by role, mobile worker guide, one-week pilot plan).
 
 **On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 

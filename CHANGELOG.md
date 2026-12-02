@@ -1,6 +1,10 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.45.3] - 2026-12-02
+### Added
+- **Full audit** `docs/reviews/audit-2026-12-01.md` (findings only, on `main` @ `ff4c046`): 1 Critical (the company default password is readable by every signed-in user, on screen and through the API, and accounts still on it can use the web API), 6 High (workers' phone tokens accepted on the web API; cost settings visible to every role; roster and its export unscoped; sync cursor floor never raised after the 60-day purge; public default `JWT_SECRET` not refused in production; automatic payroll draft never runs), 7 Medium, 5 Low, owner checks and the proposed must-fix order. No code change.
+
 ## [1.45.2] - 2026-12-02
 ### Removed
 - **The old `/planner` page** (`web/src/routes/Planner.tsx`) and its route: nothing linked to it (the route rendered the Operational Planner). Its two backend endpoints, used by nothing else, are gone too: `GET /schedule/coverage` (`SchedulingService.get_coverage_view`) and `GET /workers/{id}/allocation` (`get_worker_allocation`), with their schemas (`Coverage*`, `WorkerAllocationResponse`, `AssignedWorkerSummary`) and the unused `get_public_holidays_map`. The Operational Planner (`/operational-planner/coverage`, `/operational-planner/roster`) and the Base Planner are unchanged; the planner scenario tests (default target day, excess marking) now run against `get_operational_coverage`. Not in the mobile contract.
