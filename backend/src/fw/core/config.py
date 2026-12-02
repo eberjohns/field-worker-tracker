@@ -62,6 +62,11 @@ class Settings(BaseSettings):
 
     LOG_LEVEL: str = "INFO"
 
+    # Database connections per process (each API worker and the worker container has its own
+    # pool). The VPS stack sets smaller pools so every process fits under max_connections.
+    DB_POOL_SIZE: int = 20
+    DB_MAX_OVERFLOW: int = 20
+
     # Speed measuring (Batch 9): Server-Timing header and a request_timing log line per request.
     # Dev and staging only; ignored when APP_ENV is production (fw/core/perf.py).
     PERF_TIMING_ENABLED: bool = False

@@ -1,3 +1,7 @@
+from functools import lru_cache
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
+
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -10,10 +14,20 @@ from fw.core.db import get_db
 router = APIRouter(tags=["Health"])
 
 
+@lru_cache
+def app_version() -> str:
+    """The release this API runs (the version hook keeps backend/pyproject.toml in step)."""
+    try:
+        return package_version("field-worker-tracker-backend")
+    except PackageNotFoundError:
+        return "unknown"
+
+
 class HealthResponse(BaseModel):
     status: str
     country: str
     environment: str
+    version: str = ""
 
 
 class ReadinessResponse(BaseModel):
@@ -40,6 +54,7 @@ async def health(settings: Settings = Depends(get_settings)) -> HealthResponse:
         status="ok",
         country=settings.DEPLOYMENT_COUNTRY,
         environment=settings.APP_ENV,
+        version=app_version(),
     )
 
 

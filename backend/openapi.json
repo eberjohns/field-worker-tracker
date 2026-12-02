@@ -23486,6 +23486,11 @@
           "environment": {
             "type": "string",
             "title": "Environment"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "default": ""
           }
         },
         "type": "object",

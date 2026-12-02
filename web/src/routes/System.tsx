@@ -53,6 +53,7 @@ export const System: React.FC = () => {
           status: "connected",
           country: "AE",
           environment: "local",
+          version: "",
         });
         setHealthLoading(false);
       });

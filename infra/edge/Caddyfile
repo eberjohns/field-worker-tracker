@@ -1,0 +1,21 @@
+# Edge proxy (runbook 11). One file per module in sites/; hostnames come from .env.
+{
+	email {$ACME_EMAIL}
+	# The admin API stays inside the container (reloads and the healthcheck use it).
+	admin 127.0.0.1:2019
+}
+
+# Shared security headers. The Content-Security-Policy is per site (it depends on the app).
+(security_headers) {
+	header {
+		# HTTPS only for a year. No "preload": that is for a whole domain and hard to undo.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), payment=(), usb=()"
+		-Server
+	}
+}
+
+import sites/*.caddy

@@ -6619,6 +6619,11 @@ export interface components {
             country: string;
             /** Environment */
             environment: string;
+            /**
+             * Version
+             * @default
+             */
+            version: string;
         };
         /** HierarchyTreeNode */
         HierarchyTreeNode: {

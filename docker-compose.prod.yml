@@ -1,135 +1,238 @@
-# Field Worker Tracker - Production Stack (UAE Sovereign Deployment)
-# Reference: docs/14-nonfunctional.md, ADR-009, docs/runbooks/01-production-deployment.md
-# Note: Primary database is a managed Azure Database for PostgreSQL Flexible Server in UAE North.
+# Field Worker Tracker: production stack for the client's VPS (runbook 11).
+#
+# On the server, `.env` (from .env.production.example) sets COMPOSE_FILE to this file, so the
+# plain commands work from the repository folder:
+#   docker compose up -d --build      first deploy and every update (migrations run first)
+#   docker compose ps                 state and health
+#   docker compose logs -f api        logs
+#
+# No service publishes a host port. The shared edge proxy (infra/edge) reaches the web
+# container over the external Docker network "edge"; everything else stays on this stack's
+# own network. Sized for a 6 vCPU / 12 GB server shared with other modules: the limits below
+# add up to about 7 GB and leave the rest for them.
+
+name: fwt
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-backend-env: &backend-env
+  APP_ENV: production
+  DEPLOYMENT_COUNTRY: ${DEPLOYMENT_COUNTRY:-AE}
+  DATABASE_URL: postgresql+asyncpg://fw_app:${FWT_DB_APP_PASSWORD:?Set FWT_DB_APP_PASSWORD}@db:5432/fw_db
+  DATABASE_MIGRATOR_URL: postgresql+asyncpg://fw_migrator:${FWT_DB_MIGRATOR_PASSWORD:?Set FWT_DB_MIGRATOR_PASSWORD}@db:5432/fw_db
+  # The app refuses to start with an empty, short or development secret (audit H5).
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (runbook 11 step 4)}
+  ARCHIVE_ENCRYPTION_KEY: ${ARCHIVE_ENCRYPTION_KEY:?Set ARCHIVE_ENCRYPTION_KEY (runbook 11 step 4)}
+  ARCHIVE_ENCRYPTION_PREVIOUS_KEYS: ${ARCHIVE_ENCRYPTION_PREVIOUS_KEYS:-[]}
+  CORS_ORIGINS: '["https://${FWT_DOMAIN:?Set FWT_DOMAIN}"]'
+  RUN_SCHEDULER_IN_API: "false"
+  LOCAL_STORAGE_PATH: /app/storage
+  ARCHIVE_STORAGE_PATH: /app/storage/archives
+  DB_POOL_SIZE: "10"
+  DB_MAX_OVERFLOW: "10"
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+x-backend-build: &backend-build
+  context: ./backend
+  dockerfile: Dockerfile
 
 services:
-  migrator:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    restart: "no"
-    command: ["uv", "run", "alembic", "upgrade", "head"]
+  db:
+    image: postgis/postgis:16-3.5
+    restart: unless-stopped
     environment:
-      - APP_ENV=production
-      - DATABASE_URL=${DATABASE_MIGRATOR_URL}
-    deploy:
-      resources:
-        limits:
-          cpus: "1.0"
-          memory: 512M
-
-  api:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    restart: always
-    command: ["uv", "run", "uvicorn", "fw.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
-    environment:
-      - APP_ENV=production
-      - DEPLOYMENT_COUNTRY=${DEPLOYMENT_COUNTRY:-AE}
-      - DATABASE_URL=${DATABASE_URL}
-      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET to a random value of 32+ characters}
-      - ARCHIVE_ENCRYPTION_KEY=${ARCHIVE_ENCRYPTION_KEY:?Set ARCHIVE_ENCRYPTION_KEY to a random value of 32+ characters}
-      - CORS_ORIGINS=${CORS_ORIGINS:-https://fieldtracker.example.com}
-      - LOG_LEVEL=INFO
+      POSTGRES_DB: fw_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      FWT_DB_MIGRATOR_PASSWORD: ${FWT_DB_MIGRATOR_PASSWORD:?Set FWT_DB_MIGRATOR_PASSWORD}
+      FWT_DB_APP_PASSWORD: ${FWT_DB_APP_PASSWORD:?Set FWT_DB_APP_PASSWORD}
+    # 3 API workers + the worker, 20 connections each at most, plus backups and psql.
+    command:
+      - postgres
+      - -c
+      - max_connections=150
+      - -c
+      - shared_buffers=768MB
+      - -c
+      - effective_cache_size=2GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - log_min_duration_statement=2000
+    shm_size: 256m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/db/init-roles.sh:/docker-entrypoint-initdb.d/20-init-roles.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/liveness || exit 1"]
-      interval: 15s
+      # Over TCP: during first-start initialisation Postgres listens on its socket only, and a
+      # socket check would report healthy before the real server is up.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d fw_db"]
+      interval: 10s
       timeout: 5s
-      retries: 3
-      start_period: 20s
+      retries: 6
+      start_period: 30s
     deploy:
-      replicas: 2
       resources:
         limits:
           cpus: "2.0"
-          memory: 2048M
+          memory: 3G
         reservations:
-          cpus: "0.5"
-          memory: 512M
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "50m"
-        max-file: "5"
-    depends_on:
-      migrator:
-        condition: service_completed_successfully
+          memory: 1G
+    logging: *logging
 
-  worker:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    restart: always
-    command: ["uv", "run", "python", "-m", "fw.worker"]
-    environment:
-      - APP_ENV=production
-      - DEPLOYMENT_COUNTRY=${DEPLOYMENT_COUNTRY:-AE}
-      - DATABASE_URL=${DATABASE_URL}
-      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET to a random value of 32+ characters}
-      - ARCHIVE_ENCRYPTION_KEY=${ARCHIVE_ENCRYPTION_KEY:?Set ARCHIVE_ENCRYPTION_KEY to a random value of 32+ characters}
+  migrator:
+    build: *backend-build
+    image: fwt-backend:current
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
     deploy:
       resources:
         limits:
           cpus: "1.0"
-          memory: 1024M
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "50m"
-        max-file: "5"
+          memory: 512M
+    logging: *logging
+
+  api:
+    build: *backend-build
+    image: fwt-backend:current
+    restart: unless-stopped
+    # Worker processes, not replicas: one container, API_WORKERS uvicorn processes.
+    command:
+      - uvicorn
+      - fw.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --workers=${API_WORKERS:-3}
+      - --proxy-headers
+      - --forwarded-allow-ips=*
+      - --timeout-keep-alive=75
+    environment: *backend-env
+    volumes:
+      - storage:/app/storage
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4)"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
     depends_on:
+      db:
+        condition: service_healthy
       migrator:
         condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          memory: 512M
+    logging: *logging
 
-  # Ingress Proxy Option A: Caddy (Default - Automatic Let's Encrypt / ZeroSSL TLS)
-  proxy:
-    image: caddy:2.8-alpine
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp" # HTTP/3 QUIC
+  worker:
+    build: *backend-build
+    image: fwt-backend:current
+    restart: unless-stopped
+    command: ["python", "-m", "fw.worker"]
+    environment: *backend-env
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    logging: *logging
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+        VITE_GOOGLE_MAPS_MAP_ID: ${VITE_GOOGLE_MAPS_MAP_ID:-}
+    image: fwt-web:current
+    restart: unless-stopped
+    networks:
+      default:
+      edge:
+        aliases:
+          - fwt-web # the name infra/edge/sites/fwt.caddy sends traffic to
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+    logging: *logging
+
+  backup:
+    build:
+      context: ./infra/backup
+    image: fwt-backup:current
+    restart: unless-stopped
     environment:
-      - DOMAIN=${DOMAIN:-fieldtracker.example.com}
-      - ACME_EMAIL=${ACME_EMAIL:-admin@example.com}
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      PGDATABASE: fw_db
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE (runbook 11 step 4)}
+      BACKUP_CRON: ${BACKUP_CRON:-30 2 * * *}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-8}
+      BACKUP_WEEKLY_DAY: ${BACKUP_WEEKLY_DAY:-7}
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      RCLONE_CONFIG: /config/rclone/rclone.conf
+      TZ: ${FWT_TIMEZONE:-Asia/Dubai}
     volumes:
-      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./web/dist:/srv/web:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "50m"
-        max-file: "5"
+      - ${FWT_BACKUP_DIR:-/var/backups/fwt}:/backups
+      - storage:/storage
+      - ./infra/backup/rclone:/config/rclone
+    healthcheck:
+      test: ["CMD", "pgrep", "crond"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
     depends_on:
-      api:
+      db:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging: *logging
 
-  # Ingress Proxy Option B: Nginx (Alternative production reverse proxy)
-  # To use Nginx instead of Caddy, run: docker compose -f docker-compose.prod.yml --profile nginx up
-  nginx:
-    image: nginx:alpine
-    restart: always
-    profiles: ["nginx"]
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./web/dist:/srv/web:ro
-      - ./infra/nginx/certs:/etc/nginx/certs:ro
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "50m"
-        max-file: "5"
-    depends_on:
-      api:
-        condition: service_healthy
+networks:
+  default:
+    name: fwt_internal
+  edge:
+    external: true
 
 volumes:
-  caddy_data:
-  caddy_config:
-
+  pgdata:
+  storage:

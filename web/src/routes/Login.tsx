@@ -241,7 +241,7 @@ export const Login: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-9 pr-10 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  placeholder="•••••••• (or blank for Admin in dev)"
+                  placeholder={import.meta.env.DEV ? "•••••••• (or blank for Admin in dev)" : "••••••••"}
                 />
                 <button
                   type="button"

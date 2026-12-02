@@ -226,7 +226,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | GET | /scheduled-jobs | A | the timed jobs (Settings → System): `runs_in_api`, `deployment_country`, and per job `job_name`, `due`, `pending_days` (day-based jobs still to catch up), `last_started_at`, `last_success_at`, `last_covered_date`, `last_failure_at`, `last_error`, `last_result`, `success_count` |
 | POST | /scheduled-jobs/run-due | A | run every due job now under the scheduler lock; `{ran, jobs}`. `409 SCHEDULER_BUSY` while another runner holds the lock |
 | GET | /audit-logs | A | filters `actor, entity_type, entity_id, from, to` |
-| GET | /health, /health/ready | public | liveness / readiness |
+| GET | /health, /health/ready | public | liveness / readiness. `/health`: `{status, country, environment, version}`; `version` is the running release (backend `pyproject.toml`), which the VPS smoke test compares with `version.json` (runbook 11) |
 
 Transport (vehicles, runs) was dropped by the client (owner, 18-19 Nov 2026; `01-product-overview.md` scope); those endpoints were never built. Driver hours stay part of attendance.
 

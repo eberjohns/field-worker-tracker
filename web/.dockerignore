@@ -1,0 +1,8 @@
+# Keep local files and secrets out of the build context. The Maps key and Map ID reach the
+# build as build arguments (docker-compose.prod.yml), never from a copied .env file.
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log

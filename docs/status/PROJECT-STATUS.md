@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 2 Dec 2026, v1.48.1 (`fix/correctness-must-fix`, updated from main after #65)._
+_Last updated: 2 Dec 2026, v1.49.1 (`feat/vps-deploy`, updated from main after #67)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -69,8 +69,8 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md), #65) accepted on 2 Dec. Fix order, one PR each, each from the latest main (no stacked PRs):
 
 1. ~~**Security PR**~~ (#66, v1.46.x, merged and deployed on Render 2 Dec): C1, H1, H2, H3, H5; stored default passwords scrubbed (migration 0034); `tools/default_password_accounts.py` (read-only, Tally IDs only).
-2. **Correctness PR** (#67, `fix/correctness-must-fix`): F1 (a new worksite, by wizard or import, is offered the active Worksites time rules of its job kind); the Mediums that touch pay, attendance, permissions or data loss (M1 decisions on locked days, M2 unscoped leave/reassignment detail and standing assignments, M3 Admin-only alert resolve, M4 draft reports outside the payroll transaction; the PR lists what it leaves); H6: the payroll draft stays manual, with a dashboard reminder from the 1st until the previous month's draft exists, and docs that say it is automatic corrected. Included: M1, M2, M3, M4, H6, F1. Left for later: M5, M6, M7 (they don't touch pay, attendance, permissions or data loss).
-3. **VPS deployment batch** (#68, `feat/vps-deploy`, open): edge proxy, production stack, encrypted backups, runbook 11, smoke test, emergency Admin reset tool (`docker compose exec api python tools/admin_account.py reset`).
+2. ~~**Correctness PR**~~ (#67, v1.48.x, merged 2 Dec): F1 (new worksites offered the matching Worksites time rules, wizard and import), M1, M2, M3, M4, H6 (payroll draft stays manual; Admin dashboard reminder; docs corrected). Left for later: M5, M6, M7.
+3. **VPS deployment batch** (#68, `feat/vps-deploy`, this batch): the client's Contabo server (Ubuntu 24.04, 6 vCPU / 12 GB, shared with future modules). Shared edge proxy `infra/edge` (Caddy, ports 80/443, hostnames from env, CSP with Google Maps); `docker-compose.prod.yml` project `fwt` with no host ports (db, migrator, api with 3 uvicorn workers, worker, web, encrypted daily backups with rclone); `.env.production.example`; runbook 11 with hardening, deploy, update, rollback, backups, restore drill and new modules; `infra/smoke-test.sh`; `tools/admin_account.py` (first Admin and emergency reset); mobile note on the production base URL. Waiting on the client's answers (runbook 11, top checklist).
 4. **Later (after the pilot):** H4 resync-required for phones offline more than 60 days (a sync contract change: plan it with a mobile team note first); M5 upload size limits; M6 the live trail query; M7 the doc-14 NFR gaps; the Lows (L1 UTC "today", L2 unseen failures, L3 deployment-country jobs, L4 order-dependent test, L5 doc drift).
 5. Then the pilot user-guide docs PR.
 
@@ -106,7 +106,7 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 |---|---|---|
 | Local | `docker compose up -d db` (repo root; container `field-worker-tracker-db-1`), backend on :8000, web on :5173, proxy on :8085 | Databases: `fw_db` (the owner's data, never reset by tools), `fw_test` (tests), `fw_perf`, `fw_demo` (scratch) |
 | Render | Static web `field-worker-tracker-1`; backend `https://field-worker-tracker-2.onrender.com` (free plan); managed PostgreSQL | Migrations run in the start command on the free plan (runbook 09). Google key restricted by referrer |
-| Production | Not set up. One stack per country (ADR-009) | Runbook 01 |
+| Production | The client's VPS (Contabo, Ubuntu 24.04): files ready, not deployed yet. `https://<FWT_DOMAIN>/`, API `…/api` | Runbook 11; smoke test `infra/smoke-test.sh`; emergency Admin reset `docker compose exec api python tools/admin_account.py reset` |
 
 ## 6. How to run things
 

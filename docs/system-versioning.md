@@ -104,3 +104,5 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.47.0** | 2026-12-02 | `docs/audit-2026-12-01` | `c6f3e4a` | New branch 'docs/audit-2026-12-01' |
 | **v1.48.0** | 2026-12-02 | `fix/correctness-must-fix` | `142fe83` | New branch 'fix/correctness-must-fix' |
 | **v1.48.1** | 2026-12-02 | `fix/correctness-must-fix` | `4ea1ab3` | Commit on 'fix/correctness-must-fix' |
+| **v1.49.0** | 2026-12-02 | `feat/vps-deploy` | `142fe83` | New branch 'feat/vps-deploy' |
+| **v1.49.1** | 2026-12-02 | `feat/vps-deploy` | `8c6a685` | Commit on 'feat/vps-deploy' |

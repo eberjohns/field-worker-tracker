@@ -1,5 +1,7 @@
 # Runbook 01 - Production Deployment (UAE Stack)
 
+> **The client's server is a VPS: follow [runbook 11](11-vps-deployment.md)** for its setup, deploys, updates, backups and restores, and run `infra/smoke-test.sh` after each deploy. This runbook keeps the general production rules (secrets, TLS, monitoring) and the managed-cloud plan of ADR-009.
+
 ## 1. Overview and Architecture
 This runbook defines the operational procedure for deploying and updating Field Worker Tracker (FWT) in the primary production environment (UAE Stack) per **ADR-009** and **docs/14-nonfunctional.md**. The Render deployment used today is described by `render.yaml`; see **runbook 09**.
 
@@ -70,8 +72,8 @@ docker run --rm \
 Verify critical system paths:
 1. **Liveness / Readiness**:
    ```bash
-   curl -f -k https://api.fieldtracker.example.com/health/liveness
-   curl -f -k https://api.fieldtracker.example.com/health/readiness
+   curl -f https://<FWT_DOMAIN>/health/liveness
+   curl -f https://<FWT_DOMAIN>/health/readiness
    ```
 2. **Dashboard Ingress**: Verify React web assets load without 404s or CSP violations.
 3. **Audit Log Verification**: Confirm that the system has logged the startup event in `audit_logs`.
@@ -90,29 +92,6 @@ If the post-deployment smoke test fails or error rate spikes above 0.5%:
 
 ---
 
-## 6. Reverse Proxy Selection: Caddy vs. Nginx
+## 6. Reverse proxy
 
-The application backend (FastAPI/Uvicorn) and frontend (React SPA) are proxy-agnostic and adhere to standard HTTP/1.1 and ASGI reverse-proxy specifications. **Switching between Caddy and Nginx requires zero changes to application code.**
-
-### Option A: Caddy (Default)
-- **Use case**: Automatic Let's Encrypt / ZeroSSL certificate management with zero manual TLS configuration.
-- **Command**:
-  ```bash
-  docker compose -f docker-compose.prod.yml up -d
-  ```
-
-### Option B: Nginx
-- **Use case**: Environments with pre-existing enterprise TLS certificates, custom Edge SSL terminators, or strict IT enterprise Nginx mandates.
-- **Configuration**: `infra/nginx/nginx.conf`
-- **Command**:
-  ```bash
-  # Start stack with Nginx instead of Caddy proxy
-  docker compose -f docker-compose.prod.yml --profile nginx up -d api worker nginx migrator
-  ```
-- **Key Nginx Directives Required by FWT**:
-  1. `proxy_buffering off;` and `proxy_cache off;` on `/api/v1/live/stream` for real-time Server-Sent Events (SSE) tracking.
-  2. `client_max_body_size 12M;` to support up to 10 MB bulk Excel file imports (`/api/v1/imports/upload`).
-  3. `try_files $uri $uri/ /index.html;` for React SPA client-side routing.
-  4. Forwarded headers: `X-Forwarded-For`, `X-Forwarded-Proto`, and `Host`.
-
-
+The client's server (a VPS) uses the shared edge proxy in `infra/edge` (Caddy: HTTPS, security headers, CSP) in front of the web container. Its nginx serves the app and passes `/api` and `/health` to the API (`web/nginx.conf`: no buffering for the live stream, 12 MB uploads, the app shell's fallback). The earlier Caddy-or-nginx choice in `docker-compose.prod.yml` is gone: **runbook 11** is the procedure.

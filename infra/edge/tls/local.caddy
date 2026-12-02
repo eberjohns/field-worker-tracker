@@ -1,0 +1,2 @@
+# Local testing (EDGE_TLS=local): certificates from Caddy's own local CA, no internet needed.
+tls internal

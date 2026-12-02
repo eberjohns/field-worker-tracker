@@ -1,9 +1,9 @@
 {
-  "version": "1.48.1",
+  "version": "1.49.1",
   "major": 1,
-  "minor": 48,
+  "minor": 49,
   "patch": 1,
-  "last_branch": "fix/correctness-must-fix",
-  "last_commit": "4ea1ab3",
-  "updated_at": "2026-12-02T08:15:37.729102+00:00"
+  "last_branch": "feat/vps-deploy",
+  "last_commit": "8c6a685",
+  "updated_at": "2026-12-02T08:28:59.069127+00:00"
 }

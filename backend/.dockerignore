@@ -1,0 +1,11 @@
+# Keep the image small and free of local data and secrets.
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.ruff_cache/
+storage/
+tests/
+.env
+.env.*
+openapi.json
