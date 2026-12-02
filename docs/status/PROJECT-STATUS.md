@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 2 Dec 2026, v1.45.2 (`feat/time-rule-levels-and-fixes`)._
+_Last updated: 2 Dec 2026, v1.47.0 (`docs/audit-2026-12-01`, updated from main after #66)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -28,7 +28,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Working on a holiday | A worker scheduled on a public holiday gets a working day on the phone (times and alarm) flagged as a holiday; phone times follow attendance's time-rule resolution and crew break (30 Nov) | DEC-70 |
 | Standing assignments on holidays | Scheduled as normal (OT2), like Base Planner templates (30 Nov) | ADR-032 |
 | Time rules on phones | Create, edit, deactivate and import re-send the affected working day plans on the next incremental sync (30 Nov) | DEC-70 |
-| Security must-fix (audit #65) | Stored copies of the default password (audit entries, import rows, replaced setting versions) are scrubbed by a migration; The default password is never returned by any API; Admin sees it masked with Change, other roles not at all. An account still on a default can only change its password (server-enforced on every web route). Workers can't use the web API. Pay and cost settings are Admin-only to read. The roster and its export follow DEC-57. Staging and production refuse development or short secrets (2 Dec) | — |
+| Security must-fix (audit #65) | Stored copies of the default password (audit entries, import rows, replaced setting versions) are scrubbed by a migration. The default password is never returned by any API; Admin sees it masked with Change, other roles not at all. An account still on a default can only change its password (server-enforced on every web route). Workers can't use the web API. Pay and cost settings are Admin-only to read. The roster and its export follow DEC-57. Staging and production refuse development or short secrets (2 Dec) | — |
 | Payroll draft (H6) | Stays manual: Admin triggers it; a dashboard reminder from the 1st until last month's draft exists (2 Dec; correctness PR) | — |
 | Managed lists (#63) | Usage counts in the deactivate confirm count active records only; deactivating a budget-only role leaves the budget-only setting unchanged, and the confirm says so (2 Dec) | — |
 | Time rule levels | Employee > Drivers > Worksites > Company season > Company default; no team or outdoor/indoor rules (migrated); mixed day: start from the first site, end from the last, longest break; Admin edits company, season and drivers rules, Engineers and Superintendents worksite and employee rules in scope; no change inside an approved payroll month (2 Dec) | DEC-71 |
@@ -61,18 +61,19 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan, runs the timed jobs itself with catch-up on wake); Blueprint for new environments; Settings → System shows the scheduled jobs | PR #46; runbook 09 |
 | Client documents v1.1 | `docs/v1.1/`: SRS, architecture and database schema, each with "changes since v1.0"; numbered docs 01–07, 12–14 and 17 corrected against the code; Procrastinate removed (`tzdata` pinned) | Docs PR (30 Nov) |
 
-**Open PRs:** #64 (time-rule levels and worksite rules, salary table currency; migration 0033). #61 and #63 were merged into their stacked base branches and never reached `main`; #64 targets `main` and carries their commits.
+**Open PRs:** the audit PR #65 (`docs/audit-2026-12-01`, findings only, v1.47.0). #61, #63, #64 and #66 are in `main`. From now on every PR branches from the latest `main` and targets `main` (owner, 2 Dec); no stacking.
 
 ## 3. What's left (the queue, in order)
 
-Audit 2026-12-01 (#65) accepted on 2 Dec. Fix order, one PR each, each from the latest main (no stacked PRs):
+Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md), #65) accepted on 2 Dec. Fix order, one PR each, each from the latest main (no stacked PRs):
 
-1. **Security PR** (`fix/security-must-fix`, this batch): C1, H1, H2, H3, H5, each with tests. Read-only check of the accounts still on a default password: `tools/default_password_accounts.py` (Tally IDs only).
+1. ~~**Security PR**~~ (#66, v1.46.x, merged and deployed on Render 2 Dec): C1, H1, H2, H3, H5; stored default passwords scrubbed (migration 0034); `tools/default_password_accounts.py` (read-only, Tally IDs only).
 2. **Correctness PR** (next): F1 (a new worksite, by wizard or import, is offered the active Worksites time rules of its job kind); the Mediums that touch pay, attendance, permissions or data loss (M1 decisions on locked days, M2 unscoped leave/reassignment detail and standing assignments, M3 Admin-only alert resolve, M4 draft reports outside the payroll transaction; the PR lists what it leaves); H6: the payroll draft stays manual, with a dashboard reminder from the 1st until the previous month's draft exists, and docs that say it is automatic corrected.
-3. **Later (after the pilot):** H4 resync-required for phones offline more than 60 days (a sync contract change: plan it with a mobile team note first); M5 upload size limits; M6 the live trail query; M7 the doc-14 NFR gaps; the Lows (L1 UTC "today", L2 unseen failures, L3 deployment-country jobs, L4 order-dependent test, L5 doc drift).
-4. Then the pilot user-guide docs PR.
+3. **VPS deployment batch** (after the correctness PR): `APP_ENV=production` and real secrets (H5); an emergency Admin password reset tool run on the server (`docker compose exec … python tools/…`) in case the only Admin is locked out (owner, 2 Dec).
+4. **Later (after the pilot):** H4 resync-required for phones offline more than 60 days (a sync contract change: plan it with a mobile team note first); M5 upload size limits; M6 the live trail query; M7 the doc-14 NFR gaps; the Lows (L1 UTC "today", L2 unseen failures, L3 deployment-country jobs, L4 order-dependent test, L5 doc drift).
+5. Then the pilot user-guide docs PR.
 
-Owner, 2 Dec: stored copies of the default password are scrubbed (migration 0034: audit entries, import rows, replaced setting versions; counts only). After #66 merges: update #65 from main and relabel its version, then the correctness PR. **The VPS deployment batch comes after the correctness PR** (it must set `APP_ENV=production` and real secrets: H5).
+**Owner checks:** Render `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY` and `APP_ENV` (since #66, staging/production refuse development or short secrets); the read-only boundary centroid query on Render.
 
 **On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 

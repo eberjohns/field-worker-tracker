@@ -1,6 +1,11 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.47.0] - 2026-12-02
+### Added
+- **Full audit** `docs/reviews/audit-2026-12-01.md` (findings only, on `main` @ `ff4c046`): 1 Critical (the company default password is readable by every signed-in user, on screen and through the API, and accounts still on it can use the web API), 6 High (workers' phone tokens accepted on the web API; cost settings visible to every role; roster and its export unscoped; sync cursor floor never raised after the 60-day purge; public default `JWT_SECRET` not refused in production; automatic payroll draft never runs), 7 Medium, 5 Low, owner checks and the proposed must-fix order. No code change.
+- Already fixed on `main` when this merged: C1, H1, H2, H3, H5 (v1.46.x, #66), plus the owner's scrub of stored default passwords. The rest is queued in `docs/status/PROJECT-STATUS.md` §3.
+
 ## [1.46.1] - 2026-12-02
 ### Security (owner, 2 Dec: scrub stored copies; confirm the web flow)
 - **Migration `0034_scrub_default_password`** (data only, idempotent; prints and audits counts only, action `SECRET_SCRUBBED`): masks the default password in `audit_logs` (setting-change entries for `default_password` / `mobile_default_password`, and any diff holding a default password as a string), in Company_Settings `import_rows` (normalized value, raw cell, diff) of every batch, and in earlier `company_setting_values` versions that a later version has replaced. The version in force and future-dated ones keep their value. Defaults compared: every stored version plus the built-in one. Downgrade does nothing.
