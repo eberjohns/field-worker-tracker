@@ -59,6 +59,7 @@ class TimeRuleChanged(DomainEvent):
     country: str | None = None  # None: every country
     scope_type: str = "COMPANY"
     scope_employee_id: UUID | None = None
+    worksite_ids: list[UUID] | None = None  # WORKSITES rules
     start_date: Any = None
     end_date: Any = None  # None: open-ended
 

@@ -89,12 +89,6 @@ const liveRoute = createRoute({
   component: LiveMap,
 });
 
-const plannerRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/planner",
-  component: OperationalPlanner,
-});
-
 const basePlannerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/base-planner",
@@ -233,7 +227,6 @@ const routeTree = rootRoute.addChildren([
   usersRoute,
   auditLogsRoute,
   liveRoute,
-  plannerRoute,
   basePlannerRoute,
   operationalPlannerRoute,
   attendanceRoute,

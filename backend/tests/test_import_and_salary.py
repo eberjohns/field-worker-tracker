@@ -383,3 +383,65 @@ async def test_salary_structure_effective_date_and_difference(admin_client):
     assert list_resp.status_code == 200
     items = list_resp.json()
     assert any(i["employee_id"] == str(emp_id) for i in items)
+
+
+@db_required
+@pytest.mark.asyncio
+async def test_time_rule_import_keeps_times_and_notes(admin_client):
+    """The commit used to drop the four times and the notes (only the break survived), so an
+    imported Drivers Day planned drivers on the company default day."""
+    from datetime import time
+
+    from fw.modules.settings.models import TimeRule
+
+    client, _, _ = admin_client
+    wb = openpyxl.load_workbook(io.BytesIO(generate_import_template_bytes()))
+    ws = wb["Time_Rules"]
+    header_row = next(r for r in range(1, 10) if any(c.value == "rule_name" for c in ws[r]))
+    col: dict[str, int] = {str(c.value): int(c.column or 0) for c in ws[header_row] if c.value}
+    # Clear the template's example rows below the header.
+    for r in range(header_row + 1, ws.max_row + 1):
+        for c in ws[r]:
+            c.value = None
+    name = f"Drivers Day {uuid4().hex[:6]}"
+    row = header_row + 1
+    values = {
+        "rule_name": name,
+        "country": "AE",
+        "scope_type": "DRIVERS",
+        "applies_to": "ALL",
+        "start_date": "2026-01-01",
+        "accommodation_start": "05:30",
+        "first_site_start": time(6, 30),  # a time-formatted cell
+        "break_minutes": 60,
+        "last_site_end": "17:00",
+        "accommodation_end": "18:30",
+        "standard_hours_change_minutes": 0,
+        "notes": "Measured accommodation to accommodation",
+    }
+    for key, value in values.items():
+        ws.cell(row=row, column=col[key], value=value)
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    files = {
+        "file": (
+            "time_rules.xlsx",
+            buf.getvalue(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+    }
+    resp = await client.post("/api/v1/imports?sheets=Time_Rules", files=files)
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["can_commit"] is True, resp.json()
+    commit = await client.post(f"/api/v1/imports/{resp.json()['batch_id']}/commit")
+    assert commit.status_code == 200, commit.text
+
+    async with async_session_factory() as session:
+        rule = (await session.execute(select(TimeRule).where(TimeRule.name == name))).scalar_one()
+    assert rule.accommodation_start == time(5, 30)
+    assert rule.first_site_start == time(6, 30)
+    assert rule.break_minutes == 60
+    assert rule.last_site_end == time(17, 0)
+    assert rule.accommodation_end == time(18, 30)
+    assert rule.notes == "Measured accommodation to accommodation"

@@ -94,9 +94,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
 | GET | /roster?week_start=&supervisor_id=&engineer_id=&group_id= | scope | **weekly roster**: workers x days, each cell = site chips with hours, or a marker (SKIPPED, WEEKLY_OFF, ON_LEAVE, TO_BE_COVERED, FREE); row totals vs standard hours; `?format=xlsx` exports in the client's layout |
-| GET | /schedule/coverage?week_start=&group_id= | scope | job-centred view: worksites > items > day cells with assigned/required and TO_BE_COVERED slots. DEC-57: only the worksites in the caller's scope (v1.19.0) |
 | GET/POST/PATCH | /standing-assignments | A E S (write), scope (read) | year plan: worker <-> job item for a date range; `POST /standing-assignments/{id}/end` ends it from a date |
-| GET | /workers/{id}/allocation?from=&to= | scope | allocated hours per day/week/month against standard hours (feeds the side panel) |
 | GET | /occurrences/{id}/recommendations?date=, /job-items/{id}/recommendations?date= | A E S V | ranked candidates with reasons and warnings |
 | POST | /scheduled-work | A E S | create assignment (warnings + ack) |
 | PATCH | /scheduled-work/{id} | A E S | change hours/sequence/cancel |
@@ -132,7 +130,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 |---|---|---|---|
 | GET | /events | A E S V scope | raw events; filters `employee_id, date, type, flags` (read-only). Non-admins must give `employee_id` and `event_date`, and that employee-day must be in scope (site-day rule) |
 | GET | /attendance | scope | list; filters `from, to, employee_id, supervisor_id, review_status, business_status, flag` |
-| GET | /attendance/{id} | scope | current calculation, planned vs actual, comments, approvals |
+| GET | /attendance/{id} | scope | current calculation, planned vs actual, comments, approvals. Since v1.44.0 `inputs_snapshot.planned_sources` says, for each planned point, which time rule (`kind: TIME_RULE`, `label`, `rule_id`, `scope_type`), the company defaults (`COMPANY_DEFAULT`) or, for the break, the salary structure (`SALARY_STRUCTURE`) supplied it; older calculations don't have it |
 | GET | /attendance/{id}/calculations | scope | all versions |
 | GET | /attendance/{id}/timeline | scope | derived timeline (events, visits, gaps, observed/inferred) |
 | POST | /attendance/{id}/comments | A E S V | operational comment |
@@ -153,7 +151,9 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET/POST | /salary-revisions | A (write and details), E (list only: codes, names, dates) | list & create a salary revision with lines; `suffix_label` optional (default: year of `effective_from`); grade codes stored as base codes (DEC-58; `INVALID_GRADE_CODE`, `DUPLICATE_GRADE_LINE`) |
 | GET | /lookups/{list_key}?include_inactive= | any signed-in role | managed list (`staff_grade_description` or `grade_code`, DEC-60): `[{id, value, is_active, source, version}]`, sorted (grades naturally). Default: active values (dropdowns). `include_inactive=true` (Settings): every value, plus values in use that are not in the list (`id` null, source `IN_USE`). Grade codes are the base codes with a line in an ACTIVE salary revision |
 | POST | /lookups/{list_key} | A | add a staff type `{value, confirm_near_match?}` -> 201; 409 `LOOKUP_DUPLICATE` (`existing`, `is_active`); 422 `LOOKUP_NEAR_MATCH` (`suggestions`) until `confirm_near_match`. Grade codes: 422 `GRADE_FROM_REVISION_ONLY` (they come from salary revisions). Audited |
-| PATCH | /lookups/{list_key}/{id} | A | deactivate or reactivate a staff type `{is_active, version}`; never deleted; records keep their value. Grade codes: 422 `GRADE_FROM_REVISION_ONLY`. Audited |
+| PATCH | /lookups/{list_key}/{id} | A | deactivate or reactivate a staff type `{is_active, version}`; never deleted; records keep their value. Grade codes: 422 `GRADE_FROM_REVISION_ONLY`. The last active staff type: 409 `LAST_ACTIVE_VALUE` (v1.44.1). Audited |
+| GET | /lookups/{list_key}/filter-options?source=employees\|job_items&worksite_id= | any signed-in role | filter options (v1.44.1): the distinct values present on employees or job items (optionally one worksite's), `[{value, retired}]`; `retired` when the list has the value deactivated |
+| GET | /lookups/{list_key}/{id}/usage | A | before deactivating (v1.44.1): `{value, employees, job_items, budget_only_countries, is_last_active}`; counts are active employees and active job items on active worksites, matched ignoring case and spaces |
 | GET | /grades | any signed-in role | deprecated: the active grade list (base codes with a line in an ACTIVE revision), naturally sorted (DEC-58, DEC-60) |
 | GET | /salary-revisions/{code} | A | revision detail with grade lines, planned hourly cost and `display_grade_code` (e.g. `G3C-2026`); also `GET /salary-revisions/{code}/export-template` (A) |
 | POST | /salary-revisions/diff | A | side-by-side diff comparing incoming revision lines against base revision |
@@ -163,7 +163,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET | /settings/staff-grades | any signed-in role | deprecated: the staff type list (managed list plus values in use), used by the budget-only checklist (DEC-60) |
 | POST | /map-usage | any signed-in role | the browser reports one Google Maps use `{ kind: MAP_LOAD|GEOCODE, count: 1..50 }`; adds to this environment's monthly counter; 204 (ADR-033) |
 | GET | /map-usage?months=1..24 | A | `{ environment, months: [{ month, map_loads, geocodes }], soft_limits, warnings }`, newest month first, months with no use as zeros; a warning when this month reaches a soft limit (Settings > System) |
-| GET/POST/PATCH | /time-rules | A (all), E (their scope), others read | planned times, break, standard-hours change, season, scope (company / team / drivers / employee), applies to all/outdoor/indoor; `GET /time-rules/resolve?employee_id=&date=` shows the effective plan and which rule won. Create, edit (old and new range) and deactivate re-send the affected workers' working `DAY_PLAN`s in the sync change log (30 Nov 2026) |
+| GET/POST/PATCH/DELETE | /time-rules | View: everyone, for their scope (Company and Drivers rules for all; a Worksites rule when one of its sites is in scope; an Employee rule when the person is). Create/edit/end: Company default, season, Drivers: A; Worksites: A E S for sites in scope (DEC-57); Employee: A E S for people in scope (DEC-71) | Levels (DEC-71, v1.45.0): `level` COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES (`worksite_ids`), DRIVERS, EMPLOYEE (`scope_employee_id`); the older `scope_type` still works; TEAM is 422 `TEAM_RULES_REMOVED`; a season without an end date 422 `SEASON_NEEDS_END_DATE`; out of scope 403 `OUT_OF_SCOPE`/`FORBIDDEN`. `GET` filters: `level`, `worksite_id` (Worksites rules covering the site), `employee_id`, `country`, `current_only`; each rule carries `level`, `level_label`, `worksite_ids`, `worksite_labels`, `employee_label`, `is_default`, `missing_default_times`. `PATCH` sends only what changes; `null` clears a time, the end date or the notes; `effective_from` after the start ends the rule the day before and creates a new version (the response is a list: the edited rule, then the new version). A change that would alter a day inside an approved payroll period is 409 `PAYROLL_APPROVED` (`DELETE` too: end the rule instead). `GET /time-rules/resolve?employee_id=&date=` resolves the day with its scheduled sites (`site_ids`), the crew break (`break_source`) and the rule, level and site behind each time. Create, edit and deactivate are audited and re-send the affected workers' working `DAY_PLAN`s (Worksites rules: the workers scheduled at those sites). The company default without all five times is 422 `DEFAULT_RULE_INCOMPLETE` |
 | GET/POST | /consent-policies | read: any signed-in; publish: A (DEC-67) | publish location consent notice versions (per language) |
 | GET | /public-holidays?country=&year= | any signed-in | one row per holiday date; `is_tentative` = subject to moon sighting (Batch 10 C) |
 | POST | /public-holidays | A (DEC-67) | `{holiday_date, to_date?, name, country, is_tentative}`: one row per date up to `to_date` (at most 14 days); returns the rows (201). 409 `DUPLICATE_HOLIDAY` when a date is taken |
@@ -207,14 +207,14 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | GET | /live/stream?ticket= | A E S V scope | Server-Sent Events: `position` and `state` updates for the user's scope; heartbeat every 20 s; client falls back to polling `/live/positions` every 30 s |
 | GET | /live/trail/{employee_id} | A E S V scope | Chronological GPS breadcrumb trail of mobile event logs for day route playback |
 | GET | /live/trail/{employee_id}/days?month=YYYY-MM | A E S V scope | the site-local dates in that month with at least one recorded position (v1.42.0), scoped like the trail itself (a Supervisor sees only days the worker spent on their worksites); the trail date picker shades them |
-| POST | /documents/check-alerts | A | Evaluates document expiry lead days and creates DOC_EXPIRY alerts |
+| POST | /documents/check-alerts | A | Evaluates document expiry lead days and creates DOC_EXPIRY alerts (expired ones too); also runs after import commit/rollback and document add/edit, refreshes and resolves stale alerts (v1.44.1) |
 | POST | /imports | A | upload workbook (multipart) -> batch. The whole Master Data Import is Admin only (DEC-61, 23 Nov 2026): every `/imports` route returns 403 to other roles, so there are no Engineer-skipped sheets or settings any more |
 | GET | /imports/{id}/preview | A | per-sheet counts, row-level errors/warnings; `INVALID_GRADE_CODE` for unparseable grades |
 | POST | /imports/{id}/commit | A | commit in one transaction -> job |
 | GET | /imports/{id}/errors.xlsx | A | downloadable error report |
 | POST | /imports/{id}/rollback | A | rollback a committed batch (if safe) |
 | GET | /imports/template | A | download the template workbook (every sheet) |
-| GET | /documents/expiring?within_days= | A E S V scope | document-expiry list |
+| GET | /documents/expiring?within_days=&due_only= | A E S V scope | document-expiry list, expired first. `within_days` defaults to `document_expiry_lead_days` and is returned. `due_only=true`: only expired and expiring documents, the dashboard's list (v1.44.1); `dashboard/summary.expiring_documents_count` counts the same list |
 | GET | /scheduled-jobs | A | the timed jobs (Settings → System): `runs_in_api`, `deployment_country`, and per job `job_name`, `due`, `pending_days` (day-based jobs still to catch up), `last_started_at`, `last_success_at`, `last_covered_date`, `last_failure_at`, `last_error`, `last_result`, `success_count` |
 | POST | /scheduled-jobs/run-due | A | run every due job now under the scheduler lock; `{ran, jobs}`. `409 SCHEDULER_BUSY` while another runner holds the lock |
 | GET | /audit-logs | A | filters `actor, entity_type, entity_id, from, to` |
@@ -471,7 +471,6 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | GET | `/api/v1/salary-revisions/{code}` | A | get salary revision detail |
 | GET | `/api/v1/salary-revisions/{code}/export-template` | A | export salary revision template |
 | GET | `/api/v1/salary-structures` | A | list salary structures |
-| GET | `/api/v1/schedule/coverage` | any signed-in | get schedule coverage |
 | POST | `/api/v1/scheduled-work` | A E S | create scheduled work |
 | POST | `/api/v1/scheduled-work/batch` | A E S | create scheduled work batch |
 | POST | `/api/v1/scheduled-work/reorder` | A E S | reorder scheduled work |
@@ -488,15 +487,14 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | POST | `/api/v1/standing-assignments` | A E S | create standing assignment |
 | POST | `/api/v1/standing-assignments/{id}/end` | A E S | end standing assignment |
 | GET | `/api/v1/time-rules` | any signed-in | list time rules |
-| POST | `/api/v1/time-rules` | any signed-in | create time rule |
+| POST | `/api/v1/time-rules` | A E S (by level and scope, DEC-71) | create time rule |
 | GET | `/api/v1/time-rules/resolve` | any signed-in | resolve time rules |
-| DELETE | `/api/v1/time-rules/{rule_id}` | any signed-in | delete time rule |
-| PATCH | `/api/v1/time-rules/{rule_id}` | any signed-in | update time rule |
+| DELETE | `/api/v1/time-rules/{rule_id}` | A E S (by level and scope, DEC-71) | deactivate time rule |
+| PATCH | `/api/v1/time-rules/{rule_id}` | A E S (by level and scope, DEC-71) | update time rule |
 | GET | `/api/v1/users` | A | list users |
 | PATCH | `/api/v1/users/{user_id}` | A | update user |
 | POST | `/api/v1/users/{user_id}/reset-password` | A | reset password |
 | POST | `/api/v1/users/{user_id}/unlock` | A | unlock user |
-| GET | `/api/v1/workers/{id}/allocation` | any signed-in | get worker allocation |
 | GET | `/api/v1/worksites` | any signed-in | list worksites |
 | POST | `/api/v1/worksites` | A | create worksite |
 | GET | `/api/v1/worksites/export` | A E | export worksites excel |

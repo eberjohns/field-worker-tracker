@@ -7,16 +7,20 @@ from active salary revisions (``LookupService.sync_grades``). The HTTP routes ar
 
 from fw.modules.lookups.models import LookupValue
 from fw.modules.lookups.schemas import (
+    LookupFilterOption,
     LookupValueCreate,
     LookupValueRead,
     LookupValueUpdate,
+    LookupValueUsage,
 )
 from fw.modules.lookups.service import LookupService
 
 __all__ = [
+    "LookupFilterOption",
     "LookupService",
     "LookupValue",
     "LookupValueCreate",
     "LookupValueRead",
     "LookupValueUpdate",
+    "LookupValueUsage",
 ]

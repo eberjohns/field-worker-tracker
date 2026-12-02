@@ -17,7 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from fw.core.db import Base
 
@@ -68,17 +68,14 @@ class TimeRule(Base):
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     country: Mapped[str | None] = mapped_column(String(2), nullable=True)
-    scope_type: Mapped[str] = mapped_column(
-        String(20), nullable=False
-    )  # COMPANY, TEAM, DRIVERS, EMPLOYEE
+    # COMPANY (no end date: the company default; with one: a season), WORKSITES, DRIVERS,
+    # EMPLOYEE (DEC-71). TEAM survives only on deactivated rows (history, migration 0033).
+    scope_type: Mapped[str] = mapped_column(String(20), nullable=False)
     scope_employee_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("employees.id", ondelete="RESTRICT"),
         nullable=True,
     )
-    applies_to: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="ALL"
-    )  # ALL, OUTDOOR_ONLY, INDOOR_ONLY
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
@@ -109,6 +106,38 @@ class TimeRule(Base):
         default=lambda: datetime.now(UTC),
         onupdate=lambda: datetime.now(UTC),
         nullable=False,
+    )
+
+    worksite_links: Mapped[list["TimeRuleWorksite"]] = relationship(
+        "TimeRuleWorksite", lazy="selectin", cascade="all, delete-orphan"
+    )
+
+    @property
+    def worksite_ids(self) -> list[UUID]:
+        """The sites of a WORKSITES rule (empty for the other levels)."""
+        return [link.worksite_id for link in self.worksite_links]
+
+    def set_worksites(self, worksite_ids: "list[UUID] | set[UUID]") -> None:
+        """Replace the rule's sites (WORKSITES rules)."""
+        wanted = list(dict.fromkeys(worksite_ids))
+        keep = [link for link in self.worksite_links if link.worksite_id in wanted]
+        have = {link.worksite_id for link in keep}
+        self.worksite_links = keep + [
+            TimeRuleWorksite(worksite_id=w) for w in wanted if w not in have
+        ]
+
+
+class TimeRuleWorksite(Base):
+    """A worksite a WORKSITES time rule applies to (DEC-71)."""
+
+    __tablename__ = "time_rule_worksites"
+    __table_args__ = (Index("ix_time_rule_worksites_worksite", "worksite_id"),)
+
+    time_rule_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("time_rules.id", ondelete="CASCADE"), primary_key=True
+    )
+    worksite_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("worksites.id", ondelete="RESTRICT"), primary_key=True
     )
 
 

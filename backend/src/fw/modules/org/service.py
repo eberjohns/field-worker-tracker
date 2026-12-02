@@ -1822,27 +1822,74 @@ class OrgService:
         return device
 
     @staticmethod
+    async def document_expiry_lead_days(session: AsyncSession) -> int:
+        """The ``document_expiry_lead_days`` company setting (default 30)."""
+        raw = await SettingsService.get_setting(
+            session=session, key="document_expiry_lead_days", default=30
+        )
+        try:
+            return int(raw) if raw not in (None, "") else 30
+        except (ValueError, TypeError):
+            return 30
+
+    @staticmethod
+    async def due_documents(
+        session: AsyncSession,
+        within_days: int,
+        employee_ids: Collection[UUID] | None = None,
+    ) -> list[tuple[EmployeeDocument, str, str]]:
+        """Active documents of active employees that expired or expire within ``within_days``,
+        expired first (oldest expiry first). With their employee's name and Tally ID.
+
+        The one selection behind the Documents page, the dashboard and the DOC_EXPIRY alerts
+        (owner, 1 Dec 2026: they must agree)."""
+        cutoff = site_today() + timedelta(days=within_days)
+        stmt = (
+            select(EmployeeDocument, Employee.name, Employee.tally_id)
+            .join(Employee, EmployeeDocument.employee_id == Employee.id)
+            .where(
+                EmployeeDocument.is_active.is_(True),
+                Employee.is_active.is_(True),
+                EmployeeDocument.expiry_date <= cutoff,
+            )
+            .order_by(EmployeeDocument.expiry_date.asc(), Employee.tally_id.asc())
+        )
+        if employee_ids is not None:
+            stmt = stmt.where(EmployeeDocument.employee_id.in_(list(employee_ids)))
+        return [(d, n, t) for d, n, t in (await session.execute(stmt)).all()]
+
+    @staticmethod
+    async def _document_scope(session: AsyncSession, user: User) -> list[UUID] | None:
+        """Employees whose documents ``user`` sees (None: everyone, Admin)."""
+        if user.role == "ADMIN":
+            return None
+        scoped_ids = await ScopeService.get_scoped_employee_ids(session, user)
+        if scoped_ids:
+            return list(scoped_ids)
+        return [user.employee_id] if user.employee_id else []
+
+    @staticmethod
+    async def count_due_documents(session: AsyncSession, user: User) -> int:
+        """How many documents are expired or expiring for ``user`` (the dashboard card)."""
+        lead = await OrgService.document_expiry_lead_days(session)
+        scope = await OrgService._document_scope(session, user)
+        return len(await OrgService.due_documents(session, lead, scope))
+
+    @staticmethod
     async def get_expiring_documents(
         session: AsyncSession,
         user: User,
         within_days: int | None = None,
         document_type: str | None = None,
         supervisor_id: UUID | None = None,
+        due_only: bool = False,
     ) -> ExpiringDocumentsResponse:
-        """Fetch expiring and expired documents for Admin/scope."""
-        today = datetime.now(UTC).date()
+        """Documents with their validity (Admin: all; others: their scope), expired first.
 
-        # Resolve lead days setting if within_days not passed
+        ``due_only``: only expired and expiring ones, the list the dashboard shows."""
+        today = site_today()
         if within_days is None:
-            lead_days_setting = await SettingsService.get_setting(
-                session=session,
-                key="document_expiry_lead_days",
-                default=30,
-            )
-            try:
-                within_days = int(lead_days_setting) if lead_days_setting else 30
-            except (ValueError, TypeError):
-                within_days = 30
+            within_days = await OrgService.document_expiry_lead_days(session)
 
         query = (
             select(
@@ -1852,18 +1899,14 @@ class OrgService:
             )
             .join(Employee, EmployeeDocument.employee_id == Employee.id)
             .where(EmployeeDocument.is_active.is_(True), Employee.is_active.is_(True))
-            .order_by(EmployeeDocument.expiry_date.asc())
+            .order_by(EmployeeDocument.expiry_date.asc(), Employee.tally_id.asc())
         )
+        if due_only:
+            query = query.where(EmployeeDocument.expiry_date <= today + timedelta(days=within_days))
 
-        # Scoping
-        if user.role != "ADMIN":
-            scoped_ids = await ScopeService.get_scoped_employee_ids(session, user)
-            if scoped_ids:
-                query = query.where(EmployeeDocument.employee_id.in_(scoped_ids))
-            elif user.employee_id:
-                query = query.where(EmployeeDocument.employee_id == user.employee_id)
-            else:
-                query = query.where(EmployeeDocument.employee_id.in_([]))
+        scope = await OrgService._document_scope(session, user)
+        if scope is not None:
+            query = query.where(EmployeeDocument.employee_id.in_(scope))
 
         if document_type:
             query = query.where(EmployeeDocument.document_type == document_type.upper())
@@ -1937,7 +1980,23 @@ class OrgService:
             expired_count=expired_count,
             ok_count=ok_count,
             total_count=len(items),
+            within_days=within_days,
         )
+
+    @staticmethod
+    async def employee_value_counts(
+        session: AsyncSession, column: str, active_only: bool
+    ) -> dict[str, int]:
+        """Employees per distinct ``staff_grade_description`` or ``grade_code`` (exact values).
+
+        ``active_only`` False: every employee, for the Employees page filters (which list
+        inactive employees too)."""
+        col = Employee.grade_code if column == "grade_code" else Employee.staff_grade_description
+        stmt = select(col, func.count(Employee.id)).where(col.is_not(None), col != "")
+        if active_only:
+            stmt = stmt.where(Employee.is_active.is_(True))
+        rows = (await session.execute(stmt.group_by(col))).all()
+        return {str(v): int(n) for v, n in rows if v and str(v).strip()}
 
     @staticmethod
     async def get_unique_staff_grades(session: AsyncSession) -> list[str]:

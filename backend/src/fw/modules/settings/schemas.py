@@ -2,7 +2,9 @@ from datetime import date, datetime, time
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+
+from fw.rules.time_rules import LEVEL_LABELS, is_default_rule, missing_default_fields, rule_level
 
 
 class CompanySettingRead(BaseModel):
@@ -33,7 +35,7 @@ class TimeRuleRead(BaseModel):
     country: str | None
     scope_type: str
     scope_employee_id: UUID | None
-    applies_to: str
+    worksite_ids: list[UUID] = Field(default_factory=list)
     start_date: date
     end_date: date | None
     accommodation_start: time | None
@@ -47,19 +49,57 @@ class TimeRuleRead(BaseModel):
     version: int
     created_at: datetime
     updated_at: datetime
+    employee_label: str | None = Field(
+        None, description="EMPLOYEE rules: the person's Tally ID and name (list and edit routes)"
+    )
+    worksite_labels: list[str] = Field(
+        default_factory=list, description="WORKSITES rules: job number and name of each site"
+    )
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def level(self) -> str:
+        """COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE (DEC-71)."""
+        lv = rule_level(self.scope_type, self.end_date)
+        return str(lv) if lv else self.scope_type
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def level_label(self) -> str:
+        return LEVEL_LABELS.get(self.level, self.level)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def is_default(self) -> bool:
+        """A Company rule with no end date: the bottom level every other rule overrides."""
+        return is_default_rule(self.scope_type, self.end_date)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def missing_default_times(self) -> list[str]:
+        """For a company default rule, the planned points it leaves empty (should be none)."""
+        return missing_default_fields(self)
+
+
+TIME_RULE_LEVELS = ("COMPANY_DEFAULT", "COMPANY_SEASON", "WORKSITES", "DRIVERS", "EMPLOYEE")
 
 
 class TimeRuleCreate(BaseModel):
-    name: str
+    """A new rule (DEC-71). Give ``level`` (or the older ``scope_type``); WORKSITES needs
+    ``worksite_ids``, EMPLOYEE ``scope_employee_id``; COMPANY_SEASON needs an end date and
+    COMPANY_DEFAULT must not have one. Blank times inherit from the level below."""
+
+    name: str = Field(..., min_length=1, max_length=100)
     country: str | None = None
-    scope_type: str
+    level: str | None = Field(None, description="One of " + ", ".join(TIME_RULE_LEVELS))
+    scope_type: str | None = Field(None, description="COMPANY, WORKSITES, DRIVERS or EMPLOYEE")
     scope_employee_id: UUID | None = None
-    applies_to: str = "ALL"
-    start_date: date
+    worksite_ids: list[UUID] = Field(default_factory=list)
+    start_date: date = Field(..., description="Takes effect from this date")
     end_date: date | None = None
     accommodation_start: time | None = None
     first_site_start: time | None = None
-    break_minutes: int | None = None
+    break_minutes: int | None = Field(None, ge=0, le=600)
     last_site_end: time | None = None
     accommodation_end: time | None = None
     standard_hours_change_minutes: int | None = None
@@ -67,17 +107,21 @@ class TimeRuleCreate(BaseModel):
 
 
 class TimeRuleUpdate(BaseModel):
+    """An edit (DEC-71). Only the fields sent change; send ``null`` to clear a time, the end
+    date or the notes. ``effective_from``: the edit takes effect from this date; when it is after
+    the rule's start date, the rule is ended the day before and a new version starts that day."""
+
     version: int
+    effective_from: date | None = None
     name: str | None = None
     country: str | None = None
-    scope_type: str | None = None
     scope_employee_id: UUID | None = None
-    applies_to: str | None = None
+    worksite_ids: list[UUID] | None = None
     start_date: date | None = None
     end_date: date | None = None
     accommodation_start: time | None = None
     first_site_start: time | None = None
-    break_minutes: int | None = None
+    break_minutes: int | None = Field(None, ge=0, le=600)
     last_site_end: time | None = None
     accommodation_end: time | None = None
     standard_hours_change_minutes: int | None = None
@@ -91,14 +135,15 @@ class WinningFieldSourceRead(BaseModel):
     scope_type: str
     field_name: str
     value: Any
+    level: str = ""
+    worksite_id: UUID | None = None
 
 
 class MatchedRuleExplanationRead(BaseModel):
     rule_id: UUID | str
     rule_name: str
     scope_type: str
-    applies_to: str
-    priority_score: float
+    level: str
     is_match: bool
     status: str
     reasons: list[str] = Field(default_factory=list)
@@ -107,10 +152,11 @@ class MatchedRuleExplanationRead(BaseModel):
 class TimeRuleResolveResponse(BaseModel):
     employee_id: UUID
     date: date
-    is_outdoor: bool | None
+    site_ids: list[UUID] = Field(default_factory=list)
     accommodation_start: time | None
     first_site_start: time | None
     break_minutes: int
+    break_source: str
     last_site_end: time | None
     accommodation_end: time | None
     planned_total_minutes: int

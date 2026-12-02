@@ -1,5 +1,5 @@
-import { useEffect, useReducer } from "react";
-import { addOutcome, type AddOutcome, type ListKey, type LookupValue } from "./lookupUtils";
+import { useEffect, useReducer, useState } from "react";
+import { addOutcome, type AddOutcome, type FilterOption, type ListKey, type LookupValue } from "./lookupUtils";
 
 // One shared copy of each list for the whole app, so a staff type added in Settings shows up in
 // every open form at once (DEC-60).
@@ -74,4 +74,33 @@ export async function addLookupValue(
   } catch {
     return { kind: "error", message: "Could not add the value." };
   }
+}
+
+/**
+ * Options for a staff type or grade filter: the distinct values present in the data being
+ * filtered, retired ones flagged (owner, 1 Dec 2026). Create and edit dropdowns use useLookup.
+ */
+export function useFilterOptions(
+  listKey: ListKey,
+  source: "employees" | "job_items",
+  token: string | null | undefined,
+  worksiteId?: string,
+): FilterOption[] {
+  const [options, setOptions] = useState<FilterOption[]>([]);
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    const params = new URLSearchParams({ source });
+    if (worksiteId) params.set("worksite_id", worksiteId);
+    fetch(`/api/v1/lookups/${listKey}/filter-options?${params.toString()}`, { headers: authHeaders(token) })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: unknown) => {
+        if (!cancelled) setOptions(Array.isArray(data) ? (data as FilterOption[]) : []);
+      })
+      .catch((err) => console.error(`Failed to load filter options for ${listKey}`, err));
+    return () => {
+      cancelled = true;
+    };
+  }, [listKey, source, token, worksiteId]);
+  return options;
 }

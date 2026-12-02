@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 1 Dec 2026, v1.42.0 (`fix/map-and-scroll-polish`)._
+_Last updated: 2 Dec 2026, v1.45.2 (`feat/time-rule-levels-and-fixes`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -18,7 +18,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Admin-only actions | Only Admin creates worksites and employees, runs imports, adds groups and zones, deactivates or reactivates anything (23 Nov) | DEC-61 |
 | Scope | Worksite-based: a supervisor sees their assigned worksites; superintendents and engineers see their supervisors' worksites; a site-day is visible to the supervisors of that site; reassignment destinations list all worksites | DEC-57 |
 | Crew structure | A worker has exactly one supervisor; superintendents and engineers attach to supervisors only | DEC-10 |
-| Breaks | Company default → seasonal time rule → crew break | DEC-03, DEC-41 |
+| Breaks | Crew break, unless a season or Worksites rule that day has a longer one; an Employee or Drivers rule's break wins; else the rules' break (longest on a mixed day), else the company default (2 Dec) | DEC-03, DEC-41, DEC-71 |
 | Drivers | Measured camp to camp, minus the break | DEC-49 |
 | Jobs | One job number per job; a PERMANENT job fills the day; REMOTE jobs stack while hours remain | — |
 | Payroll formulas | Gratuity = basic / 365 × 30; leave salary = basic / 12 | — |
@@ -28,6 +28,8 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Working on a holiday | A worker scheduled on a public holiday gets a working day on the phone (times and alarm) flagged as a holiday; phone times follow attendance's time-rule resolution and crew break (30 Nov) | DEC-70 |
 | Standing assignments on holidays | Scheduled as normal (OT2), like Base Planner templates (30 Nov) | ADR-032 |
 | Time rules on phones | Create, edit, deactivate and import re-send the affected working day plans on the next incremental sync (30 Nov) | DEC-70 |
+| Managed lists (#63) | Usage counts in the deactivate confirm count active records only; deactivating a budget-only role leaves the budget-only setting unchanged, and the confirm says so (2 Dec) | — |
+| Time rule levels | Employee > Drivers > Worksites > Company season > Company default; no team or outdoor/indoor rules (migrated); mixed day: start from the first site, end from the last, longest break; Admin edits company, season and drivers rules, Engineers and Superintendents worksite and employee rules in scope; no change inside an approved payroll month (2 Dec) | DEC-71 |
 | Timed jobs on Render | `RUN_SCHEDULER_IN_API=true`: the API runs the jobs under an advisory lock and catches up missed days on wake; production keeps the worker container (30 Nov) | — |
 | Out of scope | Transport (DEC-44), email (DEC-62), weekly scorecard (DEC-63), push in v1 (DEC-64), column mapping (DEC-65) | |
 
@@ -37,10 +39,10 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 
 | Area | What works | References |
 |---|---|---|
-| Foundation | FastAPI modular monolith, PostgreSQL/PostGIS, Alembic (head `0032_scheduled_job_runs`), import boundaries, CI | PR #1, ADR-001/002/010 |
+| Foundation | FastAPI modular monolith, PostgreSQL/PostGIS, Alembic (head `0033_time_rule_levels`), import boundaries, CI | PR #1, ADR-001/002/010 |
 | Access and people | Fixed roles, one login per person (username = Tally ID), standalone Admin, default password with forced change and expiry, Admin reset (re-locks the expiry window), login lockout 5 tries / 15 min with Admin unlock, Users page with names | PR #2, #19, #44, #47; DEC-53, DEC-66, ADR-023 |
 | Crews and scope | Fixed crew hierarchy; worksite-based scope applied to every list, planner and report | PR #18, #23, #25, #36; DEC-10, DEC-57, ADR-024/027 |
-| Settings and time rules | Effective-dated company settings, time rules with resolver and check tool, public holidays (year and month views, ranges, moon-sighting flag, payroll-lock check; PR for Batch 10 C), managed lists (staff types, grade codes), consent notices | PR #3, #29, #30; DEC-03, DEC-60, ADR-008/012/030; [`16-company-settings.md`](../16-company-settings.md) |
+| Settings and time rules | Effective-dated company settings, time rules by level (Company default, season, Worksites, Drivers, Employee; one resolver for attendance, phone and planner; Time rules sections on worksite and employee pages; DEC-71, v1.45.0) with check tool, public holidays (year and month views, ranges, moon-sighting flag, payroll-lock check; PR for Batch 10 C), managed lists (staff types, grade codes), consent notices | PR #3, #29, #30; DEC-03, DEC-60, ADR-008/012/030; [`16-company-settings.md`](../16-company-settings.md) |
 | Import | Master Data Import from the fixed template (15 sheets, preview, commit, rollback), Leave sheet, Worksite_Supervisors, salary revisions | PR #4, #25, #39; ADR-013; [`11-import-pipeline.md`](../11-import-pipeline.md) |
 | Worksites and jobs | Add Worksite wizard, job items with frequencies and occurrences, boundaries on Google Maps with usage counter and soft limits, boundary queue, Schedule calendar tab with day statuses (Batch 10 C) | PR #5, #22, #32, #43; ADR-029, ADR-033 |
 | Budgets | One budget rule, live man-hours (and cost for Admin), worksite totals, planned vs actual per item and month | PR #28; DEC-59 |
@@ -57,11 +59,11 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan, runs the timed jobs itself with catch-up on wake); Blueprint for new environments; Settings → System shows the scheduled jobs | PR #46; runbook 09 |
 | Client documents v1.1 | `docs/v1.1/`: SRS, architecture and database schema, each with "changes since v1.0"; numbered docs 01–07, 12–14 and 17 corrected against the code; Procrastinate removed (`tzdata` pinned) | Docs PR (30 Nov) |
 
-**Open PRs, merge in this order:** #59, the re-land of #58 (scheduler and sync gaps: #58 was merged into its stacked base after #57 had gone to `main`, so its commit never reached `main`), then this PR (Live Map boundaries, relative ages, trail days, scrollbars).
+**Open PRs:** #64 (time-rule levels and worksite rules, salary table currency; migration 0033). #61 and #63 were merged into their stacked base branches and never reached `main`; #64 targets `main` and carries their commits.
 
 ## 3. What's left (the queue, in order)
 
-1. **Full audit** (owner, 30 Nov): findings only, each with severity and a proposed fix. Already noted for it: the automatic month-end draft is never triggered; `retention_purge` deletes `sync_changes` older than 60 days without raising `sync_cursor_floor` (a phone offline longer silently misses changes); the coverage view counts 0 required staff on holidays while templates and standing work schedule them; NFR gaps in doc 14 (upload size, security headers, session limit, CI scans, statement timeout, `audit_logs` not guarded in the database); `test_job_budget_vs_actual` is order-dependent. From the Live Map batch: `GET /live/trail/{id}` loads every event the worker ever sent and filters by day in Python; check the stored boundaries on Render for swapped coordinates (read-only `ST_AsText(ST_Centroid(boundary))`).
+1. **Full audit** (owner, 30 Nov): findings only, each with severity and a proposed fix. Already noted for it: the automatic month-end draft is never triggered; `retention_purge` deletes `sync_changes` older than 60 days without raising `sync_cursor_floor` (a phone offline longer silently misses changes); the coverage view counts 0 required staff on holidays while templates and standing work schedule them; NFR gaps in doc 14 (upload size, security headers, session limit, CI scans, statement timeout, `audit_logs` not guarded in the database); `test_job_budget_vs_actual` is order-dependent. From the Live Map batch: `GET /live/trail/{id}` loads every event the worker ever sent and filters by day in Python; check the stored boundaries on Render for swapped coordinates (read-only `ST_AsText(ST_Centroid(boundary))`). From the time-rule batch: attendance and the phone resolve rules without saying whether the site is outdoor, so OUTDOOR_ONLY / INDOOR_ONLY rules apply to every worker (a business rule is needed for a day with both kinds of site); PATCH can't clear a time rule field or its end date (null means "not sent").
 
 **On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 
@@ -84,6 +86,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 - M1. Rev 1.2.0 (`mobile/handover-v1.md`): handle `403 ACCOUNT_LOCKED` with `locked_until`, stop expecting push and the scorecard, accept gzip. Forward it once #44 is deployed.
 - M4. Rev 1.3.0 (`mobile/note-2026-11-30-contract-1.3.0.md`): a scheduled holiday is now `WORKING` with `is_public_holiday`; ring the alarm and track as on any working day. Forward it once the PR is deployed.
 - M2. The app's own 30-second login lock is in memory only; align it with the server lockout or drop it.
+- M5. Time rule levels (`mobile/note-2026-12-02-time-rule-levels.md`): no contract change; `DAY_PLAN` planned times follow the levels and the day's sites. Forward it once this PR is deployed.
 - M3. Android Maps key: send us the package name and SHA-1s, and run the release checklist in `mobile/google-maps-key.md`.
 
 ## 5. Environments

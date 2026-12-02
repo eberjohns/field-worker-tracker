@@ -19,6 +19,7 @@ from fw.api.salary import router as salary_router
 from fw.api.scheduled_jobs import router as scheduled_jobs_router
 from fw.api.scheduling import router as scheduling_router
 from fw.api.settings import router as settings_router
+from fw.api.time_rules import router as time_rules_router
 from fw.api.users import router as users_router
 from fw.modules.archive import archive_router, retention_router
 from fw.modules.budget import budget_router
@@ -36,6 +37,7 @@ api_v1_router.include_router(devices_router)
 api_v1_router.include_router(mobile_router)
 api_v1_router.include_router(audit_router)
 api_v1_router.include_router(settings_router)
+api_v1_router.include_router(time_rules_router)
 api_v1_router.include_router(lookups_router)
 api_v1_router.include_router(imports_router)
 api_v1_router.include_router(salary_router)

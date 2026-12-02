@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { currencyForCountry, formatAmount, formatMoney } from "../features/format/money";
+import { currencyLine } from "../features/salary/currencyLine";
 import { useAuth } from "../context/AuthContext";
 import {
   Search,
@@ -304,6 +305,7 @@ export const SalaryStructures: React.FC = () => {
     }
     return sortOrder === "asc" ? res : -res;
   });
+  const currency = currencyLine(sortedAndFiltered.map((s) => s.country));
 
   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -355,7 +357,12 @@ export const SalaryStructures: React.FC = () => {
         </div>
       </div>
 
-      {/* Salary Structures Table */}
+      {/* Salary Structures Table: the currency once above it (owner, 2 Dec 2026) */}
+      {!loading && currency.text && (
+        <p className="-mb-2 text-xs font-medium text-slate-600" data-testid="salary-currency">
+          {currency.text}
+        </p>
+      )}
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         {loading ? (
           <SkeletonTable rows={8} columns={6} className="p-2" />
@@ -384,9 +391,7 @@ export const SalaryStructures: React.FC = () => {
                       <ArrowUpDown className="h-3 w-3 text-slate-400" />
                     </div>
                   </th>
-                  <th className="py-3 px-2 whitespace-nowrap" title="Amounts in this row are in this currency">
-                    Currency
-                  </th>
+                  <th className="py-3 px-2.5 text-center whitespace-nowrap">Hours / Break</th>
                   <th
                     onClick={() => handleSort("basic_salary")}
                     className="py-3 px-2 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap"
@@ -444,7 +449,6 @@ export const SalaryStructures: React.FC = () => {
                       <ArrowUpDown className="h-3 w-3 text-emerald-600" />
                     </div>
                   </th>
-                  <th className="py-3 px-2.5 text-center whitespace-nowrap">Hours / Break</th>
                   <th
                     onClick={() => handleSort("effective_from")}
                     className="py-3 px-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap"
@@ -462,11 +466,18 @@ export const SalaryStructures: React.FC = () => {
                   <tr key={s.employee_id} className="hover:bg-slate-50 transition-colors">
                     <td className="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">
                       {s.tally_id}
+                      {currency.mixed && (
+                        <span className="ml-1.5 rounded bg-slate-100 px-1 py-0.5 font-sans text-[9px] font-semibold text-slate-500">
+                          {s.country}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 font-sans font-medium text-slate-900 whitespace-nowrap">
                       {s.name}
                     </td>
-                    <td className="py-2.5 px-2 text-slate-500">{currencyForCountry(s.country)}</td>
+                    <td className="py-2.5 px-2.5 text-center text-slate-600 font-sans whitespace-nowrap text-[10px]">
+                      {s.standard_hours}h / {s.break_minutes ?? 60}m
+                    </td>
                     <td className="py-2.5 px-2 text-right text-slate-800">
                       {formatAmount(s.basic_salary)}
                     </td>
@@ -505,9 +516,6 @@ export const SalaryStructures: React.FC = () => {
                     </td>
                     <td className="py-2.5 px-2.5 text-right font-bold text-emerald-700 bg-emerald-50/30">
                       {formatAmount(s.final_cost)}
-                    </td>
-                    <td className="py-2.5 px-2.5 text-center text-slate-600 font-sans whitespace-nowrap text-[10px]">
-                      {s.standard_hours}h / {s.break_minutes ?? 60}m
                     </td>
                     <td className="py-2.5 px-2.5 text-slate-500 whitespace-nowrap text-[10px]">
                       {s.effective_from}

@@ -94,10 +94,9 @@ erDiagram
 | comment_type | EXPLANATION, OVERTIME_JUSTIFICATION, ATTENDANCE_CORRECTION, DISCIPLINARY_NOTE, PENDING_VISIT_EXPLANATION, OPERATIONAL, REVIEW_NOTE |
 | deployment_type | PERMANENT, REMOTE |
 | pending_visit_status | OPEN, EXPLAINED, RESCHEDULED, CLOSED |
-| applies_to | ALL, OUTDOOR_ONLY |
 | live_state | ACTIVE, OFFLINE, NOT_SCHEDULED |
 | payroll_status | DRAFT, APPROVED |
-| scope_type | COMPANY, TEAM, DRIVERS, EMPLOYEE |
+| scope_type (time_rules) | COMPANY, WORKSITES, DRIVERS, EMPLOYEE (TEAM only on inactive history rows; DEC-71, 2 Dec 2026) |
 | run_direction | MORNING, EVENING |
 | revision_status | DRAFT, ACTIVE, ARCHIVED |
 | sync_entity_type | PROFILE, SETTINGS, DAY_PLAN, SCHEDULE_ITEM, JOB, ACCOMMODATION, LEAVE (the list the code writes; the contract `docs/mobile/sync-contract.md` is authoritative) |
@@ -283,9 +282,9 @@ _All columns of `alerts`:_ `id`, `alert_type`, `employee_id`, `target_user_id`, 
 _All columns of `public_holidays`:_ `id`, `holiday_date`, `name`, `country`, `is_tentative`, `created_by_user_id`, `created_at`.
 
 ### time_rules (planned times, break, seasons, groups)
-`id uuid PK`, `name text`, `country text nullable`, `scope_type` (COMPANY | TEAM | DRIVERS | EMPLOYEE), `scope_employee_id` FK employees (manager for TEAM; the person for EMPLOYEE), `applies_to` (ALL | OUTDOOR_ONLY | INDOOR_ONLY), `start_date date`, `end_date date nullable`, `accommodation_start time nullable`, `first_site_start time nullable`, `break_minutes int nullable`, `last_site_end time nullable`, `accommodation_end time nullable`, `standard_hours_change_minutes int nullable` (e.g. -120 in Ramadan), `notes text nullable`, `is_active bool default true`, `version int default 1`, `created_by_user_id FK users`, `created_at timestamptz`, `updated_at timestamptz`. Indexes: (`scope_type`, `scope_employee_id`), (`start_date`, `end_date`), (`country`). Resolution per ADR-012: EMPLOYEE > TEAM (manager link with supervisor > superintendent > engineer priority) > DRIVERS > COMPANY; narrower applies_to wins over ALL; blanks inherit from lower-priority matching rules.
+`id uuid PK`, `name text`, `country text nullable`, `scope_type` (COMPANY | WORKSITES | DRIVERS | EMPLOYEE), `scope_employee_id` FK employees (the person for EMPLOYEE), `start_date date`, `end_date date nullable`, `accommodation_start time nullable`, `first_site_start time nullable`, `break_minutes int nullable`, `last_site_end time nullable`, `accommodation_end time nullable`, `standard_hours_change_minutes int nullable` (e.g. -120 in Ramadan), `notes text nullable`, `is_active bool default true`, `version int default 1`, `created_by_user_id FK users`, `created_at timestamptz`, `updated_at timestamptz`. Indexes: (`scope_type`, `scope_employee_id`), (`start_date`, `end_date`), (`country`). Levels (DEC-71, migration 0033, 2 Dec 2026): a COMPANY rule without an end date is the company default, with one a season; Employee > Drivers > Worksites > Company season > Company default; blanks inherit. `applies_to` was dropped and TEAM rules were migrated. **time_rule_worksites**: `time_rule_id` FK time_rules (cascade), `worksite_id` FK worksites (restrict), PK both; the sites of a WORKSITES rule.
 
-_All columns of `time_rules`:_ `id`, `name`, `country`, `scope_type`, `scope_employee_id`, `applies_to`, `start_date`, `end_date`, `accommodation_start`, `first_site_start`, `break_minutes`, `last_site_end`, `accommodation_end`, `standard_hours_change_minutes`, `notes`, `is_active`, `version`, `created_by_user_id`, `created_at`, `updated_at`.
+_All columns of `time_rules`:_ `id`, `name`, `country`, `scope_type`, `scope_employee_id`, `start_date`, `end_date`, `accommodation_start`, `first_site_start`, `break_minutes`, `last_site_end`, `accommodation_end`, `standard_hours_change_minutes`, `notes`, `is_active`, `version`, `created_by_user_id`, `created_at`, `updated_at`.
 
 ### company_setting_values (effective-dated settings)
 `id uuid PK`, `setting_key text`, `country text nullable` (NULL = all countries), `value jsonb`, `unit text nullable`, `effective_from date`, `effective_to date nullable`, `created_by_user_id FK users`, `created_at timestamptz`. Unique (`setting_key`, `country`, `effective_from`). Index (`setting_key`, `effective_from`). Rows are never edited in place: a change adds a row with a new `effective_from` (closing previous row at `new_effective_from - 1 day` per ADR-012), so past dates resolve to earlier values. Catalog in `03-business-rules.md`.

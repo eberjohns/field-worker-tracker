@@ -1562,28 +1562,34 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
             ColumnDef(
                 "scope_type",
                 "text",
-                True,
-                "Required",
-                enum_values=["COMPANY", "TEAM", "DRIVERS", "EMPLOYEE"],
-                description="Rule scope.",
-                example="COMPANY",
+                False,
+                "Optional",
+                enum_values=["COMPANY", "WORKSITES", "DRIVERS", "EMPLOYEE", "TEAM"],
+                description=(
+                    "Older files: COMPANY, DRIVERS or EMPLOYEE. Leave blank and use 'level'. TEAM "
+                    "is refused (DEC-71)."
+                ),
+                example=None,
             ),
             ColumnDef(
                 "scope_id",
                 "text",
                 False,
                 "Optional",
-                description="Employee tally_id for TEAM or EMPLOYEE.",
+                description="Older files: the employee's Tally ID. Use 'employee' instead.",
                 example=None,
             ),
             ColumnDef(
                 "applies_to",
                 "text",
-                True,
-                "Required",
+                False,
+                "Optional",
                 enum_values=["ALL", "OUTDOOR_ONLY", "INDOOR_ONLY"],
-                description="Environmental scope.",
-                example="ALL",
+                description=(
+                    "Older files only; must be ALL or blank. For outdoor or indoor sites use level "
+                    "WORKSITES with their job numbers (DEC-71)."
+                ),
+                example=None,
             ),
             ColumnDef(
                 "start_date",
@@ -1642,14 +1648,48 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
             ColumnDef(
                 "notes", "text", False, "Optional", description="Free text notes.", example=None
             ),
+            ColumnDef(
+                "level",
+                "text",
+                False,
+                "Optional",
+                enum_values=[
+                    "COMPANY_DEFAULT",
+                    "COMPANY_SEASON",
+                    "WORKSITES",
+                    "DRIVERS",
+                    "EMPLOYEE",
+                ],
+                description=(
+                    "COMPANY_DEFAULT (no end date, all five times), COMPANY_SEASON (needs an end "
+                    "date), WORKSITES, DRIVERS or EMPLOYEE. Blank: taken from scope_type."
+                ),
+                example="COMPANY_DEFAULT",
+            ),
+            ColumnDef(
+                "worksites",
+                "text",
+                False,
+                "Optional",
+                description="WORKSITES: job numbers, comma-separated (e.g. 12A14301, 12C14302).",
+                example=None,
+            ),
+            ColumnDef(
+                "employee",
+                "text",
+                False,
+                "Optional",
+                description="EMPLOYEE: the employee's Tally ID.",
+                example=None,
+            ),
         ],
         examples=[
             {
                 "rule_name": "Standard Company Rule",
                 "country": "AE",
-                "scope_type": "COMPANY",
+                "scope_type": None,
                 "scope_id": None,
-                "applies_to": "ALL",
+                "applies_to": None,
                 "start_date": "2026-01-01",
                 "end_date": None,
                 "accommodation_start": "06:00",
@@ -1659,6 +1699,9 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "accommodation_end": "17:00",
                 "standard_hours_change_minutes": 0,
                 "notes": "Standard workday",
+                "level": "COMPANY_DEFAULT",
+                "worksites": None,
+                "employee": None,
             }
         ],
     ),

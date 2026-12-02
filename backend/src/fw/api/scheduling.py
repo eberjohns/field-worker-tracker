@@ -18,7 +18,6 @@ from fw.modules.scheduling import (
     BaseRosterTemplateCreate,
     BaseRosterTemplateRead,
     CandidateRecommendationRead,
-    CoverageResponse,
     LeaveBulkCoverRequest,
     LeaveBulkCoverResponse,
     LeaveDecisionRequest,
@@ -48,7 +47,6 @@ from fw.modules.scheduling import (
     StandingAssignmentEndRequest,
     StandingAssignmentRead,
     ValidationReportRead,
-    WorkerAllocationResponse,
 )
 from fw.modules.scheduling.assignments_io import (
     export_assignments_xlsx,
@@ -97,44 +95,6 @@ async def get_weekly_roster(
         grade_group=grade_group,
         problems_only=problems_only,
     )
-
-
-# -------------------------------------------------------------------------
-# Job Coverage View
-# -------------------------------------------------------------------------
-
-
-@router.get("/schedule/coverage", response_model=CoverageResponse)
-async def get_schedule_coverage(
-    week_start: date = Query(..., description="Start date of the week (Monday)"),
-    group_id: UUID | None = Query(None),
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-) -> CoverageResponse:
-    """Job-centred coverage view: worksites > items > daily staffing and TO_BE_COVERED slots."""
-    service = SchedulingService(session)
-    return await service.get_coverage_view(
-        week_start=week_start, group_id=group_id, current_user=current_user
-    )
-
-
-# -------------------------------------------------------------------------
-# Worker Allocation (Capacity Side Panel)
-# -------------------------------------------------------------------------
-
-
-@router.get("/workers/{id}/allocation", response_model=WorkerAllocationResponse)
-async def get_worker_allocation(
-    id: UUID,
-    work_date: date | None = Query(
-        None, description="Target date for allocation (defaults to today)"
-    ),
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-) -> WorkerAllocationResponse:
-    """Allocated hours per day/week/month against standard hours (feeds the side panel)."""
-    service = SchedulingService(session)
-    return await service.get_worker_allocation(employee_id=id, work_date=work_date)
 
 
 # -------------------------------------------------------------------------

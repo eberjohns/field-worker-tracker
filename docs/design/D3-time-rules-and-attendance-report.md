@@ -2,6 +2,8 @@
 
 Users: Admin (all), Engineer (their scope), others read. Rules: BR-AT-06/13, `05-attendance-engine.md`.
 
+> **Superseded in part by DEC-71 (2 Dec 2026):** rules now have levels (Company default, Company season, Worksites, Drivers, Employee); team and outdoor/indoor rules are gone; Engineers and Superintendents edit Worksites and Employee rules in their scope. See `03-business-rules.md` BR-ST-01 to BR-ST-01b, `10-ui-views.md` §3.10 and ADR-012's amendment. The planned-schedule and attendance-table parts below still hold.
+
 ## The five-point planned schedule
 | Point | Meaning | Example |
 |---|---|---|

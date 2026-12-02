@@ -207,24 +207,27 @@ Effective-dated settings values (overtime rates, provisions, grace periods). Key
 | `description` | Optional | text |  | Setting documentation. |
 
 ### 14. Time_Rules
-Effective-dated time rules by company, team, driver, or employee scope. Key: `rule_name` + `scope_type` + `scope_id` + `start_date`.
+Effective-dated time rules by level (DEC-71): COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE. Key: `rule_name` + level scope + employee + `start_date`. Blank times are inherited from the level below; the company default must set all five (`DEFAULT_RULE_INCOMPLETE`). The three new columns are at the end, so files made with the older template still import: there `scope_type` COMPANY is a default (no end date) or a season (an end date). `scope_type` TEAM (`TEAM_RULES_REMOVED`) and `applies_to` OUTDOOR_ONLY or INDOOR_ONLY (`APPLIES_TO_REMOVED`) are refused: use EMPLOYEE rules per person or a WORKSITES rule with the sites' job numbers. Worksites rules get their sites after the Worksites sheet is committed, so sites added by the same file count.
 
 | Column | Need | Type | Allowed values | Meaning |
 |---|---|---|---|---|
 | `rule_name` | Required | text |  | Rule label. |
 | `country` | Optional | text | AE, SA | Country code. |
-| `scope_type` | Required | text | COMPANY, TEAM, DRIVERS, EMPLOYEE | Rule scope. |
-| `scope_id` | Optional | text |  | Employee tally_id for TEAM or EMPLOYEE. |
-| `applies_to` | Required | text | ALL, OUTDOOR_ONLY, INDOOR_ONLY | Environmental scope. |
-| `start_date` | Required | date |  | Start date YYYY-MM-DD. |
-| `end_date` | Optional | date |  | End date YYYY-MM-DD. |
-| `accommodation_start` | Optional | time |  | HH:MM. |
-| `first_site_start` | Optional | time |  | HH:MM. |
-| `break_minutes` | Optional | int |  | Break duration in minutes. |
-| `last_site_end` | Optional | time |  | HH:MM. |
-| `accommodation_end` | Optional | time |  | HH:MM. |
+| `scope_type` | Optional | text | COMPANY, WORKSITES, DRIVERS, EMPLOYEE | Older files. Leave blank and use `level`. TEAM is refused. |
+| `scope_id` | Optional | text |  | Older files: the employee's Tally ID. Use `employee`. |
+| `applies_to` | Optional | text | ALL | Older files only; must be ALL or blank. |
+| `start_date` | Required | date |  | Takes effect from YYYY-MM-DD. |
+| `end_date` | Optional | date |  | Until YYYY-MM-DD. A season needs one; the default has none. |
+| `accommodation_start` | Optional | time |  | HH:MM. Blank = inherit. |
+| `first_site_start` | Optional | time |  | HH:MM. Blank = inherit. |
+| `break_minutes` | Optional | int |  | Break in minutes. Blank = inherit. |
+| `last_site_end` | Optional | time |  | HH:MM. Blank = inherit. |
+| `accommodation_end` | Optional | time |  | HH:MM. Blank = inherit. |
 | `standard_hours_change_minutes` | Optional | int |  | Change in minutes (e.g. -120). |
 | `notes` | Optional | text |  | Free text notes. |
+| `level` | Optional | text | COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS, EMPLOYEE | The rule's level. Blank: taken from `scope_type`. |
+| `worksites` | Optional | text |  | WORKSITES: job numbers, comma-separated (e.g. `12A14301, 12C14302`); each must exist or be on the Worksites sheet. |
+| `employee` | Optional | text |  | EMPLOYEE: the employee's Tally ID. |
 
 ### 15. Worksite_Supervisors
 Decides which worksites each Supervisor sees, and through them which worksites their Superintendents and Engineers see. The employee must have role SUPERVISOR. Committed after Worksites and Employees. Rows are never removed by import: end an assignment in the app. Key: `job_number` + `supervisor_tally_id`.

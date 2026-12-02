@@ -1,6 +1,6 @@
 """Service layer for Notifications and Alerts."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -11,9 +11,7 @@ from fw.core.clock import site_today
 from fw.core.errors import AppError
 from fw.modules.identity.models import User
 from fw.modules.notifications.models import Alert
-from fw.modules.org import Employee, EmployeeDocument
 from fw.modules.org.service import OrgService
-from fw.modules.settings import SettingsService
 
 
 class NotificationService:
@@ -139,62 +137,73 @@ class NotificationService:
 
     @staticmethod
     async def check_document_expiry_alerts(session: AsyncSession) -> int:
-        """Scan active employee documents and raise DOC_EXPIRY alerts for those within lead days."""
-        lead_days_setting = await SettingsService.get_setting(
-            session=session,
-            key="document_expiry_lead_days",
-            default=30,
-        )
-        try:
-            lead_days = int(lead_days_setting) if lead_days_setting else 30
-        except (ValueError, TypeError):
-            lead_days = 30
+        """Keep DOC_EXPIRY alerts in line with the documents that are expired or expiring.
 
+        Same selection as the Documents page and the dashboard (``OrgService.due_documents``).
+        Runs daily, after an import commit or rollback and after a document is added or edited
+        (owner, 1 Dec 2026). Raises an alert per due document, refreshes an open alert whose
+        expiry changed or that has now expired, and resolves open alerts for documents that are
+        renewed, deactivated or belong to an inactive employee. Returns the alerts created."""
+        lead_days = await OrgService.document_expiry_lead_days(session)
         today = site_today()
-        cutoff_date = today + timedelta(days=lead_days)
-
-        stmt = (
-            select(EmployeeDocument, Employee.name)
-            .join(Employee, EmployeeDocument.employee_id == Employee.id)
-            .where(
-                EmployeeDocument.is_active.is_(True),
-                EmployeeDocument.expiry_date <= cutoff_date,
-            )
-        )
-        rows = (await session.execute(stmt)).all()
-        created_count = 0
-
-        for doc, emp_name in rows:
-            # Check if alert already exists for this document
-            existing = await session.execute(
-                select(Alert.id).where(
-                    Alert.alert_type == "DOC_EXPIRY",
-                    Alert.ref_id == doc.id,
-                    Alert.status == "OPEN",
+        due = await OrgService.due_documents(session, lead_days)
+        open_alerts = {
+            a.ref_id: a
+            for a in (
+                await session.execute(
+                    select(Alert).where(Alert.alert_type == "DOC_EXPIRY", Alert.status == "OPEN")
                 )
             )
-            if existing.scalar_one_or_none() is not None:
-                continue
-
+            .scalars()
+            .all()
+        }
+        created_count = 0
+        due_ids: set[UUID] = set()
+        for doc, emp_name, tally_id in due:
+            due_ids.add(doc.id)
             days_left = (doc.expiry_date - today).days
-
+            who = f"{emp_name} ({tally_id})" if tally_id else emp_name
+            if days_left < 0:
+                title = f"Expired Document: {who} ({doc.document_type})"
+                message = (
+                    f"{doc.document_type} for {who} expired on {doc.expiry_date} "
+                    f"({-days_left} days ago)."
+                )
+            else:
+                title = f"Expiring Document: {who} ({doc.document_type})"
+                message = (
+                    f"{doc.document_type} for {who} expires on {doc.expiry_date} "
+                    f"({days_left} days left)."
+                )
+            details = {
+                "document_id": str(doc.id),
+                "document_type": doc.document_type,
+                "expiry_date": str(doc.expiry_date),
+                "days_left": days_left,
+                "expired": days_left < 0,
+                "tally_id": tally_id,
+            }
+            alert = open_alerts.get(doc.id)
+            if alert is not None:
+                if (alert.details or {}).get("days_left") != days_left or alert.title != title:
+                    alert.title, alert.message, alert.details = title, message, details
+                continue
             await NotificationService.create_alert(
                 session=session,
                 alert_type="DOC_EXPIRY",
-                title=f"Expiring Document: {emp_name} ({doc.document_type})",
-                message=f"{doc.document_type} for {emp_name} expires on {doc.expiry_date} ({days_left} days left).",
+                title=title,
+                message=message,
                 ref_type="EMPLOYEE_DOCUMENT",
                 ref_id=doc.id,
                 employee_id=doc.employee_id,
                 target_role="ADMIN",
-                details={
-                    "document_id": str(doc.id),
-                    "document_type": doc.document_type,
-                    "expiry_date": str(doc.expiry_date),
-                    "days_left": days_left,
-                },
+                details=details,
             )
             created_count += 1
-
+        now = datetime.now(UTC)
+        for ref_id, alert in open_alerts.items():
+            if ref_id not in due_ids:
+                alert.status = "RESOLVED"
+                alert.resolved_at = now
         await session.flush()
         return created_count

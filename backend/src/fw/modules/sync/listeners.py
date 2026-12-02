@@ -7,7 +7,7 @@ from uuid import UUID, uuid5
 
 import structlog
 from geoalchemy2.functions import ST_AsGeoJSON
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.events import (
@@ -342,8 +342,8 @@ async def handle_holiday_changed(event: HolidayChanged, session: AsyncSession) -
 async def handle_time_rule_changed(event: TimeRuleChanged, session: AsyncSession) -> None:
     """A time rule changed: re-send the working DAY_PLANs it can touch (owner, 30 Nov 2026).
 
-    Workers: the rule's scope (the employee; the team, meaning workers with an active reporting
-    line to the scope manager; drivers; or everyone), in its country or all countries. Dates:
+    Workers: the rule's scope (the employee; workers scheduled at one of a Worksites rule's
+    sites; drivers; or everyone), in its country or all countries (DEC-71). Dates:
     the rule's range inside the sync window (today .. today + 30). Each plan is resolved like
     the snapshot (``fw.modules.sync.day_plans``); only working days are sent, because only they
     carry planned times. Leave, weekly off and holiday days do not depend on time rules.
@@ -370,15 +370,26 @@ async def handle_time_rule_changed(event: TimeRuleChanged, session: AsyncSession
         if event.scope_employee_id is None:
             return
         stmt = stmt.where(Employee.id == event.scope_employee_id)
-    elif scope == "TEAM":
-        if event.scope_employee_id is None:
+    elif scope == "WORKSITES":
+        # Workers scheduled at one of the rule's sites on those dates, or with a Base Planner
+        # entry there (the day plan falls back to the blueprint on dates without a row).
+        sites = list(event.worksite_ids or [])
+        if not sites:
             return
         stmt = stmt.where(
-            Employee.id.in_(
-                select(EmployeeReportingLine.employee_id).where(
-                    EmployeeReportingLine.manager_id == event.scope_employee_id,
-                    EmployeeReportingLine.is_active.is_(True),
-                )
+            or_(
+                Employee.id.in_(
+                    select(ScheduledWork.employee_id).where(
+                        ScheduledWork.worksite_id.in_(sites),
+                        ScheduledWork.work_date.in_(sorted(dates)),
+                    )
+                ),
+                Employee.id.in_(
+                    select(BaseRosterEntry.employee_id)
+                    .join(BaseRosterTemplate, BaseRosterEntry.template_id == BaseRosterTemplate.id)
+                    .join(JobItem, BaseRosterTemplate.job_item_id == JobItem.id)
+                    .where(JobItem.worksite_id.in_(sites))
+                ),
             )
         )
     elif scope == "DRIVERS":

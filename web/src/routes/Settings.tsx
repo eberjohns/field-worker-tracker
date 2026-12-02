@@ -26,6 +26,8 @@ import { ArchiveSettings } from "../features/admin/ArchiveSettings";
 import { MapUsagePanel } from "../features/admin/MapUsagePanel";
 import { ScheduledJobsPanel } from "../features/admin/ScheduledJobsPanel";
 import { ManagedListsPanel } from "../features/lookups/ManagedListsPanel";
+import { TimeRulesPanel } from "../features/timeRules/TimeRulesPanel";
+import { levelLabel } from "../features/timeRules/timeRules";
 import { addLookupValue, lookupLoaded, useLookup } from "../features/lookups/useLookup";
 import { isBudgetOnly, splitBudgetOnly, valueKey } from "../features/lookups/lookupUtils";
 import { ApiError, DatePicker, EmptyState, HScroll, Modal, problemFromBody, SkeletonText, useDialogs, useToast } from "../ui";
@@ -38,26 +40,6 @@ interface SettingItem {
   unit: string | null;
   effective_from: string;
   effective_to: string | null;
-}
-
-interface TimeRuleItem {
-  id: string;
-  name: string;
-  country: string | null;
-  scope_type: string;
-  scope_employee_id: string | null;
-  applies_to: string;
-  start_date: string;
-  end_date: string | null;
-  accommodation_start: string | null;
-  first_site_start: string | null;
-  break_minutes: number | null;
-  last_site_end: string | null;
-  accommodation_end: string | null;
-  standard_hours_change_minutes: number | null;
-  notes: string | null;
-  is_active: boolean;
-  version: number;
 }
 
 interface ConsentPolicyItem {
@@ -81,7 +63,8 @@ interface EmployeeItem {
 interface ResolvedSchedule {
   employee_id: string;
   date: string;
-  is_outdoor: boolean | null;
+  site_ids: string[];
+  break_source: string;
   accommodation_start: string | null;
   first_site_start: string | null;
   break_minutes: number;
@@ -101,14 +84,15 @@ interface ResolvedSchedule {
       scope_type: string;
       field_name: string;
       value: any;
+      level?: string;
+      worksite_id?: string | null;
     }
   >;
   matched_rules: Array<{
     rule_id: string;
     rule_name: string;
     scope_type: string;
-    applies_to: string;
-    priority_score: number;
+    level: string;
     is_match: boolean;
     status: string;
     reasons: string[];
@@ -136,7 +120,6 @@ export const Settings: React.FC = () => {
 
   // Data states
   const [settings, setSettings] = useState<SettingItem[]>([]);
-  const [timeRules, setTimeRules] = useState<TimeRuleItem[]>([]);
   const [consentPolicies, setConsentPolicies] = useState<ConsentPolicyItem[]>([]);
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -153,29 +136,9 @@ export const Settings: React.FC = () => {
   const [historyKey, setHistoryKey] = useState<string | null>(null);
   const [historyItems, setHistoryItems] = useState<SettingItem[]>([]);
 
-  // Time Rule Modal
-  const [showNewRuleModal, setShowNewRuleModal] = useState(false);
-  const [newRuleForm, setNewRuleForm] = useState({
-    name: "",
-    country: "AE",
-    scope_type: user?.role === "ENGINEER" ? "TEAM" : "COMPANY",
-    scope_employee_id: "",
-    applies_to: "ALL",
-    start_date: new Date().toISOString().split("T")[0],
-    end_date: "",
-    accommodation_start: "05:00",
-    first_site_start: "06:00",
-    break_minutes: 30,
-    last_site_end: "15:30",
-    accommodation_end: "17:00",
-    standard_hours_change_minutes: 0,
-    notes: "",
-  });
-
   // Check Tool State
   const [checkEmployeeId, setCheckEmployeeId] = useState<string>("");
   const [checkDate, setCheckDate] = useState<string>(new Date().toISOString().split("T")[0]);
-  const [checkIsOutdoor, setCheckIsOutdoor] = useState<boolean>(true);
   const [resolvedResult, setResolvedResult] = useState<ResolvedSchedule | null>(null);
 
 
@@ -204,21 +167,6 @@ export const Settings: React.FC = () => {
       if (res.ok) setSettings(await res.json());
     } catch {
       setErrorMessage("Failed to load company settings.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchTimeRules = async () => {
-    setLoading(true);
-    try {
-      const countryParam = countryFilter !== "ALL" ? `?country=${countryFilter}` : "";
-      const res = await fetch(`/api/v1/time-rules${countryParam}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) setTimeRules(await res.json());
-    } catch {
-      setErrorMessage("Failed to load time rules.");
     } finally {
       setLoading(false);
     }
@@ -264,7 +212,6 @@ export const Settings: React.FC = () => {
     if (activeTab === "company" || activeTab === "budget" || activeTab === "password") {
       fetchSettings();
     } else if (activeTab === "timerules") {
-      fetchTimeRules();
     } else if (activeTab === "consent") {
       fetchConsentPolicies();
     }
@@ -336,70 +283,6 @@ export const Settings: React.FC = () => {
     }
   };
 
-  const handleCreateTimeRule = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    try {
-      const payload = {
-        name: newRuleForm.name,
-        country: newRuleForm.country || null,
-        scope_type: newRuleForm.scope_type,
-        scope_employee_id: newRuleForm.scope_employee_id || null,
-        applies_to: newRuleForm.applies_to,
-        start_date: newRuleForm.start_date,
-        end_date: newRuleForm.end_date || null,
-        accommodation_start: newRuleForm.accommodation_start || null,
-        first_site_start: newRuleForm.first_site_start || null,
-        break_minutes: Number(newRuleForm.break_minutes),
-        last_site_end: newRuleForm.last_site_end || null,
-        accommodation_end: newRuleForm.accommodation_end || null,
-        standard_hours_change_minutes: Number(newRuleForm.standard_hours_change_minutes),
-        notes: newRuleForm.notes || null,
-      };
-
-      const res = await fetch("/api/v1/time-rules", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Failed to create time rule.");
-      }
-
-      toast.success(`Time rule '${newRuleForm.name}' created successfully.`);
-      setShowNewRuleModal(false);
-      fetchTimeRules();
-    } catch (err: any) {
-      setErrorMessage(err.message);
-    }
-  };
-
-  const handleDeleteTimeRule = async (id: string, name: string) => {
-    if (!(await dialogs.confirm({ title: "Deactivate time rule?", message: `Deactivate time rule '${name}'?`, confirmLabel: "Deactivate", variant: "destructive", requireText: "DEACTIVATE" }))) return;
-    setErrorMessage(null);
-
-    try {
-      const res = await fetch(`/api/v1/time-rules/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Failed to deactivate time rule.");
-      }
-      toast.success(`Time rule '${name}' deactivated.`);
-      fetchTimeRules();
-    } catch (err: any) {
-      setErrorMessage(err.message);
-    }
-  };
-
   const handleResolveSchedule = async () => {
     if (!checkEmployeeId) return;
     setLoading(true);
@@ -407,7 +290,7 @@ export const Settings: React.FC = () => {
 
     try {
       const res = await fetch(
-        `/api/v1/time-rules/resolve?employee_id=${checkEmployeeId}&date=${checkDate}&is_outdoor=${checkIsOutdoor}`,
+        `/api/v1/time-rules/resolve?employee_id=${checkEmployeeId}&date=${checkDate}`,
         {
           headers: { Authorization: `Bearer ${token}` },
         }
@@ -575,7 +458,6 @@ export const Settings: React.FC = () => {
       setShowResetPassword(false);
       setResetModalError(null);
       fetchSettings();
-      fetchTimeRules();
       fetchConsentPolicies();
       fetchEmployees();
     } catch (err: any) {
@@ -762,125 +644,8 @@ export const Settings: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: Time Rules */}
-      {activeTab === "timerules" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-500">
-              Precedence: <strong className="text-slate-700">Employee &gt; Team &gt; Drivers &gt; Company</strong>.
-              Outdoor-only rules win over general rules on outdoor worksites.
-            </p>
-            {(user?.role === "ADMIN" || user?.role === "ENGINEER") && (
-              <button
-                onClick={() => setShowNewRuleModal(true)}
-                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg flex items-center gap-1.5 shadow-sm transition"
-              >
-                <Plus className="w-4 h-4" />
-                New Time Rule
-              </button>
-            )}
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 font-semibold text-xs uppercase border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4">Name</th>
-                  <th className="py-3 px-4">Scope</th>
-                  <th className="py-3 px-4">Applies To</th>
-                  <th className="py-3 px-4">Valid Range</th>
-                  <th className="py-3 px-4">Acc. Start</th>
-                  <th className="py-3 px-4">1st Site</th>
-                  <th className="py-3 px-4">Break</th>
-                  <th className="py-3 px-4">Last Site</th>
-                  <th className="py-3 px-4">Acc. End</th>
-                  <th className="py-3 px-4">Std Change</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {timeRules.length === 0 ? (
-                  <tr>
-                    <td colSpan={11}>
-                      <EmptyState compact title="No time rules found." />
-                    </td>
-                  </tr>
-                ) : (
-                  timeRules.map((rule) => (
-                    <tr key={rule.id} className="hover:bg-slate-50 transition">
-                      <td className="py-3 px-4 font-medium text-slate-900">
-                        {rule.name}
-                        {rule.country && (
-                          <span className="ml-1.5 text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
-                            {rule.country}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                            rule.scope_type === "COMPANY"
-                              ? "bg-blue-100 text-blue-700"
-                              : rule.scope_type === "TEAM"
-                              ? "bg-purple-100 text-purple-700"
-                              : rule.scope_type === "DRIVERS"
-                              ? "bg-amber-100 text-amber-700"
-                              : "bg-emerald-100 text-emerald-700"
-                          }`}
-                        >
-                          {rule.scope_type}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-xs font-medium">
-                        {rule.applies_to === "OUTDOOR_ONLY" ? (
-                          <span className="text-amber-700 font-semibold">Outdoor Only</span>
-                        ) : rule.applies_to === "INDOOR_ONLY" ? (
-                          <span className="text-cyan-700 font-semibold">Indoor Only</span>
-                        ) : (
-                          <span className="text-slate-500">All Jobs</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
-                        {rule.start_date}
-                        {rule.end_date ? ` to ${rule.end_date}` : " onwards"}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-xs">{rule.accommodation_start || "-"}</td>
-                      <td className="py-3 px-4 font-mono text-xs">{rule.first_site_start || "-"}</td>
-                      <td className="py-3 px-4 text-xs">
-                        {rule.break_minutes !== null ? `${rule.break_minutes}m` : "-"}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-xs">{rule.last_site_end || "-"}</td>
-                      <td className="py-3 px-4 font-mono text-xs">{rule.accommodation_end || "-"}</td>
-                      <td className="py-3 px-4 text-xs font-semibold">
-                        {rule.standard_hours_change_minutes ? (
-                          <span className="text-rose-600">
-                            {rule.standard_hours_change_minutes} min
-                          </span>
-                        ) : (
-                          "-"
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        {(user?.role === "ADMIN" ||
-                          (user?.role === "ENGINEER" &&
-                            rule.scope_type !== "COMPANY" &&
-                            rule.scope_type !== "DRIVERS")) && (
-                          <button
-                            onClick={() => handleDeleteTimeRule(rule.id, rule.name)}
-                            className="px-2 py-1 text-xs text-rose-600 hover:bg-rose-50 rounded transition"
-                          >
-                            Deactivate
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {/* TAB 2: Time Rules (DEC-71: levels) */}
+      {activeTab === "timerules" && <TimeRulesPanel country={countryFilter} />}
 
       {/* TAB 3: Resolver Check Tool */}
       {activeTab === "checktool" && (
@@ -923,28 +688,9 @@ export const Settings: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Job Setting</label>
-                <div className="flex items-center gap-3 pt-2">
-                  <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="outdoorToggle"
-                      checked={checkIsOutdoor}
-                      onChange={() => setCheckIsOutdoor(true)}
-                    />
-                    Outdoor Worksite
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="outdoorToggle"
-                      checked={!checkIsOutdoor}
-                      onChange={() => setCheckIsOutdoor(false)}
-                    />
-                    Indoor Worksite
-                  </label>
-                </div>
+              <div className="text-xs text-slate-500 self-end pb-2">
+                Uses the worker&apos;s scheduled sites that day, in order (first site for the start times, last
+                site for the end times).
               </div>
 
               <div className="flex items-end">
@@ -1055,7 +801,9 @@ export const Settings: React.FC = () => {
                         <div className="text-right">
                           <span className="font-semibold text-slate-800">{src.rule_name}</span>
                           <span className="ml-1 text-[10px] bg-slate-100 text-slate-600 px-1 py-0.5 rounded">
-                            {src.scope_type}
+                            {field === "break_minutes" && resolvedResult.break_source === "SALARY_STRUCTURE"
+                              ? "Crew break"
+                              : levelLabel(src.level) || src.scope_type}
                           </span>
                         </div>
                       </div>
@@ -1438,201 +1186,6 @@ export const Settings: React.FC = () => {
         </Modal>
       )}
 
-      {/* MODAL: New Time Rule */}
-      {showNewRuleModal && (
-        <Modal
-          open
-          onClose={() => setShowNewRuleModal(false)}
-          size="md"
-          title="Create Time Rule"
-          description="Define 5-point planned hours, break, and standard hours adjustment."
-        >
-          <div className="space-y-4">
-            <form onSubmit={handleCreateTimeRule} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Rule Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Ramadan 2027, Summer Outdoor, Kamran Team"
-                  value={newRuleForm.name}
-                  onChange={(e) => setNewRuleForm({ ...newRuleForm, name: e.target.value })}
-                  className="w-full border border-slate-200 rounded-lg p-2"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Scope Level</label>
-                  <select
-                    value={newRuleForm.scope_type}
-                    onChange={(e) =>
-                      setNewRuleForm({ ...newRuleForm, scope_type: e.target.value })
-                    }
-                    className="w-full border border-slate-200 rounded-lg p-2"
-                  >
-                    {user?.role === "ADMIN" && <option value="COMPANY">COMPANY (All)</option>}
-                    {user?.role === "ADMIN" && <option value="DRIVERS">DRIVERS</option>}
-                    <option value="TEAM">TEAM (Manager linked)</option>
-                    <option value="EMPLOYEE">EMPLOYEE (Individual)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Applies To</label>
-                  <select
-                    value={newRuleForm.applies_to}
-                    onChange={(e) =>
-                      setNewRuleForm({ ...newRuleForm, applies_to: e.target.value })
-                    }
-                    className="w-full border border-slate-200 rounded-lg p-2"
-                  >
-                    <option value="ALL">All Jobs</option>
-                    <option value="OUTDOOR_ONLY">Outdoor Only</option>
-                    <option value="INDOOR_ONLY">Indoor Only</option>
-                  </select>
-                </div>
-              </div>
-
-              {(newRuleForm.scope_type === "TEAM" || newRuleForm.scope_type === "EMPLOYEE") && (
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    {newRuleForm.scope_type === "TEAM" ? "Team Manager" : "Target Employee"}
-                  </label>
-                  <select
-                    required
-                    value={newRuleForm.scope_employee_id}
-                    onChange={(e) =>
-                      setNewRuleForm({ ...newRuleForm, scope_employee_id: e.target.value })
-                    }
-                    className="w-full border border-slate-200 rounded-lg p-2"
-                  >
-                    <option value="">-- Select Person --</option>
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.tally_id} - {emp.name} ({emp.role})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <DatePicker
-                    label="Start Date"
-                    required
-                    value={newRuleForm.start_date}
-                    onChange={(iso) => setNewRuleForm({ ...newRuleForm, start_date: iso })}
-                    size="lg"
-                  />
-                </div>
-                <div>
-                  <DatePicker
-                    label="End Date (optional)"
-                    value={newRuleForm.end_date}
-                    onChange={(iso) => setNewRuleForm({ ...newRuleForm, end_date: iso })}
-                    size="lg"
-                  />
-                </div>
-              </div>
-
-              {/* 5-point schedule */}
-              <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Acc. Start</label>
-                  <input
-                    type="time"
-                    value={newRuleForm.accommodation_start}
-                    onChange={(e) =>
-                      setNewRuleForm({ ...newRuleForm, accommodation_start: e.target.value })
-                    }
-                    className="w-full border border-slate-200 rounded p-1.5 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">1st Site</label>
-                  <input
-                    type="time"
-                    value={newRuleForm.first_site_start}
-                    onChange={(e) =>
-                      setNewRuleForm({ ...newRuleForm, first_site_start: e.target.value })
-                    }
-                    className="w-full border border-slate-200 rounded p-1.5 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Break (min)</label>
-                  <input
-                    type="number"
-                    value={newRuleForm.break_minutes}
-                    onChange={(e) =>
-                      setNewRuleForm({ ...newRuleForm, break_minutes: Number(e.target.value) })
-                    }
-                    className="w-full border border-slate-200 rounded p-1.5 font-mono text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Last Site</label>
-                  <input
-                    type="time"
-                    value={newRuleForm.last_site_end}
-                    onChange={(e) =>
-                      setNewRuleForm({ ...newRuleForm, last_site_end: e.target.value })
-                    }
-                    className="w-full border border-slate-200 rounded p-1.5 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Acc. End</label>
-                  <input
-                    type="time"
-                    value={newRuleForm.accommodation_end}
-                    onChange={(e) =>
-                      setNewRuleForm({ ...newRuleForm, accommodation_end: e.target.value })
-                    }
-                    className="w-full border border-slate-200 rounded p-1.5 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Std Change (m)</label>
-                  <input
-                    type="number"
-                    placeholder="e.g. -120"
-                    value={newRuleForm.standard_hours_change_minutes}
-                    onChange={(e) =>
-                      setNewRuleForm({
-                        ...newRuleForm,
-                        standard_hours_change_minutes: Number(e.target.value),
-                      })
-                    }
-                    className="w-full border border-slate-200 rounded p-1.5 font-mono text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowNewRuleModal(false)}
-                  className="px-3 py-1.5 border border-slate-200 text-slate-600 rounded-lg"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-indigo-600 text-white rounded-lg font-medium shadow-sm"
-                >
-                  Create Rule
-                </button>
-              </div>
-            </form>
-          </div>
-        </Modal>
-      )}
 
 
       {/* MODAL: Consent Policy */}

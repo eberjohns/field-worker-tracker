@@ -39,3 +39,20 @@ async def locked_attendance_dates(
         .distinct()
     )
     return {d for (d,) in rows.all()}
+
+
+async def approved_payroll_period(
+    session: AsyncSession, country: str | None, start: date, end: date | None = None
+) -> tuple[date, date] | None:
+    """The latest approved payroll period of ``country`` (any country when None) that overlaps
+    ``start``..``end`` (open-ended when None), if any: a time-rule change can't reach into it
+    (DEC-71)."""
+    stmt = select(PayrollRun.period_start, PayrollRun.period_end).where(
+        PayrollRun.status == "APPROVED", PayrollRun.period_end >= start
+    )
+    if end is not None:
+        stmt = stmt.where(PayrollRun.period_start <= end)
+    if country:
+        stmt = stmt.where(PayrollRun.country == country.upper())
+    row = (await session.execute(stmt.order_by(PayrollRun.period_end.desc()).limit(1))).first()
+    return (row[0], row[1]) if row else None

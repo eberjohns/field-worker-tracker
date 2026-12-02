@@ -1232,62 +1232,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/time-rules": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Time Rules */
-        get: operations["list_time_rules_api_v1_time_rules_get"];
-        put?: never;
-        /** Create Time Rule */
-        post: operations["create_time_rule_api_v1_time_rules_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/time-rules/{rule_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete Time Rule */
-        delete: operations["delete_time_rule_api_v1_time_rules__rule_id__delete"];
-        options?: never;
-        head?: never;
-        /** Update Time Rule */
-        patch: operations["update_time_rule_api_v1_time_rules__rule_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/time-rules/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Resolve Time Rules
-         * @description Resolve 5-point planned schedule and explain which rule won.
-         */
-        get: operations["resolve_time_rules_api_v1_time_rules_resolve_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/public-holidays": {
         parameters: {
             query?: never;
@@ -1388,6 +1332,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/time-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Time Rules
+         * @description Active rules the user may see (DEC-71).
+         */
+        get: operations["list_time_rules_api_v1_time_rules_get"];
+        put?: never;
+        /** Create Time Rule */
+        post: operations["create_time_rule_api_v1_time_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/time-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Time Rule
+         * @description Deactivate a rule (its whole range). A rule reaching into an approved payroll period
+         *     can't be deactivated; end it instead (an end date).
+         */
+        delete: operations["delete_time_rule_api_v1_time_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Time Rule
+         * @description Edit a rule; returns the edited rule and, when ``effective_from`` split it, the new
+         *     version that carries the edit from that day.
+         */
+        patch: operations["update_time_rule_api_v1_time_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/time-rules/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve Time Rules
+         * @description The worker's planned day as attendance and the phone compute it (shared resolver), with
+         *     the day's scheduled sites, the crew break, and which rule supplied each time.
+         */
+        get: operations["resolve_time_rules_api_v1_time_rules_resolve_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lookups/{list_key}": {
         parameters: {
             query?: never;
@@ -1410,6 +1422,49 @@ export interface paths {
          *     need ``confirm_near_match``. Grade codes are refused (422 ``GRADE_FROM_REVISION_ONLY``).
          */
         post: operations["add_lookup_value_api_v1_lookups__list_key__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lookups/{list_key}/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Filter Options
+         * @description Options for a filter (owner, 1 Dec 2026): the distinct values present in the data being
+         *     filtered, each flagged ``retired`` when the list has it deactivated. Create and edit dropdowns
+         *     use ``GET /lookups/{list_key}`` (active values) instead.
+         */
+        get: operations["lookup_filter_options_api_v1_lookups__list_key__filter_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lookups/{list_key}/{value_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Value Usage
+         * @description What uses a value (Admin, shown in the deactivate confirm): active employees, active job
+         *     items on active worksites, and the countries whose budget-only roles list it.
+         */
+        get: operations["lookup_value_usage_api_v1_lookups__list_key___value_id__usage_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2734,46 +2789,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schedule/coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Schedule Coverage
-         * @description Job-centred coverage view: worksites > items > daily staffing and TO_BE_COVERED slots.
-         */
-        get: operations["get_schedule_coverage_api_v1_schedule_coverage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/workers/{id}/allocation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Worker Allocation
-         * @description Allocated hours per day/week/month against standard hours (feeds the side panel).
-         */
-        get: operations["get_worker_allocation_api_v1_workers__id__allocation_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/occurrences/{id}/recommendations": {
         parameters: {
             query?: never;
@@ -4041,7 +4056,8 @@ export interface paths {
         };
         /**
          * List Expiring Documents
-         * @description Retrieve expiring and expired documents with validity indicators.
+         * @description Documents with validity indicators, expired first. Lead days default to the company
+         *     setting (returned as ``within_days``).
          */
         get: operations["list_expiring_documents_api_v1_documents_expiring_get"];
         put?: never;
@@ -4764,32 +4780,6 @@ export interface components {
             sha256_checksum: string;
             /** Message */
             message: string;
-        };
-        /** AssignedWorkerSummary */
-        AssignedWorkerSummary: {
-            /**
-             * Employee Id
-             * Format: uuid
-             */
-            employee_id: string;
-            /** Name */
-            name: string;
-            /** Tally Id */
-            tally_id: string;
-            /**
-             * Scheduled Work Id
-             * Format: uuid
-             */
-            scheduled_work_id: string;
-            /**
-             * Source
-             * @default DIRECT
-             */
-            source: string;
-            /** Standing Assignment Id */
-            standing_assignment_id?: string | null;
-            /** Standing Assignment Version */
-            standing_assignment_version?: number | null;
         };
         /** AttendanceApprovalResponse */
         AttendanceApprovalResponse: {
@@ -5884,111 +5874,6 @@ export interface components {
              */
             created_at: string;
         };
-        /** CoverageDayCell */
-        CoverageDayCell: {
-            /**
-             * Work Date
-             * Format: date
-             */
-            work_date: string;
-            /** Weekday */
-            weekday: string;
-            /** Required Staff Count */
-            required_staff_count: number;
-            /** Assigned Staff Count */
-            assigned_staff_count: number;
-            /** Is To Be Covered */
-            is_to_be_covered: boolean;
-            /**
-             * Is Excess
-             * @default false
-             */
-            is_excess: boolean;
-            /**
-             * Is Quota Met
-             * @default false
-             */
-            is_quota_met: boolean;
-            /**
-             * Is Holiday
-             * @default false
-             */
-            is_holiday: boolean;
-            /** Holiday Name */
-            holiday_name?: string | null;
-            /** Assigned Workers */
-            assigned_workers: string[];
-            /** Assigned Details */
-            assigned_details?: components["schemas"]["AssignedWorkerSummary"][];
-        };
-        /** CoverageItemRow */
-        CoverageItemRow: {
-            /**
-             * Job Item Id
-             * Format: uuid
-             */
-            job_item_id: string;
-            /** Sub Item Code */
-            sub_item_code: string;
-            /** Staff Grade Description */
-            staff_grade_description: string;
-            /** Planned Grade Code */
-            planned_grade_code: string;
-            /** Deployment Type */
-            deployment_type: string;
-            /** Required Staff Count */
-            required_staff_count: number;
-            /** Hours Per Occurrence */
-            hours_per_occurrence: string;
-            /**
-             * Frequency Unit
-             * @default WEEK
-             */
-            frequency_unit: string;
-            /**
-             * Occurrences Per Period
-             * @default 6.0
-             */
-            occurrences_per_period: string;
-            /** Days */
-            days: components["schemas"]["CoverageDayCell"][];
-        };
-        /** CoverageResponse */
-        CoverageResponse: {
-            /**
-             * Week Start
-             * Format: date
-             */
-            week_start: string;
-            /**
-             * Week End
-             * Format: date
-             */
-            week_end: string;
-            /** Worksites */
-            worksites: components["schemas"]["CoverageWorksiteRow"][];
-        };
-        /** CoverageWorksiteRow */
-        CoverageWorksiteRow: {
-            /**
-             * Worksite Id
-             * Format: uuid
-             */
-            worksite_id: string;
-            /** Job Number */
-            job_number: string;
-            /** Job Name */
-            job_name: string;
-            /** Customer Type */
-            customer_type?: string | null;
-            /**
-             * Is Outdoor
-             * @default true
-             */
-            is_outdoor: boolean;
-            /** Items */
-            items: components["schemas"]["CoverageItemRow"][];
-        };
         /** DashboardSummaryResponse */
         DashboardSummaryResponse: {
             /** Today Date */
@@ -6589,6 +6474,11 @@ export interface components {
             ok_count: number;
             /** Total Count */
             total_count: number;
+            /**
+             * Within Days
+             * @default 30
+             */
+            within_days: number;
         };
         /** GenerateOccurrencesRequest */
         GenerateOccurrencesRequest: {
@@ -7609,6 +7499,19 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * LookupFilterOption
+         * @description A value present in the data a filter applies to. ``retired``: deactivated in the list.
+         */
+        LookupFilterOption: {
+            /** Value */
+            value: string;
+            /**
+             * Retired
+             * @default false
+             */
+            retired: boolean;
+        };
         /** LookupValueCreate */
         LookupValueCreate: {
             /** Value */
@@ -7650,6 +7553,37 @@ export interface components {
             is_active: boolean;
             /** Version */
             version: number;
+        };
+        /**
+         * LookupValueUsage
+         * @description What uses a managed-list value, shown before it is deactivated.
+         */
+        LookupValueUsage: {
+            /** Value */
+            value: string;
+            /**
+             * Employees
+             * @description Active employees with this value
+             * @default 0
+             */
+            employees: number;
+            /**
+             * Job Items
+             * @description Active job items on active worksites with this value
+             * @default 0
+             */
+            job_items: number;
+            /**
+             * Budget Only Countries
+             * @description Countries whose budget-only roles setting lists this value
+             */
+            budget_only_countries?: string[];
+            /**
+             * Is Last Active
+             * @description Deactivating it would leave the list empty
+             * @default false
+             */
+            is_last_active: boolean;
         };
         /** MapUsageIncrement */
         MapUsageIncrement: {
@@ -7694,10 +7628,8 @@ export interface components {
             rule_name: string;
             /** Scope Type */
             scope_type: string;
-            /** Applies To */
-            applies_to: string;
-            /** Priority Score */
-            priority_score: number;
+            /** Level */
+            level: string;
             /** Is Match */
             is_match: boolean;
             /** Status */
@@ -10487,24 +10419,35 @@ export interface components {
             /** Changed At */
             changed_at?: string | null;
         };
-        /** TimeRuleCreate */
+        /**
+         * TimeRuleCreate
+         * @description A new rule (DEC-71). Give ``level`` (or the older ``scope_type``); WORKSITES needs
+         *     ``worksite_ids``, EMPLOYEE ``scope_employee_id``; COMPANY_SEASON needs an end date and
+         *     COMPANY_DEFAULT must not have one. Blank times inherit from the level below.
+         */
         TimeRuleCreate: {
             /** Name */
             name: string;
             /** Country */
             country?: string | null;
-            /** Scope Type */
-            scope_type: string;
+            /**
+             * Level
+             * @description One of COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS, EMPLOYEE
+             */
+            level?: string | null;
+            /**
+             * Scope Type
+             * @description COMPANY, WORKSITES, DRIVERS or EMPLOYEE
+             */
+            scope_type?: string | null;
             /** Scope Employee Id */
             scope_employee_id?: string | null;
-            /**
-             * Applies To
-             * @default ALL
-             */
-            applies_to: string;
+            /** Worksite Ids */
+            worksite_ids?: string[];
             /**
              * Start Date
              * Format: date
+             * @description Takes effect from this date
              */
             start_date: string;
             /** End Date */
@@ -10539,8 +10482,8 @@ export interface components {
             scope_type: string;
             /** Scope Employee Id */
             scope_employee_id: string | null;
-            /** Applies To */
-            applies_to: string;
+            /** Worksite Ids */
+            worksite_ids?: string[];
             /**
              * Start Date
              * Format: date
@@ -10576,6 +10519,33 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Employee Label
+             * @description EMPLOYEE rules: the person's Tally ID and name (list and edit routes)
+             */
+            employee_label?: string | null;
+            /**
+             * Worksite Labels
+             * @description WORKSITES rules: job number and name of each site
+             */
+            worksite_labels?: string[];
+            /**
+             * Level
+             * @description COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE (DEC-71).
+             */
+            readonly level: string;
+            /** Level Label */
+            readonly level_label: string;
+            /**
+             * Is Default
+             * @description A Company rule with no end date: the bottom level every other rule overrides.
+             */
+            readonly is_default: boolean;
+            /**
+             * Missing Default Times
+             * @description For a company default rule, the planned points it leaves empty (should be none).
+             */
+            readonly missing_default_times: string[];
         };
         /** TimeRuleResolveResponse */
         TimeRuleResolveResponse: {
@@ -10589,14 +10559,16 @@ export interface components {
              * Format: date
              */
             date: string;
-            /** Is Outdoor */
-            is_outdoor: boolean | null;
+            /** Site Ids */
+            site_ids?: string[];
             /** Accommodation Start */
             accommodation_start: string | null;
             /** First Site Start */
             first_site_start: string | null;
             /** Break Minutes */
             break_minutes: number;
+            /** Break Source */
+            break_source: string;
             /** Last Site End */
             last_site_end: string | null;
             /** Accommodation End */
@@ -10620,20 +10592,25 @@ export interface components {
             /** Matched Rules */
             matched_rules: components["schemas"]["MatchedRuleExplanationRead"][];
         };
-        /** TimeRuleUpdate */
+        /**
+         * TimeRuleUpdate
+         * @description An edit (DEC-71). Only the fields sent change; send ``null`` to clear a time, the end
+         *     date or the notes. ``effective_from``: the edit takes effect from this date; when it is after
+         *     the rule's start date, the rule is ended the day before and a new version starts that day.
+         */
         TimeRuleUpdate: {
             /** Version */
             version: number;
+            /** Effective From */
+            effective_from?: string | null;
             /** Name */
             name?: string | null;
             /** Country */
             country?: string | null;
-            /** Scope Type */
-            scope_type?: string | null;
             /** Scope Employee Id */
             scope_employee_id?: string | null;
-            /** Applies To */
-            applies_to?: string | null;
+            /** Worksite Ids */
+            worksite_ids?: string[] | null;
             /** Start Date */
             start_date?: string | null;
             /** End Date */
@@ -10762,50 +10739,13 @@ export interface components {
             field_name: string;
             /** Value */
             value: unknown;
-        };
-        /** WorkerAllocationResponse */
-        WorkerAllocationResponse: {
             /**
-             * Employee Id
-             * Format: uuid
+             * Level
+             * @default
              */
-            employee_id: string;
-            /** Employee Name */
-            employee_name: string;
-            /** Base Standard Hours */
-            base_standard_hours: string;
-            /** Effective Daily Standard Hours */
-            effective_daily_standard_hours: string;
-            /** Today Allocated Hours */
-            today_allocated_hours: string;
-            /** Today Standard Hours */
-            today_standard_hours: string;
-            /** Today Diff */
-            today_diff: string;
-            /** Today Is Over */
-            today_is_over: boolean;
-            /** Today Is Under */
-            today_is_under: boolean;
-            /** Week Allocated Hours */
-            week_allocated_hours: string;
-            /** Week Standard Hours */
-            week_standard_hours: string;
-            /** Week Diff */
-            week_diff: string;
-            /** Week Is Over */
-            week_is_over: boolean;
-            /** Week Is Under */
-            week_is_under: boolean;
-            /** Month Allocated Hours */
-            month_allocated_hours: string;
-            /** Month Standard Hours */
-            month_standard_hours: string;
-            /** Month Diff */
-            month_diff: string;
-            /** Month Is Over */
-            month_is_over: boolean;
-            /** Month Is Under */
-            month_is_under: boolean;
+            level: string;
+            /** Worksite Id */
+            worksite_id?: string | null;
         };
         /** WorkerMobilePayrollSlip */
         WorkerMobilePayrollSlip: {
@@ -13962,180 +13902,6 @@ export interface operations {
             };
         };
     };
-    list_time_rules_api_v1_time_rules_get: {
-        parameters: {
-            query?: {
-                scope_type?: string | null;
-                country?: string | null;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeRuleRead"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_time_rule_api_v1_time_rules_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TimeRuleCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeRuleRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_time_rule_api_v1_time_rules__rule_id__delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                rule_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeRuleRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_time_rule_api_v1_time_rules__rule_id__patch: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                rule_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TimeRuleUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeRuleRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resolve_time_rules_api_v1_time_rules_resolve_get: {
-        parameters: {
-            query: {
-                employee_id: string;
-                date?: string;
-                is_outdoor?: boolean | null;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeRuleResolveResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_public_holidays_api_v1_public_holidays_get: {
         parameters: {
             query?: {
@@ -14408,6 +14174,188 @@ export interface operations {
             };
         };
     };
+    list_time_rules_api_v1_time_rules_get: {
+        parameters: {
+            query?: {
+                /** @description COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE */
+                level?: string | null;
+                /** @description Older filter: COMPANY, WORKSITES, ... */
+                scope_type?: string | null;
+                country?: string | null;
+                /** @description Worksites rules covering this site */
+                worksite_id?: string | null;
+                /** @description Employee rules for this person */
+                employee_id?: string | null;
+                /** @description Leave out rules that have ended */
+                current_only?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRuleRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_time_rule_api_v1_time_rules_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRuleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_time_rule_api_v1_time_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRuleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_time_rule_api_v1_time_rules__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeRuleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRuleRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_time_rules_api_v1_time_rules_resolve_get: {
+        parameters: {
+            query: {
+                employee_id: string;
+                date?: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRuleResolveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_lookup_values_api_v1_lookups__list_key__get: {
         parameters: {
             query?: {
@@ -14467,6 +14415,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LookupValueRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_filter_options_api_v1_lookups__list_key__filter_options_get: {
+        parameters: {
+            query: {
+                source: "employees" | "job_items";
+                /** @description job_items: one worksite's items */
+                worksite_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                list_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupFilterOption"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_value_usage_api_v1_lookups__list_key___value_id__usage_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                list_key: string;
+                value_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupValueUsage"];
                 };
             };
             /** @description Validation Error */
@@ -16983,77 +17002,6 @@ export interface operations {
             };
         };
     };
-    get_schedule_coverage_api_v1_schedule_coverage_get: {
-        parameters: {
-            query: {
-                /** @description Start date of the week (Monday) */
-                week_start: string;
-                group_id?: string | null;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CoverageResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_worker_allocation_api_v1_workers__id__allocation_get: {
-        parameters: {
-            query?: {
-                /** @description Target date for allocation (defaults to today) */
-                work_date?: string | null;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkerAllocationResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_occurrence_recommendations_api_v1_occurrences__id__recommendations_get: {
         parameters: {
             query?: {
@@ -19362,6 +19310,8 @@ export interface operations {
                 document_type?: string | null;
                 /** @description Filter by supervisor */
                 supervisor_id?: string | null;
+                /** @description Only expired and expiring documents (the dashboard's list) */
+                due_only?: boolean;
             };
             header?: {
                 authorization?: string | null;

@@ -2083,6 +2083,32 @@ class JobsService:
         return JobOccurrenceResponse.model_validate(occ)
 
     @staticmethod
+    async def item_value_counts(
+        session: AsyncSession,
+        column: str,
+        active_only: bool,
+        worksite_id: UUID | None = None,
+    ) -> dict[str, int]:
+        """Job items per distinct ``staff_grade_description`` or ``planned_grade_code``.
+
+        ``active_only``: active items on active worksites (usage before deactivating a value);
+        otherwise every item, optionally of one worksite (the job items filter)."""
+        col = (
+            JobItem.planned_grade_code
+            if column == "grade_code"
+            else JobItem.staff_grade_description
+        )
+        stmt = select(col, func.count(JobItem.id)).where(col.is_not(None), col != "")
+        if active_only:
+            stmt = stmt.join(Worksite, Worksite.id == JobItem.worksite_id).where(
+                JobItem.is_active.is_(True), Worksite.is_active.is_(True)
+            )
+        if worksite_id is not None:
+            stmt = stmt.where(JobItem.worksite_id == worksite_id)
+        rows = (await session.execute(stmt.group_by(col))).all()
+        return {str(v): int(n) for v, n in rows if v and str(v).strip()}
+
+    @staticmethod
     async def get_unique_staff_grades(session: AsyncSession) -> list[str]:
         """Return distinct staff_grade_description values across active job items on active worksites."""
         stmt = (

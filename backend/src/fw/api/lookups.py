@@ -5,23 +5,29 @@ job items and revision lines, which live in higher modules. Dropdowns get the ac
 Staff types are added and deactivated by Admin; grade codes come only from active salary revisions.
 """
 
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fw.core.clock import SITE_COUNTRIES, site_today
 from fw.core.db import get_db
+from fw.core.errors import AppError
 from fw.modules.identity import User, get_current_user, require_role
 from fw.modules.jobs import JobsService
 from fw.modules.lookups import (
+    LookupFilterOption,
     LookupService,
     LookupValueCreate,
     LookupValueRead,
     LookupValueUpdate,
+    LookupValueUsage,
 )
 from fw.modules.org import OrgService
 from fw.modules.payroll import PayrollService
-from fw.rules.lookups import GRADE_CODE, sort_values, value_key
+from fw.modules.settings import SettingsService
+from fw.rules.lookups import GRADE_CODE, STAFF_GRADE_DESCRIPTION, sort_values, value_key
 
 router = APIRouter(tags=["lookups"])
 
@@ -68,6 +74,69 @@ async def list_lookup_values(
         out.append(LookupValueRead(id=None, value=v, is_active=True, source="IN_USE"))
     order = {v: i for i, v in enumerate(sort_values(list_key, [o.value for o in out]))}
     return sorted(out, key=lambda o: order[o.value])
+
+
+@router.get("/lookups/{list_key}/filter-options", response_model=list[LookupFilterOption])
+async def lookup_filter_options(
+    list_key: str,
+    source: Literal["employees", "job_items"] = Query(...),
+    worksite_id: UUID | None = Query(None, description="job_items: one worksite's items"),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> list[LookupFilterOption]:
+    """Options for a filter (owner, 1 Dec 2026): the distinct values present in the data being
+    filtered, each flagged ``retired`` when the list has it deactivated. Create and edit dropdowns
+    use ``GET /lookups/{list_key}`` (active values) instead."""
+    rows = await LookupService.list_values(session, list_key, include_inactive=True)
+    active = {r.value_key for r in rows if r.is_active}
+    retired = {r.value_key for r in rows if not r.is_active} - active
+    if source == "employees":
+        counts = await OrgService.employee_value_counts(session, list_key, active_only=False)
+    else:
+        counts = await JobsService.item_value_counts(
+            session, list_key, active_only=False, worksite_id=worksite_id
+        )
+    return [
+        LookupFilterOption(value=v, retired=value_key(v) in retired)
+        for v in sort_values(list_key, list(counts))
+    ]
+
+
+@router.get("/lookups/{list_key}/{value_id}/usage", response_model=LookupValueUsage)
+async def lookup_value_usage(
+    list_key: str,
+    value_id: UUID,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> LookupValueUsage:
+    """What uses a value (Admin, shown in the deactivate confirm): active employees, active job
+    items on active worksites, and the countries whose budget-only roles list it."""
+    rows = await LookupService.list_values(session, list_key, include_inactive=True)
+    row = next((r for r in rows if r.id == value_id), None)
+    if row is None:
+        raise AppError(code="NOT_FOUND", message="Value not found.", status_code=404)
+    key = row.value_key
+    emp = await OrgService.employee_value_counts(session, list_key, active_only=True)
+    items = await JobsService.item_value_counts(session, list_key, active_only=True)
+    budget: list[str] = []
+    if list_key == STAFF_GRADE_DESCRIPTION:
+        for country in SITE_COUNTRIES:
+            raw = await SettingsService.get_setting(
+                session,
+                "budget_only_staff_types",
+                country=country,
+                as_of=site_today(country),
+                default=[],
+            )
+            if isinstance(raw, list) and any(value_key(str(x)) == key for x in raw):
+                budget.append(country)
+    return LookupValueUsage(
+        value=row.value,
+        employees=sum(n for v, n in emp.items() if value_key(v) == key),
+        job_items=sum(n for v, n in items.items() if value_key(v) == key),
+        budget_only_countries=budget,
+        is_last_active=row.is_active and sum(1 for r in rows if r.is_active) <= 1,
+    )
 
 
 @router.post(

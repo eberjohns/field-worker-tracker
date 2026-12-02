@@ -69,12 +69,12 @@ from fw.rules.scheduling import (
 from fw.rules.time_rules import (
     MatchedRuleExplanation,
     ResolvedTimeSchedule,
-    TimeRuleAppliesTo,
     TimeRuleDefinition,
+    TimeRuleLevel,
     TimeRuleScope,
     WinningFieldSource,
     WorkerContext,
-    resolve_time_schedule,
+    resolve_day_schedule,
 )
 
 __all__ = [
@@ -85,7 +85,7 @@ __all__ = [
     "ResolvedTimeSchedule",
     "SGD_ALIASES",
     "SaudiCountryPack",
-    "TimeRuleAppliesTo",
+    "TimeRuleLevel",
     "TimeRuleDefinition",
     "TimeRuleScope",
     "UAECountryPack",
@@ -110,7 +110,7 @@ __all__ = [
     "normalize_sgd",
     "normalize_text",
     "parse_cell_value",
-    "resolve_time_schedule",
+    "resolve_day_schedule",
     "round_money",
     "validate_password_strength",
     "validate_reporting_link",

@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { LookupSelect } from "../components/lookups/LookupSelect";
 import { ApiError, Button, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, Skeleton, SkeletonTable, SkeletonText, useDialogs, useToast } from "../ui";
+import { TimeRulesSection } from "../features/timeRules/TimeRulesSection";
 
 interface AttributeHistoryItem {
   id: string;
@@ -1193,6 +1194,16 @@ export const EmployeeDetail: React.FC = () => {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {activeTab === "profile" && (
+        <div className="max-w-2xl">
+          <TimeRulesSection
+            employeeId={employee.id}
+            targetLabel={`${employee.tally_id} · ${employee.name}`}
+            country={employee.country}
+          />
         </div>
       )}
 

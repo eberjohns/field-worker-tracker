@@ -27,10 +27,10 @@ from fw.modules.events import MobileEventLog
 from fw.modules.identity.models import User
 from fw.modules.jobs.models import Worksite
 from fw.modules.org import OrgService
-from fw.modules.org.models import Accommodation, Employee, EmployeeReportingLine
+from fw.modules.org.models import Accommodation, Employee
 from fw.modules.scheduling.models import LeaveRequest, ScheduledWork
-from fw.modules.settings import SettingsService, load_default_times
-from fw.modules.settings.models import PublicHoliday, TimeRule
+from fw.modules.settings import load_default_times, resolve_worker_day
+from fw.modules.settings.models import PublicHoliday
 from fw.rules.attendance import (
     MANUAL_TIMES_FLAG,
     NO_ATTENDANCE_EVENTS_FLAG,
@@ -44,15 +44,9 @@ from fw.rules.attendance import (
     compute_daily_attendance,
 )
 from fw.rules.time_rules import (
-    BREAK_FROM_SALARY,
-    BREAK_FROM_TIME_RULE,
     DefaultTimes,
-    TimeRuleDefinition,
     WorkerContext,
-    break_source,
-    fill_default_times,
-    needs_default_times,
-    resolve_time_schedule,
+    planned_sources,
 )
 
 logger = structlog.get_logger(__name__)
@@ -60,6 +54,18 @@ logger = structlog.get_logger(__name__)
 
 class AttendanceService:
     """Orchestration service for daily attendance calculation, timeline, comments, and approvals."""
+
+    @staticmethod
+    async def _site_labels(session: AsyncSession, site_ids: list[UUID]) -> dict[UUID, str]:
+        """Job number and name of the day's sites, for the Planned Times sources."""
+        if not site_ids:
+            return {}
+        rows = await session.execute(
+            select(Worksite.id, Worksite.job_number, Worksite.job_name).where(
+                Worksite.id.in_(site_ids)
+            )
+        )
+        return {i: f"{j} {n}".strip() for i, j, n in rows.all()}
 
     @staticmethod
     async def default_times(session: AsyncSession, country: str) -> DefaultTimes:
@@ -117,59 +123,6 @@ class AttendanceService:
             if sal_row[1] is not None:
                 salary_break_minutes = int(sal_row[1])
 
-        # 4. Resolve time rules for this worker & date
-        tr_q = select(TimeRule).where(
-            TimeRule.is_active.is_(True),
-            TimeRule.start_date <= work_date,
-        )
-        tr_res = await session.execute(tr_q)
-        db_rules = tr_res.scalars().all()
-        rule_defs = [
-            TimeRuleDefinition(
-                id=r.id,
-                name=r.name,
-                country=r.country,
-                scope_type=r.scope_type,
-                scope_employee_id=r.scope_employee_id,
-                applies_to=r.applies_to,
-                start_date=r.start_date,
-                end_date=r.end_date,
-                accommodation_start=r.accommodation_start,
-                first_site_start=r.first_site_start,
-                break_minutes=r.break_minutes,
-                last_site_end=r.last_site_end,
-                accommodation_end=r.accommodation_end,
-                standard_hours_change_minutes=r.standard_hours_change_minutes,
-                is_active=r.is_active,
-            )
-            for r in db_rules
-        ]
-
-        # Load reporting lines for team resolution
-        lines_q = select(
-            EmployeeReportingLine.manager_id, EmployeeReportingLine.relationship
-        ).where(
-            EmployeeReportingLine.employee_id == employee_id,
-            EmployeeReportingLine.is_active == True,  # noqa: E712
-        )
-        lines_res = await session.execute(lines_q)
-        mgr_links = [(row[0], row[1]) for row in lines_res.all()]
-
-        worker_ctx = WorkerContext(
-            employee_id=employee_id,
-            country=country,
-            is_driver=employee.is_driver or False,
-            has_accommodation=employee.accommodation_id is not None,
-            manager_links=mgr_links,
-        )
-        resolved_schedule = resolve_time_schedule(rule_defs, worker_ctx, work_date)
-
-        # Fallback to company settings / defaults if time rules did not specify 5-point schedule
-        if needs_default_times(resolved_schedule):
-            fill_default_times(
-                resolved_schedule, await AttendanceService.default_times(session, country)
-            )
-
         # 5. Load scheduled work for today
         sw_q = select(ScheduledWork).where(
             ScheduledWork.employee_id == employee_id,
@@ -187,6 +140,23 @@ class AttendanceService:
             )
             for s in scheduled_works
         ]
+
+        # 4. The shared resolver (DEC-71): levels, the day's sites in order, the crew break.
+        ordered_site_ids = [
+            s.worksite_id for s in sorted(scheduled_works, key=lambda x: (x.sequence, x.id))
+        ]
+        resolved_schedule = await resolve_worker_day(
+            session,
+            WorkerContext(
+                employee_id=employee_id,
+                country=country,
+                is_driver=employee.is_driver or False,
+                has_accommodation=employee.accommodation_id is not None,
+            ),
+            work_date,
+            ordered_site_ids,
+            salary_break_minutes,
+        )
 
         # 6. Check holidays, weekly off, and leave
         hol_q = select(PublicHoliday).where(
@@ -319,27 +289,9 @@ class AttendanceService:
             )
             constructed_gaps = []
 
-        # 9. Effective break minutes resolution: Salary Structure > Resolved Time Rule > Company Default
-        effective_break_minutes: int
-        effective_break_source: str
-
-        effective_break_source = break_source(resolved_schedule, salary_break_minutes)
-        if effective_break_source == BREAK_FROM_SALARY:
-            effective_break_minutes = salary_break_minutes or 0
-        elif effective_break_source == BREAK_FROM_TIME_RULE:
-            effective_break_minutes = resolved_schedule.break_minutes
-        else:
-            default_break_setting = await SettingsService.get_setting(
-                session, "default_break_minutes", country=country, as_of=work_date
-            )
-            try:
-                effective_break_minutes = (
-                    int(default_break_setting) if default_break_setting is not None else 0
-                )
-            except Exception:
-                effective_break_minutes = 0
-
-        resolved_schedule.break_minutes = effective_break_minutes
+        # 9. The break: resolved with the rules (DEC-71: crew break unless a season or Worksites
+        # rule has a longer one; an Employee or Drivers rule wins outright).
+        effective_break_source = resolved_schedule.break_source
 
         extra_flags: list[str] = []
         if not has_salary_structure:
@@ -446,6 +398,10 @@ class AttendanceService:
             "has_accommodation": employee.accommodation_id is not None,
             "break_minutes_used": calc_result.break_minutes_used,
             "break_source": calc_result.break_source,
+            # Which rule (or default) supplied each planned point (owner, 1 Dec 2026).
+            "planned_sources": planned_sources(
+                resolved_schedule, await AttendanceService._site_labels(session, ordered_site_ids)
+            ),
         }
         source_event_ids = [ev.event_id for ev in day_events]
 

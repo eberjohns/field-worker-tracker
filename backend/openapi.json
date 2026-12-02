@@ -4879,360 +4879,6 @@
         }
       }
     },
-    "/api/v1/time-rules": {
-      "get": {
-        "tags": [
-          "settings"
-        ],
-        "summary": "List Time Rules",
-        "operationId": "list_time_rules_api_v1_time_rules_get",
-        "parameters": [
-          {
-            "name": "scope_type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Scope Type"
-            }
-          },
-          {
-            "name": "country",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Country"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TimeRuleRead"
-                  },
-                  "title": "Response List Time Rules Api V1 Time Rules Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "settings"
-        ],
-        "summary": "Create Time Rule",
-        "operationId": "create_time_rule_api_v1_time_rules_post",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TimeRuleCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeRuleRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/time-rules/{rule_id}": {
-      "patch": {
-        "tags": [
-          "settings"
-        ],
-        "summary": "Update Time Rule",
-        "operationId": "update_time_rule_api_v1_time_rules__rule_id__patch",
-        "parameters": [
-          {
-            "name": "rule_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Rule Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TimeRuleUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeRuleRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "settings"
-        ],
-        "summary": "Delete Time Rule",
-        "operationId": "delete_time_rule_api_v1_time_rules__rule_id__delete",
-        "parameters": [
-          {
-            "name": "rule_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Rule Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeRuleRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/time-rules/resolve": {
-      "get": {
-        "tags": [
-          "settings"
-        ],
-        "summary": "Resolve Time Rules",
-        "description": "Resolve 5-point planned schedule and explain which rule won.",
-        "operationId": "resolve_time_rules_api_v1_time_rules_resolve_get",
-        "parameters": [
-          {
-            "name": "employee_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Employee Id"
-            }
-          },
-          {
-            "name": "date",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "title": "Date"
-            }
-          },
-          {
-            "name": "is_outdoor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Is Outdoor"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeRuleResolveResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/public-holidays": {
       "get": {
         "tags": [
@@ -5742,6 +5388,421 @@
         }
       }
     },
+    "/api/v1/time-rules": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "List Time Rules",
+        "description": "Active rules the user may see (DEC-71).",
+        "operationId": "list_time_rules_api_v1_time_rules_get",
+        "parameters": [
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE",
+              "title": "Level"
+            },
+            "description": "COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE"
+          },
+          {
+            "name": "scope_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Older filter: COMPANY, WORKSITES, ...",
+              "title": "Scope Type"
+            },
+            "description": "Older filter: COMPANY, WORKSITES, ..."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "name": "worksite_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Worksites rules covering this site",
+              "title": "Worksite Id"
+            },
+            "description": "Worksites rules covering this site"
+          },
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Employee rules for this person",
+              "title": "Employee Id"
+            },
+            "description": "Employee rules for this person"
+          },
+          {
+            "name": "current_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Leave out rules that have ended",
+              "default": false,
+              "title": "Current Only"
+            },
+            "description": "Leave out rules that have ended"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeRuleRead"
+                  },
+                  "title": "Response List Time Rules Api V1 Time Rules Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Create Time Rule",
+        "operationId": "create_time_rule_api_v1_time_rules_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeRuleCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeRuleRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/time-rules/{rule_id}": {
+      "patch": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Update Time Rule",
+        "description": "Edit a rule; returns the edited rule and, when ``effective_from`` split it, the new\nversion that carries the edit from that day.",
+        "operationId": "update_time_rule_api_v1_time_rules__rule_id__patch",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeRuleUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeRuleRead"
+                  },
+                  "title": "Response Update Time Rule Api V1 Time Rules  Rule Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Delete Time Rule",
+        "description": "Deactivate a rule (its whole range). A rule reaching into an approved payroll period\ncan't be deactivated; end it instead (an end date).",
+        "operationId": "delete_time_rule_api_v1_time_rules__rule_id__delete",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeRuleRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/time-rules/resolve": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Resolve Time Rules",
+        "description": "The worker's planned day as attendance and the phone compute it (shared resolver), with\nthe day's scheduled sites, the crew break, and which rule supplied each time.",
+        "operationId": "resolve_time_rules_api_v1_time_rules_resolve_get",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Employee Id"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeRuleResolveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lookups/{list_key}": {
       "get": {
         "tags": [
@@ -5865,6 +5926,170 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LookupValueRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lookups/{list_key}/filter-options": {
+      "get": {
+        "tags": [
+          "lookups"
+        ],
+        "summary": "Lookup Filter Options",
+        "description": "Options for a filter (owner, 1 Dec 2026): the distinct values present in the data being\nfiltered, each flagged ``retired`` when the list has it deactivated. Create and edit dropdowns\nuse ``GET /lookups/{list_key}`` (active values) instead.",
+        "operationId": "lookup_filter_options_api_v1_lookups__list_key__filter_options_get",
+        "parameters": [
+          {
+            "name": "list_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Key"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "employees",
+                "job_items"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "worksite_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "job_items: one worksite's items",
+              "title": "Worksite Id"
+            },
+            "description": "job_items: one worksite's items"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LookupFilterOption"
+                  },
+                  "title": "Response Lookup Filter Options Api V1 Lookups  List Key  Filter Options Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lookups/{list_key}/{value_id}/usage": {
+      "get": {
+        "tags": [
+          "lookups"
+        ],
+        "summary": "Lookup Value Usage",
+        "description": "What uses a value (Admin, shown in the deactivate confirm): active employees, active job\nitems on active worksites, and the countries whose budget-only roles list it.",
+        "operationId": "lookup_value_usage_api_v1_lookups__list_key___value_id__usage_get",
+        "parameters": [
+          {
+            "name": "list_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Key"
+            }
+          },
+          {
+            "name": "value_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Value Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupValueUsage"
                 }
               }
             }
@@ -11223,164 +11448,6 @@
         }
       }
     },
-    "/api/v1/schedule/coverage": {
-      "get": {
-        "tags": [
-          "scheduling"
-        ],
-        "summary": "Get Schedule Coverage",
-        "description": "Job-centred coverage view: worksites > items > daily staffing and TO_BE_COVERED slots.",
-        "operationId": "get_schedule_coverage_api_v1_schedule_coverage_get",
-        "parameters": [
-          {
-            "name": "week_start",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "description": "Start date of the week (Monday)",
-              "title": "Week Start"
-            },
-            "description": "Start date of the week (Monday)"
-          },
-          {
-            "name": "group_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Group Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoverageResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/workers/{id}/allocation": {
-      "get": {
-        "tags": [
-          "scheduling"
-        ],
-        "summary": "Get Worker Allocation",
-        "description": "Allocated hours per day/week/month against standard hours (feeds the side panel).",
-        "operationId": "get_worker_allocation_api_v1_workers__id__allocation_get",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Id"
-            }
-          },
-          {
-            "name": "work_date",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Target date for allocation (defaults to today)",
-              "title": "Work Date"
-            },
-            "description": "Target date for allocation (defaults to today)"
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkerAllocationResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/occurrences/{id}/recommendations": {
       "get": {
         "tags": [
@@ -16245,7 +16312,7 @@
           "documents"
         ],
         "summary": "List Expiring Documents",
-        "description": "Retrieve expiring and expired documents with validity indicators.",
+        "description": "Documents with validity indicators, expired first. Lead days default to the company\nsetting (returned as ``within_days``).",
         "operationId": "list_expiring_documents_api_v1_documents_expiring_get",
         "parameters": [
           {
@@ -16302,6 +16369,18 @@
               "title": "Supervisor Id"
             },
             "description": "Filter by supervisor"
+          },
+          {
+            "name": "due_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only expired and expiring documents (the dashboard's list)",
+              "default": false,
+              "title": "Due Only"
+            },
+            "description": "Only expired and expiring documents (the dashboard's list)"
           },
           {
             "name": "authorization",
@@ -18674,64 +18753,6 @@
         ],
         "title": "ArchiveVerificationResult",
         "description": "Response from verifying an archive package."
-      },
-      "AssignedWorkerSummary": {
-        "properties": {
-          "employee_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Employee Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "tally_id": {
-            "type": "string",
-            "title": "Tally Id"
-          },
-          "scheduled_work_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Scheduled Work Id"
-          },
-          "source": {
-            "type": "string",
-            "title": "Source",
-            "default": "DIRECT"
-          },
-          "standing_assignment_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Standing Assignment Id"
-          },
-          "standing_assignment_version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Standing Assignment Version"
-          }
-        },
-        "type": "object",
-        "required": [
-          "employee_id",
-          "name",
-          "tally_id",
-          "scheduled_work_id"
-        ],
-        "title": "AssignedWorkerSummary"
       },
       "AttendanceApprovalResponse": {
         "properties": {
@@ -21262,219 +21283,6 @@
         ],
         "title": "ConsentPolicyRead"
       },
-      "CoverageDayCell": {
-        "properties": {
-          "work_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Work Date"
-          },
-          "weekday": {
-            "type": "string",
-            "title": "Weekday"
-          },
-          "required_staff_count": {
-            "type": "integer",
-            "title": "Required Staff Count"
-          },
-          "assigned_staff_count": {
-            "type": "integer",
-            "title": "Assigned Staff Count"
-          },
-          "is_to_be_covered": {
-            "type": "boolean",
-            "title": "Is To Be Covered"
-          },
-          "is_excess": {
-            "type": "boolean",
-            "title": "Is Excess",
-            "default": false
-          },
-          "is_quota_met": {
-            "type": "boolean",
-            "title": "Is Quota Met",
-            "default": false
-          },
-          "is_holiday": {
-            "type": "boolean",
-            "title": "Is Holiday",
-            "default": false
-          },
-          "holiday_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holiday Name"
-          },
-          "assigned_workers": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Assigned Workers"
-          },
-          "assigned_details": {
-            "items": {
-              "$ref": "#/components/schemas/AssignedWorkerSummary"
-            },
-            "type": "array",
-            "title": "Assigned Details"
-          }
-        },
-        "type": "object",
-        "required": [
-          "work_date",
-          "weekday",
-          "required_staff_count",
-          "assigned_staff_count",
-          "is_to_be_covered",
-          "assigned_workers"
-        ],
-        "title": "CoverageDayCell"
-      },
-      "CoverageItemRow": {
-        "properties": {
-          "job_item_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Job Item Id"
-          },
-          "sub_item_code": {
-            "type": "string",
-            "title": "Sub Item Code"
-          },
-          "staff_grade_description": {
-            "type": "string",
-            "title": "Staff Grade Description"
-          },
-          "planned_grade_code": {
-            "type": "string",
-            "title": "Planned Grade Code"
-          },
-          "deployment_type": {
-            "type": "string",
-            "title": "Deployment Type"
-          },
-          "required_staff_count": {
-            "type": "integer",
-            "title": "Required Staff Count"
-          },
-          "hours_per_occurrence": {
-            "type": "string",
-            "title": "Hours Per Occurrence"
-          },
-          "frequency_unit": {
-            "type": "string",
-            "title": "Frequency Unit",
-            "default": "WEEK"
-          },
-          "occurrences_per_period": {
-            "type": "string",
-            "title": "Occurrences Per Period",
-            "default": "6.0"
-          },
-          "days": {
-            "items": {
-              "$ref": "#/components/schemas/CoverageDayCell"
-            },
-            "type": "array",
-            "title": "Days"
-          }
-        },
-        "type": "object",
-        "required": [
-          "job_item_id",
-          "sub_item_code",
-          "staff_grade_description",
-          "planned_grade_code",
-          "deployment_type",
-          "required_staff_count",
-          "hours_per_occurrence",
-          "days"
-        ],
-        "title": "CoverageItemRow"
-      },
-      "CoverageResponse": {
-        "properties": {
-          "week_start": {
-            "type": "string",
-            "format": "date",
-            "title": "Week Start"
-          },
-          "week_end": {
-            "type": "string",
-            "format": "date",
-            "title": "Week End"
-          },
-          "worksites": {
-            "items": {
-              "$ref": "#/components/schemas/CoverageWorksiteRow"
-            },
-            "type": "array",
-            "title": "Worksites"
-          }
-        },
-        "type": "object",
-        "required": [
-          "week_start",
-          "week_end",
-          "worksites"
-        ],
-        "title": "CoverageResponse"
-      },
-      "CoverageWorksiteRow": {
-        "properties": {
-          "worksite_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Worksite Id"
-          },
-          "job_number": {
-            "type": "string",
-            "title": "Job Number"
-          },
-          "job_name": {
-            "type": "string",
-            "title": "Job Name"
-          },
-          "customer_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Type"
-          },
-          "is_outdoor": {
-            "type": "boolean",
-            "title": "Is Outdoor",
-            "default": true
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CoverageItemRow"
-            },
-            "type": "array",
-            "title": "Items"
-          }
-        },
-        "type": "object",
-        "required": [
-          "worksite_id",
-          "job_number",
-          "job_name",
-          "items"
-        ],
-        "title": "CoverageWorksiteRow"
-      },
       "DashboardSummaryResponse": {
         "properties": {
           "today_date": {
@@ -23278,6 +23086,11 @@
           "total_count": {
             "type": "integer",
             "title": "Total Count"
+          },
+          "within_days": {
+            "type": "integer",
+            "title": "Within Days",
+            "default": 30
           }
         },
         "type": "object",
@@ -25835,6 +25648,25 @@
         ],
         "title": "LoginRequest"
       },
+      "LookupFilterOption": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "retired": {
+            "type": "boolean",
+            "title": "Retired",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "LookupFilterOption",
+        "description": "A value present in the data a filter applies to. ``retired``: deactivated in the list."
+      },
       "LookupValueCreate": {
         "properties": {
           "value": {
@@ -25932,6 +25764,46 @@
           "version"
         ],
         "title": "LookupValueUpdate"
+      },
+      "LookupValueUsage": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "employees": {
+            "type": "integer",
+            "title": "Employees",
+            "description": "Active employees with this value",
+            "default": 0
+          },
+          "job_items": {
+            "type": "integer",
+            "title": "Job Items",
+            "description": "Active job items on active worksites with this value",
+            "default": 0
+          },
+          "budget_only_countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Budget Only Countries",
+            "description": "Countries whose budget-only roles setting lists this value"
+          },
+          "is_last_active": {
+            "type": "boolean",
+            "title": "Is Last Active",
+            "description": "Deactivating it would leave the list empty",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "LookupValueUsage",
+        "description": "What uses a managed-list value, shown before it is deactivated."
       },
       "MapUsageIncrement": {
         "properties": {
@@ -26039,13 +25911,9 @@
             "type": "string",
             "title": "Scope Type"
           },
-          "applies_to": {
+          "level": {
             "type": "string",
-            "title": "Applies To"
-          },
-          "priority_score": {
-            "type": "number",
-            "title": "Priority Score"
+            "title": "Level"
           },
           "is_match": {
             "type": "boolean",
@@ -26068,8 +25936,7 @@
           "rule_id",
           "rule_name",
           "scope_type",
-          "applies_to",
-          "priority_score",
+          "level",
           "is_match",
           "status"
         ],
@@ -32852,6 +32719,8 @@
         "properties": {
           "name": {
             "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Name"
           },
           "country": {
@@ -32865,9 +32734,29 @@
             ],
             "title": "Country"
           },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "One of COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS, EMPLOYEE"
+          },
           "scope_type": {
-            "type": "string",
-            "title": "Scope Type"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Type",
+            "description": "COMPANY, WORKSITES, DRIVERS or EMPLOYEE"
           },
           "scope_employee_id": {
             "anyOf": [
@@ -32881,15 +32770,19 @@
             ],
             "title": "Scope Employee Id"
           },
-          "applies_to": {
-            "type": "string",
-            "title": "Applies To",
-            "default": "ALL"
+          "worksite_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Worksite Ids"
           },
           "start_date": {
             "type": "string",
             "format": "date",
-            "title": "Start Date"
+            "title": "Start Date",
+            "description": "Takes effect from this date"
           },
           "end_date": {
             "anyOf": [
@@ -32930,7 +32823,9 @@
           "break_minutes": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 600.0,
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -32988,10 +32883,10 @@
         "type": "object",
         "required": [
           "name",
-          "scope_type",
           "start_date"
         ],
-        "title": "TimeRuleCreate"
+        "title": "TimeRuleCreate",
+        "description": "A new rule (DEC-71). Give ``level`` (or the older ``scope_type``); WORKSITES needs\n``worksite_ids``, EMPLOYEE ``scope_employee_id``; COMPANY_SEASON needs an end date and\nCOMPANY_DEFAULT must not have one. Blank times inherit from the level below."
       },
       "TimeRuleRead": {
         "properties": {
@@ -33031,9 +32926,13 @@
             ],
             "title": "Scope Employee Id"
           },
-          "applies_to": {
-            "type": "string",
-            "title": "Applies To"
+          "worksite_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Worksite Ids"
           },
           "start_date": {
             "type": "string",
@@ -33150,6 +33049,52 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "employee_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Label",
+            "description": "EMPLOYEE rules: the person's Tally ID and name (list and edit routes)"
+          },
+          "worksite_labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Worksite Labels",
+            "description": "WORKSITES rules: job number and name of each site"
+          },
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "description": "COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE (DEC-71).",
+            "readOnly": true
+          },
+          "level_label": {
+            "type": "string",
+            "title": "Level Label",
+            "readOnly": true
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "description": "A Company rule with no end date: the bottom level every other rule overrides.",
+            "readOnly": true
+          },
+          "missing_default_times": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Default Times",
+            "description": "For a company default rule, the planned points it leaves empty (should be none).",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -33159,7 +33104,6 @@
           "country",
           "scope_type",
           "scope_employee_id",
-          "applies_to",
           "start_date",
           "end_date",
           "accommodation_start",
@@ -33172,7 +33116,11 @@
           "is_active",
           "version",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "level",
+          "level_label",
+          "is_default",
+          "missing_default_times"
         ],
         "title": "TimeRuleRead"
       },
@@ -33188,16 +33136,13 @@
             "format": "date",
             "title": "Date"
           },
-          "is_outdoor": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Outdoor"
+          "site_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Site Ids"
           },
           "accommodation_start": {
             "anyOf": [
@@ -33226,6 +33171,10 @@
           "break_minutes": {
             "type": "integer",
             "title": "Break Minutes"
+          },
+          "break_source": {
+            "type": "string",
+            "title": "Break Source"
           },
           "last_site_end": {
             "anyOf": [
@@ -33312,10 +33261,10 @@
         "required": [
           "employee_id",
           "date",
-          "is_outdoor",
           "accommodation_start",
           "first_site_start",
           "break_minutes",
+          "break_source",
           "last_site_end",
           "accommodation_end",
           "planned_total_minutes",
@@ -33334,6 +33283,18 @@
           "version": {
             "type": "integer",
             "title": "Version"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
           },
           "name": {
             "anyOf": [
@@ -33357,17 +33318,6 @@
             ],
             "title": "Country"
           },
-          "scope_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scope Type"
-          },
           "scope_employee_id": {
             "anyOf": [
               {
@@ -33380,16 +33330,20 @@
             ],
             "title": "Scope Employee Id"
           },
-          "applies_to": {
+          "worksite_ids": {
             "anyOf": [
               {
-                "type": "string"
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Applies To"
+            "title": "Worksite Ids"
           },
           "start_date": {
             "anyOf": [
@@ -33442,7 +33396,9 @@
           "break_minutes": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 600.0,
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -33512,7 +33468,8 @@
         "required": [
           "version"
         ],
-        "title": "TimeRuleUpdate"
+        "title": "TimeRuleUpdate",
+        "description": "An edit (DEC-71). Only the fields sent change; send ``null`` to clear a time, the end\ndate or the notes. ``effective_from``: the edit takes effect from this date; when it is after\nthe rule's start date, the rule is ended the day before and a new version starts that day."
       },
       "TokenResponse": {
         "properties": {
@@ -33825,6 +33782,23 @@
           },
           "value": {
             "title": "Value"
+          },
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "default": ""
+          },
+          "worksite_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worksite Id"
           }
         },
         "type": "object",
@@ -33836,110 +33810,6 @@
           "value"
         ],
         "title": "WinningFieldSourceRead"
-      },
-      "WorkerAllocationResponse": {
-        "properties": {
-          "employee_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Employee Id"
-          },
-          "employee_name": {
-            "type": "string",
-            "title": "Employee Name"
-          },
-          "base_standard_hours": {
-            "type": "string",
-            "title": "Base Standard Hours"
-          },
-          "effective_daily_standard_hours": {
-            "type": "string",
-            "title": "Effective Daily Standard Hours"
-          },
-          "today_allocated_hours": {
-            "type": "string",
-            "title": "Today Allocated Hours"
-          },
-          "today_standard_hours": {
-            "type": "string",
-            "title": "Today Standard Hours"
-          },
-          "today_diff": {
-            "type": "string",
-            "title": "Today Diff"
-          },
-          "today_is_over": {
-            "type": "boolean",
-            "title": "Today Is Over"
-          },
-          "today_is_under": {
-            "type": "boolean",
-            "title": "Today Is Under"
-          },
-          "week_allocated_hours": {
-            "type": "string",
-            "title": "Week Allocated Hours"
-          },
-          "week_standard_hours": {
-            "type": "string",
-            "title": "Week Standard Hours"
-          },
-          "week_diff": {
-            "type": "string",
-            "title": "Week Diff"
-          },
-          "week_is_over": {
-            "type": "boolean",
-            "title": "Week Is Over"
-          },
-          "week_is_under": {
-            "type": "boolean",
-            "title": "Week Is Under"
-          },
-          "month_allocated_hours": {
-            "type": "string",
-            "title": "Month Allocated Hours"
-          },
-          "month_standard_hours": {
-            "type": "string",
-            "title": "Month Standard Hours"
-          },
-          "month_diff": {
-            "type": "string",
-            "title": "Month Diff"
-          },
-          "month_is_over": {
-            "type": "boolean",
-            "title": "Month Is Over"
-          },
-          "month_is_under": {
-            "type": "boolean",
-            "title": "Month Is Under"
-          }
-        },
-        "type": "object",
-        "required": [
-          "employee_id",
-          "employee_name",
-          "base_standard_hours",
-          "effective_daily_standard_hours",
-          "today_allocated_hours",
-          "today_standard_hours",
-          "today_diff",
-          "today_is_over",
-          "today_is_under",
-          "week_allocated_hours",
-          "week_standard_hours",
-          "week_diff",
-          "week_is_over",
-          "week_is_under",
-          "month_allocated_hours",
-          "month_standard_hours",
-          "month_diff",
-          "month_is_over",
-          "month_is_under"
-        ],
-        "title": "WorkerAllocationResponse"
       },
       "WorkerMobilePayrollSlip": {
         "properties": {

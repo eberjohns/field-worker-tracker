@@ -18,7 +18,7 @@
 | Sign-in | 5 wrong passwords lock the account for 15 minutes, on the web and on the phone. |
 | Overtime | **OT2** = every hour worked on a public holiday or on the worker's own weekly off day. **OT1** = hours beyond standard hours on any other day; a worked day with no planned job is all OT1. |
 | Deductions | Missed hours are deducted at basic ÷ 208 per hour, including unpaid leave and approved absent days. |
-| Breaks | Company default, then a seasonal time rule, then the crew break. The phone uses the same break as attendance. |
+| Breaks | The crew break, unless a season or worksite rule that day has a longer break; a rule for one person or for drivers wins. The phone uses the same break as attendance. |
 | Planning | **Base Planner** (a recurring weekly blueprint, filled 4 weeks ahead) and **Operational Planner** (day-by-day changes). Public holidays are worked as normal when work is scheduled. |
 | Phone | A worker scheduled on a public holiday gets a normal working day (times and alarm) marked as a holiday. Holiday changes reach phones at their next sync. |
 | Attendance | Days with planned work and no phone data are closed as **Absent** for review. Engineers and Admin can enter times by hand for a day the phone missed. |
@@ -68,7 +68,7 @@ Field Worker Tracker manages a field workforce for a facilities and landscaping 
 | Staff type | The role label used to match workers to job items, for example Gardener Expert. |
 | Grade code | The salary grade, for example G2B (shown with its revision year as G2B-2026). It prices the job budget and gives the grade group (G1 to G7). It is not used for pay. |
 | Grade group | G1 to G7, the first part of the grade code. Workers of the job item's grade group are suggested for it. |
-| Time rule | Planned times for a day (leave accommodation, start at first site, break, end at last site, return to accommodation), set for the company, a team, the drivers or one person, optionally for a season. |
+| Time rule | Planned times for a day (leave accommodation, start at first site, break, end at last site, return to accommodation), set at one of five levels: company default, company season, worksites, drivers, one employee. |
 | Boundary | The polygon drawn around a worksite or accommodation. |
 | Geofence circle | A circle around a boundary that tells the phone to start checking its location. |
 | Site visit | The time from entering a worksite boundary to leaving it. |
@@ -134,7 +134,7 @@ Each requirement has an ID (for example FR-PL-03) and uses "must". Values such a
 | Temporary reassignment | Create (takes effect at once) | Create, approve | Create, approve | Request | Own changes |
 | Attendance | View, recalculate, approve | View, approve, enter times by hand | View, approve | View, comment | Own summary |
 | Pending visits | View, close | View, reschedule, close | View | View, explain | — |
-| Time rules | Edit all | Edit for their team and people | View | View | Own times |
+| Time rules | Edit all levels | Worksites and employee rules in their scope | Worksites and employee rules in their scope | View (their scope) | Own times |
 | Settings, public holidays, consent notices | Change | View | View | View | — |
 | Salaries, payroll, budgets, cost reports | Full | — | — | — | Own approved payslips |
 | Operational reports | All | In scope | In scope | In scope | — |
@@ -198,7 +198,7 @@ Each requirement has an ID (for example FR-PL-03) and uses "must". Values such a
 ### 4.5 Worker phone app (what the server provides)
 - **FR-MB-01** The server must give the phone a full **snapshot**: profile, settings, accommodation, schedule, jobs with boundaries and geofence circles, and a **day plan** for each day from today to 30 days ahead. After that it must give only the **changes** since the phone's last sync.
 - **FR-MB-02** Each day plan must say whether the day is a working day, weekly off, public holiday, leave or free. A working day must include the planned times, break, standard hours and morning alarm time (planned departure minus 30 minutes).
-- **FR-MB-03** The day plan must use the same time rules and break as attendance: the worker's own rule, else their team's, the drivers' or the company's, for the season and the job type.
+- **FR-MB-03** The day plan must use the same time rules and break as attendance (one resolver, FR-AT-04 and FR-AT-05), with the day's scheduled sites in order.
 - **FR-MB-04** A worker with scheduled work on a public holiday must get a normal working day with times and alarm, marked as a holiday with its name. A worker without work on a holiday gets a holiday off.
 - **FR-MB-05** Changes to the schedule, approved leave, public holidays (added, moved, renamed or removed), profile and boundaries must reach the phone at its next sync. Removing a holiday must never mark anyone off. There is no push: the phone checks before its alarm and when the app opens.
 - **FR-MB-06** The phone must send location events in batches: **entry**, **exit**, **ping**, **location switched off** (with the last location and its time) and **location switched on**. The server must accept each event once (retries are safe) and answer per event: accepted, duplicate, or rejected with a reason.
@@ -210,8 +210,8 @@ Each requirement has an ID (for example FR-PL-03) and uses "must". Values such a
 - **FR-AT-01** Location events must never be changed or deleted. The server stores the phone's claim and its own verdict separately.
 - **FR-AT-02** For each event, the server must work out whether the location is inside, near the edge of (within the reported accuracy), or outside a boundary, and the distance to it. An event less accurate than 100 m is kept but never used to confirm an entry or exit. A phone clock more than 2 minutes out must be flagged; times are never rewritten.
 - **FR-AT-03** Site visits must be built from entries and exits. If the exit is missing, it must be estimated from the last location inside and labelled **estimated**. A visit shorter than 10 minutes does not count as a completed visit.
-- **FR-AT-04** **Planned times** must come from the most specific time rule in force that day: the person's own, else their team's (supervisor before superintendent before engineer), else the drivers', else the company's. A rule for outdoor or indoor jobs beats one for all jobs. Company default times fill anything no rule sets (05:00, 06:00, 30-minute break, 15:30, 17:00).
-- **FR-AT-05** The **break** must be the crew break on the worker's salary record, else the time rule's break, else the company default. The break used and where it came from must be saved.
+- **FR-AT-04** **Planned times** must come from the most specific time rule in force that day, time by time: the person's own (Employee), else the drivers', else a rule for the worksite (Worksites), else a company season, else the company default. On a day with several sites, the start times follow the first scheduled site and the end times the last. Company default times fill anything no rule sets (05:00, 06:00, 30-minute break, 15:30, 17:00). The attendance view shows the winning rule, level and site of each time.
+- **FR-AT-05** The **break** must be the crew break on the worker's salary record unless a company season or worksite rule in force that day has a longer break (then the longer one); a person's or the drivers' rule break wins over both. Without a crew break, the rules' break (on a day with several sites, the longest), else the company default. The break used and where it came from must be saved.
 - **FR-AT-06** **Worked time** for a worker, supervisor, superintendent or engineer = last site exit − first site entry − break. Travel between sites counts; the trip from and back to the accommodation does not. For a **driver**: return to accommodation − departure from accommodation − break.
 - **FR-AT-07** **Required time** = the hours assigned that day. Variation = worked − required (negative is a shortfall). A shortfall within the **grace period** (10 minutes) counts as satisfied; actual time is never changed.
 - **FR-AT-08** **Status**: Present = all assigned sites visited; Partial = some; Absent = none (and no approved leave).
@@ -318,7 +318,7 @@ Each requirement has an ID (for example FR-PL-03) and uses "must". Values such a
 
 ### 4.13 Settings, time rules and public holidays
 - **FR-ST-01** Company settings must be effective-dated, and per country where needed (a country value beats the all-countries value). Only Admin changes them; everyone reads them.
-- **FR-ST-02** Time rules must set any of the five planned points, the break and a change to standard hours, for a scope (company, team, drivers, one person), a date range, and all jobs or outdoor or indoor jobs only. Blank points inherit from less specific rules. Engineers may edit rules for their teams and people.
+- **FR-ST-02** Time rules must set any of the five planned points, the break and a change to standard hours, at a level (company default with all five times; company season with an end date; chosen worksites; drivers; one employee) and a date range. Blank points inherit from the next level. Everyone sees the rules for their scope; Admin changes every level; Engineers and Superintendents change worksite rules for their worksites and employee rules for their people. A change takes effect from a chosen date and never alters an approved payroll month. Worksites, employee and time-rules pages show and add the rules.
 - **FR-ST-03** Seasonal rules (Ramadan, the summer midday break) must apply between two dates. They change attendance's required time, the planner's capacity and the phone's day plan.
 - **FR-ST-04** Public holidays must be set per country, as one or more days with a name. A holiday may be marked "subject to moon sighting" and moved. Only Admin changes them.
 - **FR-ST-05** A changed setting must never rewrite approved attendance or payroll. Recalculating a past day uses the values in force that day.
@@ -455,3 +455,4 @@ These are being addressed. None of them changes the requirements above.
 | 23 Nov 2026 | Only Admin creates worksites and employees, runs imports, adds groups and zones, and deactivates or reactivates. Staff types and grade codes are managed lists; grade codes come from salary revisions. |
 | 25 Nov 2026 | Google Maps only. Base Planner filled 4 weeks ahead, public holidays scheduled as normal. Absent days at day close; manual times. Costs shared by approved attended minutes. |
 | 30 Nov 2026 | Settings, holidays and consent notices changed by Admin only. Future-dated profile changes. Holiday changes reach phones at the next sync. A worker scheduled on a holiday gets a working day on the phone; the phone's times follow attendance's time rules and crew break. |
+| 2 Dec 2026 | Time rule levels: company default, company season, worksites, drivers, employee (no team or outdoor/indoor rules). Mixed day: start from the first site, end from the last, the longest break. The crew break gives way to a longer season or worksite break. Who edits which level. |
