@@ -28,7 +28,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Working on a holiday | A worker scheduled on a public holiday gets a working day on the phone (times and alarm) flagged as a holiday; phone times follow attendance's time-rule resolution and crew break (30 Nov) | DEC-70 |
 | Standing assignments on holidays | Scheduled as normal (OT2), like Base Planner templates (30 Nov) | ADR-032 |
 | Time rules on phones | Create, edit, deactivate and import re-send the affected working day plans on the next incremental sync (30 Nov) | DEC-70 |
-| Security must-fix (audit #65) | The default password is never returned by any API; Admin sees it masked with Change, other roles not at all. An account still on a default can only change its password (server-enforced on every web route). Workers can't use the web API. Pay and cost settings are Admin-only to read. The roster and its export follow DEC-57. Staging and production refuse development or short secrets (2 Dec) | — |
+| Security must-fix (audit #65) | Stored copies of the default password (audit entries, import rows, replaced setting versions) are scrubbed by a migration; The default password is never returned by any API; Admin sees it masked with Change, other roles not at all. An account still on a default can only change its password (server-enforced on every web route). Workers can't use the web API. Pay and cost settings are Admin-only to read. The roster and its export follow DEC-57. Staging and production refuse development or short secrets (2 Dec) | — |
 | Payroll draft (H6) | Stays manual: Admin triggers it; a dashboard reminder from the 1st until last month's draft exists (2 Dec; correctness PR) | — |
 | Managed lists (#63) | Usage counts in the deactivate confirm count active records only; deactivating a budget-only role leaves the budget-only setting unchanged, and the confirm says so (2 Dec) | — |
 | Time rule levels | Employee > Drivers > Worksites > Company season > Company default; no team or outdoor/indoor rules (migrated); mixed day: start from the first site, end from the last, longest break; Admin edits company, season and drivers rules, Engineers and Superintendents worksite and employee rules in scope; no change inside an approved payroll month (2 Dec) | DEC-71 |
@@ -72,7 +72,7 @@ Audit 2026-12-01 (#65) accepted on 2 Dec. Fix order, one PR each, each from the 
 3. **Later (after the pilot):** H4 resync-required for phones offline more than 60 days (a sync contract change: plan it with a mobile team note first); M5 upload size limits; M6 the live trail query; M7 the doc-14 NFR gaps; the Lows (L1 UTC "today", L2 unseen failures, L3 deployment-country jobs, L4 order-dependent test, L5 doc drift).
 4. Then the pilot user-guide docs PR.
 
-Still open from before: whether existing `audit_logs` rows that hold a default password in clear should be rewritten (owner to decide; the API already shows them masked).
+Owner, 2 Dec: stored copies of the default password are scrubbed (migration 0034: audit entries, import rows, replaced setting versions; counts only). After #66 merges: update #65 from main and relabel its version, then the correctness PR. **The VPS deployment batch comes after the correctness PR** (it must set `APP_ENV=production` and real secrets: H5).
 
 **On hold:** provisions from the grade's revision line waits for confirmation (question C1).
 

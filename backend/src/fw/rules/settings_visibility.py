@@ -59,3 +59,25 @@ def mask_value_fields(diff: dict[str, Any]) -> dict[str, Any]:
         v = out["value"]
         out["value"] = {k: MASK for k in v} if isinstance(v, dict) else MASK
     return out
+
+
+def is_secret_import_row(sheet: str, natural_key: str, normalized: dict[str, Any]) -> bool:
+    """A Company_Settings import row that carries the default password."""
+    if sheet != "Company_Settings":
+        return False
+    raw = normalized.get("setting_key")
+    key = raw.get("value") if isinstance(raw, dict) else raw
+    return key in SECRET_SETTING_KEYS or natural_key.split(":", 1)[0] in SECRET_SETTING_KEYS
+
+
+def masked_import_payload(
+    normalized: dict[str, Any], raw_row: dict[str, Any], diff: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """The stored parts of a secret Company_Settings import row with the value masked."""
+    norm = dict(normalized)
+    if isinstance(norm.get("value"), dict):
+        norm["value"] = {**norm["value"], "value": MASK}
+    elif "value" in norm:
+        norm["value"] = MASK
+    raw = {k: (MASK if str(k).strip().lower() == "value" else v) for k, v in raw_row.items()}
+    return norm, raw, mask_value_fields(diff)

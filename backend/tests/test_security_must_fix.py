@@ -10,7 +10,11 @@
 """
 
 import io
+import os
+import subprocess
+import sys
 from datetime import date, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import openpyxl
@@ -28,6 +32,7 @@ from fw.modules.audit.models import AuditLog
 from fw.modules.audit.schemas import AuditLogRead
 from fw.modules.identity import User
 from fw.modules.identity.service import AuthService, hash_password
+from fw.modules.imports.models import ImportBatch, ImportRow
 from fw.modules.imports.schemas import ImportRowRead
 from fw.modules.org.models import Employee
 from fw.modules.settings.models import CompanySettingValue
@@ -369,3 +374,253 @@ def test_archive_restore_tries_previous_keys_after_rotation() -> None:
     assert decrypt_with_any(package, [new_key, old_key]) == b"archived"
     with pytest.raises(ValueError):
         decrypt_with_any(package, [new_key])
+
+
+# --- C1: migration 0034 scrubs stored copies ----------------------------------------------------
+
+_BACKEND = Path(__file__).resolve().parents[1]
+
+
+def _alembic(*args: str) -> str:
+    result = subprocess.run(
+        [sys.executable, "-m", "alembic", *args],
+        cwd=_BACKEND,
+        env=os.environ.copy(),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout + result.stderr
+
+
+async def test_migration_0034_scrubs_stored_default_passwords_once() -> None:
+    old_pw, new_pw = f"Old-{uuid4().hex[:8]}", f"New-{uuid4().hex[:8]}"
+    country = "ZZ"  # a country no other test resolves (scratch database)
+    future = site_today("AE") + timedelta(days=4000)
+    async with async_session_factory() as session:
+        admin, _ = await get_admin_user_and_token(session)
+        await session.execute(
+            delete(CompanySettingValue).where(
+                CompanySettingValue.setting_key == "default_password",
+                CompanySettingValue.country == country,
+            )
+        )
+        session.add_all(
+            [
+                CompanySettingValue(
+                    setting_key="default_password",
+                    country=country,
+                    value=old_pw,
+                    effective_from=date(2001, 1, 1),
+                ),
+                CompanySettingValue(
+                    setting_key="default_password",
+                    country=country,
+                    value=new_pw,
+                    effective_from=date(2002, 1, 1),
+                ),
+                CompanySettingValue(
+                    setting_key="default_password",
+                    country=country,
+                    value=f"Future-{uuid4().hex[:8]}",
+                    effective_from=future,
+                ),
+            ]
+        )
+        setting_log = AuditLog(
+            action="UPDATE_SETTING",
+            entity_type="company_setting",
+            entity_id=f"default_password:{country}",
+            diff={"key": "default_password", "country": country, "value": old_pw},
+        )
+        other_log = AuditLog(
+            action="USER_CREATED",
+            entity_type="user",
+            entity_id=str(uuid4()),
+            diff={"note": "provisioned", "initial": new_pw, "role": "SUPERVISOR"},
+        )
+        plain_log = AuditLog(
+            action="UPDATE_SETTING",
+            entity_type="company_setting",
+            entity_id=f"ot1_multiplier:{country}",
+            diff={"key": "ot1_multiplier", "value": 1.25},
+        )
+        batch = ImportBatch(
+            filename="scrub.xlsx",
+            file_hash=uuid4().hex,
+            uploaded_by_user_id=admin.id,
+            status="PREVIEWED",
+        )
+        session.add_all([setting_log, other_log, plain_log, batch])
+        await session.flush()
+        imp = ImportRow(
+            batch_id=batch.id,
+            sheet="Company_Settings",
+            row_number=2,
+            natural_key=f"default_password:{country}:2002-01-01",
+            action="UPDATED",
+            status="OK",
+            diff={"value": {"old": old_pw, "new": new_pw}},
+            normalized={"setting_key": "default_password", "value": new_pw},
+            raw_row={"setting_key": "default_password", "Value": new_pw},
+        )
+        session.add(imp)
+        await session.commit()
+        ids = (setting_log.id, other_log.id, plain_log.id, imp.id, batch.id)
+
+    try:
+        _alembic("downgrade", "0033_time_rule_levels")
+        out = _alembic("upgrade", "head")
+        assert old_pw not in out and new_pw not in out  # only counts are printed
+
+        async with async_session_factory() as session:
+            logs = {
+                a.id: a
+                for a in (
+                    await session.execute(select(AuditLog).where(AuditLog.id.in_(ids[:3])))
+                ).scalars()
+            }
+            assert logs[ids[0]].diff["value"] == MASK
+            assert logs[ids[1]].diff["initial"] == MASK
+            assert logs[ids[1]].diff["role"] == "SUPERVISOR"
+            assert logs[ids[2]].diff["value"] == 1.25
+            row = (
+                await session.execute(select(ImportRow).where(ImportRow.id == ids[3]))
+            ).scalar_one()
+            assert row.normalized["value"] == MASK and row.raw_row["Value"] == MASK
+            assert row.diff["value"] == {"old": MASK, "new": MASK}
+            versions = {
+                v.effective_from: v.value
+                for v in (
+                    await session.execute(
+                        select(CompanySettingValue).where(
+                            CompanySettingValue.setting_key == "default_password",
+                            CompanySettingValue.country == country,
+                        )
+                    )
+                ).scalars()
+            }
+            assert versions[date(2001, 1, 1)] == MASK  # replaced: scrubbed
+            assert versions[date(2002, 1, 1)] == new_pw  # in force: kept
+            assert versions[future] != MASK  # future-dated: kept
+            scrubbed = (
+                (
+                    await session.execute(
+                        select(AuditLog).where(AuditLog.action == "SECRET_SCRUBBED")
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert all(
+                set(a.diff) == {"audit_logs", "import_rows", "company_setting_values"}
+                for a in scrubbed
+            )
+            before = len(scrubbed)
+
+        # Idempotent: a second run changes nothing and logs nothing.
+        _alembic("downgrade", "0033_time_rule_levels")
+        _alembic("upgrade", "head")
+        async with async_session_factory() as session:
+            after = (
+                (
+                    await session.execute(
+                        select(AuditLog).where(AuditLog.action == "SECRET_SCRUBBED")
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert len(after) == before
+    finally:
+        async with async_session_factory() as session:
+            await session.execute(delete(ImportRow).where(ImportRow.id == ids[3]))
+            await session.execute(delete(ImportBatch).where(ImportBatch.id == ids[4]))
+            await session.execute(delete(AuditLog).where(AuditLog.id.in_(ids[:3])))
+            await session.execute(
+                delete(CompanySettingValue).where(
+                    CompanySettingValue.setting_key == "default_password",
+                    CompanySettingValue.country == country,
+                )
+            )
+            await session.commit()
+
+
+async def _settings_batch(admin_id, value: str, country: str, eff: date) -> tuple:
+    async with async_session_factory() as session:
+        batch = ImportBatch(
+            filename="pw.xlsx",
+            file_hash=uuid4().hex,
+            uploaded_by_user_id=admin_id,
+            status="PREVIEWED",
+        )
+        session.add(batch)
+        await session.flush()
+        row = ImportRow(
+            batch_id=batch.id,
+            sheet="Company_Settings",
+            row_number=2,
+            natural_key=f"default_password:{country}:{eff.isoformat()}",
+            action="NEW",
+            status="OK",
+            normalized={
+                "setting_key": "default_password",
+                "country": country,
+                "value": value,
+                "effective_from": eff.isoformat(),
+            },
+            raw_row={"setting_key": "default_password", "value": value},
+        )
+        session.add(row)
+        await session.commit()
+        return batch.id, row.id
+
+
+async def test_import_commit_masks_the_row_and_refuses_a_scrubbed_preview() -> None:
+    from fw.core.errors import AppError
+    from fw.modules.imports.service import ImportService
+
+    country, eff = "ZY", date(2003, 1, 1)
+    async with async_session_factory() as session:
+        admin, _ = await get_admin_user_and_token(session)
+    value = f"Imp-{uuid4().hex[:8]}"
+    ok_batch, ok_row = await _settings_batch(admin.id, value, country, eff)
+    bad_batch, bad_row = await _settings_batch(admin.id, MASK, country, date(2004, 1, 1))
+    try:
+        async with async_session_factory() as session:
+            await ImportService.commit_batch(session, ok_batch, admin.id)
+            await session.commit()
+        async with async_session_factory() as session:
+            row = (
+                await session.execute(select(ImportRow).where(ImportRow.id == ok_row))
+            ).scalar_one()
+            assert row.normalized["value"] == MASK and row.raw_row["value"] == MASK
+            stored = (
+                await session.execute(
+                    select(CompanySettingValue).where(
+                        CompanySettingValue.setting_key == "default_password",
+                        CompanySettingValue.country == country,
+                        CompanySettingValue.effective_from == eff,
+                    )
+                )
+            ).scalar_one()
+            assert stored.value == value  # the setting itself gets the real value
+
+        async with async_session_factory() as session:
+            with pytest.raises(AppError) as err:
+                await ImportService.commit_batch(session, bad_batch, admin.id)
+            assert err.value.code == "IMPORT_PREVIEW_EXPIRED"
+            await session.rollback()
+    finally:
+        async with async_session_factory() as session:
+            await session.execute(delete(ImportRow).where(ImportRow.id.in_([ok_row, bad_row])))
+            await session.execute(
+                delete(ImportBatch).where(ImportBatch.id.in_([ok_batch, bad_batch]))
+            )
+            await session.execute(
+                delete(CompanySettingValue).where(
+                    CompanySettingValue.setting_key == "default_password",
+                    CompanySettingValue.country == country,
+                )
+            )
+            await session.commit()

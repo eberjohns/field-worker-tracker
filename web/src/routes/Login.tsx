@@ -25,7 +25,13 @@ export const Login: React.FC = () => {
     setError(null);
     setLoading(true);
     try {
-      await login(username, password);
+      const { must_change_password } = await login(username, password);
+      if (must_change_password) {
+        // Stay here: the change form below takes over, with the password just typed as the
+        // current one. Nothing else works until it is changed (server-enforced).
+        setCurrentPasswordInput(password);
+        return;
+      }
       window.location.href = "/";
     } catch (err: any) {
       setError(err.message || "Failed to log in");
@@ -48,7 +54,11 @@ export const Login: React.FC = () => {
 
     setLoading(true);
     try {
-      const activeCurrentPwd = currentPasswordInput.trim() || password || "ChangeMe123!";
+      const activeCurrentPwd = currentPasswordInput || password;
+      if (!activeCurrentPwd) {
+        setChangeError("Enter the password you signed in with.");
+        return;
+      }
       await changePassword(activeCurrentPwd, newPassword);
       setChangeSuccess(true);
       setTimeout(() => {
@@ -72,7 +82,8 @@ export const Login: React.FC = () => {
             Password Change Required
           </h2>
           <p className="mt-2 text-center text-sm text-slate-600">
-            You are logged in with the temporary default password. Please choose a new secure password to proceed.
+            Your account still uses the company default password. Choose a new password to continue: nothing
+            else in the app is available until you do.
           </p>
         </div>
 
@@ -93,7 +104,7 @@ export const Login: React.FC = () => {
             <form onSubmit={handleForceChange} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Current (Temporary) Password
+                  Current password (the one you signed in with)
                 </label>
                 <div className="relative">
                   <input
@@ -101,7 +112,9 @@ export const Login: React.FC = () => {
                     value={currentPasswordInput}
                     onChange={(e) => setCurrentPasswordInput(e.target.value)}
                     className="w-full px-3 pr-10 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    placeholder="Defaults to ChangeMe123! if left blank"
+                    required
+                    autoComplete="current-password"
+                    placeholder="Current password"
                   />
                   <button
                     type="button"
@@ -212,7 +225,7 @@ export const Login: React.FC = () => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="pl-9 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  placeholder="e.g. ADMIN001 (or blank for Admin in dev)"
+                  placeholder={import.meta.env.DEV ? "e.g. ADMIN001 (or blank for Admin in dev)" : "e.g. 2701"}
                 />
               </div>
             </div>
@@ -241,10 +254,12 @@ export const Login: React.FC = () => {
               </div>
             </div>
 
+{import.meta.env.DEV && (
             <div className="p-2 rounded-lg bg-indigo-50/80 border border-indigo-200/80 text-[11px] text-indigo-900 flex items-center gap-1.5">
               <span>⚡</span>
               <span><strong>Dev Shortcut:</strong> Leave blank and click Sign in to log in as Admin.</span>
             </div>
+            )}
 
             <button
               type="submit"

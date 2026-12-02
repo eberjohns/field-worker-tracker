@@ -44,6 +44,17 @@ if (typeof window !== "undefined" && !(window as any).__fwt_fetch_interceptor_in
       const method = args[1]?.method ?? (req instanceof Request ? req.method : "GET");
       if (isCacheBustingWrite(method, url, response.ok)) markAllStale();
     }
+    if (response.status === 403) {
+      // The server refuses every call but the password change while the account is still on
+      // the company default password (audit 2026-12-01 C1): show the change screen.
+      const body = await response
+        .clone()
+        .json()
+        .catch(() => null);
+      if (body?.code === "PASSWORD_CHANGE_REQUIRED") {
+        window.dispatchEvent(new CustomEvent("fwt:password-change-required"));
+      }
+    }
     if (response.status === 401) {
       const url = typeof args[0] === "string" ? args[0] : (args[0] as Request).url;
       if (!url.includes("/auth/login")) {
@@ -72,8 +83,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setToken(null);
       setUser(null);
     };
+    const handlePasswordChangeRequired = () => {
+      setUser((u) => (u && !u.must_change_password ? { ...u, must_change_password: true } : u));
+    };
     window.addEventListener("fwt:unauthorized", handleUnauthorized);
-    return () => window.removeEventListener("fwt:unauthorized", handleUnauthorized);
+    window.addEventListener("fwt:password-change-required", handlePasswordChangeRequired);
+    return () => {
+      window.removeEventListener("fwt:unauthorized", handleUnauthorized);
+      window.removeEventListener("fwt:password-change-required", handlePasswordChangeRequired);
+    };
   }, []);
 
   useEffect(() => {

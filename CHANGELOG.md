@@ -1,6 +1,13 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.46.1] - 2026-12-02
+### Security (owner, 2 Dec: scrub stored copies; confirm the web flow)
+- **Migration `0034_scrub_default_password`** (data only, idempotent; prints and audits counts only, action `SECRET_SCRUBBED`): masks the default password in `audit_logs` (setting-change entries for `default_password` / `mobile_default_password`, and any diff holding a default password as a string), in Company_Settings `import_rows` (normalized value, raw cell, diff) of every batch, and in earlier `company_setting_values` versions that a later version has replaced. The version in force and future-dated ones keep their value. Defaults compared: every stored version plus the built-in one. Downgrade does nothing.
+- **Imports:** after a commit, the stored Company_Settings row for the default password keeps only the mask; committing a preview whose value was scrubbed fails with `409 IMPORT_PREVIEW_EXPIRED` (upload the workbook again).
+- **Web sign-in on a default password:** after sign-in the page stays on the **Password Change Required** screen ("Your account still uses the company default password. Choose a new password to continue: nothing else in the app is available until you do."), with the password just typed as the current one; no reload, and the hard-coded `ChangeMe123!` fallback and placeholder are gone. A `403 PASSWORD_CHANGE_REQUIRED` mid-session (for example after an Admin reset) switches to the same screen. A worker's web sign-in shows "Workers sign in on the phone app, not on the web."
+- The "Dev Shortcut" hint on the sign-in page shows only in development builds (the server already allowed the blank sign-in only with `APP_ENV=local`). The voluntary password page no longer names the built-in default.
+
 ## [1.46.0] - 2026-12-02
 ### Security (audit 2026-12-01 must-fix, owner 2 Dec)
 - **C1, default password.** Never returned by any API: `GET /settings` and `/settings/{key}/history` leave it out for non-Admins (history `403`) and show `********` to Admin; the `PUT` response, new audit entries, existing audit entries (masked when read, not rewritten) and import previews mask it too. `PUT /settings/default_password` needs text of 8+ characters and refuses the mask. Settings > Company shows it masked with a **Change** button (password field).

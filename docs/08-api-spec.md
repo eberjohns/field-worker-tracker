@@ -15,7 +15,7 @@ Base path `/api/v1`. The mobile endpoints are specified separately in `mobile/sy
 { "type": "about:blank", "title": "Validation failed", "status": 422, "code": "VALIDATION_ERROR",
   "detail": "...", "errors": [ { "field": "required_staff_count", "code": "MUST_BE_POSITIVE", "message": "..." } ] }
 ```
-Common codes: `UNAUTHENTICATED` 401, `FORBIDDEN` 403, `OUT_OF_SCOPE` 403, `ACCOUNT_LOCKED` 403 (DEC-66), `NOT_FOUND` 404, `VERSION_CONFLICT` 409, `CONFLICT` 409, `WARNINGS_NEED_ACKNOWLEDGEMENT` 409, `VALIDATION_ERROR` 400/422. There is no rate limiting; repeated wrong passwords lock the account instead (DEC-66).
+Common codes: `UNAUTHENTICATED` 401, `FORBIDDEN` 403, `OUT_OF_SCOPE` 403, `ACCOUNT_LOCKED` 403 (DEC-66), `PASSWORD_CHANGE_REQUIRED` 403 and `WEB_ACCESS_NOT_ALLOWED` 403 (audit 2026-12-01), `NOT_FOUND` 404, `VERSION_CONFLICT` 409, `CONFLICT` 409, `WARNINGS_NEED_ACKNOWLEDGEMENT` 409, `VALIDATION_ERROR` 400/422. There is no rate limiting; repeated wrong passwords lock the account instead (DEC-66).
 - **Warnings** on scheduling writes: response `200/201` includes `"warnings": [{ "code": "WEEKLY_OFF", "message": "..." }]`. Requests that proceed past warnings send `"acknowledge_warnings": ["WEEKLY_OFF"]`; unacknowledged warnings return `409 WARNINGS_NEED_ACKNOWLEDGEMENT` with the list.
 - **Long operations**: report generation and the payroll draft run in the background and return `202` with a job to poll (v1.25.0). Imports run in the request.
 - **Audit**: every state-changing call writes an `audit_logs` entry; `X-Reason` header or `reason` body field is required where noted (reassignments, rejections, overrides).
@@ -216,7 +216,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | POST | /documents/check-alerts | A | Evaluates document expiry lead days and creates DOC_EXPIRY alerts (expired ones too); also runs after import commit/rollback and document add/edit, refreshes and resolves stale alerts (v1.44.1) |
 | POST | /imports | A | upload workbook (multipart) -> batch. The whole Master Data Import is Admin only (DEC-61, 23 Nov 2026): every `/imports` route returns 403 to other roles, so there are no Engineer-skipped sheets or settings any more |
 | GET | /imports/{id}/preview | A | per-sheet counts, row-level errors/warnings; `INVALID_GRADE_CODE` for unparseable grades |
-| POST | /imports/{id}/commit | A | commit in one transaction -> job |
+| POST | /imports/{id}/commit | A | commit in one transaction -> job; `409 IMPORT_PREVIEW_EXPIRED` when a Company_Settings default-password row was scrubbed (upload again) |
 | GET | /imports/{id}/errors.xlsx | A | downloadable error report |
 | POST | /imports/{id}/rollback | A | rollback a committed batch (if safe) |
 | GET | /imports/template | A | download the template workbook (every sheet) |
