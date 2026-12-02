@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
 from fw.core.errors import AppError
+from fw.modules.audit import AuditService
 from fw.modules.identity.models import User
 from fw.modules.notifications.models import Alert
 from fw.modules.org.service import OrgService
@@ -65,9 +66,16 @@ class NotificationService:
         session: AsyncSession,
         alert_id: UUID,
         resolved_by: User,
+        note: str | None = None,
     ) -> Alert:
-        """Mark an alert as resolved."""
+        """Mark an alert as resolved.
+
+        Audit 2026-12-01 M3: only an alert the user can see (the alert list's rule) can be
+        resolved; anything else is 404. Each resolve is written to the audit log.
+        """
         stmt = select(Alert).where(Alert.id == alert_id)
+        if resolved_by.role != "ADMIN":
+            stmt = stmt.where(or_(*await NotificationService._visible_to(session, resolved_by)))
         alert = (await session.execute(stmt)).scalar_one_or_none()
         if not alert:
             raise AppError(code="NOT_FOUND", message="Alert not found", status_code=404)
@@ -78,6 +86,16 @@ class NotificationService:
         alert.status = "RESOLVED"
         alert.resolved_at = datetime.now(UTC)
         alert.resolved_by_user_id = resolved_by.id
+        await AuditService.log_action(
+            session=session,
+            action="ALERT_RESOLVED",
+            entity_type="alert",
+            entity_id=str(alert.id),
+            diff={"alert_type": alert.alert_type, "title": alert.title, "status": "RESOLVED"},
+            actor_user_id=resolved_by.id,
+            actor_role=resolved_by.role,
+            reason=note,
+        )
         await session.flush()
         return alert
 
@@ -116,10 +134,20 @@ class NotificationService:
             stmt = select(Alert).where(Alert.status == "OPEN").order_by(Alert.created_at.desc())
             return list((await session.execute(stmt)).scalars().all())
 
-        # Scoped to reporting tree
-        scoped_ids = await OrgService.get_scoped_employee_ids(session, user)
+        conditions = await NotificationService._visible_to(session, user)
+        stmt = (
+            select(Alert)
+            .where(Alert.status == "OPEN", or_(*conditions))
+            .order_by(Alert.created_at.desc())
+        )
+        return list((await session.execute(stmt)).scalars().all())
 
-        conditions = [
+    @staticmethod
+    async def _visible_to(session: AsyncSession, user: User) -> list[Any]:
+        """Which alerts a non-Admin sees: targeted at them or their role, or about an employee
+        in their reporting scope (their own employee when they have no scope)."""
+        scoped_ids = await OrgService.get_scoped_employee_ids(session, user)
+        conditions: list[Any] = [
             Alert.target_user_id == user.id,
             Alert.target_role == user.role,
         ]
@@ -127,13 +155,7 @@ class NotificationService:
             conditions.append(Alert.employee_id.in_(scoped_ids))
         elif user.employee_id:
             conditions.append(Alert.employee_id == user.employee_id)
-
-        stmt = (
-            select(Alert)
-            .where(Alert.status == "OPEN", or_(*conditions))
-            .order_by(Alert.created_at.desc())
-        )
-        return list((await session.execute(stmt)).scalars().all())
+        return conditions
 
     @staticmethod
     async def check_document_expiry_alerts(session: AsyncSession) -> int:

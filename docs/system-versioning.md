@@ -102,3 +102,5 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.46.0** | 2026-12-02 | `fix/security-must-fix` | `ff4c046` | New branch 'fix/security-must-fix' |
 | **v1.46.1** | 2026-12-02 | `fix/security-must-fix` | `e2858b3` | Commit on 'fix/security-must-fix' |
 | **v1.47.0** | 2026-12-02 | `docs/audit-2026-12-01` | `c6f3e4a` | New branch 'docs/audit-2026-12-01' |
+| **v1.48.0** | 2026-12-02 | `fix/correctness-must-fix` | `142fe83` | New branch 'fix/correctness-must-fix' |
+| **v1.48.1** | 2026-12-02 | `fix/correctness-must-fix` | `4ea1ab3` | Commit on 'fix/correctness-must-fix' |

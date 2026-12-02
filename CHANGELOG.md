@@ -1,6 +1,24 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.48.1] - 2026-12-02
+### Changed
+- Merged `main` after the audit report (#65, v1.47.0) was merged; no code change.
+
+## [1.48.0] - 2026-12-02
+### Fixed (audit 2026-12-01 correctness must-fix, owner 2 Dec)
+- **M1:** a review decision (approve or reject) on a day covered by an approved payroll run is refused with `409 PAYROLL_LOCKED`, like recalculation and hand-entered times.
+- **M2:** `GET /leave-requests/{id}` and `GET /reassignment-requests/{id}` return 404 unless the worker (for a reassignment, the original or the new worker) is in the caller's request scope (DEC-57). `GET /standing-assignments` lists, for non-Admins, only rows whose worker is in the caller's directory or whose site is in scope.
+- **M3:** `POST /alerts/{id}/resolve` works only on an alert the caller can see (the open-alerts rule: target user, target role, or an employee in scope; Admin sees all), else 404. Each resolve writes an `ALERT_RESOLVED` audit entry; the optional `note` is its reason.
+- **M4:** the draft-time month-end reports run inside a savepoint. A failing report no longer aborts the payroll transaction: the draft is saved, and Admin gets a `MONTH_END_REPORTS_FAILED` alert (re-run the draft or generate the reports from Reports).
+### Changed
+- **H6, owner decision: the payroll draft stays manual.** Admin creates it from the Payroll page. `GET /dashboard/summary` gains `payroll_draft_reminders` (Admin only): each country whose previous-month draft doesn't exist yet. From the 1st of each month the Dashboard shows Admin a "Payroll draft not created yet" banner with a link to Payroll until the draft exists. Docs that said the draft is created automatically (03 BR-PY-10, 06, 08, 10, 12, 16, DEC-45, D4, the payroll module page) are corrected; `POST /payroll/auto-run-check` stays as a manual Admin shortcut.
+### Added
+- **F1, new worksites join matching Worksites time rules.** `GET /worksites/time-rule-options?job_number=&country=` (Admin) lists the active, not-ended Worksites time rules a new site can join, same job kind (A/B/C) first. The Add Worksite wizard's Review step shows one checkbox per rule, ticked for same-kind rules; `POST /worksites` takes `time_rule_ids` and adds the site to them in the same transaction (audited `UPDATE_TIME_RULE`; a rule that isn't eligible is `422 INVALID_TIME_RULE`). An import gives each new worksite a `TIME_RULES_NOT_JOINED` warning listing the same-kind rules it won't be in, unless the file's Time_Rules sheet adds it.
+### Not in this PR
+- M5 (upload limits), M6 (Live Map trail query) and M7 (doc-14 NFR gaps) don't touch pay, attendance, permissions or data loss; they stay queued for after the pilot with H4 and the Lows.
+- No mobile contract change: `docs/mobile/openapi-mobile.json` is unchanged.
+
 ## [1.47.0] - 2026-12-02
 ### Added
 - **Full audit** `docs/reviews/audit-2026-12-01.md` (findings only, on `main` @ `ff4c046`): 1 Critical (the company default password is readable by every signed-in user, on screen and through the API, and accounts still on it can use the web API), 6 High (workers' phone tokens accepted on the web API; cost settings visible to every role; roster and its export unscoped; sync cursor floor never raised after the 60-day purge; public default `JWT_SECRET` not refused in production; automatic payroll draft never runs), 7 Medium, 5 Low, owner checks and the proposed must-fix order. No code change.

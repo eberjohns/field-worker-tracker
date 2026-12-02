@@ -15,16 +15,31 @@ async def handle_payroll_run_created(event: PayrollRunCreated, session: AsyncSes
         return
 
     logger.info("handling_payroll_run_created_for_reports", run_id=str(event.payroll_run_id))
+    # Audit 2026-12-01 M4: the reports run in a savepoint inside the payroll transaction. A
+    # failing statement rolls back to the savepoint only, so the draft still commits (before,
+    # the aborted transaction made the draft's commit fail with an unrelated error).
     try:
-        await ReportService.generate_month_end_reports(
-            session=session,
-            payroll_run_id=event.payroll_run_id,
-            is_approval=False,
-            generated_by_user="system",
-        )
+        async with session.begin_nested():
+            await ReportService.generate_month_end_reports(
+                session=session,
+                payroll_run_id=event.payroll_run_id,
+                is_approval=False,
+                generated_by_user="system",
+            )
     except Exception as e:
         logger.error(
             "month_end_reports_draft_failed", error=str(e), run_id=str(event.payroll_run_id)
+        )
+        from fw.modules.notifications import NotificationService
+
+        await NotificationService.create_alert(
+            session=session,
+            alert_type="MONTH_END_REPORTS_FAILED",
+            title="Draft month-end reports failed",
+            message=f"The payroll draft was saved, but its reports were not: {e}",
+            ref_type="PAYROLL_RUN",
+            ref_id=event.payroll_run_id,
+            target_role="ADMIN",
         )
 
 

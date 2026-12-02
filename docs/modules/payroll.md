@@ -17,7 +17,7 @@ The `payroll` module handles month-end payroll processing, draft generation, iss
   - Encapsulates database queries, optimistic locking, and attendance record locking.
 - **Service**: `fw.modules.payroll.service`
   - `PayrollSalaryService`: Salary structure history and management.
-  - `PayrollService`: Draft run generation, issue inspection, approval locking, diff preview, budget vs actual calculations, and auto-draft runner.
+  - `PayrollService`: Draft run generation, issue inspection, approval locking, diff preview, budget vs actual calculations, the manual missing-draft shortcut and the dashboard reminder (`missing_previous_month_drafts`).
 - **API**: `fw.modules.payroll.api`
   - FastAPI endpoints exposed under `/api/v1`.
 
@@ -38,7 +38,7 @@ The `payroll` module handles month-end payroll processing, draft generation, iss
 | `POST` | `/api/v1/salary-revisions/diff` | ADMIN | Side-by-side diff comparing incoming lines to base revision. |
 | `GET` | `/api/v1/payroll/budget-vs-actual` | ADMIN | Contract labor budget vs actual allocated cost. |
 | `PUT` | `/api/v1/payroll/worksites/{id}/revision` | ADMIN | Bind specific salary revision code to a worksite. |
-| `POST` | `/api/v1/payroll/auto-run-check` | ADMIN | Background runner checking completed months past delay days. |
+| `POST` | `/api/v1/payroll/auto-run-check` | ADMIN | Manual shortcut: creates missing drafts for months past the delay days (no timer; drafts are manual, H6). |
 
 ## 4. Business Rules & Formulas
 1. **Working Hours Divisor**: 208 hours (26 days × 8 hours).

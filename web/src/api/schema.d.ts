@@ -2256,6 +2256,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/worksites/time-rule-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Worksite Time Rule Options
+         * @description Active Worksites time rules a new worksite can join, same job kind first (F1, owner
+         *     2 Dec 2026). Admin only, like creating a worksite (DEC-61).
+         */
+        get: operations["worksite_time_rule_options_api_v1_worksites_time_rule_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/worksites/{worksite_id}": {
         parameters: {
             query?: never;
@@ -5899,6 +5920,8 @@ export interface components {
             pending_approvals_count: number;
             /** Unassigned Worksites Count */
             unassigned_worksites_count?: number | null;
+            /** Payroll Draft Reminders */
+            payroll_draft_reminders?: components["schemas"]["PayrollDraftReminder"][] | null;
         };
         /** DeactivateRequest */
         DeactivateRequest: {
@@ -8196,6 +8219,15 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** PayrollDraftReminder */
+        PayrollDraftReminder: {
+            /** Country */
+            country: string;
+            /** Period Start */
+            period_start: string;
+            /** Period End */
+            period_end: string;
         };
         /** PayrollIssueItem */
         PayrollIssueItem: {
@@ -11022,6 +11054,8 @@ export interface components {
             job_items?: components["schemas"]["JobItemCreate"][];
             /** Supervisor Ids */
             supervisor_ids?: string[];
+            /** Time Rule Ids */
+            time_rule_ids?: string[];
         };
         /** WorksiteDetailResponse */
         WorksiteDetailResponse: {
@@ -11254,6 +11288,34 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * WorksiteTimeRuleOption
+         * @description An active Worksites time rule a new worksite can join (F1, Add Worksite wizard).
+         */
+        WorksiteTimeRuleOption: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Country */
+            country?: string | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Site Count */
+            site_count: number;
+            /** Kinds */
+            kinds: string[];
+            /** Same Kind */
+            same_kind: boolean;
         };
         /** WorksiteUpdate */
         WorksiteUpdate: {
@@ -15967,6 +16029,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    worksite_time_rule_options_api_v1_worksites_time_rule_options_get: {
+        parameters: {
+            query: {
+                job_number: string;
+                country?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksiteTimeRuleOption"][];
                 };
             };
             /** @description Validation Error */

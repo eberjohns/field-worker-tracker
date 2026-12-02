@@ -143,7 +143,7 @@ Other system alerts in the code: `NO_ACTIVITY`, `STALE_DEVICE`, `COVER_NEEDED` (
 - Excel via XlsxWriter/openpyxl; files go through the file-storage port with an expiry.
 
 ## 7. Month-end generation   [DEC-45, DEC-46, DEC-47]
-`payroll_auto_run_delay_days` (5) after month-end the system creates the draft payroll and **automatically generates the month-end package of 11 reports**: payroll, provisions-staff-cost, job-costing, daily-attendance, monthly-attendance, project-attendance-summary, employee-utilization, site-visits, transportation-time, late-early-departure, employee-movement. Live lists (pending visits, staffing gaps, document expiry, weekly roster) are always current and queried on-demand. When Admin approves the payroll run, the final copies are automatically generated and stored with status `APPROVED` (tagged in filename and versioned). 
+When Admin creates the draft payroll (manual (owner, 2 Dec 2026, audit H6)), the system **automatically generates the month-end package of 11 reports**: payroll, provisions-staff-cost, job-costing, daily-attendance, monthly-attendance, project-attendance-summary, employee-utilization, site-visits, transportation-time, late-early-departure, employee-movement. Live lists (pending visits, staffing gaps, document expiry, weekly roster) are always current and queried on-demand. When Admin approves the payroll run, the final copies are automatically generated and stored with status `APPROVED` (tagged in filename and versioned). 
 
 File naming follows DEC-46:
 `<Company>_<Report>_<Country>_<Period>_generated-<datetime>.xlsx` (e.g. `FieldWorkerTracker_Payroll-Report_AE_2026-10_generated-20261116-071253.xlsx`), with `_APPROVED` suffix on approved final copies.

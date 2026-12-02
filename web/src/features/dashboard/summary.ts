@@ -29,6 +29,7 @@ export interface DashboardSummaryApi {
   expiring_documents_count?: number;
   pending_approvals_count?: number;
   unassigned_worksites_count?: number | null;
+  payroll_draft_reminders?: { country: string; period_start: string; period_end: string }[] | null;
 }
 
 export interface DashboardCards {
@@ -41,6 +42,8 @@ export interface DashboardCards {
   expiringDocuments: number;
   pendingApprovals: number;
   unassignedWorksites: number;
+  /** Admin only: months whose payroll draft hasn't been created yet (H6: drafts are manual). */
+  payrollDraftReminders: { country: string; periodStart: string; periodEnd: string }[];
 }
 
 const n = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -69,5 +72,10 @@ export function mapDashboardSummary(api: DashboardSummaryApi | null | undefined)
     expiringDocuments: n(a.expiring_documents_count),
     pendingApprovals: n(a.pending_approvals_count),
     unassignedWorksites: n(a.unassigned_worksites_count),
+    payrollDraftReminders: (a.payroll_draft_reminders ?? []).map((r) => ({
+      country: r.country,
+      periodStart: r.period_start,
+      periodEnd: r.period_end,
+    })),
   };
 }

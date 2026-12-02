@@ -72,7 +72,8 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 |---|---|---|---|
 | GET | /worksites | scope | list (DEC-57 worksite scope); filters `q, group_id, zone_id, country, has_boundary, is_active`, `unassigned` (Admin: no active supervisor) |
 | POST/PATCH | /worksites, /worksites/{id} | A | PATCH can change `group_id` and `zone_id` (active group/zone, else 422 `GROUP_NOT_FOUND` / `ZONE_NOT_FOUND`) |
-| POST | /worksites (Add Worksite wizard, Batch 5.1 B) | A | body = worksite fields + `job_items: [JobItemCreate]` (0-50) + `supervisor_ids: [uuid]`; one transaction: the worksite, each supervisor assignment and each item (with its occurrences and audit entries) or nothing. A row error re-raises the item's error with `field: "job_items[N].<field>"`, `row: N` and a message starting "Job item N+1 (code): " (e.g. 422 `UNKNOWN_GRADE_CODE`, 409 duplicate sub-item code); a schema error names `body.job_items.N.<field>` in `invalid_params`; a bad supervisor gives `field: "supervisor_ids"`; a malformed job number is 422 `INVALID_JOB_NUMBER` (`field: "job_number"`; it was a 500) |
+| POST | /worksites (Add Worksite wizard, Batch 5.1 B) | A | body = worksite fields + `job_items: [JobItemCreate]` (0-50) + `supervisor_ids: [uuid]`; one transaction: the worksite, each supervisor assignment and each item (with its occurrences and audit entries) or nothing. A row error re-raises the item's error with `field: "job_items[N].<field>"`, `row: N` and a message starting "Job item N+1 (code): " (e.g. 422 `UNKNOWN_GRADE_CODE`, 409 duplicate sub-item code); a schema error names `body.job_items.N.<field>` in `invalid_params`; a bad supervisor gives `field: "supervisor_ids"`; a malformed job number is 422 `INVALID_JOB_NUMBER` (`field: "job_number"`; it was a 500). `time_rule_ids: [uuid]` (F1, owner 2 Dec 2026): active Worksites time rules to add the new site to, in the same transaction, each audited as `UPDATE_TIME_RULE`; a rule that isn't an active, not-ended Worksites rule of the site's country is 422 `INVALID_TIME_RULE` (`field: "time_rule_ids"`) |
+| GET | /worksites/time-rule-options?job_number=&country= | A | F1: active, not-ended Worksites time rules of the country (or all countries) a new site can join: `[{id, name, country, start_date, end_date, site_count, kinds, same_kind}]`, `same_kind` first (a site of the new job number's kind A/B/C is already in the rule). The wizard ticks same-kind rules by default. An import gives each new worksite a `TIME_RULES_NOT_JOINED` warning listing the same-kind rules it won't be in (unless the file's Time_Rules sheet adds it) |
 | GET | /worksites/job-number-check?job_number= | A | live check for the wizard: `{job_number (trimmed, upper case), valid, exists, message, is_outdoor, kind}`; `kind` = Outdoor (A), Indoor (B), Water feature (C); an existing number is `valid: false, exists: true` |
 | GET | /worksites/{id} | scope | detail with items and staffing summary; 404 when out of scope |
 | GET | /worksites/{id}/supervisors | scope | assigned supervisors; 404 when out of scope |
@@ -109,6 +110,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | POST | /reassignment-requests | A E S V | request a temporary reassignment (REPLACE / MOVE / ADD / CANCEL, date or range, reason; >= 3 days ahead) |
 | POST | /reassignment-requests/preview | A E S V | live preview of worker hours, free hours, planned overtime, and warnings across proposed dates |
 | GET | /reassignment-requests | scope | list by status; `POST /reassignment-requests/{id}/approve`, `/reject`, `/cancel` (approve/reject: Engineer, Admin) |
+| GET | /leave-requests/{id}, /reassignment-requests/{id} | scope | one request; 404 unless the worker (for a reassignment: the original or the new worker) is in the caller's request scope (DEC-57, audit M2). `GET /standing-assignments` lists, for non-Admins, only rows whose worker is in the directory or whose site is in scope |
 | GET/POST/PATCH | /leave-requests | A E S (all), V (record a request), scope (read) | `POST /leave-requests/{id}/approve`, `/reject`, `/cancel` (Engineer, Admin, requester); `GET /leave-requests/summary?year=` = leave taken |
 | GET | /leave-requests/template.xlsx | any signed-in | Download standalone leave import Excel template (.xlsx) |
 | POST | /leave-requests/import | A | Bulk import leaves from Excel with validation reporting |
@@ -116,7 +118,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | GET | /approvals?type=&status=PENDING&limit=50&offset=0 | A E S | **approvals inbox**, one page: `type` = `leave`, `reassignments` or `attendance` fills only that list (omitted: the first page of each). `limit` 1–200 (default 50). `status` PENDING, APPROVED, REJECTED, DECIDED, ALL. `counts` are the pending badge counts; `totals` count the selected status per type, for paging. Pending reassignments whose start date has passed are expired and not listed as pending (v1.19.0) |
 | GET | /approvals/counts | A E S | pending approvals per type `{leave, reassignments, attendance, total}`: count queries only, same scope as the inbox, no side effects. Used by the badge and the Dashboard (v1.19.0) |
 | GET | /alerts | scope | active open operational alerts (COVER_NEEDED, PENDING_BOUNDARY, DOC_EXPIRY) |
-| POST | /alerts/{id}/resolve | scope | mark alert as resolved |
+| POST | /alerts/{id}/resolve | scope | mark alert as resolved, body `{note?}`. Only an alert the caller can see (target user, target role, or an employee in scope); else 404. Each resolve writes an `ALERT_RESOLVED` audit entry with the note as reason (audit M3) |
 
 ### Base Planner & Operational Planner
 | Method | Path | Roles | Purpose |
@@ -140,7 +142,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | GET | /attendance/{id}/calculations | scope | all versions |
 | GET | /attendance/{id}/timeline | scope | derived timeline (events, visits, gaps, observed/inferred) |
 | POST | /attendance/{id}/comments | A E S V | operational comment |
-| POST | /attendance/{id}/decisions | A E S | `{ decision, comment }` (comment required for REJECTED) |
+| POST | /attendance/{id}/decisions | A E S | `{ decision, comment }` (comment required for REJECTED). 409 `PAYROLL_LOCKED` when an approved payroll run covers the day (audit M1) |
 | POST | /attendance/recalculate | A | `{ employee_id?, from, to, reason }` |
 | POST | /attendance/manual-times | A, E (crew chain) | `{ employee_id, work_date, first_site_entry, last_site_exit, accommodation_departure?, accommodation_return?, reason }` (site-local `HH:MM`; reason required). For a day the phone did not record: the day is recalculated from these times (reason `MANUAL_CORRECTION`, flag `MANUAL_TIMES`, back to review), earlier versions kept, audited `ATTENDANCE_MANUAL_TIMES`. 422 for a future day, exit not after entry, or one accommodation time without the other; 409 `PAYROLL_LOCKED`; 403 outside the crew chain. Returns the attendance record (v1.22.0) |
 | GET | /attendance/exceptions | A E (scope) | PENDING_REVIEW queue |
@@ -176,7 +178,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | PUT | /public-holidays/group | A | edit one holiday shown as a range in one step: `{ids, from_date, to_date, name, is_tentative}`; dates added or removed as needed (Batch 10 C) |
 | DELETE | /public-holidays?ids=...&ids=... | A | remove one holiday's days in one step; `/public-holidays/{id}` removes one date |
 | | | | Every write is refused with 409 `HOLIDAY_PAYROLL_LOCKED` when a date added, moved or removed has attendance inside an APPROVED payroll run of that country (a holiday decides OT2). Renaming or flagging in place is allowed. Audited (CREATE/UPDATE/DELETE_PUBLIC_HOLIDAY) |
-| POST | /payroll/runs | A | create or **re-run** a DRAFT for a month (increments `run_no`; auto-created `payroll_auto_run_delay_days` after month-end). Creating or re-running a draft generates the month-end draft reports once; viewing a run no longer regenerates them (v1.16.0). Each record's `snapshot.salary` stores the six salary components (`basic_salary`, `special_allowance`, `fixed_ot_amount`, `bonus`, `telephone_allowance`, `housing_transport_allowance`) that add up to `salary_portion`, and `snapshot.settings.currency` / `totals_snapshot.currency` the country's `currency` setting |
+| POST | /payroll/runs | A | create or **re-run** a DRAFT for a month (increments `run_no`; drafts are manual, Admin creates them (owner, 2 Dec 2026, audit H6)). Creating or re-running a draft generates the month-end draft reports once; viewing a run no longer regenerates them (v1.16.0). Each record's `snapshot.salary` stores the six salary components (`basic_salary`, `special_allowance`, `fixed_ot_amount`, `bonus`, `telephone_allowance`, `housing_transport_allowance`) that add up to `salary_portion`, and `snapshot.settings.currency` / `totals_snapshot.currency` the country's `currency` setting |
 | POST | /payroll/runs/jobs | A | the same draft as `POST /payroll/runs`, built in the background (Batch 9 step 4). `202` with the job (`BackgroundJobRead`); poll `GET /background-jobs/{id}`. When it succeeds, `result` is `{payroll_run_id, run_no}`. `409 JOB_ALREADY_RUNNING` (with `job_id`) while a draft for the same country and month is being built. The web uses this one; `POST /payroll/runs` stays for compatibility |
 | GET | /background-jobs/{id} | any | a background job's `status` (QUEUED, RUNNING, SUCCEEDED, FAILED, INTERRUPTED), `phase` (`employees`, then `reports`), `progress_done`/`progress_total`, `result`, `error_code`/`error_message`. Admins see every job, others only their own (404 otherwise). A QUEUED or RUNNING job with no heartbeat for 2 minutes (its server stopped) is reported and stored as INTERRUPTED |
 | GET | /background-jobs | any | recent jobs, newest first; `kind`, `active=true` (QUEUED or RUNNING only), `limit` (1–100, default 20). Admins see every job, others only their own |
@@ -190,7 +192,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | POST | /worksites/{id}/job-items/budget-preview | A, E | body = job item create; returns `JobItemBudget` (activities/year, full-year hours, hours and, for Admin, rate and cost in the current contract year, warnings) for an unsaved item; saves nothing |
 | POST | /job-items/budget-preview | A, E | same for a worksite that is not saved yet: `{country, salary_revision_code?, contract_start?, contract_end?, item}` |
 | PUT | /payroll/worksites/{id}/revision | A | bind or update dynamic salary revision code on a worksite |
-| POST | /payroll/auto-run-check | A | trigger check for completed months past auto-run delay days |
+| POST | /payroll/auto-run-check | A | manual shortcut: create the missing drafts for months more than `payroll_auto_run_delay_days` past their end (nothing calls it on a timer) |
 | GET | /employees/{id}/salary | A, E (scope), self | salary history, last change date and difference |
 | POST | /employees/{id}/salary | A | record a new salary structure revision for an employee |
 | PATCH/DELETE | /employees/{id}/salary/{salary_id} | A | edit or delete a **future** row only (after the site-local today); audit keeps the full row; later CREW_BREAK rows re-copy their amounts; CREW_BREAK rows themselves give 422 `CREW_BREAK_ROW_LOCKED` |
@@ -206,7 +208,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | POST | /reports/{key}/export | by report | `{ format: xlsx|csv|pdf }` -> background job. **Every report supports `xlsx`** |
 | GET | /exports/{id} | requester | export job status, progress, and download URL |
 | GET | /exports/{id}/download | requester | download exported report file |
-| GET | /dashboard/summary | any | role-aware statistics: today's attendance, active/offline workers, pending visits (`pending_visits_count`, open; `pending_visits_escalated_count`, open and at least `pending_visit_escalation_days` past due), late arrivals, overtime hours today (site-day rule for today); alerts, documents and pending approvals follow the crew chain; `unassigned_worksites_count` (Admin only, else null) |
+| GET | /dashboard/summary | any | role-aware statistics: today's attendance, active/offline workers, pending visits (`pending_visits_count`, open; `pending_visits_escalated_count`, open and at least `pending_visit_escalation_days` past due), late arrivals, overtime hours today (site-day rule for today); alerts, documents and pending approvals follow the crew chain; `unassigned_worksites_count` (Admin only, else null); `payroll_draft_reminders: [{country, period_start, period_end}]` (Admin only, else null): the countries whose previous-month payroll draft doesn't exist yet; the Dashboard shows a banner from the 1st of the month until it does (drafts are manual, owner 2 Dec 2026, audit H6) |
 | GET | /live/positions | A E S V scope | last known verified position per worker with age, `live_state`, tracking state, site; filters `supervisor_id, group_id, state`; `time_zone` (site-local zone for showing exact times, v1.42.0) |
 | GET | /live/boundaries | A E S V scope | the Live Map's polygons (v1.42.0): active worksites and accommodations that have a boundary, as GeoJSON (`[lng, lat]`). Admin: all. Others: the worksites in their scope, plus the worksites where their people are scheduled today and those people's accommodations |
 | POST | /live/stream-ticket | A E S V | returns a one-time, short-lived ticket (30 s) for the stream |
@@ -434,7 +436,7 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | GET | `/api/v1/operational-planner/roster` | any signed-in | get operational roster |
 | POST | `/api/v1/operational-planner/shifts` | A E S | create operational shift |
 | DELETE | `/api/v1/operational-planner/shifts/{shift_id}` | A E S | delete operational shift |
-| POST | `/api/v1/payroll/auto-run-check` | A | trigger auto draft check |
+| POST | `/api/v1/payroll/auto-run-check` | A | create missing drafts now (manual; no timer) |
 | GET | `/api/v1/payroll/budget-vs-actual` | A | get budget vs actual |
 | GET | `/api/v1/payroll/my-records` | any signed-in | get my payroll records |
 | GET | `/api/v1/payroll/records` | A | list payroll records |

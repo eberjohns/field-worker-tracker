@@ -9234,6 +9234,87 @@
         }
       }
     },
+    "/api/v1/worksites/time-rule-options": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Worksite Time Rule Options",
+        "description": "Active Worksites time rules a new worksite can join, same job kind first (F1, owner\n2 Dec 2026). Admin only, like creating a worksite (DEC-61).",
+        "operationId": "worksite_time_rule_options_api_v1_worksites_time_rule_options_get",
+        "parameters": [
+          {
+            "name": "job_number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "title": "Job Number"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(AE|SA)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorksiteTimeRuleOption"
+                  },
+                  "title": "Response Worksite Time Rule Options Api V1 Worksites Time Rule Options Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/worksites/{worksite_id}": {
       "get": {
         "tags": [
@@ -21334,6 +21415,20 @@
               }
             ],
             "title": "Unassigned Worksites Count"
+          },
+          "payroll_draft_reminders": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PayrollDraftReminder"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payroll Draft Reminders"
           }
         },
         "type": "object",
@@ -27406,6 +27501,29 @@
           "new_password"
         ],
         "title": "PasswordChangeRequest"
+      },
+      "PayrollDraftReminder": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "period_start": {
+            "type": "string",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "title": "Period End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "period_start",
+          "period_end"
+        ],
+        "title": "PayrollDraftReminder"
       },
       "PayrollIssueItem": {
         "properties": {
@@ -34533,6 +34651,14 @@
             },
             "type": "array",
             "title": "Supervisor Ids"
+          },
+          "time_rule_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Time Rule Ids"
           }
         },
         "type": "object",
@@ -35153,6 +35279,73 @@
           "created_at"
         ],
         "title": "WorksiteSupervisorRead"
+      },
+      "WorksiteTimeRuleOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "site_count": {
+            "type": "integer",
+            "title": "Site Count"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "same_kind": {
+            "type": "boolean",
+            "title": "Same Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "start_date",
+          "site_count",
+          "kinds",
+          "same_kind"
+        ],
+        "title": "WorksiteTimeRuleOption",
+        "description": "An active Worksites time rule a new worksite can join (F1, Add Worksite wizard)."
       },
       "WorksiteUpdate": {
         "properties": {
