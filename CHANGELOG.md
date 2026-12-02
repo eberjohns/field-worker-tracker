@@ -1,6 +1,10 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.48.1] - 2026-12-02
+### Changed
+- Merged `main` after the audit report (#65, v1.47.0) was merged; no code change.
+
 ## [1.48.0] - 2026-12-02
 ### Fixed (audit 2026-12-01 correctness must-fix, owner 2 Dec)
 - **M1:** a review decision (approve or reject) on a day covered by an approved payroll run is refused with `409 PAYROLL_LOCKED`, like recalculation and hand-entered times.
@@ -14,6 +18,11 @@ All notable changes. Format: Keep a Changelog. Mobile-contract changes are also 
 ### Not in this PR
 - M5 (upload limits), M6 (Live Map trail query) and M7 (doc-14 NFR gaps) don't touch pay, attendance, permissions or data loss; they stay queued for after the pilot with H4 and the Lows.
 - No mobile contract change: `docs/mobile/openapi-mobile.json` is unchanged.
+
+## [1.47.0] - 2026-12-02
+### Added
+- **Full audit** `docs/reviews/audit-2026-12-01.md` (findings only, on `main` @ `ff4c046`): 1 Critical (the company default password is readable by every signed-in user, on screen and through the API, and accounts still on it can use the web API), 6 High (workers' phone tokens accepted on the web API; cost settings visible to every role; roster and its export unscoped; sync cursor floor never raised after the 60-day purge; public default `JWT_SECRET` not refused in production; automatic payroll draft never runs), 7 Medium, 5 Low, owner checks and the proposed must-fix order. No code change.
+- Already fixed on `main` when this merged: C1, H1, H2, H3, H5 (v1.46.x, #66), plus the owner's scrub of stored default passwords. The rest is queued in `docs/status/PROJECT-STATUS.md` §3.
 
 ## [1.46.1] - 2026-12-02
 ### Security (owner, 2 Dec: scrub stored copies; confirm the web flow)
