@@ -160,12 +160,12 @@ Content-Type: application/json
 ### B. Host & Container Log File Maintenance
 To prevent unmanaged container log files from consuming disk space and causing host outages:
 1. **Docker Container Log Rotation**:
-   - In `docker-compose.prod.yml`, all running services (`api`, `worker`, `proxy`, `nginx`) are explicitly configured with Docker's `json-file` rotation:
+   - In `docker-compose.prod.yml`, every service is configured with Docker's `json-file` rotation (20 MB × 5 files; runbook 11 also makes it the default for every container on the VPS):
      ```yaml
      logging:
        driver: "json-file"
        options:
-         max-size: "50m"
+         max-size: "20m"
          max-file: "5"
      ```
    - Each container is bounded to a maximum of 250 MB (5 files × 50 MB) before older logs are automatically rotated out.

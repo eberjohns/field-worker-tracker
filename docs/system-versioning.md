@@ -101,3 +101,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.45.2** | 2026-12-02 | `feat/time-rule-levels-and-fixes` | `610f14a` | Commit on 'feat/time-rule-levels-and-fixes' |
 | **v1.46.0** | 2026-12-02 | `fix/security-must-fix` | `ff4c046` | New branch 'fix/security-must-fix' |
 | **v1.46.1** | 2026-12-02 | `fix/security-must-fix` | `e2858b3` | Commit on 'fix/security-must-fix' |
+| **v1.49.0** | 2026-12-02 | `feat/vps-deploy` | `142fe83` | New branch 'feat/vps-deploy' |

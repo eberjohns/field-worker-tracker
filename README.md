@@ -14,7 +14,7 @@ Backend (FastAPI + PostgreSQL/PostGIS) and web dashboard (React) for a facilitie
 backend/   FastAPI app (src/fw/...), Alembic migrations, scheduler worker (`fw.worker`)
 web/       React dashboard (Vite, TypeScript, Tailwind, TanStack Router)
 tools/     reset, demo data and activity generator, mobile proxy, perf, OpenAPI export
-infra/     init-db.sql (used by docker-compose.yml), Caddy and nginx configs (used by docker-compose.prod.yml)
+infra/     init-db.sql (docker-compose.yml); edge proxy, backup, db init, server files and smoke test for the VPS (docker-compose.prod.yml, runbook 11)
 docs/      documentation (start at docs/README.md)
 .agents/   agent rules and skills
 ```

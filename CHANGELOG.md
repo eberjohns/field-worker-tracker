@@ -1,6 +1,42 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.49.0] - 2026-12-02
+### Added (VPS deployment batch, owner 2 Dec)
+- **Shared edge proxy** `infra/edge/` (its own Compose project, run from `/srv/edge`): Caddy owns ports 80/443 for the whole server, gets certificates automatically, and routes each hostname to its module over the external Docker network `edge`. The tracker's site `sites/fwt.caddy` takes its hostname from `FWT_DOMAIN`; security headers are kept (HSTS without `preload`, nosniff, frame DENY, referrer policy, permissions policy). The CSP allows Google Maps (scripts, `wasm-unsafe-eval` for its WebAssembly, tiles, fonts, `blob:` workers) and the API on the same origin, with no inline scripts. `EDGE_TLS=local` uses Caddy's local CA for tests.
+- **`docker-compose.prod.yml` rewritten** for the client's VPS. It is one project, `fwt`, and publishes no host ports. Services:
+  - **db:** `postgis/postgis:16-3.5`, data on a named volume. `infra/db/init-roles.sh` creates PostGIS and the `fw_migrator` / `fw_app` roles from passwords in `.env`; the migrator is no longer a superuser.
+  - **migrator:** runs first; api and worker start only after it succeeds.
+  - **api:** 3 uvicorn workers (`API_WORKERS`), not replicas.
+  - **worker:** the scheduler, with `RUN_SCHEDULER_IN_API=false`.
+  - **web:** Node build stage, then nginx serving the app and proxying `/api` and `/health` on the same origin, with no buffering for the live stream.
+  - **backup:** see the next item.
+
+  Every service has a healthcheck where one applies, restart policies, 20 MB × 5 log rotation and resource limits (about 7 GB in all, leaving room for other modules). Database pools are configurable (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`; 10 + 10 per process on the VPS) and stay under `max_connections=150`.
+- **Backups** (`infra/backup/`): a daily `pg_dump` (custom format, compressed) and a tar of the uploaded files, each encrypted with gpg (AES-256, `BACKUP_PASSPHRASE`) and read back before it is kept. 14 daily and 8 weekly copies are kept. When `BACKUP_REMOTE` is set, rclone mirrors them off the server. `status.json` records each run for the smoke test.
+  - `restore.sh` offers `list`, `drill` (restore into a scratch database, compare row counts, drop it), `database` (empty databases only), `files` and `fetch`.
+- **`.env.production.example`:** every variable, with how to generate each secret (`openssl rand -hex 32` for database passwords, `-base64 48` for `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY` and `BACKUP_PASSPHRASE`). It sets `COMPOSE_FILE`, so plain `docker compose` uses the production file.
+- **Runbook 11** (`docs/runbooks/11-vps-deployment.md`):
+  - starts with the checklist of information needed from the client;
+  - server hardening: deploy user, SSH keys only, ufw 22/80/443, rules so Docker can't bypass ufw (`infra/server/`), unattended upgrades, fail2ban;
+  - DNS check, clone with a read-only deploy key, first deploy, first Admin, data import;
+  - Maps key restrictions for the new hostname;
+  - update, rollback, backups with a restore drill and full restores, logs, secret rotation;
+  - adding another module behind the edge proxy.
+- **`infra/smoke-test.sh`:** run after each deploy. Checks HTTPS health and database, the API version against `version.json`, the sign-in page and its headers, same-origin API, HTTP → HTTPS, containers, the worker's last job and the last backup.
+- **`backend/tools/admin_account.py`:**
+  - `create` makes the first Admin (ADMIN001). It is refused if an Admin already exists.
+  - `reset` is the emergency reset of a locked-out Admin: new password, unlock, re-activate, every session signed out, a password change at the next sign-in, and an `ADMIN_EMERGENCY_RESET` audit entry (never the password).
+  - Run it with `docker compose exec api python tools/admin_account.py …`.
+- **Mobile:** `docs/mobile/note-2026-12-02-production-base-url.md`. The production base URL is `https://<FWT_DOMAIN>/api`, set as the `FWT_API_BASE_URL` build setting. HTTPS only, no certificate pinning. No contract change.
+### Changed
+- `GET /health` also returns `version`, the running release.
+- **Backend image:** installs the locked dependencies (`uv.lock`, `--frozen`), runs as an unprivileged user, and puts the virtualenv on `PATH`. `uv run`, Render's start command, keeps working without syncing.
+- New `.dockerignore` files keep local files, `node_modules` and `.env*` out of the images. The Maps key reaches the web build only as a build argument.
+- The production sign-in page no longer hints at the development blank-password shortcut.
+### Removed
+- `infra/caddy/` and `infra/nginx/`, the old single-stack proxies with `example.com` placeholders. Runbook 01 now points to runbook 11.
+
 ## [1.46.1] - 2026-12-02
 ### Security (owner, 2 Dec: scrub stored copies; confirm the web flow)
 - **Migration `0034_scrub_default_password`** (data only, idempotent; prints and audits counts only, action `SECRET_SCRUBBED`): masks the default password in `audit_logs` (setting-change entries for `default_password` / `mobile_default_password`, and any diff holding a default password as a string), in Company_Settings `import_rows` (normalized value, raw cell, diff) of every batch, and in earlier `company_setting_values` versions that a later version has replaced. The version in force and future-dated ones keep their value. Defaults compared: every stored version plus the built-in one. Downgrade does nothing.

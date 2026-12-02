@@ -152,7 +152,7 @@ There is no email adapter (no email notifications, DEC-62). Changing provider = 
 
 ## 9. Deployment topology
 - **One stack per country** (ADR-009): UAE stack first (Azure UAE North, in-country backup in UAE Central); a **separate Saudi stack in the Kingdom** when Saudi goes live, built from the same images. The two never share a database; cross-country management views show non-personal totals only.
-- **Environments**: local (`docker-compose.yml`: postgis, api, worker, web; `docker-compose.prod.yml` runs the API with 4 uvicorn workers plus a worker container), the Render pilot, production.
+- **Environments**: local (`docker-compose.yml`: postgis, api, worker, web; `docker-compose.prod.yml`: the VPS stack of runbook 11, API with 3 uvicorn workers plus a worker container, web, backups, behind the shared edge proxy `infra/edge`), the Render pilot, production (the client's VPS).
 - **Render pilot** (`render.yaml`, runbook 09): static site `field-worker-tracker-1` (`web/dist`, `/api/*` rewritten to the backend, then the SPA fallback; Google key read at build time) and Docker web service `field-worker-tracker-2` (free plan; `alembic upgrade head` then uvicorn; health check `/health/liveness`) on Render PostgreSQL. No worker service; the local file store is on the instance's temporary disk.
 - **Database roles**: `fw_migrator` (DDL), `fw_app` (SELECT, INSERT, UPDATE, DELETE), `fw_readonly` (inspection). `mobile_event_logs` is append-only through a trigger (`trg_mobile_event_logs_append_only`); `audit_logs` is append-only in the application only (no database-level guard).
 
