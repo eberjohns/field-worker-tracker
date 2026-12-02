@@ -97,3 +97,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.44.0** | 2026-12-01 | `fix/planner-header-and-time-rules` | `8bb2a19` | New branch 'fix/planner-header-and-time-rules' |
 | **v1.44.1** | 2026-12-01 | `fix/planner-header-and-time-rules` | `a5ff15d` | Commit on 'fix/planner-header-and-time-rules' |
 | **v1.45.0** | 2026-12-02 | `feat/time-rule-levels-and-fixes` | `fb48a81` | New branch 'feat/time-rule-levels-and-fixes' |
+| **v1.45.1** | 2026-12-02 | `feat/time-rule-levels-and-fixes` | `bfb23e9` | Commit on 'feat/time-rule-levels-and-fixes' |

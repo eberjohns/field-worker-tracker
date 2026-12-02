@@ -58,7 +58,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan, runs the timed jobs itself with catch-up on wake); Blueprint for new environments; Settings → System shows the scheduled jobs | PR #46; runbook 09 |
 | Client documents v1.1 | `docs/v1.1/`: SRS, architecture and database schema, each with "changes since v1.0"; numbered docs 01–07, 12–14 and 17 corrected against the code; Procrastinate removed (`tzdata` pinned) | Docs PR (30 Nov) |
 
-**Open PRs, merge in this order:** #59, the re-land of #58 (scheduler and sync gaps: #58 was merged into its stacked base after #57 had gone to `main`, so its commit never reached `main`), then #60 (Live Map boundaries, relative ages, trail days, scrollbars), then #61 (imported time rules keep their times), then #63 (planner header, time-rule layers, managed-list filters and guard, document expiry alerts at once), then this PR (time-rule levels and worksite rules, salary table currency; migration 0033).
+**Open PRs:** #64 (time-rule levels and worksite rules, salary table currency; migration 0033). #61 and #63 were merged into their stacked base branches and never reached `main`; #64 targets `main` and carries their commits.
 
 ## 3. What's left (the queue, in order)
 

@@ -1,9 +1,9 @@
 {
-  "version": "1.45.0",
+  "version": "1.45.1",
   "major": 1,
   "minor": 45,
-  "patch": 0,
+  "patch": 1,
   "last_branch": "feat/time-rule-levels-and-fixes",
-  "last_commit": "fb48a81",
-  "updated_at": "2026-12-02T01:22:57.939959+00:00"
+  "last_commit": "bfb23e9",
+  "updated_at": "2026-12-02T01:23:59.220060+00:00"
 }
