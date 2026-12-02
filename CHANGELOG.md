@@ -1,7 +1,7 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
-## [1.45.3] - 2026-12-02
+## [1.46.0] - 2026-12-02
 ### Added
 - **Full audit** `docs/reviews/audit-2026-12-01.md` (findings only, on `main` @ `ff4c046`): 1 Critical (the company default password is readable by every signed-in user, on screen and through the API, and accounts still on it can use the web API), 6 High (workers' phone tokens accepted on the web API; cost settings visible to every role; roster and its export unscoped; sync cursor floor never raised after the 60-day purge; public default `JWT_SECRET` not refused in production; automatic payroll draft never runs), 7 Medium, 5 Low, owner checks and the proposed must-fix order. No code change.
 

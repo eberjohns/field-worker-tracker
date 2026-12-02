@@ -1,9 +1,9 @@
 {
-  "version": "1.46.0",
+  "version": "1.46.1",
   "major": 1,
   "minor": 46,
-  "patch": 0,
+  "patch": 1,
   "last_branch": "docs/audit-2026-12-01",
-  "last_commit": "ff4c046",
-  "updated_at": "2026-12-02T05:34:08.896326+00:00"
+  "last_commit": "fdfd555",
+  "updated_at": "2026-12-02T05:34:25.483695+00:00"
 }

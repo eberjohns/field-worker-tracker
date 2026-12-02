@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 2 Dec 2026, v1.45.3 (`docs/audit-2026-12-01`)._
+_Last updated: 2 Dec 2026, v1.46.1 (`docs/audit-2026-12-01`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
