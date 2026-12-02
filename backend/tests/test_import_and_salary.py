@@ -114,6 +114,7 @@ async def test_download_template():
         role="ADMIN",
         credential_hash="fake",
         is_active=True,
+        must_change_password=False,
     )
     app.dependency_overrides[get_current_user] = lambda: admin_user
     try:

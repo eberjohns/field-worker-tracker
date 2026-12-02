@@ -23,6 +23,8 @@ When resolving a setting for a worker, worksite, or process:
 
 ### 2.1 Financial, Overtime & Provisions
 
+**Who can see them (audit 2026-12-01 H2, owner 2 Dec 2026):** every key in this table except `currency` and `default_salary_revision_code` is Admin-only to read as well as to write (API and web). The list is `PAY_SETTING_KEYS` in `fw/rules/settings_visibility.py`; a new pay or cost key goes there too.
+
 | Setting Key | Data Type | Default Value | Unit | Country Scope | Status | Business Description |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `currency` | string | `AED` (AE), `SAR` (SA) | — | Country | GIVEN_BY_CLIENT | ISO 4217 currency symbol used for payslips, payroll runs, tenders, and job budgets. A payroll run stores it (`currency`); the web shows every amount through one formatter as "AED 1,234.56", with the run's currency or the country's (v1.16.0). |
@@ -83,7 +85,7 @@ When resolving a setting for a worker, worksite, or process:
 | Setting Key | Data Type | Default Value | Unit | Country Scope | Status | Business Description |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `company_name` | string | `FieldWorkerTracker` | text | Global | PROPOSED_DEFAULT | Short company name prefix used in generated report filenames (`<Company>_<Report>_<Country>_<Period>.xlsx`). **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. |
-| `default_password` | string | `ChangeMe123!` | text | Global | PROPOSED_DEFAULT | **Single unified** initial password assigned to all operational accounts (web dashboard and mobile worker first-login provisioning) upon onboarding, import, or Admin password reset (DEC-53). **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. Set a real value before onboarding; never commit it. |
+| `default_password` | string | `ChangeMe123!` | text | Global | PROPOSED_DEFAULT | **Single unified** initial password assigned to all operational accounts (web dashboard and mobile worker first-login provisioning) upon onboarding, import, or Admin password reset (DEC-53). **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. Set a real value before onboarding; never commit it. **Never returned by the API** (audit 2026-12-01 C1): Admin sees `********` with a Change button on Settings; other roles don't see the row. Audit entries and import previews show it masked. |
 | `default_password_max_days` | integer | `7` | days | Global | PROPOSED_DEFAULT | Maximum number of days an auto-provisioned default password remains valid before mandatory password change is enforced. |
 | `login_max_failed_attempts` | integer | `5` | attempts | Global | GIVEN_BY_CLIENT | Wrong passwords in a row (web and mobile) before the account is locked (DEC-66). |
 | `login_lockout_minutes` | integer | `15` | minutes | Global | GIVEN_BY_CLIENT | How long the sign-in lock lasts; Admin can unlock earlier (DEC-66). |

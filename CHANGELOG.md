@@ -1,6 +1,22 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.46.0] - 2026-12-02
+### Security (audit 2026-12-01 must-fix, owner 2 Dec)
+- **C1, default password.** Never returned by any API: `GET /settings` and `/settings/{key}/history` leave it out for non-Admins (history `403`) and show `********` to Admin; the `PUT` response, new audit entries, existing audit entries (masked when read, not rewritten) and import previews mask it too. `PUT /settings/default_password` needs text of 8+ characters and refuses the mask. Settings > Company shows it masked with a **Change** button (password field).
+- **C1, forced change on the server.** Every web route refuses an account with `must_change_password` (`403 PASSWORD_CHANGE_REQUIRED`) except `/auth/me`, `/auth/change-password` and `/auth/logout`; the flag is read from the account on each request.
+- **C1, check.** `tools/default_password_accounts.py`: read-only list of the accounts whose password is a current, earlier or built-in default, by Tally ID (no names, no passwords).
+- **H1.** Worker tokens are refused on every non-mobile route (`403 WEB_ACCESS_NOT_ALLOWED`), and a worker's web login or refresh is refused and its session closed. `GET /mobile/me/payroll` is unchanged (mobile contract unchanged); `GET /payroll/my-records` (no caller) now refuses workers.
+- **H2.** Pay and cost settings (doc 16 §2.1, all but `currency` and `default_salary_revision_code`) are Admin-only to read: left out of `GET /settings` and `403` on their history for other roles. The list is `fw/rules/settings_visibility.py`.
+- **H3.** `GET /roster` and its `?format=xlsx` export are scoped by DEC-57 (directory scope: crew plus workers on my worksites), like the Operational Planner roster.
+- **H5.** With `APP_ENV=staging` or `production` the settings refuse to load (API, worker, Alembic) when `JWT_SECRET` or `ARCHIVE_ENCRYPTION_KEY` is empty, shorter than 32 characters or a development value, naming the variable. `docker-compose.prod.yml` requires both.
+### Added
+- `ARCHIVE_ENCRYPTION_PREVIOUS_KEYS` (JSON list): archive verify/restore tries the current key, then these, so the key can be rotated without losing old archives (runbook 10).
+### Fixed
+- `tools/decrypt_archive.py` used a fallback key that didn't match the app's, didn't gunzip the payload and printed fields the archive doesn't have; it now reads the same keys as the API.
+### Tests
+- `tests/test_security_must_fix.py` (12 tests). Test users are created with `must_change_password=False` (the model default is `True`, which the server now refuses); tests that used worker tokens on web routes use the phone route.
+
 ## [1.45.2] - 2026-12-02
 ### Removed
 - **The old `/planner` page** (`web/src/routes/Planner.tsx`) and its route: nothing linked to it (the route rendered the Operational Planner). Its two backend endpoints, used by nothing else, are gone too: `GET /schedule/coverage` (`SchedulingService.get_coverage_view`) and `GET /workers/{id}/allocation` (`get_worker_allocation`), with their schemas (`Coverage*`, `WorkerAllocationResponse`, `AssignedWorkerSummary`) and the unused `get_public_holidays_map`. The Operational Planner (`/operational-planner/coverage`, `/operational-planner/roster`) and the Base Planner are unchanged; the planner scenario tests (default target day, excess marking) now run against `get_operational_coverage`. Not in the mobile contract.

@@ -33,6 +33,17 @@ Archives are protected with industry-standard authenticated encryption so they c
 - **Checksum**: A cryptographic **SHA-256 checksum** is calculated over the encrypted binary package and recorded in `archive_records`.
 - **Key Management**: Encrypted with `ARCHIVE_ENCRYPTION_KEY` (stored in Azure Key Vault / managed KMS).
 
+### The key: format, generating it, rotating it
+- **Format.** Any text of 32 or more characters (staging and production refuse shorter or development values at startup). It is a passphrase, not raw key bytes: the 256-bit AES key is the SHA-256 of the text, so a random URL-safe string is the right shape. There is no salt or key ID in the file; the same text always gives the same key.
+- **Generate.** `python -c "import secrets; print(secrets.token_urlsafe(48))"` (64 characters, about 288 random bits). Store it in the secret manager; also keep a copy offline with the archive storage, because an archive can't be opened without the key it was written with.
+- **Rotate (archives already exist).** Archives are never re-encrypted automatically; a restore or verify tries the current key, then each key in `ARCHIVE_ENCRYPTION_PREVIOUS_KEYS` (v1.46.0).
+  1. Generate the new key.
+  2. Set `ARCHIVE_ENCRYPTION_PREVIOUS_KEYS` to a JSON list holding the old key first, then any older ones (for example `["<old key>"]`), and `ARCHIVE_ENCRYPTION_KEY` to the new key. Restart the API and worker.
+  3. In **Settings > Archive & Retention**, run **Verify** on every archive: each must pass (an old one is opened with the previous key).
+  4. New archives use the new key. Keep the old key in the list (and in the offline copy) for as long as any archive written with it is kept; the retention period decides that, not the rotation.
+  - Never drop a key from the list before checking that no archive still needs it: an archive whose key is lost can't be recovered.
+  - The CLI tool below reads the same two variables, or takes `--key`.
+
 ### How to Open and Inspect an Archive Later
 
 #### Method A: Via the Web Dashboard (Admin UI)

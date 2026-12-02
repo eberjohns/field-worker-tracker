@@ -716,8 +716,11 @@ async def test_admin_deactivation_login_block_staffing_gap_and_clean_reactivatio
             eng_headers = {"Authorization": f"Bearer {ctx['eng_token']}"}
             w1_headers = {"Authorization": f"Bearer {ctx['w1_token']}"}
 
-            # Verify w1 can access /auth/me before deactivation
-            assert (await client.get("/api/v1/auth/me", headers=w1_headers)).status_code == 200
+            # Verify w1's token works before deactivation (a phone route: workers can't use
+            # the web API, audit 2026-12-01 H1)
+            assert (
+                await client.get("/api/v1/mobile/me/payroll", headers=w1_headers)
+            ).status_code == 200
 
             # Non-admin blocked from deactivating
             assert (
@@ -798,7 +801,7 @@ async def test_admin_deactivation_login_block_staffing_gap_and_clean_reactivatio
             assert res_deact.json()["is_active"] is False
 
             # 1. Login immediately blocked (403 ACCOUNT_INACTIVE)
-            res_me = await client.get("/api/v1/auth/me", headers=w1_headers)
+            res_me = await client.get("/api/v1/mobile/me/payroll", headers=w1_headers)
             assert res_me.status_code == 403
 
             # 2. Non-admin cannot view deactivated employee (404 on detail; excluded from list)
@@ -842,7 +845,9 @@ async def test_admin_deactivation_login_block_staffing_gap_and_clean_reactivatio
             )
             assert res_react.status_code == 200, res_react.text
             assert res_react.json()["is_active"] is True
-            assert (await client.get("/api/v1/auth/me", headers=w1_headers)).status_code == 200
+            assert (
+                await client.get("/api/v1/mobile/me/payroll", headers=w1_headers)
+            ).status_code == 200
 
             async with async_session_factory() as session:
                 active_shifts = (
@@ -971,6 +976,7 @@ async def test_single_standalone_admin_guardrails():
                     credential_hash="hash",
                     role="ADMIN",
                     is_active=True,
+                    must_change_password=False,
                 )
             )
             with pytest.raises(IntegrityError):

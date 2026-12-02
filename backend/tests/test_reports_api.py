@@ -89,6 +89,7 @@ async def _create_employee_with_user(
         credential_hash=hash_password("Password123!"),
         role=role,
         is_active=True,
+        must_change_password=False,
     )
     session.add(user)
     await session.commit()

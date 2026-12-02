@@ -61,9 +61,11 @@ services:
         sync: false
       - key: DATABASE_MIGRATOR_URL # migrator role used by alembic; falls back to DATABASE_URL
         sync: false
-      - key: JWT_SECRET # secret, 32+ bytes
+      - key: JWT_SECRET # secret, 32+ chars; staging/production refuse to start without it
         sync: false
       - key: ARCHIVE_ENCRYPTION_KEY # secret, 32+ chars
+        sync: false
+      - key: ARCHIVE_ENCRYPTION_PREVIOUS_KEYS # JSON list of keys before a rotation; optional
         sync: false
       - key: CORS_ORIGINS # JSON list, e.g. ["https://field-worker-tracker-1.onrender.com"]
         sync: false
