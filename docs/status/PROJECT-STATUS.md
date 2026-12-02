@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 2 Dec 2026, v1.45.0 (`feat/time-rule-levels-and-fixes`)._
+_Last updated: 2 Dec 2026, v1.45.2 (`feat/time-rule-levels-and-fixes`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -28,6 +28,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Working on a holiday | A worker scheduled on a public holiday gets a working day on the phone (times and alarm) flagged as a holiday; phone times follow attendance's time-rule resolution and crew break (30 Nov) | DEC-70 |
 | Standing assignments on holidays | Scheduled as normal (OT2), like Base Planner templates (30 Nov) | ADR-032 |
 | Time rules on phones | Create, edit, deactivate and import re-send the affected working day plans on the next incremental sync (30 Nov) | DEC-70 |
+| Managed lists (#63) | Usage counts in the deactivate confirm count active records only; deactivating a budget-only role leaves the budget-only setting unchanged, and the confirm says so (2 Dec) | — |
 | Time rule levels | Employee > Drivers > Worksites > Company season > Company default; no team or outdoor/indoor rules (migrated); mixed day: start from the first site, end from the last, longest break; Admin edits company, season and drivers rules, Engineers and Superintendents worksite and employee rules in scope; no change inside an approved payroll month (2 Dec) | DEC-71 |
 | Timed jobs on Render | `RUN_SCHEDULER_IN_API=true`: the API runs the jobs under an advisory lock and catches up missed days on wake; production keeps the worker container (30 Nov) | — |
 | Out of scope | Transport (DEC-44), email (DEC-62), weekly scorecard (DEC-63), push in v1 (DEC-64), column mapping (DEC-65) | |

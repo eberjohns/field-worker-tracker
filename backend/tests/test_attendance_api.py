@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 
 from fw.core.db import async_session_factory, engine
 from fw.main import app
@@ -12,7 +13,7 @@ from fw.modules.identity import AuthService, User, hash_password
 from fw.modules.jobs.models import JobItem, Worksite
 from fw.modules.org.models import Accommodation, Employee, Group, RegisteredDevice, Zone
 from fw.modules.scheduling.models import ScheduledWork
-from fw.modules.settings.models import TimeRule
+from fw.modules.settings.models import PublicHoliday, TimeRule
 
 
 def is_db_available() -> bool:
@@ -146,8 +147,19 @@ async def test_attendance_api_end_to_end():
 
         # Scheduled work today (8h assigned at site)
         today = datetime.now(UTC).date()
+        # Yesterday, stepping back over the weekly off (Sunday) and AE public holidays: on a
+        # holiday the day is OT2, not OT1.
+        holidays = set(
+            (
+                await session.execute(
+                    select(PublicHoliday.holiday_date).where(PublicHoliday.country == "AE")
+                )
+            )
+            .scalars()
+            .all()
+        )
         work_date = today - timedelta(days=1)
-        if work_date.weekday() == 6:  # Sunday is weekly off
+        while work_date.weekday() == 6 or work_date in holidays:
             work_date = work_date - timedelta(days=1)
         sw = ScheduledWork(
             id=uuid4(),

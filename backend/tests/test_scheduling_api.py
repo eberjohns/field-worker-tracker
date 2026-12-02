@@ -465,60 +465,6 @@ async def test_weekly_roster_and_excel_export(admin_client, sample_test_data):
 
 @db_required
 @pytest.mark.asyncio
-async def test_job_coverage_view(admin_client, sample_test_data):
-    """Verify job coverage view shows assigned count vs required and TO_BE_COVERED."""
-    data = sample_test_data
-    week_start = date(2026, 11, 2)
-
-    resp = await admin_client.get(
-        f"/api/v1/schedule/coverage?week_start={week_start.isoformat()}",
-    )
-    assert resp.status_code == 200, resp.text
-    cov_data = resp.json()
-    assert "worksites" in cov_data
-
-    target_site = next(
-        (ws for ws in cov_data["worksites"] if ws["worksite_id"] == str(data["worksite_id"])), None
-    )
-    assert target_site is not None
-    item_a = next(
-        (i for i in target_site["items"] if i["job_item_id"] == str(data["item_a_id"])), None
-    )
-    assert item_a is not None
-
-    # Check Monday (Nov 2): Item A requires 3 staff.
-    mon_cell = next((d for d in item_a["days"] if d["work_date"] == "2026-11-02"), None)
-    assert mon_cell is not None
-    assert mon_cell["required_staff_count"] == 3
-
-    # Check Tuesday (Nov 3): UAE Flag Day public holiday
-    tue_cell = next((d for d in item_a["days"] if d["work_date"] == "2026-11-03"), None)
-    assert tue_cell is not None
-    assert tue_cell["is_holiday"] is True
-    assert tue_cell["holiday_name"] == "UAE Flag Day"
-    assert tue_cell["required_staff_count"] == 0
-
-
-@db_required
-@pytest.mark.asyncio
-async def test_worker_allocation_side_panel(admin_client, sample_test_data):
-    """Verify worker allocation endpoint returns today, week, and month totals."""
-    data = sample_test_data
-    work_date = date(2026, 11, 4)
-
-    resp = await admin_client.get(
-        f"/api/v1/workers/{data['w2_id']}/allocation?work_date={work_date.isoformat()}",
-    )
-    assert resp.status_code == 200, resp.text
-    alloc = resp.json()
-    assert alloc["employee_id"] == str(data["w2_id"])
-    assert Decimal(str(alloc["base_standard_hours"])) == Decimal("8.0")
-    assert "today_allocated_hours" in alloc
-    assert "week_allocated_hours" in alloc
-
-
-@db_required
-@pytest.mark.asyncio
 async def test_candidate_recommendations(admin_client, sample_test_data):
     """Verify candidate recommendations rank exact staff type first (DEC-52)."""
     data = sample_test_data

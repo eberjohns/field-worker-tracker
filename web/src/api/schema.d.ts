@@ -2789,46 +2789,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schedule/coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Schedule Coverage
-         * @description Job-centred coverage view: worksites > items > daily staffing and TO_BE_COVERED slots.
-         */
-        get: operations["get_schedule_coverage_api_v1_schedule_coverage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/workers/{id}/allocation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Worker Allocation
-         * @description Allocated hours per day/week/month against standard hours (feeds the side panel).
-         */
-        get: operations["get_worker_allocation_api_v1_workers__id__allocation_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/occurrences/{id}/recommendations": {
         parameters: {
             query?: never;
@@ -4821,32 +4781,6 @@ export interface components {
             /** Message */
             message: string;
         };
-        /** AssignedWorkerSummary */
-        AssignedWorkerSummary: {
-            /**
-             * Employee Id
-             * Format: uuid
-             */
-            employee_id: string;
-            /** Name */
-            name: string;
-            /** Tally Id */
-            tally_id: string;
-            /**
-             * Scheduled Work Id
-             * Format: uuid
-             */
-            scheduled_work_id: string;
-            /**
-             * Source
-             * @default DIRECT
-             */
-            source: string;
-            /** Standing Assignment Id */
-            standing_assignment_id?: string | null;
-            /** Standing Assignment Version */
-            standing_assignment_version?: number | null;
-        };
         /** AttendanceApprovalResponse */
         AttendanceApprovalResponse: {
             /**
@@ -5939,111 +5873,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-        };
-        /** CoverageDayCell */
-        CoverageDayCell: {
-            /**
-             * Work Date
-             * Format: date
-             */
-            work_date: string;
-            /** Weekday */
-            weekday: string;
-            /** Required Staff Count */
-            required_staff_count: number;
-            /** Assigned Staff Count */
-            assigned_staff_count: number;
-            /** Is To Be Covered */
-            is_to_be_covered: boolean;
-            /**
-             * Is Excess
-             * @default false
-             */
-            is_excess: boolean;
-            /**
-             * Is Quota Met
-             * @default false
-             */
-            is_quota_met: boolean;
-            /**
-             * Is Holiday
-             * @default false
-             */
-            is_holiday: boolean;
-            /** Holiday Name */
-            holiday_name?: string | null;
-            /** Assigned Workers */
-            assigned_workers: string[];
-            /** Assigned Details */
-            assigned_details?: components["schemas"]["AssignedWorkerSummary"][];
-        };
-        /** CoverageItemRow */
-        CoverageItemRow: {
-            /**
-             * Job Item Id
-             * Format: uuid
-             */
-            job_item_id: string;
-            /** Sub Item Code */
-            sub_item_code: string;
-            /** Staff Grade Description */
-            staff_grade_description: string;
-            /** Planned Grade Code */
-            planned_grade_code: string;
-            /** Deployment Type */
-            deployment_type: string;
-            /** Required Staff Count */
-            required_staff_count: number;
-            /** Hours Per Occurrence */
-            hours_per_occurrence: string;
-            /**
-             * Frequency Unit
-             * @default WEEK
-             */
-            frequency_unit: string;
-            /**
-             * Occurrences Per Period
-             * @default 6.0
-             */
-            occurrences_per_period: string;
-            /** Days */
-            days: components["schemas"]["CoverageDayCell"][];
-        };
-        /** CoverageResponse */
-        CoverageResponse: {
-            /**
-             * Week Start
-             * Format: date
-             */
-            week_start: string;
-            /**
-             * Week End
-             * Format: date
-             */
-            week_end: string;
-            /** Worksites */
-            worksites: components["schemas"]["CoverageWorksiteRow"][];
-        };
-        /** CoverageWorksiteRow */
-        CoverageWorksiteRow: {
-            /**
-             * Worksite Id
-             * Format: uuid
-             */
-            worksite_id: string;
-            /** Job Number */
-            job_number: string;
-            /** Job Name */
-            job_name: string;
-            /** Customer Type */
-            customer_type?: string | null;
-            /**
-             * Is Outdoor
-             * @default true
-             */
-            is_outdoor: boolean;
-            /** Items */
-            items: components["schemas"]["CoverageItemRow"][];
         };
         /** DashboardSummaryResponse */
         DashboardSummaryResponse: {
@@ -10917,50 +10746,6 @@ export interface components {
             level: string;
             /** Worksite Id */
             worksite_id?: string | null;
-        };
-        /** WorkerAllocationResponse */
-        WorkerAllocationResponse: {
-            /**
-             * Employee Id
-             * Format: uuid
-             */
-            employee_id: string;
-            /** Employee Name */
-            employee_name: string;
-            /** Base Standard Hours */
-            base_standard_hours: string;
-            /** Effective Daily Standard Hours */
-            effective_daily_standard_hours: string;
-            /** Today Allocated Hours */
-            today_allocated_hours: string;
-            /** Today Standard Hours */
-            today_standard_hours: string;
-            /** Today Diff */
-            today_diff: string;
-            /** Today Is Over */
-            today_is_over: boolean;
-            /** Today Is Under */
-            today_is_under: boolean;
-            /** Week Allocated Hours */
-            week_allocated_hours: string;
-            /** Week Standard Hours */
-            week_standard_hours: string;
-            /** Week Diff */
-            week_diff: string;
-            /** Week Is Over */
-            week_is_over: boolean;
-            /** Week Is Under */
-            week_is_under: boolean;
-            /** Month Allocated Hours */
-            month_allocated_hours: string;
-            /** Month Standard Hours */
-            month_standard_hours: string;
-            /** Month Diff */
-            month_diff: string;
-            /** Month Is Over */
-            month_is_over: boolean;
-            /** Month Is Under */
-            month_is_under: boolean;
         };
         /** WorkerMobilePayrollSlip */
         WorkerMobilePayrollSlip: {
@@ -17204,77 +16989,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_schedule_coverage_api_v1_schedule_coverage_get: {
-        parameters: {
-            query: {
-                /** @description Start date of the week (Monday) */
-                week_start: string;
-                group_id?: string | null;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CoverageResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_worker_allocation_api_v1_workers__id__allocation_get: {
-        parameters: {
-            query?: {
-                /** @description Target date for allocation (defaults to today) */
-                work_date?: string | null;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkerAllocationResponse"];
                 };
             };
             /** @description Validation Error */

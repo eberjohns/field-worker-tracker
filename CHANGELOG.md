@@ -1,6 +1,10 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.45.2] - 2026-12-02
+### Removed
+- **The old `/planner` page** (`web/src/routes/Planner.tsx`) and its route: nothing linked to it (the route rendered the Operational Planner). Its two backend endpoints, used by nothing else, are gone too: `GET /schedule/coverage` (`SchedulingService.get_coverage_view`) and `GET /workers/{id}/allocation` (`get_worker_allocation`), with their schemas (`Coverage*`, `WorkerAllocationResponse`, `AssignedWorkerSummary`) and the unused `get_public_holidays_map`. The Operational Planner (`/operational-planner/coverage`, `/operational-planner/roster`) and the Base Planner are unchanged; the planner scenario tests (default target day, excess marking) now run against `get_operational_coverage`. Not in the mobile contract.
+
 ## [1.45.0] - 2026-12-02
 ### Changed
 - **Time rule levels (DEC-71, owner 2 Dec 2026).** Five levels, most specific first: Employee > Drivers > Worksites > Company season > Company default. The company default (a Company rule with no end date) sets all five times; a season (an end date) sets only what changes; every rule inherits blank times from the level below. New **Worksites** rules list their sites (`time_rule_worksites`). The TEAM scope and outdoor-only/indoor-only rules are removed: migration 0033 turns each TEAM rule into one Employee rule per crew member and each outdoor-only (indoor-only) Company rule into a Worksites rule over the A and C (B) sites, audited as `TIME_RULE_MIGRATED`; new TEAM rules are refused (`TEAM_RULES_REMOVED`).

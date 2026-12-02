@@ -1,4 +1,4 @@
-"""Automated End-to-End Verification of Planner Coverage, Target Day, and Excess Visits.
+"""Automated End-to-End Verification of Operational Planner Coverage, Target Day, and Excess Visits.
 
 Verifies against the live PostgreSQL database:
 1. 1x/week periodic items without explicit pattern resolve default target day to Monday (not Thursday).
@@ -133,7 +133,7 @@ async def test_planner_coverage_and_excess_integrity():
         # -------------------------------------------------------------
         # Scenario 1: Verify Default Target Day is Monday (not Thursday)
         # -------------------------------------------------------------
-        cov_view = await sched_svc.get_coverage_view(week_start=test_week_monday)
+        cov_view = await sched_svc.get_operational_coverage(week_start=test_week_monday)
         target_ws_row = next((r for r in cov_view.worksites if r.job_number == "12A10604"), None)
         assert target_ws_row is not None, "Worksite 12A10604 not in coverage view"
 
@@ -148,20 +148,22 @@ async def test_planner_coverage_and_excess_integrity():
 
         print("\nScenario 1 Check:")
         print(
-            f"  Monday Cell: required={mon_cell.required_staff_count}, to_be_covered={mon_cell.is_to_be_covered}, quota_met={mon_cell.is_quota_met}"
+            f"  Monday Cell: required={mon_cell.required_staff_count}, target={mon_cell.is_recommended_target}, quota_met={mon_cell.is_quota_met}"
         )
         print(
-            f"  Thursday Cell: required={thu_cell.required_staff_count}, to_be_covered={thu_cell.is_to_be_covered}, quota_met={thu_cell.is_quota_met}"
+            f"  Thursday Cell: required={thu_cell.required_staff_count}, target={thu_cell.is_recommended_target}, quota_met={thu_cell.is_quota_met}"
         )
 
         assert mon_cell.required_staff_count == 1, (
             f"Expected Monday required=1, got {mon_cell.required_staff_count}"
         )
-        assert mon_cell.is_to_be_covered is True, "Expected Monday to_be_covered=True"
+        # Operational Planner: the unassigned target day is the recommended target
+        # (its TO_BE_COVERED means a leave gap, which this item has none of).
+        assert mon_cell.is_recommended_target is True, "Expected Monday to be the target day"
         assert thu_cell.required_staff_count == 0, (
             f"Expected Thursday required=0, got {thu_cell.required_staff_count}"
         )
-        assert thu_cell.is_to_be_covered is False, "Expected Thursday to_be_covered=False"
+        assert thu_cell.is_recommended_target is False, "Expected Thursday not the target"
         print(
             "  ✓ PASS: Default target day for 1x/week item correctly resolves to Monday (not Thursday)!"
         )
@@ -205,7 +207,7 @@ async def test_planner_coverage_and_excess_integrity():
         print(f"\nScenario 2 Step A: Created Thursday assignment id={sw_thu.id}")
 
         # Fetch coverage view after Thursday assignment
-        cov_view = await sched_svc.get_coverage_view(week_start=test_week_monday)
+        cov_view = await sched_svc.get_operational_coverage(week_start=test_week_monday)
         target_ws_row = next(r for r in cov_view.worksites if r.job_number == "12A10604")
         target_item_row = next(it for it in target_ws_row.items if it.job_item_id == sup_item.id)
         day_cells = {d.weekday: d for d in target_item_row.days}
@@ -229,8 +231,11 @@ async def test_planner_coverage_and_excess_integrity():
             "Expected Thursday is_excess=False (requirement fulfilled)"
         )
         assert thu_cell.is_to_be_covered is False, "Expected Thursday is_to_be_covered=False"
-        assert mon_cell.is_quota_met is True, "Expected Monday is_quota_met=True"
-        assert tue_cell.is_quota_met is True, "Expected Tuesday is_quota_met=True"
+        # Operational Planner: the visit that counts carries is_quota_met; the week's status is
+        # the item's quota_satisfied.
+        assert thu_cell.is_quota_met is True, "Expected Thursday to count toward the quota"
+        assert target_item_row.quota_satisfied is True, "Expected the weekly quota met"
+        assert mon_cell.assigned_staff_count == 0 and tue_cell.assigned_staff_count == 0
         print(
             "  ✓ PASS: Thursday assignment fulfilled weekly requirement and other days marked quota met!"
         )
@@ -253,7 +258,7 @@ async def test_planner_coverage_and_excess_integrity():
         print(f"\nScenario 2 Step B: Created Tuesday assignment id={sw_tue.id} (after Thursday)")
 
         # Fetch coverage view after Tuesday assignment
-        cov_view = await sched_svc.get_coverage_view(week_start=test_week_monday)
+        cov_view = await sched_svc.get_operational_coverage(week_start=test_week_monday)
         target_ws_row = next(r for r in cov_view.worksites if r.job_number == "12A10604")
         target_item_row = next(it for it in target_ws_row.items if it.job_item_id == sup_item.id)
         day_cells = {d.weekday: d for d in target_item_row.days}

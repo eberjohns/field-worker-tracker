@@ -44,7 +44,6 @@ from fw.modules.scheduling.models import (
 from fw.modules.scheduling.schemas import (
     ApprovalsCounts,
     ApprovalsInboxResponse,
-    AssignedWorkerSummary,
     BasePlannerItemRow,
     BasePlannerResponse,
     BasePlannerWorksiteRow,
@@ -52,10 +51,6 @@ from fw.modules.scheduling.schemas import (
     BaseRosterTemplateCreate,
     BaseRosterTemplateRead,
     CandidateRecommendationRead,
-    CoverageDayCell,
-    CoverageItemRow,
-    CoverageResponse,
-    CoverageWorksiteRow,
     LeaveBulkCoverResponse,
     LeaveRequestCreate,
     LeaveRequestResponse,
@@ -94,7 +89,6 @@ from fw.modules.scheduling.schemas import (
     StandingAssignmentRead,
     ValidationIssueRead,
     ValidationReportRead,
-    WorkerAllocationResponse,
 )
 from fw.modules.scheduling.scope import AccessScope
 from fw.modules.settings import (
@@ -122,7 +116,6 @@ from fw.rules.scheduling import (
     VisitRecord,
     WorkerDayContext,
     build_roster_excel_bytes,
-    calculate_allocation_summary,
     calculate_leave_taken,
     calculate_pacing_windows,
     check_late_approval,
@@ -333,18 +326,6 @@ class SchedulingService:
         )
         dates = (await self.session.execute(stmt)).scalars().all()
         return set(dates)
-
-    async def get_public_holidays_map(
-        self, country: str, from_date: date, to_date: date
-    ) -> dict[date, str]:
-        """Fetch public holidays with names for country between from_date and to_date."""
-        stmt = select(PublicHoliday.holiday_date, PublicHoliday.name).where(
-            PublicHoliday.country == country,
-            PublicHoliday.holiday_date >= from_date,
-            PublicHoliday.holiday_date <= to_date,
-        )
-        rows = (await self.session.execute(stmt)).all()
-        return {r[0]: r[1] for r in rows}
 
     # -------------------------------------------------------------------------
     # Standing Assignments (The Year Plan)
@@ -1471,87 +1452,6 @@ class SchedulingService:
         ]
 
     # -------------------------------------------------------------------------
-    # Allocation Endpoint (Feeds Side Panel)
-    # -------------------------------------------------------------------------
-
-    async def get_worker_allocation(
-        self, employee_id: UUID, work_date: date | None = None
-    ) -> WorkerAllocationResponse:
-        """Fetch worker capacity allocation for today, this week, and this month."""
-        emp = await self.session.get(Employee, employee_id)
-        if not emp:
-            raise AppError(
-                code="NOT_FOUND", message=f"Employee {employee_id} not found.", status_code=404
-            )
-
-        t_date = work_date or site_today()
-        eff_hours = await self.get_effective_standard_hours(emp, t_date)
-
-        # Date boundaries
-        week_start = t_date - timedelta(days=t_date.weekday())
-        week_end = week_start + timedelta(days=6)
-        month_start = date(t_date.year, t_date.month, 1)
-        next_month = (
-            date(t_date.year + 1, 1, 1)
-            if t_date.month == 12
-            else date(t_date.year, t_date.month + 1, 1)
-        )
-        month_end = next_month - timedelta(days=1)
-
-        # Aggregate hours
-        today_stmt = select(func.coalesce(func.sum(ScheduledWork.assigned_hours), 0)).where(
-            ScheduledWork.employee_id == employee_id,
-            ScheduledWork.work_date == t_date,
-            ScheduledWork.status == "ACTIVE",
-        )
-        today_h = Decimal(str((await self.session.execute(today_stmt)).scalar()))
-
-        week_stmt = select(func.coalesce(func.sum(ScheduledWork.assigned_hours), 0)).where(
-            ScheduledWork.employee_id == employee_id,
-            ScheduledWork.work_date >= week_start,
-            ScheduledWork.work_date <= week_end,
-            ScheduledWork.status == "ACTIVE",
-        )
-        week_h = Decimal(str((await self.session.execute(week_stmt)).scalar()))
-
-        month_stmt = select(func.coalesce(func.sum(ScheduledWork.assigned_hours), 0)).where(
-            ScheduledWork.employee_id == employee_id,
-            ScheduledWork.work_date >= month_start,
-            ScheduledWork.work_date <= month_end,
-            ScheduledWork.status == "ACTIVE",
-        )
-        month_h = Decimal(str((await self.session.execute(month_stmt)).scalar()))
-
-        summary = calculate_allocation_summary(
-            today_allocated=today_h,
-            week_allocated=week_h,
-            month_allocated=month_h,
-            effective_hours=eff_hours,
-        )
-
-        return WorkerAllocationResponse(
-            employee_id=emp.id,
-            employee_name=emp.name,
-            base_standard_hours=eff_hours.base_standard_hours,
-            effective_daily_standard_hours=eff_hours.effective_daily_standard_hours,
-            today_allocated_hours=summary.today_allocated,
-            today_standard_hours=summary.today_standard,
-            today_diff=summary.today_diff,
-            today_is_over=summary.today_is_over,
-            today_is_under=summary.today_is_under,
-            week_allocated_hours=summary.week_allocated,
-            week_standard_hours=summary.week_standard,
-            week_diff=summary.week_diff,
-            week_is_over=summary.week_is_over,
-            week_is_under=summary.week_is_under,
-            month_allocated_hours=summary.month_allocated,
-            month_standard_hours=summary.month_standard,
-            month_diff=summary.month_diff,
-            month_is_over=summary.month_is_over,
-            month_is_under=summary.month_is_under,
-        )
-
-    # -------------------------------------------------------------------------
     # Weekly Roster & Excel Export
     # -------------------------------------------------------------------------
 
@@ -1824,344 +1724,6 @@ class SchedulingService:
             )
 
         return build_roster_excel_bytes(week_start=week_start, worker_rows=excel_rows)
-
-    # -------------------------------------------------------------------------
-    # Job Coverage View
-    # -------------------------------------------------------------------------
-
-    async def get_coverage_view(
-        self, week_start: date, group_id: UUID | None = None, current_user: User | None = None
-    ) -> CoverageResponse:
-        """Fetch job-centred weekly coverage matrix (Worksites > Items > Days)."""
-        week_end = week_start + timedelta(days=6)
-
-        # Worksites query
-        ws_stmt = (
-            select(Worksite)
-            .where(Worksite.is_active.is_(True))
-            .options(
-                # Only the windows that contain a day of this week are read below.
-                selectinload(Worksite.items).selectinload(
-                    JobItem.occurrences.and_(
-                        JobOccurrence.window_end >= week_start,
-                        JobOccurrence.window_start <= week_end,
-                    )
-                ),
-            )
-            .order_by(Worksite.job_number)
-        )
-        if group_id:
-            ws_stmt = ws_stmt.where(Worksite.group_id == group_id)
-        ws_stmt = await self._in_worksite_scope(ws_stmt, current_user)  # DEC-57
-
-        worksites = (await self.session.execute(ws_stmt)).scalars().all()
-
-        # Query active scheduled work for the week
-        sw_stmt = (
-            select(ScheduledWork)
-            .where(
-                ScheduledWork.work_date >= week_start,
-                ScheduledWork.work_date <= week_end,
-                ScheduledWork.status == "ACTIVE",
-            )
-            .options(selectinload(ScheduledWork.employee))
-        )
-        scheduled_rows = (await self.session.execute(sw_stmt)).scalars().all()
-
-        # Query active scheduled work across month boundary for periodic interval tracking
-        month_query_start = week_start.replace(day=1)
-        next_month = (week_end.replace(day=28) + timedelta(days=5)).replace(day=1)
-        month_query_end = next_month - timedelta(days=1)
-        sw_month_stmt = select(ScheduledWork.job_item_id, ScheduledWork.work_date).where(
-            ScheduledWork.work_date >= month_query_start,
-            ScheduledWork.work_date <= month_query_end,
-            ScheduledWork.status == "ACTIVE",
-        )
-        month_sw_rows = (await self.session.execute(sw_month_stmt)).all()
-        sw_by_item_month: dict[tuple[UUID, int, int], set[date]] = defaultdict(set)
-        for r in month_sw_rows:
-            sw_by_item_month[(r[0], r[1].year, r[1].month)].add(r[1])
-
-        # Query active standing assignments to link standing_assignment_id
-        standing_stmt = select(
-            StandingAssignment.id,
-            StandingAssignment.employee_id,
-            StandingAssignment.job_item_id,
-            StandingAssignment.version,
-        ).where(StandingAssignment.is_active.is_(True))
-        standing_rows = (await self.session.execute(standing_stmt)).all()
-        standing_map: dict[tuple[UUID, UUID], tuple[UUID, int]] = {
-            (r[1], r[2]): (r[0], r[3]) for r in standing_rows
-        }
-
-        # Map scheduled work by (job_item_id, work_date)
-        sw_by_item_date: dict[tuple[UUID, date], list[ScheduledWork]] = {}
-        for r in scheduled_rows:
-            key = (r.job_item_id, r.work_date)
-            sw_by_item_date.setdefault(key, []).append(r)
-
-        site_rows: list[CoverageWorksiteRow] = []
-        # Holidays read once per country, before the loop (Batch 9 step 2).
-        holidays_by_country = {
-            country: await self.get_public_holidays_map(country, week_start, week_end)
-            for country in {site.country for site in worksites}
-        }
-
-        for site in worksites:
-            holidays_map = holidays_by_country[site.country]
-            holidays = set(holidays_map.keys())
-            item_rows: list[CoverageItemRow] = []
-
-            for item in site.items:
-                if not item.is_active:
-                    continue
-
-                freq_unit = item.frequency_unit or "WEEK"
-                occ_per_period = float(item.occurrences_per_period or 6.0)
-                is_periodic_weekly = freq_unit == "WEEK" and occ_per_period < 6.0
-                is_periodic_interval = freq_unit in ("MONTH", "QUARTER", "YEAR")
-
-                # Determine week's target date for unstaffed periodic jobs (prioritize user configured weekday_pattern)
-                week_target_date = None
-                norm_item_pattern = {
-                    str(wp).strip().upper()[:3] for wp in (item.weekday_pattern or []) if wp
-                }
-                if norm_item_pattern:
-                    for d in range(7):
-                        cand_d = week_start + timedelta(days=d)
-                        if INT_TO_WEEKDAY[cand_d.weekday()][:3] in norm_item_pattern:
-                            week_target_date = cand_d
-                            break
-                if not week_target_date:
-                    # For periodic weekly jobs without an explicit pattern, target is ALWAYS week_start (Monday)
-                    week_target_date = week_start
-
-                # Find assigned dates in this week, ordered by:
-                # 1. Earliest created_at timestamp (earlier assigned slots retain requirement fulfillment)
-                # 2. Calendar date as tie-breaker
-                active_week_assigned_dates = [
-                    week_start + timedelta(days=d)
-                    for d in range(7)
-                    if len(sw_by_item_date.get((item.id, week_start + timedelta(days=d)), [])) > 0
-                ]
-
-                def date_priority_key(
-                    d: date,
-                    item_id: UUID = item.id,
-                ) -> tuple[datetime, date]:
-                    sw_list = sw_by_item_date.get((item_id, d), [])
-                    earliest_created = min(
-                        (sw.created_at for sw in sw_list if sw.created_at),
-                        default=datetime.max.replace(tzinfo=UTC),
-                    )
-                    return (earliest_created, d)
-
-                week_assigned_dates = sorted(active_week_assigned_dates, key=date_priority_key)
-
-                # Total shifts assigned for this item across the entire week
-                total_week_shifts = sum(
-                    len(sw_by_item_date.get((item.id, week_start + timedelta(days=d)), []))
-                    for d in range(7)
-                )
-
-                days: list[CoverageDayCell] = []
-                for day_idx in range(7):
-                    c_date = week_start + timedelta(days=day_idx)
-                    weekday_str = INT_TO_WEEKDAY[c_date.weekday()]
-
-                    holiday_name = holidays_map.get(c_date)
-                    is_holiday = holiday_name is not None
-
-                    is_contract_active = (
-                        c_date not in holidays
-                        and (not item.end_date or c_date <= item.end_date)
-                        and c_date >= item.start_date
-                    )
-
-                    assigned = sw_by_item_date.get((item.id, c_date), [])
-                    assigned_count = len(assigned)
-                    is_quota_met = False
-
-                    if is_holiday:
-                        required_count = 0
-                        is_uncovered = False
-                        is_excess = assigned_count > 0
-                    elif is_periodic_interval:
-                        month_assigned_dates = sorted(
-                            list(sw_by_item_month.get((item.id, c_date.year, c_date.month), set()))
-                        )
-                        quota = int(occ_per_period)
-                        if month_assigned_dates:
-                            if c_date in month_assigned_dates:
-                                m_idx = month_assigned_dates.index(c_date)
-                                if m_idx < quota:
-                                    required_count = item.required_staff_count
-                                    is_uncovered = assigned_count < required_count
-                                    is_excess = assigned_count > required_count
-                                else:
-                                    required_count = 0
-                                    is_uncovered = False
-                                    is_excess = True
-                            else:
-                                required_count = 0
-                                is_uncovered = False
-                                is_excess = assigned_count > 0
-                                is_quota_met = len(month_assigned_dates) >= quota
-                        else:
-                            # Month is not yet staffed
-                            target_occ_date = None
-                            for occ in item.occurrences:
-                                if occ.window_start <= c_date <= occ.window_end:
-                                    target_occ_date = occ.due_date or occ.window_start
-                                    break
-                            if not target_occ_date:
-                                target_occ_date = c_date.replace(day=1)
-                            while target_occ_date in holidays:
-                                target_occ_date += timedelta(days=1)
-
-                            if c_date == target_occ_date:
-                                required_count = item.required_staff_count
-                                is_uncovered = assigned_count < required_count
-                                is_excess = assigned_count > required_count
-                            else:
-                                required_count = 0
-                                is_uncovered = False
-                                is_excess = assigned_count > 0
-                    elif is_periodic_weekly:
-                        quota = int(occ_per_period)
-                        if week_assigned_dates:
-                            if c_date in week_assigned_dates:
-                                w_idx = week_assigned_dates.index(c_date)
-                                if w_idx < quota:
-                                    required_count = item.required_staff_count
-                                    is_uncovered = assigned_count < required_count
-                                    is_excess = assigned_count > required_count
-                                else:
-                                    required_count = 0
-                                    is_uncovered = False
-                                    is_excess = True
-                            else:
-                                required_count = 0
-                                is_uncovered = False
-                                is_excess = assigned_count > 0
-                                is_quota_met = len(week_assigned_dates) >= quota
-                        else:
-                            # Unstaffed weekly periodic job -> show requirement on target day
-                            if c_date == week_target_date:
-                                required_count = item.required_staff_count
-                                is_uncovered = assigned_count < required_count
-                                is_excess = assigned_count > required_count
-                            else:
-                                required_count = 0
-                                is_uncovered = False
-                                is_excess = assigned_count > 0
-                    else:
-                        norm_sched_pattern = (
-                            norm_item_pattern
-                            if norm_item_pattern
-                            else {"MON", "TUE", "WED", "THU", "FRI", "SAT"}
-                        )
-                        is_scheduled_day = (
-                            weekday_str[:3] in norm_sched_pattern
-                        ) and is_contract_active
-
-                        # Weekly quota in shifts: e.g. 6 days * 1 staff = 6
-                        weekly_quota = int(occ_per_period) * item.required_staff_count
-
-                        if is_scheduled_day:
-                            required_count = item.required_staff_count
-                            is_uncovered = assigned_count < required_count
-                            is_excess = assigned_count > required_count
-                        else:
-                            # Off-day / Sunday assignment
-                            if assigned_count > 0:
-                                # If total week shifts do not exceed weekly quota (e.g. Sunday shift covering Friday holiday),
-                                # this compensatory shift fulfills the weekly requirement and is NOT excess!
-                                if total_week_shifts <= weekly_quota:
-                                    required_count = min(assigned_count, item.required_staff_count)
-                                    is_uncovered = False
-                                    is_excess = assigned_count > item.required_staff_count
-                                else:
-                                    required_count = 0
-                                    is_uncovered = False
-                                    is_excess = True
-                            else:
-                                required_count = 0
-                                is_uncovered = False
-                                is_excess = False
-
-                    assigned_details = [
-                        AssignedWorkerSummary(
-                            employee_id=a.employee_id,
-                            name=a.employee.name if a.employee else "Unknown",
-                            tally_id=a.employee.tally_id if a.employee else "",
-                            scheduled_work_id=a.id,
-                            source=a.source or "DIRECT",
-                            standing_assignment_id=(
-                                standing_map[(a.employee_id, a.job_item_id)][0]
-                                if a.source == "STANDING"
-                                and (a.employee_id, a.job_item_id) in standing_map
-                                else None
-                            ),
-                            standing_assignment_version=(
-                                standing_map[(a.employee_id, a.job_item_id)][1]
-                                if a.source == "STANDING"
-                                and (a.employee_id, a.job_item_id) in standing_map
-                                else None
-                            ),
-                        )
-                        for a in assigned
-                        if a.employee
-                    ]
-
-                    days.append(
-                        CoverageDayCell(
-                            work_date=c_date,
-                            weekday=weekday_str,
-                            required_staff_count=required_count,
-                            assigned_staff_count=assigned_count,
-                            is_to_be_covered=is_uncovered,
-                            is_excess=is_excess,
-                            is_quota_met=is_quota_met,
-                            is_holiday=is_holiday,
-                            holiday_name=holiday_name,
-                            assigned_workers=[a.employee.name for a in assigned if a.employee],
-                            assigned_details=assigned_details,
-                        )
-                    )
-
-                item_rows.append(
-                    CoverageItemRow(
-                        job_item_id=item.id,
-                        sub_item_code=item.sub_item_code,
-                        staff_grade_description=item.staff_grade_description,
-                        planned_grade_code=item.planned_grade_code,
-                        deployment_type=item.deployment_type,
-                        required_staff_count=item.required_staff_count,
-                        hours_per_occurrence=item.hours_per_occurrence_per_staff,
-                        frequency_unit=item.frequency_unit,
-                        occurrences_per_period=item.occurrences_per_period,
-                        days=days,
-                    )
-                )
-
-            if item_rows:
-                site_rows.append(
-                    CoverageWorksiteRow(
-                        worksite_id=site.id,
-                        job_number=site.job_number,
-                        job_name=site.job_name,
-                        customer_type=site.customer_type,
-                        is_outdoor=site.is_outdoor,
-                        items=item_rows,
-                    )
-                )
-
-        return CoverageResponse(
-            week_start=week_start,
-            week_end=week_end,
-            worksites=site_rows,
-        )
 
     # -------------------------------------------------------------------------
     # Batch Scheduling and Direct Cancellation Helpers

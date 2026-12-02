@@ -94,9 +94,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
 | GET | /roster?week_start=&supervisor_id=&engineer_id=&group_id= | scope | **weekly roster**: workers x days, each cell = site chips with hours, or a marker (SKIPPED, WEEKLY_OFF, ON_LEAVE, TO_BE_COVERED, FREE); row totals vs standard hours; `?format=xlsx` exports in the client's layout |
-| GET | /schedule/coverage?week_start=&group_id= | scope | job-centred view: worksites > items > day cells with assigned/required and TO_BE_COVERED slots. DEC-57: only the worksites in the caller's scope (v1.19.0) |
 | GET/POST/PATCH | /standing-assignments | A E S (write), scope (read) | year plan: worker <-> job item for a date range; `POST /standing-assignments/{id}/end` ends it from a date |
-| GET | /workers/{id}/allocation?from=&to= | scope | allocated hours per day/week/month against standard hours (feeds the side panel) |
 | GET | /occurrences/{id}/recommendations?date=, /job-items/{id}/recommendations?date= | A E S V | ranked candidates with reasons and warnings |
 | POST | /scheduled-work | A E S | create assignment (warnings + ack) |
 | PATCH | /scheduled-work/{id} | A E S | change hours/sequence/cancel |
@@ -473,7 +471,6 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | GET | `/api/v1/salary-revisions/{code}` | A | get salary revision detail |
 | GET | `/api/v1/salary-revisions/{code}/export-template` | A | export salary revision template |
 | GET | `/api/v1/salary-structures` | A | list salary structures |
-| GET | `/api/v1/schedule/coverage` | any signed-in | get schedule coverage |
 | POST | `/api/v1/scheduled-work` | A E S | create scheduled work |
 | POST | `/api/v1/scheduled-work/batch` | A E S | create scheduled work batch |
 | POST | `/api/v1/scheduled-work/reorder` | A E S | reorder scheduled work |
@@ -498,7 +495,6 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | PATCH | `/api/v1/users/{user_id}` | A | update user |
 | POST | `/api/v1/users/{user_id}/reset-password` | A | reset password |
 | POST | `/api/v1/users/{user_id}/unlock` | A | unlock user |
-| GET | `/api/v1/workers/{id}/allocation` | any signed-in | get worker allocation |
 | GET | `/api/v1/worksites` | any signed-in | list worksites |
 | POST | `/api/v1/worksites` | A | create worksite |
 | GET | `/api/v1/worksites/export` | A E | export worksites excel |

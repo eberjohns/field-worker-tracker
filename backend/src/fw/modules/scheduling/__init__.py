@@ -17,7 +17,6 @@ from fw.modules.scheduling.models import (
 from fw.modules.scheduling.schemas import (
     ApprovalsCounts,
     ApprovalsInboxResponse,
-    AssignedWorkerSummary,
     BasePlannerItemRow,
     BasePlannerResponse,
     BasePlannerWorksiteRow,
@@ -26,10 +25,6 @@ from fw.modules.scheduling.schemas import (
     BaseRosterTemplateCreate,
     BaseRosterTemplateRead,
     CandidateRecommendationRead,
-    CoverageDayCell,
-    CoverageItemRow,
-    CoverageResponse,
-    CoverageWorksiteRow,
     LeaveBulkCoverRequest,
     LeaveBulkCoverResponse,
     LeaveDecisionRequest,
@@ -73,7 +68,6 @@ from fw.modules.scheduling.schemas import (
     StandingAssignmentUpdate,
     ValidationIssueRead,
     ValidationReportRead,
-    WorkerAllocationResponse,
 )
 from fw.modules.scheduling.scope import AccessScope
 from fw.modules.scheduling.service import SchedulingService
@@ -85,7 +79,6 @@ __all__: list[str] = [
     "AccessScope",
     "ApprovalsCounts",
     "ApprovalsInboxResponse",
-    "AssignedWorkerSummary",
     "BasePlannerItemRow",
     "BasePlannerResponse",
     "BasePlannerWorksiteRow",
@@ -96,10 +89,6 @@ __all__: list[str] = [
     "BaseRosterTemplateCreate",
     "BaseRosterTemplateRead",
     "CandidateRecommendationRead",
-    "CoverageDayCell",
-    "CoverageItemRow",
-    "CoverageResponse",
-    "CoverageWorksiteRow",
     "LeaveApprovedEvent",
     "LeaveBulkCoverRequest",
     "LeaveBulkCoverResponse",
@@ -151,6 +140,5 @@ __all__: list[str] = [
     "StandingAssignmentUpdate",
     "ValidationIssueRead",
     "ValidationReportRead",
-    "WorkerAllocationResponse",
     "WorksiteSupervisorProposalService",
 ]

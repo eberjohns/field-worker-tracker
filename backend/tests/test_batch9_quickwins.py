@@ -279,7 +279,6 @@ async def test_planners_show_only_my_worksites_but_destinations_show_all(ctx) ->
     for url in (
         "/api/v1/base-planner/worksites",
         f"/api/v1/operational-planner/coverage?week_start={week}",
-        f"/api/v1/schedule/coverage?week_start={week}",
     ):
         mine = await client.get(url, headers=_h(s.sup_a_token))
         assert mine.status_code == 200, (url, mine.text)

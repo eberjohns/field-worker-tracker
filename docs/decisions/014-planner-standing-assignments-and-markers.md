@@ -44,4 +44,5 @@ Per client requirements and decisions DEC-36, DEC-42, and DEC-52:
 - Alembic migration `0006_planner_and_scheduling.py` introduces `standing_assignments` and `scheduled_work` tables with partial unique indexes.
 - FastAPI router `fw.api.scheduling` exposes `/roster`, `/schedule/coverage`, `/workers/{id}/allocation`, `/standing-assignments`, and `/scheduled-work` endpoints (including Excel streaming).
 - React dashboard at `/planner` provides Weekly Roster, Job Coverage, and Year Plan views with capacity side panel, candidate recommendations, and visit sequence reordering.
+- **Update (2 Dec 2026, v1.45.2):** the `/planner` page, `GET /schedule/coverage` and `GET /workers/{id}/allocation` were removed; nothing linked to them. The Operational Planner (`/operational-planner/coverage`, `/operational-planner/roster`) and the Base Planner replace them.
 
