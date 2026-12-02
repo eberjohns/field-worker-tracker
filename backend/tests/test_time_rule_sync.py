@@ -2,7 +2,7 @@
 
 Create, edit (date range moved) and deactivate each put the affected working DAY_PLANs in the
 sync change log, resolved like the snapshot (``fw.modules.sync.day_plans``), the same way
-holiday changes do.
+holiday changes do. A Worksites rule (DEC-71) reaches the workers scheduled at its sites.
 """
 
 from datetime import date, timedelta
@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import func, select
 
 from fw.core.db import async_session_factory
-from fw.modules.org.models import Employee, EmployeeReportingLine
+from fw.modules.scheduling import ScheduledWork
 from fw.modules.sync import SyncChange
 from tests.test_batch6_features import db_required
 from tests.test_holiday_sync import COUNTRY, _client, _latest_plan, _setup, _snapshot_plan
@@ -95,40 +95,44 @@ async def test_create_edit_and_deactivate_send_the_affected_day_plans() -> None:
         assert await _latest_plan(scheduled, d2) == await _snapshot_plan(scheduled, d2)
 
 
-async def test_a_team_rule_reaches_the_team_only() -> None:
-    headers, d1, _d2, scheduled, _leave, free, _ = await _setup()
+async def test_a_worksites_rule_reaches_the_sites_workers_only() -> None:
+    headers, d1, _d2, scheduled, _leave, free, sw_id = await _setup()
     async with async_session_factory() as session:
-        sup = Employee(
-            tally_id=f"S{uuid4().hex[:7]}",
-            name=f"Sup {uuid4().hex[:4]}",
-            role="SUPERVISOR",
-            is_active=True,
-            country=COUNTRY,
-        )
-        session.add(sup)
-        await session.flush()
-        session.add(
-            EmployeeReportingLine(
-                employee_id=scheduled, manager_id=sup.id, relationship="SUPERVISOR"
+        site_id = (
+            await session.execute(
+                select(ScheduledWork.worksite_id).where(ScheduledWork.id == sw_id)
             )
-        )
-        await session.commit()
-        sup_id = sup.id
+        ).scalar_one()
     before_free = await _rows(free, d1)
     async with _client() as c:
         r = await c.post(
             "/api/v1/time-rules",
             headers=headers,
             json={
-                "name": f"Team start {uuid4().hex[:4]}",
+                "name": f"Site start {uuid4().hex[:4]}",
                 "country": COUNTRY,
-                "scope_type": "TEAM",
-                "scope_employee_id": str(sup_id),
+                "level": "WORKSITES",
+                "worksite_ids": [str(site_id)],
                 "start_date": str(d1),
                 "end_date": str(d1),
                 "first_site_start": "07:10:00",
             },
         )
         assert r.status_code == 201, r.text
+        assert r.json()["level"] == "WORKSITES" and r.json()["worksite_ids"] == [str(site_id)]
+        # TEAM rules no longer exist (DEC-71).
+        r = await c.post(
+            "/api/v1/time-rules",
+            headers=headers,
+            json={
+                "name": "Crew",
+                "country": COUNTRY,
+                "scope_type": "TEAM",
+                "scope_employee_id": str(scheduled),
+                "start_date": str(d1),
+            },
+        )
+        assert r.status_code == 422 and r.json()["code"] == "TEAM_RULES_REMOVED", r.text
     assert _start(await _latest_plan(scheduled, d1)) == "07:10"
+    assert await _latest_plan(scheduled, d1) == await _snapshot_plan(scheduled, d1)
     assert await _rows(free, d1) == before_free

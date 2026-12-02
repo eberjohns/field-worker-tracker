@@ -8,7 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.errors import AppError
 from fw.modules.settings.defaults import DEFAULT_COMPANY_SETTINGS, DEFAULTS_EFFECTIVE_FROM
-from fw.modules.settings.models import CompanySettingValue, ConsentPolicy, PublicHoliday, TimeRule
+from fw.modules.settings.models import (
+    CompanySettingValue,
+    ConsentPolicy,
+    PublicHoliday,
+    TimeRule,
+    TimeRuleWorksite,
+)
 from fw.modules.settings.schemas import (
     ConsentPolicyCreate,
     PublicHolidayCreate,
@@ -21,11 +27,11 @@ from fw.rules.time_rules import (
     DefaultTimes,
     ResolvedTimeSchedule,
     TimeRuleDefinition,
+    TimeRuleLevel,
     WorkerContext,
     missing_default_fields,
-)
-from fw.rules.time_rules import (
-    resolve_time_schedule as domain_resolve_time_schedule,
+    resolve_day_schedule,
+    rule_level,
 )
 
 MAX_HOLIDAY_RANGE_DAYS = 14
@@ -40,7 +46,7 @@ def time_rule_definitions(rows: Sequence[TimeRule]) -> list[TimeRuleDefinition]:
             country=r.country,
             scope_type=r.scope_type,
             scope_employee_id=r.scope_employee_id,
-            applies_to=r.applies_to,
+            worksite_ids=frozenset(r.worksite_ids),
             start_date=r.start_date,
             end_date=r.end_date,
             accommodation_start=r.accommodation_start,
@@ -56,6 +62,30 @@ def time_rule_definitions(rows: Sequence[TimeRule]) -> list[TimeRuleDefinition]:
     ]
 
 
+async def country_time_rules(session: AsyncSession, country: str) -> list[TimeRule]:
+    """The active rules that can apply in ``country`` (its own and the all-country ones)."""
+    stmt = select(TimeRule).where(
+        TimeRule.is_active.is_(True),
+        or_(TimeRule.country == country, TimeRule.country.is_(None)),
+    )
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def resolve_worker_day(
+    session: AsyncSession,
+    worker: WorkerContext,
+    day: date,
+    site_ids: Sequence[UUID],
+    salary_break_minutes: int | None = None,
+) -> ResolvedTimeSchedule:
+    """The shared resolver (DEC-71) with the worker's country rules and the company defaults in
+    force on ``day``. Attendance, the planners and the Settings check call this; the phone's
+    DAY_PLAN batch loads the same inputs once per country and calls the pure resolver."""
+    rules = time_rule_definitions(await country_time_rules(session, worker.country))
+    defaults = await load_default_times(session, worker.country, as_of=day)
+    return resolve_day_schedule(rules, worker, day, site_ids, defaults, salary_break_minutes)
+
+
 def _setting_time(value: Any, default: time) -> time:
     if isinstance(value, time):
         return value
@@ -68,11 +98,14 @@ def _setting_time(value: Any, default: time) -> time:
     return default
 
 
-async def load_default_times(session: AsyncSession, country: str) -> DefaultTimes:
-    """The company default planned times for a country (``default_*`` settings, current value)."""
+async def load_default_times(
+    session: AsyncSession, country: str, as_of: date | None = None
+) -> DefaultTimes:
+    """The company default planned times for a country (``default_*`` settings) in force on
+    ``as_of`` (default today)."""
 
     async def get(key: str) -> Any:
-        return await SettingsService.get_setting(session, key, country=country)
+        return await SettingsService.get_setting(session, key, country=country, as_of=as_of)
 
     raw_break = await get("default_break_minutes") or 30
     try:
@@ -104,16 +137,16 @@ _FIELD_LABELS = {
 
 
 def require_complete_default_rule(rule: Any) -> None:
-    """A company default rule (company-wide, all sites, no end date) must set all five planned
-    points; narrower rules override only what they set and inherit the rest from it."""
+    """The company default rule (a Company rule with no end date) must set all five planned
+    points; the other levels override only what they set and inherit the rest (DEC-71)."""
     missing = missing_default_fields(rule)
     if missing:
         names = ", ".join(_FIELD_LABELS[f] for f in DEFAULT_RULE_FIELDS if f in missing)
         raise AppError(
             code="DEFAULT_RULE_INCOMPLETE",
             message=(
-                "A company default rule (company-wide, all sites, no end date) must set all "
-                f"five planned times. Missing: {names}."
+                "The company default rule (a Company rule with no end date) must set all five "
+                f"planned times. Missing: {names}."
             ),
             status_code=422,
         )
@@ -302,30 +335,43 @@ class SettingsService:
     @staticmethod
     async def list_time_rules(
         session: AsyncSession,
-        scope_type: str | None = None,
+        level: str | None = None,
         country: str | None = None,
-        scoped_employee_ids: set[UUID] | None = None,
+        worksite_id: UUID | None = None,
+        employee_id: UUID | None = None,
+        include_ended: bool = True,
     ) -> list[TimeRule]:
-        """List time rules, filtered by user reporting scope."""
+        """Active time rules, optionally of one level, one worksite (WORKSITES rules covering
+        it) or one employee (EMPLOYEE rules for them). Visibility is the caller's job."""
         query = select(TimeRule).where(TimeRule.is_active.is_(True))
-
-        if scope_type:
-            query = query.where(TimeRule.scope_type == scope_type)
+        lv = (level or "").upper()
+        if lv == TimeRuleLevel.COMPANY_DEFAULT:
+            query = query.where(TimeRule.scope_type == "COMPANY", TimeRule.end_date.is_(None))
+        elif lv == TimeRuleLevel.COMPANY_SEASON:
+            query = query.where(TimeRule.scope_type == "COMPANY", TimeRule.end_date.is_not(None))
+        elif lv in ("WORKSITES", "DRIVERS", "EMPLOYEE"):
+            query = query.where(TimeRule.scope_type == lv)
         if country:
             query = query.where(or_(TimeRule.country == country, TimeRule.country.is_(None)))
-
-        # For Engineer scope: they can view COMPANY/DRIVERS and their scoped TEAM/EMPLOYEE rules
-        if scoped_employee_ids is not None:
+        if worksite_id is not None:
             query = query.where(
-                or_(
-                    TimeRule.scope_type.in_(["COMPANY", "DRIVERS"]),
-                    TimeRule.scope_employee_id.in_(scoped_employee_ids),
-                )
+                TimeRule.scope_type == "WORKSITES",
+                TimeRule.id.in_(
+                    select(TimeRuleWorksite.time_rule_id).where(
+                        TimeRuleWorksite.worksite_id == worksite_id
+                    )
+                ),
             )
-
+        if employee_id is not None:
+            query = query.where(
+                TimeRule.scope_type == "EMPLOYEE", TimeRule.scope_employee_id == employee_id
+            )
+        if not include_ended:
+            query = query.where(
+                or_(TimeRule.end_date.is_(None), TimeRule.end_date >= datetime.now(UTC).date())
+            )
         query = query.order_by(TimeRule.start_date.desc(), TimeRule.name.asc())
-        res = await session.execute(query)
-        return list(res.scalars().all())
+        return list((await session.execute(query)).scalars().all())
 
     @staticmethod
     async def get_time_rule(session: AsyncSession, rule_id: UUID) -> TimeRule:
@@ -337,40 +383,83 @@ class SettingsService:
         return rule
 
     @staticmethod
+    def scope_for_level(level: str | None, scope_type: str | None, end_date: date | None) -> str:
+        """The stored scope type for a new rule; refuses TEAM and checks default vs season."""
+        lv = (level or "").upper()
+        if not lv:
+            st = (scope_type or "").upper()
+            if st == "TEAM":
+                raise AppError(
+                    code="TEAM_RULES_REMOVED",
+                    message=(
+                        "Crew (TEAM) rules no longer exist. Add an Employee rule for each person, "
+                        "or a Worksites rule for their sites."
+                    ),
+                    status_code=422,
+                )
+            found = rule_level(st, end_date)
+            if found is None:
+                raise AppError(
+                    code="INVALID_LEVEL",
+                    message=f"Unknown rule level '{scope_type}'.",
+                    status_code=422,
+                )
+            lv = str(found)
+        if lv == TimeRuleLevel.COMPANY_DEFAULT:
+            if end_date is not None:
+                raise AppError(
+                    code="INVALID_LEVEL",
+                    message="The company default has no end date. Give a season an end date.",
+                    status_code=422,
+                )
+            return "COMPANY"
+        if lv == TimeRuleLevel.COMPANY_SEASON:
+            if end_date is None:
+                raise AppError(
+                    code="SEASON_NEEDS_END_DATE",
+                    message="A company season needs an end date.",
+                    status_code=422,
+                )
+            return "COMPANY"
+        if lv in ("WORKSITES", "DRIVERS", "EMPLOYEE"):
+            return lv
+        if lv == "TEAM":
+            return SettingsService.scope_for_level(None, "TEAM", end_date)
+        raise AppError(
+            code="INVALID_LEVEL", message=f"Unknown rule level '{level}'.", status_code=422
+        )
+
+    @staticmethod
+    def check_targets(
+        scope_type: str, scope_employee_id: UUID | None, worksite_ids: list[UUID]
+    ) -> None:
+        if scope_type == "EMPLOYEE" and scope_employee_id is None:
+            raise AppError(
+                code="EMPLOYEE_REQUIRED", message="Choose the employee.", status_code=422
+            )
+        if scope_type == "WORKSITES" and not worksite_ids:
+            raise AppError(
+                code="WORKSITES_REQUIRED", message="Choose at least one worksite.", status_code=422
+            )
+
+    @staticmethod
     async def create_time_rule(
-        session: AsyncSession,
-        payload: TimeRuleCreate,
-        user_id: UUID | None,
-        user_role: str,
-        scoped_employee_ids: set[UUID] | None,
+        session: AsyncSession, payload: TimeRuleCreate, user_id: UUID | None
     ) -> TimeRule:
-        """Create a new time rule with scope enforcement."""
-        scope_upper = payload.scope_type.upper()
-
-        if user_role == "ENGINEER":
-            if scope_upper in ("COMPANY", "DRIVERS"):
-                raise AppError(
-                    code="OUT_OF_SCOPE",
-                    message="Engineers cannot create company or driver time rules.",
-                    status_code=403,
-                )
-            if not payload.scope_employee_id or payload.scope_employee_id not in (
-                scoped_employee_ids or set()
-            ):
-                raise AppError(
-                    code="OUT_OF_SCOPE",
-                    message="Target employee or manager is outside your reporting scope.",
-                    status_code=403,
-                )
-
-        require_complete_default_rule(payload)
-
+        """Create a rule. Permissions and the payroll guard are checked by the API."""
+        scope = SettingsService.scope_for_level(payload.level, payload.scope_type, payload.end_date)
+        if payload.end_date is not None and payload.end_date < payload.start_date:
+            raise AppError(
+                code="INVALID_RANGE",
+                message="The end date is before the start date.",
+                status_code=422,
+            )
+        SettingsService.check_targets(scope, payload.scope_employee_id, payload.worksite_ids)
         rule = TimeRule(
             name=payload.name,
             country=payload.country,
-            scope_type=scope_upper,
-            scope_employee_id=payload.scope_employee_id,
-            applies_to=payload.applies_to.upper(),
+            scope_type=scope,
+            scope_employee_id=payload.scope_employee_id if scope == "EMPLOYEE" else None,
             start_date=payload.start_date,
             end_date=payload.end_date,
             accommodation_start=payload.accommodation_start,
@@ -382,142 +471,114 @@ class SettingsService:
             notes=payload.notes,
             created_by_user_id=user_id,
         )
+        rule.worksite_links = []
+        if scope == "WORKSITES":
+            rule.set_worksites(payload.worksite_ids)
+        require_complete_default_rule(rule)
         session.add(rule)
         await session.flush()
         return rule
 
+    _EDITABLE = (
+        "name",
+        "country",
+        "scope_employee_id",
+        "start_date",
+        "end_date",
+        "accommodation_start",
+        "first_site_start",
+        "break_minutes",
+        "last_site_end",
+        "accommodation_end",
+        "standard_hours_change_minutes",
+        "notes",
+    )
+
     @staticmethod
     async def update_time_rule(
-        session: AsyncSession,
-        rule_id: UUID,
-        payload: TimeRuleUpdate,
-        user_role: str,
-        scoped_employee_ids: set[UUID] | None,
-    ) -> TimeRule:
-        """Update an existing time rule with optimistic locking and scope check."""
-        rule = await SettingsService.get_time_rule(session, rule_id)
-
+        session: AsyncSession, rule: TimeRule, payload: TimeRuleUpdate, user_id: UUID | None
+    ) -> tuple[TimeRule, TimeRule | None]:
+        """Apply an edit (only the fields sent; ``null`` clears). With ``effective_from`` after
+        the rule's start, the rule ends the day before and a new version carries the edit from
+        that day. Returns (the edited or ended rule, the new version or None)."""
         if rule.version != payload.version:
             raise AppError(
                 code="VERSION_CONFLICT",
                 message="Time rule was modified concurrently. Refresh and retry.",
                 status_code=409,
             )
+        sent = payload.model_fields_set - {"version", "effective_from"}
+        changes = {k: getattr(payload, k) for k in sent if k in SettingsService._EDITABLE}
+        new_sites = payload.worksite_ids if "worksite_ids" in sent else None
+        if "name" in changes and not changes["name"]:
+            raise AppError(code="NAME_REQUIRED", message="The rule needs a name.", status_code=422)
 
-        if user_role == "ENGINEER":
-            if rule.scope_type in ("COMPANY", "DRIVERS"):
-                raise AppError(
-                    code="OUT_OF_SCOPE",
-                    message="Engineers cannot edit company or driver time rules.",
-                    status_code=403,
-                )
-            if rule.scope_employee_id not in (scoped_employee_ids or set()):
-                raise AppError(
-                    code="OUT_OF_SCOPE",
-                    message="Time rule is outside your reporting scope.",
-                    status_code=403,
-                )
-            if payload.scope_employee_id is not None and payload.scope_employee_id not in (
-                scoped_employee_ids or set()
-            ):
-                raise AppError(
-                    code="OUT_OF_SCOPE",
-                    message="New target employee/manager is outside your reporting scope.",
-                    status_code=403,
-                )
-
-        for attr in (
-            "name",
-            "country",
-            "scope_type",
-            "scope_employee_id",
-            "applies_to",
-            "start_date",
-            "end_date",
-            "accommodation_start",
-            "first_site_start",
-            "break_minutes",
-            "last_site_end",
-            "accommodation_end",
-            "standard_hours_change_minutes",
-            "notes",
-            "is_active",
+        split_on = payload.effective_from
+        target = rule
+        new_version: TimeRule | None = None
+        if (
+            split_on is not None
+            and split_on > rule.start_date
+            and (changes or new_sites is not None)
         ):
-            val = getattr(payload, attr)
-            if val is not None:
-                setattr(rule, attr, val)
+            if rule.end_date is not None and split_on > rule.end_date:
+                raise AppError(
+                    code="INVALID_RANGE",
+                    message="The change date is after the rule ends.",
+                    status_code=422,
+                )
+            new_version = TimeRule(
+                name=rule.name,
+                country=rule.country,
+                scope_type=rule.scope_type,
+                scope_employee_id=rule.scope_employee_id,
+                start_date=split_on,
+                end_date=rule.end_date,
+                accommodation_start=rule.accommodation_start,
+                first_site_start=rule.first_site_start,
+                break_minutes=rule.break_minutes,
+                last_site_end=rule.last_site_end,
+                accommodation_end=rule.accommodation_end,
+                standard_hours_change_minutes=rule.standard_hours_change_minutes,
+                notes=rule.notes,
+                created_by_user_id=user_id,
+            )
+            new_version.worksite_links = []
+            new_version.set_worksites(rule.worksite_ids)
+            changes.pop("start_date", None)
+            target = new_version
+        for k, v in changes.items():
+            setattr(target, k, v)
+        if new_sites is not None and target.scope_type == "WORKSITES":
+            target.set_worksites(new_sites)
+        if target.end_date is not None and target.end_date < target.start_date:
+            raise AppError(
+                code="INVALID_RANGE",
+                message="The end date is before the start date.",
+                status_code=422,
+            )
+        SettingsService.check_targets(
+            target.scope_type, target.scope_employee_id, target.worksite_ids
+        )
+        if "is_active" in payload.model_fields_set and payload.is_active is not None:
+            rule.is_active = payload.is_active
+        if target.is_active:
+            require_complete_default_rule(target)
+        if new_version is not None and split_on is not None:
+            # The old version ends the day before; an old company default becomes history (it
+            # already has all five times).
+            rule.end_date = split_on - timedelta(days=1)
+            session.add(new_version)
+        rule.version += 1
+        await session.flush()
+        return rule, new_version
 
-        if rule.is_active:
-            require_complete_default_rule(rule)
-
+    @staticmethod
+    async def deactivate_time_rule(session: AsyncSession, rule: TimeRule) -> TimeRule:
+        rule.is_active = False
         rule.version += 1
         await session.flush()
         return rule
-
-    @staticmethod
-    async def delete_time_rule(
-        session: AsyncSession,
-        rule_id: UUID,
-        user_role: str,
-        scoped_employee_ids: set[UUID] | None,
-    ) -> TimeRule:
-        rule = await SettingsService.get_time_rule(session, rule_id)
-        if user_role == "ENGINEER":
-            if rule.scope_type in ("COMPANY", "DRIVERS") or rule.scope_employee_id not in (
-                scoped_employee_ids or set()
-            ):
-                raise AppError(
-                    code="OUT_OF_SCOPE",
-                    message="Cannot deactivate a rule outside your reporting scope.",
-                    status_code=403,
-                )
-        rule.is_active = False
-        await session.flush()
-        return rule
-
-    @staticmethod
-    async def resolve_worker_schedule(
-        session: AsyncSession,
-        worker: WorkerContext,
-        target_date: date,
-        is_outdoor: bool | None = None,
-    ) -> ResolvedTimeSchedule:
-        """Resolve effective planned schedule using pure domain rule resolver."""
-        query = select(TimeRule).where(
-            TimeRule.is_active.is_(True),
-            or_(TimeRule.country == worker.country, TimeRule.country.is_(None)),
-        )
-        res = await session.execute(query)
-        orm_rules = list(res.scalars().all())
-
-        rule_defs = [
-            TimeRuleDefinition(
-                id=r.id,
-                name=r.name,
-                country=r.country,
-                scope_type=r.scope_type,
-                scope_employee_id=r.scope_employee_id,
-                applies_to=r.applies_to,
-                start_date=r.start_date,
-                end_date=r.end_date,
-                accommodation_start=r.accommodation_start,
-                first_site_start=r.first_site_start,
-                break_minutes=r.break_minutes,
-                last_site_end=r.last_site_end,
-                accommodation_end=r.accommodation_end,
-                standard_hours_change_minutes=r.standard_hours_change_minutes,
-                notes=r.notes,
-                is_active=r.is_active,
-            )
-            for r in orm_rules
-        ]
-
-        return domain_resolve_time_schedule(
-            rules=rule_defs,
-            worker=worker,
-            target_date=target_date,
-            is_outdoor=is_outdoor,
-        )
 
     # --- Public Holidays ---
 

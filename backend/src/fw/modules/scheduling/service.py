@@ -97,7 +97,12 @@ from fw.modules.scheduling.schemas import (
     WorkerAllocationResponse,
 )
 from fw.modules.scheduling.scope import AccessScope
-from fw.modules.settings import CompanySettingValue, PublicHoliday, TimeRule
+from fw.modules.settings import (
+    CompanySettingValue,
+    PublicHoliday,
+    TimeRule,
+    time_rule_definitions,
+)
 from fw.rules.scheduling import (
     INT_TO_WEEKDAY,
     WEEKDAY_TO_INT,
@@ -138,11 +143,10 @@ from fw.rules.scheduling import (
 from fw.rules.scheduling.blueprint import is_entry_matching_date, is_same_weekday
 from fw.rules.scheduling.leave import cover_weekly_off_affected
 from fw.rules.time_rules import (
-    TimeRuleAppliesTo,
+    DefaultTimes,
     TimeRuleDefinition,
-    TimeRuleScope,
     WorkerContext,
-    resolve_time_schedule,
+    resolve_day_schedule,
 )
 
 logger = structlog.get_logger(__name__)
@@ -230,35 +234,34 @@ class SchedulingService:
         )
         time_rules_db = (await self.session.execute(tr_stmt)).scalars().all()
 
-        definitions: list[TimeRuleDefinition] = []
-        for tr in time_rules_db:
-            definitions.append(
-                TimeRuleDefinition(
-                    id=tr.id,
-                    name=tr.name,
-                    country=tr.country,
-                    scope_type=TimeRuleScope(tr.scope_type),
-                    scope_employee_id=tr.scope_employee_id,
-                    applies_to=TimeRuleAppliesTo(tr.applies_to),
-                    start_date=tr.start_date,
-                    end_date=tr.end_date,
-                    standard_hours_change_minutes=tr.standard_hours_change_minutes,
-                    is_active=tr.is_active,
+        definitions = time_rule_definitions(time_rules_db)
+        site_ids = list(
+            (
+                await self.session.execute(
+                    select(ScheduledWork.worksite_id)
+                    .where(
+                        ScheduledWork.employee_id == employee.id,
+                        ScheduledWork.work_date == work_date,
+                        ScheduledWork.status == "ACTIVE",
+                    )
+                    .order_by(ScheduledWork.sequence, ScheduledWork.id)
                 )
             )
-
-        worker_ctx = WorkerContext(
-            employee_id=employee.id,
-            country=employee.country,
-            has_accommodation=bool(employee.accommodation_id),
-            is_driver=employee.is_driver,
+            .scalars()
+            .all()
         )
-
-        resolved = resolve_time_schedule(
-            rules=definitions,
-            worker=worker_ctx,
-            target_date=work_date,
-            is_outdoor=True,
+        # The shared resolver (DEC-71); only the standard-hours change is used here.
+        resolved = resolve_day_schedule(
+            definitions,
+            WorkerContext(
+                employee_id=employee.id,
+                country=employee.country,
+                has_accommodation=bool(employee.accommodation_id),
+                is_driver=employee.is_driver,
+            ),
+            work_date,
+            site_ids,
+            DefaultTimes(),
         )
 
         return compute_effective_standard_hours(
@@ -1638,19 +1641,7 @@ class SchedulingService:
                 sa.or_(TimeRule.end_date.is_(None), TimeRule.end_date >= week_start),
             )
             time_rules_db = (await self.session.execute(tr_stmt)).scalars().all()
-            for tr in time_rules_db:
-                tr_def = TimeRuleDefinition(
-                    id=tr.id,
-                    name=tr.name,
-                    country=tr.country,
-                    scope_type=TimeRuleScope(tr.scope_type),
-                    scope_employee_id=tr.scope_employee_id,
-                    applies_to=TimeRuleAppliesTo(tr.applies_to),
-                    start_date=tr.start_date,
-                    end_date=tr.end_date,
-                    standard_hours_change_minutes=tr.standard_hours_change_minutes,
-                    is_active=tr.is_active,
-                )
+            for tr, tr_def in zip(time_rules_db, time_rule_definitions(time_rules_db), strict=True):
                 if tr.country:
                     time_rules_by_country.setdefault(tr.country, []).append(tr_def)
 
@@ -1660,17 +1651,18 @@ class SchedulingService:
             holidays = holidays_ae if emp.country == "AE" else holidays_sa
             base_hours = base_hours_by_emp.get(emp.id, Decimal("8.0"))
             definitions = time_rules_by_country.get(emp.country, [])
-            worker_ctx = WorkerContext(
-                employee_id=emp.id,
-                country=emp.country,
-                has_accommodation=bool(emp.accommodation_id),
-                is_driver=emp.is_driver,
-            )
-            resolved = resolve_time_schedule(
-                rules=definitions,
-                worker=worker_ctx,
-                target_date=week_start,
-                is_outdoor=True,
+            # The shared resolver (DEC-71) for the week's first day: the standard-hours change.
+            resolved = resolve_day_schedule(
+                definitions,
+                WorkerContext(
+                    employee_id=emp.id,
+                    country=emp.country,
+                    has_accommodation=bool(emp.accommodation_id),
+                    is_driver=emp.is_driver,
+                ),
+                week_start,
+                [s.worksite_id for s in sw_by_emp_date.get((emp.id, week_start), [])],
+                DefaultTimes(),
             )
             eff_hours = compute_effective_standard_hours(
                 base_standard_hours=base_hours,

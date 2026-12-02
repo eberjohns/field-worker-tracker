@@ -1232,62 +1232,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/time-rules": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Time Rules */
-        get: operations["list_time_rules_api_v1_time_rules_get"];
-        put?: never;
-        /** Create Time Rule */
-        post: operations["create_time_rule_api_v1_time_rules_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/time-rules/{rule_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete Time Rule */
-        delete: operations["delete_time_rule_api_v1_time_rules__rule_id__delete"];
-        options?: never;
-        head?: never;
-        /** Update Time Rule */
-        patch: operations["update_time_rule_api_v1_time_rules__rule_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/time-rules/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Resolve Time Rules
-         * @description Resolve 5-point planned schedule and explain which rule won.
-         */
-        get: operations["resolve_time_rules_api_v1_time_rules_resolve_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/public-holidays": {
         parameters: {
             query?: never;
@@ -1382,6 +1326,74 @@ export interface paths {
          * @description Reset database to clean bootstrap state. Retains only ADMIN001 and company settings.
          */
         post: operations["reset_database_api_v1_settings_reset_database_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/time-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Time Rules
+         * @description Active rules the user may see (DEC-71).
+         */
+        get: operations["list_time_rules_api_v1_time_rules_get"];
+        put?: never;
+        /** Create Time Rule */
+        post: operations["create_time_rule_api_v1_time_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/time-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Time Rule
+         * @description Deactivate a rule (its whole range). A rule reaching into an approved payroll period
+         *     can't be deactivated; end it instead (an end date).
+         */
+        delete: operations["delete_time_rule_api_v1_time_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Time Rule
+         * @description Edit a rule; returns the edited rule and, when ``effective_from`` split it, the new
+         *     version that carries the edit from that day.
+         */
+        patch: operations["update_time_rule_api_v1_time_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/time-rules/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve Time Rules
+         * @description The worker's planned day as attendance and the phone compute it (shared resolver), with
+         *     the day's scheduled sites, the crew break, and which rule supplied each time.
+         */
+        get: operations["resolve_time_rules_api_v1_time_rules_resolve_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7787,10 +7799,8 @@ export interface components {
             rule_name: string;
             /** Scope Type */
             scope_type: string;
-            /** Applies To */
-            applies_to: string;
-            /** Priority Score */
-            priority_score: number;
+            /** Level */
+            level: string;
             /** Is Match */
             is_match: boolean;
             /** Status */
@@ -10580,24 +10590,35 @@ export interface components {
             /** Changed At */
             changed_at?: string | null;
         };
-        /** TimeRuleCreate */
+        /**
+         * TimeRuleCreate
+         * @description A new rule (DEC-71). Give ``level`` (or the older ``scope_type``); WORKSITES needs
+         *     ``worksite_ids``, EMPLOYEE ``scope_employee_id``; COMPANY_SEASON needs an end date and
+         *     COMPANY_DEFAULT must not have one. Blank times inherit from the level below.
+         */
         TimeRuleCreate: {
             /** Name */
             name: string;
             /** Country */
             country?: string | null;
-            /** Scope Type */
-            scope_type: string;
+            /**
+             * Level
+             * @description One of COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS, EMPLOYEE
+             */
+            level?: string | null;
+            /**
+             * Scope Type
+             * @description COMPANY, WORKSITES, DRIVERS or EMPLOYEE
+             */
+            scope_type?: string | null;
             /** Scope Employee Id */
             scope_employee_id?: string | null;
-            /**
-             * Applies To
-             * @default ALL
-             */
-            applies_to: string;
+            /** Worksite Ids */
+            worksite_ids?: string[];
             /**
              * Start Date
              * Format: date
+             * @description Takes effect from this date
              */
             start_date: string;
             /** End Date */
@@ -10632,8 +10653,8 @@ export interface components {
             scope_type: string;
             /** Scope Employee Id */
             scope_employee_id: string | null;
-            /** Applies To */
-            applies_to: string;
+            /** Worksite Ids */
+            worksite_ids?: string[];
             /**
              * Start Date
              * Format: date
@@ -10670,8 +10691,25 @@ export interface components {
              */
             updated_at: string;
             /**
+             * Employee Label
+             * @description EMPLOYEE rules: the person's Tally ID and name (list and edit routes)
+             */
+            employee_label?: string | null;
+            /**
+             * Worksite Labels
+             * @description WORKSITES rules: job number and name of each site
+             */
+            worksite_labels?: string[];
+            /**
+             * Level
+             * @description COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE (DEC-71).
+             */
+            readonly level: string;
+            /** Level Label */
+            readonly level_label: string;
+            /**
              * Is Default
-             * @description Company-wide, all sites, no end date: the bottom layer narrower rules override.
+             * @description A Company rule with no end date: the bottom level every other rule overrides.
              */
             readonly is_default: boolean;
             /**
@@ -10692,14 +10730,16 @@ export interface components {
              * Format: date
              */
             date: string;
-            /** Is Outdoor */
-            is_outdoor: boolean | null;
+            /** Site Ids */
+            site_ids?: string[];
             /** Accommodation Start */
             accommodation_start: string | null;
             /** First Site Start */
             first_site_start: string | null;
             /** Break Minutes */
             break_minutes: number;
+            /** Break Source */
+            break_source: string;
             /** Last Site End */
             last_site_end: string | null;
             /** Accommodation End */
@@ -10723,20 +10763,25 @@ export interface components {
             /** Matched Rules */
             matched_rules: components["schemas"]["MatchedRuleExplanationRead"][];
         };
-        /** TimeRuleUpdate */
+        /**
+         * TimeRuleUpdate
+         * @description An edit (DEC-71). Only the fields sent change; send ``null`` to clear a time, the end
+         *     date or the notes. ``effective_from``: the edit takes effect from this date; when it is after
+         *     the rule's start date, the rule is ended the day before and a new version starts that day.
+         */
         TimeRuleUpdate: {
             /** Version */
             version: number;
+            /** Effective From */
+            effective_from?: string | null;
             /** Name */
             name?: string | null;
             /** Country */
             country?: string | null;
-            /** Scope Type */
-            scope_type?: string | null;
             /** Scope Employee Id */
             scope_employee_id?: string | null;
-            /** Applies To */
-            applies_to?: string | null;
+            /** Worksite Ids */
+            worksite_ids?: string[] | null;
             /** Start Date */
             start_date?: string | null;
             /** End Date */
@@ -10865,6 +10910,13 @@ export interface components {
             field_name: string;
             /** Value */
             value: unknown;
+            /**
+             * Level
+             * @default
+             */
+            level: string;
+            /** Worksite Id */
+            worksite_id?: string | null;
         };
         /** WorkerAllocationResponse */
         WorkerAllocationResponse: {
@@ -14065,180 +14117,6 @@ export interface operations {
             };
         };
     };
-    list_time_rules_api_v1_time_rules_get: {
-        parameters: {
-            query?: {
-                scope_type?: string | null;
-                country?: string | null;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeRuleRead"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_time_rule_api_v1_time_rules_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TimeRuleCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeRuleRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_time_rule_api_v1_time_rules__rule_id__delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                rule_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeRuleRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_time_rule_api_v1_time_rules__rule_id__patch: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                rule_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TimeRuleUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeRuleRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resolve_time_rules_api_v1_time_rules_resolve_get: {
-        parameters: {
-            query: {
-                employee_id: string;
-                date?: string;
-                is_outdoor?: boolean | null;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeRuleResolveResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_public_holidays_api_v1_public_holidays_get: {
         parameters: {
             query?: {
@@ -14498,6 +14376,188 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_time_rules_api_v1_time_rules_get: {
+        parameters: {
+            query?: {
+                /** @description COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE */
+                level?: string | null;
+                /** @description Older filter: COMPANY, WORKSITES, ... */
+                scope_type?: string | null;
+                country?: string | null;
+                /** @description Worksites rules covering this site */
+                worksite_id?: string | null;
+                /** @description Employee rules for this person */
+                employee_id?: string | null;
+                /** @description Leave out rules that have ended */
+                current_only?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRuleRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_time_rule_api_v1_time_rules_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRuleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_time_rule_api_v1_time_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRuleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_time_rule_api_v1_time_rules__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeRuleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRuleRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_time_rules_api_v1_time_rules_resolve_get: {
+        parameters: {
+            query: {
+                employee_id: string;
+                date?: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRuleResolveResponse"];
                 };
             };
             /** @description Validation Error */

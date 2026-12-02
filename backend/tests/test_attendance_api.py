@@ -168,7 +168,6 @@ async def test_attendance_api_end_to_end():
             name="Company Standard Schedule",
             country="AE",
             scope_type="COMPANY",
-            applies_to="ALL",
             start_date=date(2026, 1, 1),
             accommodation_start=time(5, 0),
             first_site_start=time(6, 0),

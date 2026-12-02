@@ -9,7 +9,6 @@ from fw.modules.settings.models import CompanySettingValue, ConsentPolicy, Publi
 from fw.modules.settings.schemas import (
     ConsentPolicyCreate,
     PublicHolidayCreate,
-    TimeRuleCreate,
     TimeRuleUpdate,
 )
 from fw.modules.settings.service import SettingsService
@@ -75,72 +74,6 @@ async def test_effective_dated_settings_resolution_and_history():
 
 
 @pytest.mark.asyncio
-async def test_engineer_cannot_create_company_or_driver_rule():
-    """Engineer cannot create COMPANY or DRIVERS rules."""
-    session = AsyncMock()
-    engineer_user_id = uuid4()
-    engineer_scope = {uuid4()}
-
-    payload = TimeRuleCreate(
-        name="Engineer Global Attempt",
-        scope_type="COMPANY",
-        start_date=date(2026, 1, 1),
-    )
-
-    with pytest.raises(AppError) as exc:
-        await SettingsService.create_time_rule(
-            session=session,
-            payload=payload,
-            user_id=engineer_user_id,
-            user_role="ENGINEER",
-            scoped_employee_ids=engineer_scope,
-        )
-
-    assert exc.value.code == "OUT_OF_SCOPE"
-    assert exc.value.status_code == 403
-
-
-@pytest.mark.asyncio
-async def test_engineer_cannot_edit_another_engineers_team_rule():
-    """Engineer cannot edit another engineer's team rule."""
-    session = AsyncMock()
-    engineer_a_scope = {uuid4(), uuid4()}
-    engineer_b_mgr_id = uuid4()  # not in engineer A's scope
-
-    other_team_rule = TimeRule(
-        id=uuid4(),
-        name="Team Kamran Rule",
-        scope_type="TEAM",
-        scope_employee_id=engineer_b_mgr_id,
-        applies_to="ALL",
-        start_date=date(2026, 1, 1),
-        break_minutes=60,
-        version=1,
-    )
-
-    mock_res = MagicMock()
-    mock_res.scalar_one_or_none.return_value = other_team_rule
-    session.execute.return_value = mock_res
-
-    update_payload = TimeRuleUpdate(
-        version=1,
-        break_minutes=45,
-    )
-
-    with pytest.raises(AppError) as exc:
-        await SettingsService.update_time_rule(
-            session=session,
-            rule_id=other_team_rule.id,
-            payload=update_payload,
-            user_role="ENGINEER",
-            scoped_employee_ids=engineer_a_scope,
-        )
-
-    assert exc.value.code == "OUT_OF_SCOPE"
-    assert exc.value.status_code == 403
-
-
-@pytest.mark.asyncio
 async def test_optimistic_locking_version_conflict_on_time_rule():
     """Updating a time rule with a stale version returns 409 VERSION_CONFLICT."""
     session = AsyncMock()
@@ -152,20 +85,12 @@ async def test_optimistic_locking_version_conflict_on_time_rule():
         version=2,  # Current DB version is 2
     )
 
-    mock_res = MagicMock()
-    mock_res.scalar_one_or_none.return_value = rule
-    session.execute.return_value = mock_res
-
     # Client sends stale version 1
     stale_payload = TimeRuleUpdate(version=1, break_minutes=45)
 
     with pytest.raises(AppError) as exc:
         await SettingsService.update_time_rule(
-            session=session,
-            rule_id=rule.id,
-            payload=stale_payload,
-            user_role="ADMIN",
-            scoped_employee_ids=None,
+            session=session, rule=rule, payload=stale_payload, user_id=None
         )
 
     assert exc.value.code == "VERSION_CONFLICT"

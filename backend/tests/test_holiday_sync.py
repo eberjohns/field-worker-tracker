@@ -327,36 +327,35 @@ async def test_time_rules_and_crew_break_reach_the_phone() -> None:
                     employee_id=emp_id, manager_id=sup.id, relationship="SUPERVISOR"
                 )
             )
-        # Summer midday break for the supervisor's team: 06:00-18:00 with a 3-hour break.
-        session.add(
-            TimeRule(
-                name=f"Summer {uuid4().hex[:4]}",
-                country=COUNTRY,
-                scope_type="TEAM",
-                scope_employee_id=sup.id,
-                applies_to="ALL",
-                start_date=d1 - timedelta(days=3),
-                end_date=d1 + timedelta(days=3),
-                first_site_start=time(6, 0),
-                break_minutes=180,
-                last_site_end=time(18, 0),
-                is_active=True,
-            )
+        # Summer midday break for the site (DEC-71 Worksites rule): 06:00-18:00, 3-hour break.
+        summer = TimeRule(
+            name=f"Summer {uuid4().hex[:4]}",
+            country=COUNTRY,
+            scope_type="WORKSITES",
+            start_date=d1 - timedelta(days=3),
+            end_date=d1 + timedelta(days=3),
+            first_site_start=time(6, 0),
+            break_minutes=180,
+            last_site_end=time(18, 0),
+            is_active=True,
         )
-        # The crew break in the second worker's salary row wins over the rule's break.
+        summer.worksite_links = []
+        summer.set_worksites([item_row.worksite_id])
+        session.add(summer)
+        # A crew break longer than the site rule's break wins (a shorter one would not).
         session.add(
             EmployeeSalary(
                 employee_id=crewed.id,
                 effective_from=d1 - timedelta(days=30),
                 standard_hours=8,
                 basic_salary=1000,
-                break_minutes=45,
+                break_minutes=200,
             )
         )
         await session.commit()
         crewed_id = crewed.id
 
-    expected = {scheduled: 180, crewed_id: 45}
+    expected = {scheduled: 180, crewed_id: 200}
     for emp_id, brk in expected.items():
         snap = await _snapshot_plan(emp_id, d1)
         assert snap["status"] == "WORKING"

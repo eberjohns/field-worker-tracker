@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fw.core.config import get_settings
 from fw.core.db import get_db
 from fw.core.errors import AppError
-from fw.core.events import HolidayChanged, TimeRuleChanged, event_bus
+from fw.core.events import HolidayChanged, event_bus
 from fw.modules.audit import AuditService
 from fw.modules.identity import (
     User,
@@ -19,7 +19,6 @@ from fw.modules.identity import (
     verify_password,
 )
 from fw.modules.lookups import LookupService
-from fw.modules.org import OrgService, ScopeService
 from fw.modules.payroll.locks import locked_attendance_dates
 from fw.modules.settings import (
     CompanySettingRead,
@@ -29,21 +28,12 @@ from fw.modules.settings import (
     MapUsageIncrement,
     MapUsageService,
     MapUsageSummary,
-    MatchedRuleExplanationRead,
     PublicHolidayCreate,
     PublicHolidayGroupUpdate,
     PublicHolidayRead,
     SettingsService,
-    TimeRule,
-    TimeRuleCreate,
-    TimeRuleRead,
-    TimeRuleResolveResponse,
-    TimeRuleUpdate,
-    WinningFieldSourceRead,
-    load_default_times,
 )
 from fw.rules.lookups import STAFF_GRADE_DESCRIPTION
-from fw.rules.time_rules import WorkerContext, fill_default_times
 
 router = APIRouter(tags=["settings"])
 
@@ -146,225 +136,6 @@ async def get_setting_history(
     return [CompanySettingRead.model_validate(r) for r in rows]
 
 
-# --- Time Rules ---
-
-
-@router.get("/time-rules", response_model=list[TimeRuleRead])
-async def list_time_rules(
-    scope_type: str | None = None,
-    country: str | None = None,
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-) -> list[TimeRuleRead]:
-    scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
-    rules = await SettingsService.list_time_rules(
-        session=session,
-        scope_type=scope_type,
-        country=country,
-        scoped_employee_ids=scoped_ids,
-    )
-    return [TimeRuleRead.model_validate(r) for r in rules]
-
-
-@router.post("/time-rules", response_model=TimeRuleRead, status_code=status.HTTP_201_CREATED)
-async def create_time_rule(
-    payload: TimeRuleCreate,
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-) -> TimeRuleRead:
-    if current_user.role not in ("ADMIN", "ENGINEER"):
-        raise AppError(
-            code="FORBIDDEN",
-            message="Only Admin or Engineers can create time rules.",
-            status_code=403,
-        )
-
-    scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
-    rule = await SettingsService.create_time_rule(
-        session=session,
-        payload=payload,
-        user_id=current_user.id,
-        user_role=current_user.role,
-        scoped_employee_ids=scoped_ids,
-    )
-    await _publish_time_rule_change(session, _rule_footprint(rule))
-    await AuditService.log_action(
-        session=session,
-        action="CREATE_TIME_RULE",
-        entity_type="time_rule",
-        entity_id=str(rule.id),
-        diff={
-            "name": rule.name,
-            "scope_type": rule.scope_type,
-            "scope_employee_id": str(rule.scope_employee_id) if rule.scope_employee_id else None,
-            "start_date": str(rule.start_date),
-            "applies_to": rule.applies_to,
-        },
-        actor_user_id=current_user.id,
-        actor_role=current_user.role,
-    )
-    await session.commit()
-    return TimeRuleRead.model_validate(rule)
-
-
-@router.patch("/time-rules/{rule_id}", response_model=TimeRuleRead)
-async def update_time_rule(
-    rule_id: UUID,
-    payload: TimeRuleUpdate,
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-) -> TimeRuleRead:
-    if current_user.role not in ("ADMIN", "ENGINEER"):
-        raise AppError(
-            code="FORBIDDEN",
-            message="Only Admin or Engineers can edit time rules.",
-            status_code=403,
-        )
-
-    scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
-    existing = await SettingsService.get_time_rule(session, rule_id)
-    before = _rule_footprint(existing) if existing.is_active else None
-    rule = await SettingsService.update_time_rule(
-        session=session,
-        rule_id=rule_id,
-        payload=payload,
-        user_role=current_user.role,
-        scoped_employee_ids=scoped_ids,
-    )
-    if before is not None:
-        await _publish_time_rule_change(session, before)
-    if rule.is_active:
-        await _publish_time_rule_change(session, _rule_footprint(rule))
-    await AuditService.log_action(
-        session=session,
-        action="UPDATE_TIME_RULE",
-        entity_type="time_rule",
-        entity_id=str(rule.id),
-        diff=payload.model_dump(mode="json", exclude_unset=True),
-        actor_user_id=current_user.id,
-        actor_role=current_user.role,
-    )
-    await session.commit()
-    return TimeRuleRead.model_validate(rule)
-
-
-@router.delete("/time-rules/{rule_id}", response_model=TimeRuleRead)
-async def delete_time_rule(
-    rule_id: UUID,
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-) -> TimeRuleRead:
-    if current_user.role not in ("ADMIN", "ENGINEER"):
-        raise AppError(
-            code="FORBIDDEN",
-            message="Only Admin or Engineers can delete time rules.",
-            status_code=403,
-        )
-
-    scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
-    existing = await SettingsService.get_time_rule(session, rule_id)
-    before = _rule_footprint(existing) if existing.is_active else None
-    rule = await SettingsService.delete_time_rule(
-        session=session,
-        rule_id=rule_id,
-        user_role=current_user.role,
-        scoped_employee_ids=scoped_ids,
-    )
-    if before is not None:
-        await _publish_time_rule_change(session, before)
-    await AuditService.log_action(
-        session=session,
-        action="DEACTIVATE_TIME_RULE",
-        entity_type="time_rule",
-        entity_id=str(rule.id),
-        diff={"is_active": False},
-        actor_user_id=current_user.id,
-        actor_role=current_user.role,
-    )
-    await session.commit()
-    return TimeRuleRead.model_validate(rule)
-
-
-@router.get("/time-rules/resolve", response_model=TimeRuleResolveResponse)
-async def resolve_time_rules(
-    employee_id: UUID = Query(...),
-    date_val: date = Query(default_factory=lambda: datetime.now(UTC).date(), alias="date"),
-    is_outdoor: bool | None = None,
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-) -> TimeRuleResolveResponse:
-    """Resolve 5-point planned schedule and explain which rule won."""
-    scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
-    employee = await OrgService.get_employee(
-        session=session, employee_id=employee_id, scoped_ids=scoped_ids
-    )
-    reporting_lines = await OrgService.list_reporting_lines(
-        session=session, employee_id=employee_id
-    )
-
-    worker_ctx = WorkerContext(
-        employee_id=employee.id,
-        country=employee.country,
-        is_driver=employee.is_driver,
-        has_accommodation=employee.accommodation_id is not None,
-        manager_links=[(rl.manager_id, rl.relationship) for rl in reporting_lines],
-    )
-
-    resolved = await SettingsService.resolve_worker_schedule(
-        session=session,
-        worker=worker_ctx,
-        target_date=date_val,
-        is_outdoor=is_outdoor,
-    )
-    # The same fill as attendance and the phone's day plan: points no rule sets come from the
-    # company default settings, and say so.
-    fill_default_times(resolved, await load_default_times(session, employee.country))
-
-    winning_sources_read = {
-        k: WinningFieldSourceRead(
-            rule_id=v.rule_id,
-            rule_name=v.rule_name,
-            scope_type=v.scope_type,
-            field_name=v.field_name,
-            value=v.value,
-        )
-        for k, v in resolved.winning_sources.items()
-    }
-
-    matched_rules_read = [
-        MatchedRuleExplanationRead(
-            rule_id=m.rule_id,
-            rule_name=m.rule_name,
-            scope_type=m.scope_type,
-            applies_to=m.applies_to,
-            priority_score=m.priority_score,
-            is_match=m.is_match,
-            status=m.status,
-            reasons=m.reasons,
-        )
-        for m in resolved.matched_rules
-    ]
-
-    return TimeRuleResolveResponse(
-        employee_id=employee.id,
-        date=date_val,
-        is_outdoor=is_outdoor,
-        accommodation_start=resolved.accommodation_start,
-        first_site_start=resolved.first_site_start,
-        break_minutes=resolved.break_minutes,
-        last_site_end=resolved.last_site_end,
-        accommodation_end=resolved.accommodation_end,
-        planned_total_minutes=resolved.planned_total_minutes,
-        planned_worked_minutes=resolved.planned_worked_minutes,
-        standard_hours_change_minutes=resolved.standard_hours_change_minutes,
-        has_accommodation=resolved.has_accommodation,
-        winning_rule_id=resolved.winning_rule_id,
-        winning_rule_name=resolved.winning_rule_name,
-        winning_sources=winning_sources_read,
-        matched_rules=matched_rules_read,
-    )
-
-
 # --- Public Holidays ---
 
 
@@ -394,23 +165,6 @@ async def _refuse_if_payroll_locked(session: AsyncSession, country: str, dates: 
             ),
             status_code=409,
         )
-
-
-def _rule_footprint(rule: TimeRule) -> TimeRuleChanged:
-    """Who and when a time rule can apply to, as the sync event carries it."""
-    return TimeRuleChanged(
-        country=rule.country,
-        scope_type=rule.scope_type,
-        scope_employee_id=rule.scope_employee_id,
-        start_date=rule.start_date,
-        end_date=rule.end_date,
-    )
-
-
-async def _publish_time_rule_change(session: AsyncSession, event: TimeRuleChanged) -> None:
-    """Tell the phones: re-send the working DAY_PLANs the rule can touch (shared resolver)."""
-    await session.flush()
-    await event_bus.publish(event, session=session)
 
 
 async def _publish_holiday_change(session: AsyncSession, country: str, dates: list[date]) -> None:
@@ -668,6 +422,7 @@ async def reset_to_bootstrap_state(session: AsyncSession) -> None:
         "standing_assignments",
         "import_rows",
         "import_batches",
+        "time_rule_worksites",  # before worksites (FK restrict)
         "worksite_supervisors",
         "job_occurrences",
         "job_items",

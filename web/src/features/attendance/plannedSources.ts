@@ -1,12 +1,17 @@
 // The five planned points of a calculation with where each came from (owner, 1 Dec 2026): a
-// time rule (its name and scope), the company default settings, or, for the break, the crew
-// break in the salary structure. Calculations made before v1.44.0 have no sources.
+// time rule (its name, level and, for a Worksites rule, the site; DEC-71), the company default
+// settings, or, for the break, the crew break in the salary structure. Calculations made before
+// v1.44.0 have no sources; those made before v1.45.0 have a scope but no level.
 
 export interface PlannedSource {
   kind: "TIME_RULE" | "COMPANY_DEFAULT" | "SALARY_STRUCTURE" | string;
   label: string;
   rule_id?: string;
   scope_type?: string;
+  level?: string;
+  level_label?: string;
+  worksite_id?: string;
+  site?: string;
 }
 
 export interface PlannedRow {
@@ -27,19 +32,30 @@ interface CalcLike {
 
 const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : "-");
 
+// Calculations made before the levels (v1.45.0) carry only the scope.
 const SCOPE_NAMES: Record<string, string> = {
-  COMPANY: "company",
-  DRIVERS: "drivers",
-  TEAM: "crew",
-  EMPLOYEE: "this worker",
+  COMPANY: "Company",
+  WORKSITES: "Worksites",
+  DRIVERS: "Drivers",
+  TEAM: "Crew",
+  EMPLOYEE: "Employee",
 };
 
-/** "Ramadan 2027 (company rule)", "Company default settings", "Salary structure (crew break)". */
+/** The rule's level, e.g. "Company season", "Worksites", "Employee" ("" when unknown). */
+export function sourceLevel(source: PlannedSource | null): string {
+  if (!source || source.kind !== "TIME_RULE") return "";
+  if (source.level_label) return source.level_label;
+  return source.scope_type ? SCOPE_NAMES[source.scope_type] ?? source.scope_type : "";
+}
+
+/** "Summer 2026 (Worksites rule, 12A11159 Park)", "Company default settings",
+ *  "Salary structure (crew break)". */
 export function sourceText(source: PlannedSource | null): string {
   if (!source) return "Not recorded (calculated before v1.44.0)";
   if (source.kind === "TIME_RULE") {
-    const scope = source.scope_type ? SCOPE_NAMES[source.scope_type] ?? source.scope_type.toLowerCase() : "";
-    return scope ? `${source.label} (${scope} rule)` : source.label;
+    const level = sourceLevel(source);
+    const parts = [level ? `${level} rule` : "", source.site ?? ""].filter(Boolean);
+    return parts.length ? `${source.label} (${parts.join(", ")})` : source.label;
   }
   return source.label;
 }

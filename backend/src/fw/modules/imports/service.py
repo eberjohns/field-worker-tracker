@@ -107,6 +107,76 @@ def to_date_obj(val: Any) -> date | None:
     return None
 
 
+def split_job_numbers(raw: Any) -> list[str]:
+    """Job numbers from a comma-separated cell (Time_Rules ``worksites``)."""
+    return [j.strip().upper() for j in str(raw or "").replace(";", ",").split(",") if j.strip()]
+
+
+def time_rule_scope(
+    vals: dict[str, Any],
+) -> tuple[str | None, str | None, tuple[str, str, str] | None]:
+    """The stored scope and level of a Time_Rules row, or the problem (field, code, message).
+
+    ``level`` wins; without it the older ``scope_type`` decides (COMPANY: default or season by the
+    end date). TEAM and outdoor/indoor-only no longer exist (DEC-71)."""
+    applies = str(vals.get("applies_to") or "ALL").strip().upper()
+    if applies != "ALL":
+        return (
+            None,
+            None,
+            (
+                "applies_to",
+                "APPLIES_TO_REMOVED",
+                "Outdoor-only and indoor-only rules no longer exist: use level WORKSITES with the "
+                "sites' job numbers",
+            ),
+        )
+    level = str(vals.get("level") or "").strip().upper()
+    scope = str(vals.get("scope_type") or "").strip().upper()
+    end = vals.get("end_date")
+    if not level:
+        if scope == "TEAM":
+            return (
+                None,
+                None,
+                (
+                    "scope_type",
+                    "TEAM_RULES_REMOVED",
+                    "Crew (TEAM) rules no longer exist: add an EMPLOYEE rule per person or a "
+                    "WORKSITES rule",
+                ),
+            )
+        if scope == "COMPANY":
+            level = "COMPANY_SEASON" if end else "COMPANY_DEFAULT"
+        elif scope in ("WORKSITES", "DRIVERS", "EMPLOYEE"):
+            level = scope
+        else:
+            return None, None, ("level", "REQUIRED_VALUE_MISSING", "Give the rule's level")
+    if level == "COMPANY_DEFAULT":
+        if end:
+            return (
+                "COMPANY",
+                level,
+                (
+                    "end_date",
+                    "INVALID_LEVEL",
+                    "The company default has no end date; a rule with one is COMPANY_SEASON",
+                ),
+            )
+        return "COMPANY", level, None
+    if level == "COMPANY_SEASON":
+        if not end:
+            return (
+                "COMPANY",
+                level,
+                ("end_date", "SEASON_NEEDS_END_DATE", "A season needs an end date"),
+            )
+        return "COMPANY", level, None
+    if level in ("WORKSITES", "DRIVERS", "EMPLOYEE"):
+        return level, level, None
+    return None, None, ("level", "INVALID_ENUM", f"Unknown level {level}")
+
+
 def to_time_obj(val: Any) -> time | None:
     """Convert a normalised time (a `time`, or its stored text "HH:MM[:SS]") to a time."""
     if val is None or val == "":
@@ -1125,52 +1195,81 @@ class ImportService:
                         else:
                             row_action = "UNCHANGED"
 
-                # Time_Rules
+                # Time_Rules (DEC-71: levels; worksites and employee columns)
                 elif sheet_name == "Time_Rules":
                     r_name = normalized_dict["rule_name"]["value"]
-                    r_scope = normalized_dict["scope_type"]["value"]
-                    r_scope_id = normalized_dict["scope_id"]["value"]
                     r_start = normalized_dict["start_date"]["value"]
 
-                    # Resolve scope_id tally_id to employee UUID
-                    scope_emp_id = None
-                    if r_scope in ("EMPLOYEE", "TEAM") and r_scope_id:
-                        tally_key = str(r_scope_id).strip()
-                        if tally_key in existing_employees:
-                            scope_emp_id = existing_employees[tally_key].id
-                        elif tally_key in file_employees:
-                            scope_emp_id = None
-                        else:
-                            row_codes.append("REFERENCE_NOT_FOUND")
-                            row_messages.append(
-                                {
-                                    "field": "scope_id",
-                                    "code": "REFERENCE_NOT_FOUND",
-                                    "message": f"Time rule scope employee {r_scope_id} not found",
-                                }
-                            )
-                            row_status = "ERROR"
+                    tr_errs: list[tuple[str, str, str]] = []
+                    tr_error = tr_errs.append
 
-                    # A company default rule must set all five planned points (owner, 1 Dec).
+                    tr_vals = {k: v.get("value") for k, v in normalized_dict.items()}
+                    r_scope, r_level, tr_problem = time_rule_scope(tr_vals)
+                    if tr_problem:
+                        tr_error(tr_problem)
+
+                    scope_emp_id = None
+                    r_person = tr_vals.get("employee") or tr_vals.get("scope_id")
+                    if r_scope == "EMPLOYEE":
+                        tally_key = str(r_person or "").strip()
+                        if not tally_key:
+                            tr_error(
+                                (
+                                    "employee",
+                                    "REQUIRED_VALUE_MISSING",
+                                    "EMPLOYEE rules need the employee's Tally ID",
+                                )
+                            )
+                        elif tally_key in existing_employees:
+                            scope_emp_id = existing_employees[tally_key].id
+                        elif tally_key not in file_employees:
+                            tr_error(
+                                (
+                                    "employee",
+                                    "REFERENCE_NOT_FOUND",
+                                    f"Time rule employee {tally_key} not found",
+                                )
+                            )
+                    if r_scope == "WORKSITES":
+                        jobs = split_job_numbers(tr_vals.get("worksites"))
+                        if not jobs:
+                            tr_error(
+                                (
+                                    "worksites",
+                                    "REQUIRED_VALUE_MISSING",
+                                    "WORKSITES rules need job numbers",
+                                )
+                            )
+                        for job in jobs:
+                            if job not in existing_worksites and job not in file_worksites:
+                                tr_error(
+                                    (
+                                        "worksites",
+                                        "REFERENCE_NOT_FOUND",
+                                        f"Worksite {job} not found",
+                                    )
+                                )
+
+                    # The company default must set all five planned points (owner, 1 Dec).
                     tr_view = SimpleNamespace(
-                        **{
-                            k: normalized_dict.get(k, {}).get("value")
-                            for k in ("scope_type", "applies_to", "end_date", *DEFAULT_RULE_FIELDS)
-                        }
+                        scope_type=r_scope,
+                        end_date=tr_vals.get("end_date"),
+                        **{k: tr_vals.get(k) for k in DEFAULT_RULE_FIELDS},
                     )
                     tr_missing = missing_default_fields(tr_view)
                     if tr_missing:
-                        row_codes.append("DEFAULT_RULE_INCOMPLETE")
-                        row_messages.append(
-                            {
-                                "field": tr_missing[0],
-                                "code": "DEFAULT_RULE_INCOMPLETE",
-                                "message": (
-                                    "A company default rule (COMPANY, ALL, no end date) must set "
-                                    "all five planned times; missing: " + ", ".join(tr_missing)
-                                ),
-                            }
+                        tr_error(
+                            (
+                                tr_missing[0],
+                                "DEFAULT_RULE_INCOMPLETE",
+                                "The company default rule (COMPANY_DEFAULT, no end date) must set "
+                                "all five planned times; missing: " + ", ".join(tr_missing),
+                            )
                         )
+
+                    for tr_field, tr_code, tr_msg in tr_errs:
+                        row_codes.append(tr_code)
+                        row_messages.append({"field": tr_field, "code": tr_code, "message": tr_msg})
                         row_status = "ERROR"
 
                     tr_key = (r_name, r_scope, scope_emp_id, r_start)
@@ -2138,24 +2237,26 @@ class ImportService:
 
         await session.flush()
 
-        # 9. Time_Rules
+        # 9. Time_Rules (DEC-71). Worksites rules get their sites after step 10, so sites
+        # added by the same file count.
         new_rules: list[TimeRule] = []
+        pending_sites: list[tuple[TimeRule, list[str]]] = []
         for r in sheet_to_rows.get("Time_Rules", []):
             r_name = r.normalized.get("rule_name")
             r_country = r.normalized.get("country")
-            r_scope = r.normalized.get("scope_type")
-            r_scope_id = r.normalized.get("scope_id")
-            r_applies = r.normalized.get("applies_to", "ALL")
+            r_scope, _r_level, r_problem = time_rule_scope(dict(r.normalized))
             r_start = to_date_obj(r.normalized.get("start_date"))
             r_end = to_date_obj(r.normalized.get("end_date"))
-
+            if r_problem or not r_scope:
+                continue
+            r_person = r.normalized.get("employee") or r.normalized.get("scope_id")
             scope_emp_id = (
-                emp_id_map.get(str(r_scope_id).strip())
-                if r_scope in ("EMPLOYEE", "TEAM") and r_scope_id
+                emp_id_map.get(str(r_person).strip())
+                if r_scope == "EMPLOYEE" and r_person
                 else None
             )
 
-            if r_name and r_scope and r_start:
+            if r_name and r_start:
                 tr_stmt = select(TimeRule).where(
                     TimeRule.name == r_name,
                     TimeRule.scope_type == r_scope,
@@ -2164,44 +2265,33 @@ class ImportService:
                 )
                 existing_tr = (await session.execute(tr_stmt)).scalar_one_or_none()
                 if not existing_tr:
-                    new_rules.append(
-                        TimeRule(
-                            name=r_name,
-                            country=r_country,
-                            scope_type=r_scope,
-                            scope_employee_id=scope_emp_id,
-                            applies_to=r_applies,
-                            start_date=r_start,
-                            end_date=r_end,
-                            accommodation_start=to_time_obj(
-                                r.normalized.get("accommodation_start")
-                            ),
-                            first_site_start=to_time_obj(r.normalized.get("first_site_start")),
-                            break_minutes=r.normalized.get("break_minutes"),
-                            last_site_end=to_time_obj(r.normalized.get("last_site_end")),
-                            accommodation_end=to_time_obj(r.normalized.get("accommodation_end")),
-                            standard_hours_change_minutes=r.normalized.get(
-                                "standard_hours_change_minutes", 0
-                            ),
-                            notes=r.normalized.get("notes"),
-                            created_by_user_id=user_id,
-                        )
+                    rule = TimeRule(
+                        name=r_name,
+                        country=r_country,
+                        scope_type=r_scope,
+                        scope_employee_id=scope_emp_id,
+                        start_date=r_start,
+                        end_date=r_end,
+                        accommodation_start=to_time_obj(r.normalized.get("accommodation_start")),
+                        first_site_start=to_time_obj(r.normalized.get("first_site_start")),
+                        break_minutes=r.normalized.get("break_minutes"),
+                        last_site_end=to_time_obj(r.normalized.get("last_site_end")),
+                        accommodation_end=to_time_obj(r.normalized.get("accommodation_end")),
+                        standard_hours_change_minutes=r.normalized.get(
+                            "standard_hours_change_minutes", 0
+                        ),
+                        notes=r.normalized.get("notes"),
+                        created_by_user_id=user_id,
                     )
-                    session.add(new_rules[-1])
+                    rule.worksite_links = []
+                    new_rules.append(rule)
+                    session.add(rule)
+                    if r_scope == "WORKSITES":
+                        pending_sites.append(
+                            (rule, split_job_numbers(r.normalized.get("worksites")))
+                        )
 
         await session.flush()
-        # New time rules reach the phones like those made in Settings (shared resolver).
-        for new_rule in new_rules:
-            await event_bus.publish(
-                TimeRuleChanged(
-                    country=new_rule.country,
-                    scope_type=new_rule.scope_type,
-                    scope_employee_id=new_rule.scope_employee_id,
-                    start_date=new_rule.start_date,
-                    end_date=new_rule.end_date,
-                ),
-                session=session,
-            )
 
         # 10. Worksites
         group_map = {g.code: g.id for g in (await session.execute(select(Group))).scalars().all()}
@@ -2274,6 +2364,24 @@ class ImportService:
         ws_id_map = {
             w.job_number: w.id for w in (await session.execute(select(Worksite))).scalars().all()
         }
+
+        # Worksites rules from step 9 get their sites now; new rules reach the phones like those
+        # made in Settings (shared resolver).
+        for tr_rule, jobs in pending_sites:
+            tr_rule.set_worksites([ws_id_map[j] for j in jobs if j in ws_id_map])
+        await session.flush()
+        for new_rule in new_rules:
+            await event_bus.publish(
+                TimeRuleChanged(
+                    country=new_rule.country,
+                    scope_type=new_rule.scope_type,
+                    scope_employee_id=new_rule.scope_employee_id,
+                    worksite_ids=list(new_rule.worksite_ids),
+                    start_date=new_rule.start_date,
+                    end_date=new_rule.end_date,
+                ),
+                session=session,
+            )
 
         for r in sheet_to_rows.get("Job_Items", []):
             if r.action in ("NEW", "UPDATED", "REACTIVATED"):

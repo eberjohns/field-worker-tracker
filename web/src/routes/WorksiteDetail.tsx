@@ -43,6 +43,7 @@ import type { OrgUnit } from "../features/org/groupZoneUtils";
 import { fmtHours, fmtMoney } from "../features/budget/budgetFormat";
 import type { WorksiteBudgetTotals } from "../features/budget/budgetFormat";
 import { ApiError, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, useDialogs, useToast } from "../ui";
+import { TimeRulesSection } from "../features/timeRules/TimeRulesSection";
 
 interface WorksiteDetail {
   id: string;
@@ -1065,6 +1066,13 @@ export const WorksiteDetail: React.FC = () => {
                 Generate All Occurrences
               </button>
             </div>
+          </div>
+          <div className="md:col-span-3">
+            <TimeRulesSection
+              worksiteId={worksite.id}
+              targetLabel={`${worksite.job_number} ${worksite.job_name}`}
+              country={worksite.country}
+            />
           </div>
         </div>
       )}

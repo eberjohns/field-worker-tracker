@@ -4879,360 +4879,6 @@
         }
       }
     },
-    "/api/v1/time-rules": {
-      "get": {
-        "tags": [
-          "settings"
-        ],
-        "summary": "List Time Rules",
-        "operationId": "list_time_rules_api_v1_time_rules_get",
-        "parameters": [
-          {
-            "name": "scope_type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Scope Type"
-            }
-          },
-          {
-            "name": "country",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Country"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TimeRuleRead"
-                  },
-                  "title": "Response List Time Rules Api V1 Time Rules Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "settings"
-        ],
-        "summary": "Create Time Rule",
-        "operationId": "create_time_rule_api_v1_time_rules_post",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TimeRuleCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeRuleRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/time-rules/{rule_id}": {
-      "patch": {
-        "tags": [
-          "settings"
-        ],
-        "summary": "Update Time Rule",
-        "operationId": "update_time_rule_api_v1_time_rules__rule_id__patch",
-        "parameters": [
-          {
-            "name": "rule_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Rule Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TimeRuleUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeRuleRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "settings"
-        ],
-        "summary": "Delete Time Rule",
-        "operationId": "delete_time_rule_api_v1_time_rules__rule_id__delete",
-        "parameters": [
-          {
-            "name": "rule_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Rule Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeRuleRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/time-rules/resolve": {
-      "get": {
-        "tags": [
-          "settings"
-        ],
-        "summary": "Resolve Time Rules",
-        "description": "Resolve 5-point planned schedule and explain which rule won.",
-        "operationId": "resolve_time_rules_api_v1_time_rules_resolve_get",
-        "parameters": [
-          {
-            "name": "employee_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Employee Id"
-            }
-          },
-          {
-            "name": "date",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "title": "Date"
-            }
-          },
-          {
-            "name": "is_outdoor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Is Outdoor"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeRuleResolveResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/public-holidays": {
       "get": {
         "tags": [
@@ -5725,6 +5371,421 @@
                     "type": "string"
                   },
                   "title": "Response Reset Database Api V1 Settings Reset Database Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/time-rules": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "List Time Rules",
+        "description": "Active rules the user may see (DEC-71).",
+        "operationId": "list_time_rules_api_v1_time_rules_get",
+        "parameters": [
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE",
+              "title": "Level"
+            },
+            "description": "COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE"
+          },
+          {
+            "name": "scope_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Older filter: COMPANY, WORKSITES, ...",
+              "title": "Scope Type"
+            },
+            "description": "Older filter: COMPANY, WORKSITES, ..."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "name": "worksite_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Worksites rules covering this site",
+              "title": "Worksite Id"
+            },
+            "description": "Worksites rules covering this site"
+          },
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Employee rules for this person",
+              "title": "Employee Id"
+            },
+            "description": "Employee rules for this person"
+          },
+          {
+            "name": "current_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Leave out rules that have ended",
+              "default": false,
+              "title": "Current Only"
+            },
+            "description": "Leave out rules that have ended"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeRuleRead"
+                  },
+                  "title": "Response List Time Rules Api V1 Time Rules Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Create Time Rule",
+        "operationId": "create_time_rule_api_v1_time_rules_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeRuleCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeRuleRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/time-rules/{rule_id}": {
+      "patch": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Update Time Rule",
+        "description": "Edit a rule; returns the edited rule and, when ``effective_from`` split it, the new\nversion that carries the edit from that day.",
+        "operationId": "update_time_rule_api_v1_time_rules__rule_id__patch",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeRuleUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeRuleRead"
+                  },
+                  "title": "Response Update Time Rule Api V1 Time Rules  Rule Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Delete Time Rule",
+        "description": "Deactivate a rule (its whole range). A rule reaching into an approved payroll period\ncan't be deactivated; end it instead (an end date).",
+        "operationId": "delete_time_rule_api_v1_time_rules__rule_id__delete",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeRuleRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/time-rules/resolve": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Resolve Time Rules",
+        "description": "The worker's planned day as attendance and the phone compute it (shared resolver), with\nthe day's scheduled sites, the crew break, and which rule supplied each time.",
+        "operationId": "resolve_time_rules_api_v1_time_rules_resolve_get",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Employee Id"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeRuleResolveResponse"
                 }
               }
             }
@@ -26279,13 +26340,9 @@
             "type": "string",
             "title": "Scope Type"
           },
-          "applies_to": {
+          "level": {
             "type": "string",
-            "title": "Applies To"
-          },
-          "priority_score": {
-            "type": "number",
-            "title": "Priority Score"
+            "title": "Level"
           },
           "is_match": {
             "type": "boolean",
@@ -26308,8 +26365,7 @@
           "rule_id",
           "rule_name",
           "scope_type",
-          "applies_to",
-          "priority_score",
+          "level",
           "is_match",
           "status"
         ],
@@ -33092,6 +33148,8 @@
         "properties": {
           "name": {
             "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Name"
           },
           "country": {
@@ -33105,9 +33163,29 @@
             ],
             "title": "Country"
           },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "One of COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS, EMPLOYEE"
+          },
           "scope_type": {
-            "type": "string",
-            "title": "Scope Type"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Type",
+            "description": "COMPANY, WORKSITES, DRIVERS or EMPLOYEE"
           },
           "scope_employee_id": {
             "anyOf": [
@@ -33121,15 +33199,19 @@
             ],
             "title": "Scope Employee Id"
           },
-          "applies_to": {
-            "type": "string",
-            "title": "Applies To",
-            "default": "ALL"
+          "worksite_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Worksite Ids"
           },
           "start_date": {
             "type": "string",
             "format": "date",
-            "title": "Start Date"
+            "title": "Start Date",
+            "description": "Takes effect from this date"
           },
           "end_date": {
             "anyOf": [
@@ -33170,7 +33252,9 @@
           "break_minutes": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 600.0,
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -33228,10 +33312,10 @@
         "type": "object",
         "required": [
           "name",
-          "scope_type",
           "start_date"
         ],
-        "title": "TimeRuleCreate"
+        "title": "TimeRuleCreate",
+        "description": "A new rule (DEC-71). Give ``level`` (or the older ``scope_type``); WORKSITES needs\n``worksite_ids``, EMPLOYEE ``scope_employee_id``; COMPANY_SEASON needs an end date and\nCOMPANY_DEFAULT must not have one. Blank times inherit from the level below."
       },
       "TimeRuleRead": {
         "properties": {
@@ -33271,9 +33355,13 @@
             ],
             "title": "Scope Employee Id"
           },
-          "applies_to": {
-            "type": "string",
-            "title": "Applies To"
+          "worksite_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Worksite Ids"
           },
           "start_date": {
             "type": "string",
@@ -33391,10 +33479,41 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "employee_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Label",
+            "description": "EMPLOYEE rules: the person's Tally ID and name (list and edit routes)"
+          },
+          "worksite_labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Worksite Labels",
+            "description": "WORKSITES rules: job number and name of each site"
+          },
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "description": "COMPANY_DEFAULT, COMPANY_SEASON, WORKSITES, DRIVERS or EMPLOYEE (DEC-71).",
+            "readOnly": true
+          },
+          "level_label": {
+            "type": "string",
+            "title": "Level Label",
+            "readOnly": true
+          },
           "is_default": {
             "type": "boolean",
             "title": "Is Default",
-            "description": "Company-wide, all sites, no end date: the bottom layer narrower rules override.",
+            "description": "A Company rule with no end date: the bottom level every other rule overrides.",
             "readOnly": true
           },
           "missing_default_times": {
@@ -33414,7 +33533,6 @@
           "country",
           "scope_type",
           "scope_employee_id",
-          "applies_to",
           "start_date",
           "end_date",
           "accommodation_start",
@@ -33428,6 +33546,8 @@
           "version",
           "created_at",
           "updated_at",
+          "level",
+          "level_label",
           "is_default",
           "missing_default_times"
         ],
@@ -33445,16 +33565,13 @@
             "format": "date",
             "title": "Date"
           },
-          "is_outdoor": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Outdoor"
+          "site_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Site Ids"
           },
           "accommodation_start": {
             "anyOf": [
@@ -33483,6 +33600,10 @@
           "break_minutes": {
             "type": "integer",
             "title": "Break Minutes"
+          },
+          "break_source": {
+            "type": "string",
+            "title": "Break Source"
           },
           "last_site_end": {
             "anyOf": [
@@ -33569,10 +33690,10 @@
         "required": [
           "employee_id",
           "date",
-          "is_outdoor",
           "accommodation_start",
           "first_site_start",
           "break_minutes",
+          "break_source",
           "last_site_end",
           "accommodation_end",
           "planned_total_minutes",
@@ -33591,6 +33712,18 @@
           "version": {
             "type": "integer",
             "title": "Version"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
           },
           "name": {
             "anyOf": [
@@ -33614,17 +33747,6 @@
             ],
             "title": "Country"
           },
-          "scope_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scope Type"
-          },
           "scope_employee_id": {
             "anyOf": [
               {
@@ -33637,16 +33759,20 @@
             ],
             "title": "Scope Employee Id"
           },
-          "applies_to": {
+          "worksite_ids": {
             "anyOf": [
               {
-                "type": "string"
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Applies To"
+            "title": "Worksite Ids"
           },
           "start_date": {
             "anyOf": [
@@ -33699,7 +33825,9 @@
           "break_minutes": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 600.0,
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -33769,7 +33897,8 @@
         "required": [
           "version"
         ],
-        "title": "TimeRuleUpdate"
+        "title": "TimeRuleUpdate",
+        "description": "An edit (DEC-71). Only the fields sent change; send ``null`` to clear a time, the end\ndate or the notes. ``effective_from``: the edit takes effect from this date; when it is after\nthe rule's start date, the rule is ended the day before and a new version starts that day."
       },
       "TokenResponse": {
         "properties": {
@@ -34082,6 +34211,23 @@
           },
           "value": {
             "title": "Value"
+          },
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "default": ""
+          },
+          "worksite_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worksite Id"
           }
         },
         "type": "object",

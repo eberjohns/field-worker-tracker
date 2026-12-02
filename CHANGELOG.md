@@ -1,6 +1,18 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.45.0] - 2026-12-02
+### Changed
+- **Time rule levels (DEC-71, owner 2 Dec 2026).** Five levels, most specific first: Employee > Drivers > Worksites > Company season > Company default. The company default (a Company rule with no end date) sets all five times; a season (an end date) sets only what changes; every rule inherits blank times from the level below. New **Worksites** rules list their sites (`time_rule_worksites`). The TEAM scope and outdoor-only/indoor-only rules are removed: migration 0033 turns each TEAM rule into one Employee rule per crew member and each outdoor-only (indoor-only) Company rule into a Worksites rule over the A and C (B) sites, audited as `TIME_RULE_MIGRATED`; new TEAM rules are refused (`TEAM_RULES_REMOVED`).
+- **Mixed days and the crew break.** Start times come from the day's first scheduled site, end times from the last; the break is the longest among the day's site rules. The crew break (salary structure) is the break unless a season or Worksites rule that day is longer; an Employee or Drivers rule's break wins. One resolver (`resolve_day_schedule`) for attendance, the phone's day plan (snapshot and change log), the planners and the Settings check tool.
+- **Permissions and dates.** Everyone sees the rules for their scope. Company default, season and Drivers rules: Admin; Worksites and Employee rules: Admin, Engineers and Superintendents within their scope (DEC-57). An edit can clear a time or the end date and takes effect from a chosen date (a later date splits the rule); a change reaching into an approved payroll period is refused (`PAYROLL_APPROVED`). Every change is audited and re-sends the affected day plans. Routes moved to `fw.api.time_rules`.
+- **Settings > Time Rules** rewritten: filters by level and worksite, level badges, what each rule applies to, In effect / Upcoming / Ended, one **New rule** form (level, worksites multi-select with job kind, group, zone and search, or an employee search; dates; the five times with clear buttons; notes), Edit / End / Remove. **Worksite** and **Employee** pages get a Time rules section with "Add rule for this site / person". The attendance **Planned Times** table shows the winning rule, level and site of each time.
+- **Import:** `Time_Rules` gets `level`, `worksites` (job numbers, comma-separated) and `employee` (Tally ID) at the end; older files still import; TEAM and outdoor/indoor-only rows are errors. The demo workbook's summer rule is now a Worksites rule over its A sites.
+- **Salary Structures table:** no Currency column; the currency is said once above the table ("All amounts in AED"; each currency and the row's country when both countries are shown). Hours / Break is the third column.
+### Fixed
+- The database reset now clears `time_rule_worksites` before worksites.
+- Mobile note `docs/mobile/note-2026-12-02-time-rule-levels.md` (no contract change).
+
 ## [1.44.1] - 2026-12-02
 ### Changed
 - **Managed lists: filters show what's in the data.** Staff type and grade filters (Employees, a worksite's Job Items) list the distinct values present, retired ones marked "(retired)" (`GET /lookups/{list}/filter-options`). Create and edit dropdowns keep the active list. The Employees page gains a grade filter.

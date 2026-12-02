@@ -1,9 +1,9 @@
 {
-  "version": "1.44.1",
+  "version": "1.45.0",
   "major": 1,
-  "minor": 44,
-  "patch": 1,
-  "last_branch": "fix/planner-header-and-time-rules",
-  "last_commit": "a5ff15d",
-  "updated_at": "2026-12-01T18:41:36.960447+00:00"
+  "minor": 45,
+  "patch": 0,
+  "last_branch": "feat/time-rule-levels-and-fixes",
+  "last_commit": "fb48a81",
+  "updated_at": "2026-12-02T01:22:57.939959+00:00"
 }

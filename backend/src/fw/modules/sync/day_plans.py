@@ -16,10 +16,12 @@ this order:
 ``is_public_holiday`` and ``holiday_name`` are set on every status when the date is a holiday of
 the worker's country.
 
-**Planned times** come from the same resolution attendance uses (DEC-03, DEC-41, ADR-012): the
-time-rule resolver with the worker's context (driver, accommodation, team links), the company
-default times for any point no rule sets, and the break from the crew break in the worker's
-salary row, else a time rule, else the company default. ``standard_hours`` is the salary row's
+**Planned times** come from the shared resolver attendance uses (DEC-71,
+``fw.rules.time_rules.resolve_day_schedule``): the levels Employee > Drivers > Worksites > Company
+season > Company default, the day's scheduled sites in order (start times from the first site,
+end times from the last, the longest site break), the crew break in the worker's salary row
+unless a season or Worksites rule has a longer break, and the company default settings for any
+point no rule sets. ``standard_hours`` is the salary row's
 standard hours (8 without one) plus the rule's standard-hours change (for example Ramadan).
 
 The snapshot builds every date of the window with ``resolve_day_plans``; the change-log listeners
@@ -37,32 +39,26 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.modules.jobs import JobItem, Worksite
-from fw.modules.org import Employee, EmployeeReportingLine
+from fw.modules.org import Employee
 from fw.modules.scheduling import BaseRosterEntry, BaseRosterTemplate, LeaveRequest, ScheduledWork
 from fw.modules.settings import (
     PublicHoliday,
     SettingsService,
-    TimeRule,
+    country_time_rules,
     load_default_times,
     time_rule_definitions,
 )
 from fw.modules.sync.schemas import DayPlanPayload, DayPlanPlannedTimes
 from fw.rules.scheduling import INT_TO_WEEKDAY
 from fw.rules.time_rules import (
-    BREAK_FROM_DEFAULT,
-    BREAK_FROM_SALARY,
-    BREAK_FROM_TIME_RULE,
     DefaultTimes,
     ResolvedTimeSchedule,
-    TimeRuleDefinition,
     WorkerContext,
-    break_source,
-    fill_default_times,
-    resolve_time_schedule,
+    resolve_day_schedule,
 )
 
 SYNC_WINDOW_DAYS = 30  # the snapshot's window: today .. today + 30
@@ -112,36 +108,13 @@ class PlannedDay:
     standard_hours: int
 
 
-def resolve_working_schedule(
-    rules: Sequence[TimeRuleDefinition],
-    worker: WorkerContext,
-    day: date,
-    defaults: DefaultTimes,
-    salary_break_minutes: int | None,
-) -> tuple[ResolvedTimeSchedule, str]:
-    """The time-rule schedule completed with the company defaults, and where its break comes
-    from (attendance's resolution, see the module docstring)."""
-    schedule = resolve_time_schedule(list(rules), worker, day)
-    fill_default_times(schedule, defaults)
-    return schedule, break_source(schedule, salary_break_minutes)
-
-
 def plan_working_day(
     schedule: ResolvedTimeSchedule,
     defaults: DefaultTimes,
     *,
-    source: str,
-    salary_break_minutes: int | None,
-    default_break_minutes: int,
     salary_standard_hours: Decimal | None,
 ) -> PlannedDay:
     """The phone's planned times and standard hours for a resolved working day."""
-    if source == BREAK_FROM_SALARY:
-        break_minutes = salary_break_minutes or 0
-    elif source == BREAK_FROM_TIME_RULE:
-        break_minutes = schedule.break_minutes
-    else:
-        break_minutes = default_break_minutes
     base = salary_standard_hours if salary_standard_hours is not None else _DEFAULT_STANDARD_HOURS
     standard_minutes = max(0, int(base * 60) + schedule.standard_hours_change_minutes)
     return PlannedDay(
@@ -150,7 +123,7 @@ def plan_working_day(
             # company defaults for the accommodation times (only the alarm uses them).
             accommodation_start=_hhmm(schedule.accommodation_start, defaults.accommodation_start),
             first_site_start=_hhmm(schedule.first_site_start, defaults.first_site_start),
-            break_minutes=break_minutes,
+            break_minutes=schedule.break_minutes,
             last_site_end=_hhmm(schedule.last_site_end, defaults.last_site_end),
             accommodation_end=_hhmm(schedule.accommodation_end, defaults.accommodation_end),
         ),
@@ -205,21 +178,6 @@ async def alarm_lead_minutes(session: AsyncSession, country: str) -> int:
     return parse_int_setting(raw, 30)
 
 
-async def country_time_rules(session: AsyncSession, country: str) -> list[TimeRule]:
-    return list(
-        (
-            await session.execute(
-                select(TimeRule).where(
-                    TimeRule.is_active.is_(True),
-                    or_(TimeRule.country == country, TimeRule.country.is_(None)),
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-
 def _chunks(ids: list[UUID]) -> list[list[UUID]]:
     return [ids[i : i + _ID_CHUNK] for i in range(0, len(ids), _ID_CHUNK)]
 
@@ -236,15 +194,15 @@ def _salary_on(
     return found
 
 
-async def _default_break(
-    session: AsyncSession, cache: dict[tuple[str, date], int], country: str, day: date
-) -> int:
-    """The company default break in force on ``day`` (dated setting), as attendance reads it."""
+async def _defaults_on(
+    session: AsyncSession,
+    cache: dict[tuple[str, date], DefaultTimes],
+    country: str,
+    day: date,
+) -> DefaultTimes:
+    """The company default times in force on ``day`` (dated settings), as attendance reads them."""
     if (country, day) not in cache:
-        raw = await SettingsService.get_setting(
-            session, "default_break_minutes", country=country, as_of=day
-        )
-        cache[(country, day)] = parse_int_setting(raw, 0) if raw is not None else 0
+        cache[(country, day)] = await load_default_times(session, country, as_of=day)
     return cache[(country, day)]
 
 
@@ -253,8 +211,8 @@ async def resolve_day_plans(
 ) -> dict[tuple[UUID, date], DayPlanPayload]:
     """DAY_PLANs for many workers and dates.
 
-    A fixed number of queries per country and per 5,000 workers, whatever the number of dates
-    (plus at most one per date for the dated company default break, only when it is used).
+    A fixed number of queries per country and per 5,000 workers, plus the dated company default
+    settings once per country and working date.
     """
     days = sorted(set(dates))
     if not employees or not days:
@@ -264,9 +222,12 @@ async def resolve_day_plans(
 
     leave: set[tuple[UUID, date]] = set()
     rows: dict[UUID, set[date]] = defaultdict(set)
+    # The day's scheduled sites in order (DEC-71: first and last site decide start and end).
+    row_sites: dict[tuple[UUID, date], list[tuple[int, str, UUID]]] = defaultdict(list)
     cancelled: dict[UUID, set[date]] = defaultdict(set)
-    blueprints: dict[UUID, list[tuple[BaseRosterEntry, BaseRosterTemplate]]] = defaultdict(list)
-    managers: dict[UUID, list[tuple[UUID, str]]] = defaultdict(list)
+    blueprints: dict[UUID, list[tuple[BaseRosterEntry, BaseRosterTemplate, UUID]]] = defaultdict(
+        list
+    )
     salaries: dict[UUID, list[tuple[date, Decimal | None, int | None]]] = defaultdict(list)
     for chunk in _chunks(ids):
         for emp_id, start, end in (
@@ -282,10 +243,15 @@ async def resolve_day_plans(
             )
         ).all():
             leave.update((emp_id, d) for d in days if start <= d <= end)
-        for emp_id, work_date, status in (
+        for sw_id, emp_id, work_date, status, site_id, seq in (
             await session.execute(
                 select(
-                    ScheduledWork.employee_id, ScheduledWork.work_date, ScheduledWork.status
+                    ScheduledWork.id,
+                    ScheduledWork.employee_id,
+                    ScheduledWork.work_date,
+                    ScheduledWork.status,
+                    ScheduledWork.worksite_id,
+                    ScheduledWork.sequence,
                 ).where(
                     ScheduledWork.employee_id.in_(chunk),
                     ScheduledWork.work_date.in_(days),
@@ -293,9 +259,11 @@ async def resolve_day_plans(
             )
         ).all():
             (cancelled if status == "CANCELLED" else rows)[emp_id].add(work_date)
-        for entry, tmpl in (
+            if status != "CANCELLED":
+                row_sites[(emp_id, work_date)].append((seq or 0, str(sw_id), site_id))
+        for entry, tmpl, bp_site in (
             await session.execute(
-                select(BaseRosterEntry, BaseRosterTemplate)
+                select(BaseRosterEntry, BaseRosterTemplate, JobItem.worksite_id)
                 .join(BaseRosterTemplate, BaseRosterEntry.template_id == BaseRosterTemplate.id)
                 .join(JobItem, BaseRosterTemplate.job_item_id == JobItem.id)
                 .join(Worksite, JobItem.worksite_id == Worksite.id)
@@ -307,20 +275,7 @@ async def resolve_day_plans(
                 )
             )
         ).all():
-            blueprints[entry.employee_id].append((entry, tmpl))
-        for emp_id, manager_id, relationship in (
-            await session.execute(
-                select(
-                    EmployeeReportingLine.employee_id,
-                    EmployeeReportingLine.manager_id,
-                    EmployeeReportingLine.relationship,
-                ).where(
-                    EmployeeReportingLine.employee_id.in_(chunk),
-                    EmployeeReportingLine.is_active.is_(True),
-                )
-            )
-        ).all():
-            managers[emp_id].append((manager_id, relationship))
+            blueprints[entry.employee_id].append((entry, tmpl, bp_site))
         # The crew break and standard hours live in the salary row (DEC-03), read as attendance
         # reads them.
         for emp_id, effective_from, hours, brk in (
@@ -340,7 +295,7 @@ async def resolve_day_plans(
         by_country[e.country].append(e)
 
     plans: dict[tuple[UUID, date], DayPlanPayload] = {}
-    default_breaks: dict[tuple[str, date], int] = {}
+    dated_defaults: dict[tuple[str, date], DefaultTimes] = {}
     for country, people in by_country.items():
         holidays: dict[date, str] = {
             d: name
@@ -354,7 +309,6 @@ async def resolve_day_plans(
             ).all()
         }
         rules = time_rule_definitions(await country_time_rules(session, country))
-        defaults = await load_default_times(session, country)
         lead = await alarm_lead_minutes(session, country)
         for e in people:
             worker = WorkerContext(
@@ -362,30 +316,27 @@ async def resolve_day_plans(
                 country=country,
                 is_driver=bool(e.is_driver),
                 has_accommodation=e.accommodation_id is not None,
-                manager_links=managers[e.id],
             )
             for d in days:
-                scheduled = d in rows[e.id] or (
-                    d not in cancelled[e.id]
-                    and any(blueprint_entry_matches(en, t, d) for en, t in blueprints[e.id])
-                )
+                if d in rows[e.id]:
+                    sites = [s for _q, _i, s in sorted(row_sites[(e.id, d)])]
+                    scheduled = True
+                else:
+                    sites = (
+                        []
+                        if d in cancelled[e.id]
+                        else [
+                            s for en, t, s in blueprints[e.id] if blueprint_entry_matches(en, t, d)
+                        ]
+                    )
+                    scheduled = bool(sites)
                 is_leave = (e.id, d) in leave
                 working = None
                 if scheduled and not is_leave:
                     hours, brk = _salary_on(salaries[e.id], d)
-                    schedule, source = resolve_working_schedule(rules, worker, d, defaults, brk)
-                    working = plan_working_day(
-                        schedule,
-                        defaults,
-                        source=source,
-                        salary_break_minutes=brk,
-                        default_break_minutes=(
-                            await _default_break(session, default_breaks, country, d)
-                            if source == BREAK_FROM_DEFAULT
-                            else 0
-                        ),
-                        salary_standard_hours=hours,
-                    )
+                    defaults = await _defaults_on(session, dated_defaults, country, d)
+                    schedule = resolve_day_schedule(rules, worker, d, sites, defaults, brk)
+                    working = plan_working_day(schedule, defaults, salary_standard_hours=hours)
                 plans[(e.id, d)] = resolve_day_plan(
                     d,
                     is_leave=is_leave,
