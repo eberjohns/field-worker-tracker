@@ -97,6 +97,7 @@ from fw.modules.settings import (
     TimeRule,
     time_rule_definitions,
 )
+from fw.rules.countries import COUNTRY_CODES, countries_differ, country_mismatch_message
 from fw.rules.scheduling import (
     INT_TO_WEEKDAY,
     WEEKDAY_TO_INT,
@@ -1196,11 +1197,13 @@ class SchedulingService:
             staff_grade_description=item.staff_grade_description,
             deployment_type=item.deployment_type,
             required_hours=req_hours,
+            country=item.worksite.country if item.worksite else None,
         )
 
-        # Fetch active workers in country (excluding Admin system users)
+        # Active workers of every country (excluding Admin system users). Owner, 7 Dec 2026
+        # (DEC-73): someone from another country is offered with a warning, ranked after the
+        # site's own country, never hidden.
         emp_stmt = select(Employee).where(
-            Employee.country == item.worksite.country,
             Employee.is_active.is_(True),
             Employee.role != "ADMIN",
             Employee.tally_id != "ADMIN001",
@@ -1439,6 +1442,7 @@ class SchedulingService:
                     supervisor_name=sup_name,
                     is_blocked=is_blocked,
                     blocked_reason=blocked_reason,
+                    country=emp.country,
                 )
             )
 
@@ -1465,6 +1469,8 @@ class SchedulingService:
                 shares_site_group=sc.shares_site_group,
                 is_blocked=sc.is_blocked,
                 blocked_reason=sc.blocked_reason,
+                country=sc.worker.country,
+                country_mismatch=sc.country_mismatch,
             )
             for sc in ranked
         ]
@@ -1543,8 +1549,10 @@ class SchedulingService:
             sw_by_emp_date.setdefault(key, []).append(r)
 
         # Public holidays for AE and SA
-        holidays_ae = await self.get_public_holidays("AE", week_start, week_end)
-        holidays_sa = await self.get_public_holidays("SA", week_start, week_end)
+        holidays_by_country = {
+            code: await self.get_public_holidays(code, week_start, week_end)
+            for code in COUNTRY_CODES
+        }
 
         # Batch-fetch base standard hours for all employees
         emp_ids = [e.id for e in employees]
@@ -1583,7 +1591,7 @@ class SchedulingService:
         worker_rows: list[RosterWorkerRow] = []
 
         for emp in employees:
-            holidays = holidays_ae if emp.country == "AE" else holidays_sa
+            holidays = holidays_by_country.get(emp.country, set())
             base_hours = base_hours_by_emp.get(emp.id, Decimal("8.0"))
             definitions = time_rules_by_country.get(emp.country, [])
             # The shared resolver (DEC-71) for the week's first day: the standard-hours change.
@@ -4471,6 +4479,12 @@ class SchedulingService:
                     all_warnings.append(w)
 
             cur += timedelta(days=1)
+
+        # The destination's country differs from the worker's: a warning, never a block (DEC-73).
+        if target_item is not None:
+            site = await self.session.get(Worksite, target_item.worksite_id)
+            if site is not None and countries_differ(emp.country, site.country):
+                all_warnings.append(country_mismatch_message(emp.country, site.country))
 
         return ReassignmentPreviewResponse(
             previews=previews, warnings=all_warnings, can_submit=True

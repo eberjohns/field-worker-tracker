@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
@@ -20,6 +21,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from fw.core.db import Base
+from fw.rules.countries import country_check_sql
 
 
 class CompanySettingValue(Base):
@@ -147,6 +149,7 @@ class PublicHoliday(Base):
     __tablename__ = "public_holidays"
     __table_args__ = (
         UniqueConstraint("holiday_date", "country", name="uq_public_holidays_date_country"),
+        CheckConstraint(country_check_sql(), name="ck_public_holidays_country"),
         Index("ix_public_holidays_country_date", "country", "holiday_date"),
     )
 

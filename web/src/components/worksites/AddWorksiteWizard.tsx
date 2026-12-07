@@ -28,6 +28,7 @@ import {
 } from "../jobs/jobItemUtils";
 import { fmtHours, fmtMoney } from "../../features/budget/budgetFormat";
 import { DatePicker, EmptyState, Modal } from "../../ui";
+import { COUNTRIES, countriesDiffer, countryMismatchMessage, DEFAULT_COUNTRY } from "../../features/countries";
 
 /**
  * Add Worksite (Batch 5.1 B, Admin only, DEC-61): worksite, job items, review. Nothing is saved
@@ -47,6 +48,7 @@ interface Supervisor {
   name: string;
   tally_id?: string;
   is_active?: boolean;
+  country?: string | null;
 }
 
 interface JobNumberCheck {
@@ -128,7 +130,7 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
   const [groupId, setGroupId] = useState("");
   const [zoneId, setZoneId] = useState("");
   const [customerType, setCustomerType] = useState("Direct");
-  const [country, setCountry] = useState("AE");
+  const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [renewalRef, setRenewalRef] = useState("");
@@ -155,7 +157,7 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
     setGroupId("");
     setZoneId("");
     setCustomerType("Direct");
-    setCountry("AE");
+    setCountry(DEFAULT_COUNTRY);
     setStartDate("");
     setEndDate("");
     setRenewalRef("");
@@ -350,6 +352,10 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
   if (supervisorIds.length === 0) {
     warnings.push("No supervisor picked: only Admin will see this worksite until one is assigned.");
   }
+  // DEC-73: a supervisor from another country is allowed, with a warning.
+  supervisors
+    .filter((s) => supervisorIds.includes(s.id) && countriesDiffer(s.country, country))
+    .forEach((s) => warnings.push(`${s.name} (${s.tally_id ?? ""}): ${countryMismatchMessage(s.country, country)}`));
   rows.forEach((r, i) => {
     const res = results[r.key];
     const code = r.draft.sub_item_code || String(i + 1);
@@ -526,8 +532,11 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
                   Country *
                 </label>
                 <select id="wz-country" value={country} onChange={(e) => setCountry(e.target.value)} className={input}>
-                  <option value="AE">UAE (AE)</option>
-                  <option value="SA">Saudi Arabia (SA)</option>
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name} ({c.code})
+                    </option>
+                  ))}
                 </select>
                 <p className="mt-1 text-[11px] text-slate-500">Decides which country's time zone, public holidays, currency and pay rules apply. It doesn't limit who can see it.</p>
               </div>
@@ -619,6 +628,15 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
                       <span>
                         {s.name}
                         {s.tally_id ? <span className="text-slate-400"> · {s.tally_id}</span> : null}
+                        {countriesDiffer(s.country, country) && (
+                          <span
+                            className="ml-1 rounded bg-amber-50 px-1 text-[10px] font-semibold text-amber-800"
+                            title={countryMismatchMessage(s.country, country)}
+                            data-testid="supervisor-country-mismatch"
+                          >
+                            {s.country}: country differs
+                          </span>
+                        )}
                       </span>
                     </label>
                   ))}

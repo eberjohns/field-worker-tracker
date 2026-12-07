@@ -1,14 +1,14 @@
+import { currencyFor } from "../countries";
+
 /**
  * Money on screen: one formatter for every amount (v1.16.0). Amounts are shown with the
  * currency of their payroll run or their country (company setting `currency`: AED for AE,
  * SAR for SA), never "$".
  */
 
-export const COUNTRY_CURRENCY: Readonly<Record<string, string>> = { AE: "AED", SA: "SAR" };
-
-/** "AED" for AE, "SAR" for SA; AED when the country is unknown. */
+/** The country's currency from the central list (AED for AE, SAR for SA); the default country's when unknown. */
 export function currencyForCountry(country: string | null | undefined): string {
-  return COUNTRY_CURRENCY[(country ?? "").trim().toUpperCase()] ?? "AED";
+  return currencyFor(country);
 }
 
 const toNumber = (v: number | string | null | undefined): number | null => {
@@ -31,5 +31,5 @@ export function formatMoney(
   currency: string | null | undefined,
 ): string {
   const amount = formatAmount(v);
-  return amount === "–" ? amount : `${currency || "AED"} ${amount}`;
+  return amount === "–" ? amount : `${currency || currencyFor(null)} ${amount}`;
 }

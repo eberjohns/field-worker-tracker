@@ -10,7 +10,6 @@
 import React, { useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Moon, Plus } from "lucide-react";
 import { useApi } from "../../api/apiCache";
-import { COUNTRY_CURRENCY } from "../../features/format/money";
 import { formatRange, groupHolidays, groupOn, totalDays, type HolidayGroup, type HolidayRow } from "../../features/holidays/group";
 import { monthGrid } from "../../features/schedule/calendar";
 import {
@@ -28,10 +27,9 @@ import {
   useDialogs,
   useToast,
 } from "../../ui";
+import { COUNTRIES, DEFAULT_COUNTRY, countryShortName } from "../../features/countries";
 
 /** The countries the app is configured for (site time zones and currencies: AE, SA). */
-const COUNTRIES = Object.keys(COUNTRY_CURRENCY);
-const COUNTRY_NAME: Record<string, string> = { AE: "UAE", SA: "Saudi Arabia" };
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const pad = (n: number) => String(n).padStart(2, "0");
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -54,7 +52,7 @@ export const PublicHolidays: React.FC<{ token: string | null; role?: string | nu
   const dialogs = useDialogs();
   const toast = useToast();
   const thisYear = new Date().getFullYear();
-  const [country, setCountry] = useState(COUNTRIES[0] ?? "AE");
+  const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [year, setYear] = useState(thisYear);
   const [view, setView] = useState<"year" | "month">("year");
   const [month, setMonth] = useState(new Date().getMonth() + 1);
@@ -125,7 +123,7 @@ export const PublicHolidays: React.FC<{ token: string | null; role?: string | nu
     if (!editing || editing.ids.length === 0) return;
     const ok = await dialogs.confirm({
       title: `Remove ${editing.name}?`,
-      message: `${formatRange(editing.from, editing.to)} will no longer be a public holiday in ${COUNTRY_NAME[country] ?? country}.`,
+      message: `${formatRange(editing.from, editing.to)} will no longer be a public holiday in ${countryShortName(country)}.`,
       confirmLabel: "Remove",
       variant: "destructive",
     });
@@ -157,7 +155,7 @@ export const PublicHolidays: React.FC<{ token: string | null; role?: string | nu
               aria-label="Country"
               value={country}
               onChange={setCountry}
-              options={COUNTRIES.map((c) => ({ value: c, label: `${COUNTRY_NAME[c] ?? c} (${c})` }))}
+              options={COUNTRIES.map((c) => ({ value: c.code, label: `${c.shortName} (${c.code})` }))}
             />
           </div>
           <div className="w-28">
@@ -248,7 +246,7 @@ export const PublicHolidays: React.FC<{ token: string | null; role?: string | nu
         {/* List */}
         <div className="rounded-fw-xl border border-fw-border bg-fw-surface p-4 shadow-fw-sm xl:self-start">
           <h3 className="mb-3 text-fw-lg font-semibold text-fw-text">
-            {COUNTRY_NAME[country] ?? country} public holidays – {year}
+            {countryShortName(country)} public holidays – {year}
           </h3>
           {isLoading ? (
             <div className="space-y-3">
@@ -309,7 +307,7 @@ export const PublicHolidays: React.FC<{ token: string | null; role?: string | nu
         open={editing !== null}
         onClose={() => !saving && setEditing(null)}
         title={editing && editing.ids.length > 0 ? "Edit holiday" : "Add holiday"}
-        description={`${COUNTRY_NAME[country] ?? country}. Work on a public holiday is paid as OT2.`}
+        description={`${countryShortName(country)}. Work on a public holiday is paid as OT2.`}
         size="sm"
         footer={
           <>

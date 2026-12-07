@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.modules.payroll.models import EmployeeSalary, PayrollRecord
-from fw.modules.payroll.schemas import COUNTRY_CURRENCY
+from fw.rules.countries import currency_for
 
 SALARY_COMPONENTS: tuple[str, ...] = (
     "basic_salary",
@@ -97,5 +97,5 @@ async def salary_rows_for_records(
 
 
 def default_currency(country: str | None) -> str:
-    """AE -> AED, SA -> SAR (the seeded ``currency`` settings); AED otherwise."""
-    return COUNTRY_CURRENCY.get((country or "").upper(), "AED")
+    """The country's currency from the central list (DEC-73); the default country's otherwise."""
+    return currency_for(country)

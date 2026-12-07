@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from fw.core.countries import CountryCode
+
 # --- Job budget and man-hours (DEC-59, ADR-029) ---------------------------------------------
 # Filled in by the budget module. Money fields are Admin only (DEC-47): null for other roles.
 
@@ -60,7 +62,7 @@ class WorksiteBase(BaseModel):
     zone_id: UUID
     customer_type: str | None = None
     is_outdoor: bool | None = None
-    country: str = Field(..., max_length=2)
+    country: CountryCode
     contract_group_ref: str | None = None
     salary_revision_code: str | None = None
     start_date: date | None = None
@@ -176,7 +178,7 @@ class JobNumberCheck(BaseModel):
 class JobItemChecksRequest(BaseModel):
     """Checks for a job item that is not saved yet (Add Worksite wizard rows)."""
 
-    country: str = Field(..., pattern="^(AE|SA)$")
+    country: CountryCode
     item: JobItemCreate
 
 

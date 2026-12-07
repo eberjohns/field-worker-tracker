@@ -203,6 +203,9 @@ class CandidateRecommendationRead(BaseModel):
     shares_site_group: bool = False
     is_blocked: bool = False
     blocked_reason: str | None = None
+    # The employee's country, and whether it differs from the worksite's (a warning, DEC-73).
+    country: str | None = None
+    country_mismatch: bool = False
 
 
 # --- Base Planner Schemas ---

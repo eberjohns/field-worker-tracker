@@ -4,6 +4,8 @@ from typing import Literal, Self
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from fw.rules.countries import validate_country_code
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -13,12 +15,18 @@ class Settings(BaseSettings):
     )
 
     APP_ENV: Literal["local", "staging", "production"] = "local"
-    DEPLOYMENT_COUNTRY: Literal["AE", "SA"] = "AE"
+    # One of ``fw.rules.countries.COUNTRY_CODES`` (checked below).
+    DEPLOYMENT_COUNTRY: str = "AE"
 
     DATABASE_URL: str = "postgresql+asyncpg://fw_app:fw_secret@localhost:5432/fw_db"
     DATABASE_MIGRATOR_URL: str = (
         "postgresql+asyncpg://fw_migrator:fw_migrator_secret@localhost:5432/fw_db"
     )
+
+    @field_validator("DEPLOYMENT_COUNTRY")
+    @classmethod
+    def known_deployment_country(cls, v: str) -> str:
+        return validate_country_code(v)
 
     @field_validator("DATABASE_URL", "DATABASE_MIGRATOR_URL", mode="before")
     @classmethod

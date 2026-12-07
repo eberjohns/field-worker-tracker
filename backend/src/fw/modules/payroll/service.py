@@ -60,6 +60,7 @@ from fw.modules.payroll.schemas import (
     WorkerMobilePayrollSlip,
 )
 from fw.modules.settings.service import SettingsService
+from fw.rules.countries import COUNTRY_CODES, currency_for
 from fw.rules.grades import (
     InvalidGradeCodeError,
     base_grade_code,
@@ -1753,7 +1754,7 @@ class PayrollService:
         for r in records:
             month_str = r.payroll_run.period_start.strftime("%B %Y")
             period_code = r.payroll_run.period_start.strftime("%Y-%m")
-            currency = "SAR" if (r.employee and r.employee.country == "SA") else "AED"
+            currency = currency_for(r.employee.country if r.employee else None)
             slips.append(
                 WorkerMobilePayrollSlip(
                     payroll_record_id=r.id,
@@ -2485,7 +2486,7 @@ class PayrollService:
         generated_runs: list[PayrollRunRead] = []
 
         if days_since_close >= delay:
-            for country in ("AE", "SA"):
+            for country in COUNTRY_CODES:
                 existing = await PayrollRepository.get_latest_run_for_period(
                     session, prev_start, prev_end, country
                 )

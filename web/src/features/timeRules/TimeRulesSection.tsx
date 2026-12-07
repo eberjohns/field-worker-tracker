@@ -6,6 +6,7 @@ import { EndRuleModal, useRemoveRule } from "./RuleActions";
 import { TimeRuleForm } from "./TimeRuleForm";
 import { useTimeRules } from "./useTimeRules";
 import { LEVEL_TONE, TIME_FIELDS, canEditRule, editableLevels, ruleLevel, ruleState, sortForSection, timeCell, type Level, type TimeRule } from "./timeRules";
+import { DEFAULT_COUNTRY } from "../countries";
 
 interface Props {
   /** A worksite's page: its Worksites rules. */
@@ -81,8 +82,8 @@ export const TimeRulesSection: React.FC<Props> = ({ worksiteId, employeeId, targ
           role={role}
           preset={
             forSite
-              ? { level: "WORKSITES", worksite_ids: [worksiteId as string], country: country ?? "AE" }
-              : { level: "EMPLOYEE", scope_employee_id: employeeId as string, country: country ?? "AE" }
+              ? { level: "WORKSITES", worksite_ids: [worksiteId as string], country: country ?? DEFAULT_COUNTRY }
+              : { level: "EMPLOYEE", scope_employee_id: employeeId as string, country: country ?? DEFAULT_COUNTRY }
           }
           employeeLabel={forSite ? undefined : targetLabel}
           onClose={() => setAdding(false)}

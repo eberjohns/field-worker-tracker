@@ -20,6 +20,8 @@ Common codes: `UNAUTHENTICATED` 401, `FORBIDDEN` 403, `OUT_OF_SCOPE` 403, `ACCOU
 - **Long operations**: report generation and the payroll draft run in the background and return `202` with a job to poll (v1.25.0). Imports run in the request.
 - **Audit**: every state-changing call writes an `audit_logs` entry; `X-Reason` header or `reason` body field is required where noted (reassignments, rejections, overrides).
 
+**Country codes (DEC-73).** Every request field and query parameter that takes a country accepts only the codes in `fw/rules/countries.py` (today `AE`, `SA`; lower case is accepted and upper-cased). Anything else is `422`, and the message names the allowed codes (doc 16 §5).
+
 ## 2. Endpoint catalog
 Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = limited to reporting scope (DEC-57). The tables below explain the endpoints by area; **Appendix A lists every endpoint with the roles the code enforces** and wins where the two differ.
 
@@ -66,7 +68,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 **Login lockout (DEC-66)** on `POST /auth/login` and `POST /mobile/auth/login`: 5 wrong passwords in a row (`login_max_failed_attempts`) lock the account for 15 minutes (`login_lockout_minutes`). While locked: `403 ACCOUNT_LOCKED` with `reason` (`TOO_MANY_ATTEMPTS`, `DEFAULT_PASSWORD_EXPIRED` or `LOCKED`), `locked_until` (UTC) and, for a temporary lock, `locked_until_local` (site time); the lock is checked before the password. Success resets the count. An unknown user name gets the same 401 as a wrong password. Every lock is audited `LOCK_ACCOUNT`. No `429`.
 
 ### Groups, Zones, Accommodations
-`GET/POST/PATCH /groups`, `/zones`, `/accommodations` (A write; `POST /accommodations` and `PATCH /accommodations/{id}`: A E, but `is_active` on the PATCH is Admin only, 403 `FORBIDDEN` (DEC-61); A E S V read). `POST /groups` and `POST /zones` are Admin only (DEC-61; Admin and Engineer in v1.14). `POST /groups` `{name, code?, confirm_near_match?}`: without `code` the next free 3-digit code is generated; a given code must be 3 digits (422 `INVALID_GROUP_CODE`). `POST /zones` `{code, name, confirm_near_match?}`. Both: 409 `DUPLICATE_NAME` (name equal ignoring case and spaces; `existing`, `existing_id`, `existing_code`, `is_active`) or `DUPLICATE_CODE`; 422 `NEAR_MATCH` (`suggestions`) until `confirm_near_match` (DEC-60 amendment). `PUT /accommodations/{id}/boundary` (GeoJSON Polygon). Delete only if unreferenced.
+`GET/POST/PATCH /groups`, `/zones`, `/accommodations` (A write; `POST /accommodations` and `PATCH /accommodations/{id}`: A E, but `is_active` on the PATCH is Admin only, 403 `FORBIDDEN` (DEC-61); A E S V read). `POST /groups` and `POST /zones` are Admin only (DEC-61; Admin and Engineer in v1.14). `POST /groups` `{name, code?, confirm_near_match?}`: without `code` the next free 3-digit code is generated; a given code must be 3 digits (422 `INVALID_GROUP_CODE`). `POST /zones` `{code, name, confirm_near_match?}`. Both: 409 `DUPLICATE_NAME` (name equal ignoring case and spaces; `existing`, `existing_id`, `existing_code`, `is_active`) or `DUPLICATE_CODE`; 422 `NEAR_MATCH` (`suggestions`) until `confirm_near_match` (DEC-60 amendment). `PUT /accommodations/{id}/boundary` (GeoJSON Polygon). Delete only if unreferenced. Accommodations (owner, 7 Dec 2026): `POST /accommodations` `{accommodation_code, name, address?, rep_latitude?, rep_longitude?}`; code and name are trimmed and required, the code is unique ignoring case (409 `DUPLICATE_CODE`); latitude −90..90 and longitude −180..180, both or neither (422). The PATCH takes the same location rules.
 
 ### Worksites and job items
 | Method | Path | Roles | Purpose |
@@ -103,13 +105,13 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 |---|---|---|---|
 | GET | /roster?week_start=&supervisor_id=&engineer_id=&group_id= | scope | **weekly roster**: workers x days, each cell = site chips with hours, or a marker (SKIPPED, WEEKLY_OFF, ON_LEAVE, TO_BE_COVERED, FREE); row totals vs standard hours; `?format=xlsx` exports in the client's layout. DEC-57: a non-Admin sees, and exports, only the workers in their directory scope (crew plus workers on their worksites) (audit 2026-12-01 H3, v1.46.0) |
 | GET/POST/PATCH | /standing-assignments | A E S (write), scope (read) | year plan: worker <-> job item for a date range; `POST /standing-assignments/{id}/end` ends it from a date |
-| GET | /occurrences/{id}/recommendations?date=, /job-items/{id}/recommendations?date= | A E S V | ranked candidates with reasons and warnings |
+| GET | /occurrences/{id}/recommendations?date=, /job-items/{id}/recommendations?date= | A E S V | ranked candidates with reasons and warnings. Each has `country` (the employee's) and `country_mismatch`: since DEC-73 workers from every country are offered; one whose country differs from the worksite's is ranked after the site's own country and carries the warning "Country differs: …" (never blocked) |
 | POST | /scheduled-work | A E S | create assignment (warnings + ack) |
 | PATCH | /scheduled-work/{id} | A E S | change hours/sequence/cancel |
 | POST | /scheduled-work/reorder | A E S | `{ employee_id, work_date, ordered_ids }` |
 | POST | /scheduled-work/validate | A E S V | dry-run validation |
 | POST | /reassignment-requests | A E S V | request a temporary reassignment (REPLACE / MOVE / ADD / CANCEL, date or range, reason; >= 3 days ahead) |
-| POST | /reassignment-requests/preview | A E S V | live preview of worker hours, free hours, planned overtime, and warnings across proposed dates |
+| POST | /reassignment-requests/preview | A E S V | live preview of worker hours, free hours, planned overtime, and warnings across proposed dates; adds "Country differs: …" when the worker's country differs from the destination worksite's (DEC-73, warning only) |
 | GET | /reassignment-requests | scope | list by status; `POST /reassignment-requests/{id}/approve`, `/reject`, `/cancel` (approve/reject: Engineer, Admin) |
 | GET | /leave-requests/{id}, /reassignment-requests/{id} | scope | one request; 404 unless the worker (for a reassignment: the original or the new worker) is in the caller's request scope (DEC-57, audit M2). `GET /standing-assignments` lists, for non-Admins, only rows whose worker is in the directory or whose site is in scope |
 | GET/POST/PATCH | /leave-requests | A E S (all), V (record a request), scope (read) | `POST /leave-requests/{id}/approve`, `/reject`, `/cancel` (Engineer, Admin, requester); `GET /leave-requests/summary?year=` = leave taken |

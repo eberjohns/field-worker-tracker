@@ -9,6 +9,7 @@
 import area from "@turf/area";
 import booleanValid from "@turf/boolean-valid";
 import kinks from "@turf/kinks";
+import { COUNTRIES } from "../countries";
 
 export type Position = [number, number];
 export type Ring = Position[];
@@ -161,10 +162,7 @@ export function boundsOfAll(polygons: readonly GeoJSON.Polygon[]): BBox | null {
 }
 
 /** Rough country boxes for the swapped-axis check (ADR-009: one deployment per country). */
-export const COUNTRY_BOUNDS: Record<string, BBox> = {
-  AE: [51.0, 22.4, 56.6, 26.4],
-  SA: [34.4, 16.2, 55.8, 32.3],
-};
+export const COUNTRY_BOUNDS: Record<string, BBox> = Object.fromEntries(COUNTRIES.map((c) => [c.code, c.mapBounds]));
 
 const inside = (p: number[], b: BBox) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3];
 

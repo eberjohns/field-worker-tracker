@@ -10,6 +10,8 @@ Per docs/11-import-pipeline.md:
 from dataclasses import dataclass, field
 from typing import Any
 
+from fw.rules.countries import COUNTRY_CODES
+
 
 @dataclass
 class ColumnDef:
@@ -134,7 +136,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "text",
                 True,
                 "Required",
-                enum_values=["AE", "SA"],
+                enum_values=list(COUNTRY_CODES),
                 description="AE or SA.",
                 example="AE",
             ),
@@ -215,7 +217,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "text",
                 True,
                 "Required",
-                enum_values=["AE", "SA"],
+                enum_values=list(COUNTRY_CODES),
                 description="AE or SA.",
                 example="AE",
             ),
@@ -542,7 +544,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "text",
                 True,
                 "Required",
-                enum_values=["AE", "SA"],
+                enum_values=list(COUNTRY_CODES),
                 description="AE or SA.",
                 example="AE",
             ),
@@ -838,7 +840,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "text",
                 True,
                 "Required",
-                enum_values=["AE", "SA"],
+                enum_values=list(COUNTRY_CODES),
                 description="AE or SA.",
                 example="AE",
             ),
@@ -901,7 +903,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "text",
                 True,
                 "Required",
-                enum_values=["AE", "SA"],
+                enum_values=list(COUNTRY_CODES),
                 description="AE or SA.",
                 example="AE",
             ),
@@ -1078,7 +1080,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "text",
                 False,
                 "Optional",
-                enum_values=["AE", "SA"],
+                enum_values=list(COUNTRY_CODES),
                 description="Country or blank for global.",
                 example="AE",
             ),
@@ -1546,7 +1548,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "text",
                 False,
                 "Optional",
-                enum_values=["AE", "SA"],
+                enum_values=list(COUNTRY_CODES),
                 description="Country code.",
                 example="AE",
             ),

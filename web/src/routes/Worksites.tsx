@@ -26,7 +26,9 @@ import type { MapPort } from "../features/map/port";
 import { BoundaryThumbnail } from "../features/map/BoundaryThumbnail";
 import SupervisorProposalsModal from "../components/jobs/SupervisorProposalsModal";
 import { AddWorksiteWizard } from "../components/worksites/AddWorksiteWizard";
+import { AccommodationFormDialog } from "../features/accommodations/AccommodationFormDialog";
 import { EmptyState, ensureOk, Modal, SkeletonTable, useDialogs, useToast } from "../ui";
+import { COUNTRIES } from "../features/countries";
 
 interface Worksite {
   id: string;
@@ -104,9 +106,8 @@ export const Worksites: React.FC = () => {
 
   // Edit Accommodation modal state
   const [editingAccommodation, setEditingAccommodation] = useState<AccommodationItem | null>(null);
-  const [editAccName, setEditAccName] = useState("");
-  const [editAccAddress, setEditAccAddress] = useState("");
-  const [savingAcc, setSavingAcc] = useState(false);
+  // New accommodation (owner, 7 Dec 2026): Admin and Engineer.
+  const [creatingAccommodation, setCreatingAccommodation] = useState(false);
 
   // Filters & Sorting
   const [search, setSearch] = useState("");
@@ -235,30 +236,6 @@ export const Worksites: React.FC = () => {
     }
   };
 
-  const handleSaveAccommodation = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingAccommodation) return;
-    setSavingAcc(true);
-    try {
-      const res = await fetch(`/api/v1/accommodations/${editingAccommodation.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({
-          name: editAccName.trim(),
-          address: editAccAddress.trim() || null,
-          version: editingAccommodation.version,
-        }),
-      });
-      await ensureOk(res, "Failed to update accommodation");
-      setEditingAccommodation(null);
-      fetchData();
-    } catch (err: any) {
-      toast.error(err, "Failed to update accommodation");
-    } finally {
-      setSavingAcc(false);
-    }
-  };
-
   const handleToggleAccommodationActive = async (acc: AccommodationItem) => {
     const action = acc.is_active ? "deactivate" : "reactivate";
     if (!(await dialogs.confirm({ title: "Change accommodation status?", message: `Are you sure you want to ${action} accommodation '${acc.name}' (${acc.accommodation_code})?`, confirmLabel: "Confirm" }))) return;
@@ -373,7 +350,18 @@ export const Worksites: React.FC = () => {
             Boundary Setup Queue
           </Link>
 
-          {isAdmin && (
+          {isAdminOrEngineer && activeTab === "accommodations" && (
+            <button
+              onClick={() => setCreatingAccommodation(true)}
+              className="flex items-center gap-2 px-4 py-2 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition"
+              data-testid="new-accommodation"
+            >
+              <Plus className="h-4 w-4" />
+              New Accommodation
+            </button>
+          )}
+
+          {isAdmin && activeTab === "worksites" && (
             <button
               onClick={() => setModalOpen(true)}
               className="flex items-center gap-2 px-4 py-2 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition"
@@ -500,8 +488,11 @@ export const Worksites: React.FC = () => {
                 className="text-sm border border-slate-300 rounded-md py-1.5 px-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
               >
                 <option value="">All Countries</option>
-                <option value="AE">UAE (AE)</option>
-                <option value="SA">KSA (SA)</option>
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
               </select>
 
               <select
@@ -800,11 +791,9 @@ export const Worksites: React.FC = () => {
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setEditingAccommodation(acc);
-                                setEditAccName(acc.name);
-                                setEditAccAddress(acc.address || "");
                               }}
                               className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md text-xs font-medium inline-flex items-center gap-1 transition"
-                              title="Edit Accommodation Name & Address"
+                              title="Edit name, address and location"
                             >
                               <Edit2 className="h-3 w-3 text-slate-600" />
                               Edit
@@ -888,58 +877,23 @@ export const Worksites: React.FC = () => {
         }}
       />
 
-      {/* Edit Accommodation Modal */}
-      {editingAccommodation && (
-        <Modal
-          open
-          onClose={() => setEditingAccommodation(null)}
-          size="md"
-          title={<span className="inline-flex items-center gap-2"><Edit2 className="h-5 w-5 text-indigo-600" /> Edit Accommodation ({editingAccommodation.accommodation_code})</span>}
-        >
-          <form onSubmit={handleSaveAccommodation} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Accommodation Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={editAccName}
-                onChange={(e) => setEditAccName(e.target.value)}
-                className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-1 focus:ring-indigo-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Address / Location
-              </label>
-              <input
-                type="text"
-                value={editAccAddress}
-                onChange={(e) => setEditAccAddress(e.target.value)}
-                placeholder="e.g. Al Quoz Industrial Area 4, Dubai"
-                className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-1 focus:ring-indigo-500"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t">
-              <button
-                type="button"
-                onClick={() => setEditingAccommodation(null)}
-                className="px-4 py-2 border border-slate-300 rounded text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={savingAcc}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-semibold shadow-sm transition disabled:opacity-50"
-              >
-                {savingAcc ? "Saving..." : "Save Changes"}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
+      {/* New / Edit Accommodation (owner, 7 Dec 2026): Admin and Engineer */}
+      <AccommodationFormDialog
+        open={creatingAccommodation || editingAccommodation !== null}
+        accommodation={editingAccommodation}
+        token={token}
+        onClose={() => {
+          setCreatingAccommodation(false);
+          setEditingAccommodation(null);
+        }}
+        onSaved={(saved, created) => {
+          setCreatingAccommodation(false);
+          setEditingAccommodation(null);
+          fetchData();
+          // A new accommodation goes straight on to its boundary.
+          if (created) setDrawingAccommodation(saved);
+        }}
+      />
       <SupervisorProposalsModal
         isOpen={showProposals}
         onClose={() => setShowProposals(false)}

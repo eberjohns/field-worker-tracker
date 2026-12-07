@@ -1,9 +1,11 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from fw.core.countries import CountryCode
 
 
 class GroupCreate(BaseModel):
@@ -58,21 +60,45 @@ class ZoneRead(BaseModel):
     version: int
 
 
+Latitude = Annotated[Decimal, Field(ge=-90, le=90)]
+Longitude = Annotated[Decimal, Field(ge=-180, le=180)]
+
+
+def _both_or_neither(lat: Decimal | None, lng: Decimal | None) -> None:
+    if (lat is None) != (lng is None):
+        raise ValueError("Give both the latitude and the longitude, or neither.")
+
+
 class AccommodationCreate(BaseModel):
-    accommodation_code: str
-    name: str
+    accommodation_code: str = Field(min_length=1, max_length=50)
+    name: str = Field(min_length=1, max_length=255)
     address: str | None = None
-    rep_latitude: Decimal | None = None
-    rep_longitude: Decimal | None = None
+    rep_latitude: Latitude | None = None
+    rep_longitude: Longitude | None = None
+
+    @field_validator("accommodation_code", "name", mode="before")
+    @classmethod
+    def strip_text(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
+    @model_validator(mode="after")
+    def location_pair(self) -> "AccommodationCreate":
+        _both_or_neither(self.rep_latitude, self.rep_longitude)
+        return self
 
 
 class AccommodationUpdate(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=255)
     address: str | None = None
-    rep_latitude: Decimal | None = None
-    rep_longitude: Decimal | None = None
+    rep_latitude: Latitude | None = None
+    rep_longitude: Longitude | None = None
     is_active: bool | None = None
     version: int
+
+    @model_validator(mode="after")
+    def location_pair(self) -> "AccommodationUpdate":
+        _both_or_neither(self.rep_latitude, self.rep_longitude)
+        return self
 
 
 class AccommodationRead(BaseModel):
@@ -101,7 +127,7 @@ class EmployeeCreate(BaseModel):
     accommodation_id: UUID | None = None
     weekly_off_day: str | None = None
     is_driver: bool = False
-    country: str = "AE"
+    country: CountryCode = "AE"
     break_override_minutes: int | None = None
     join_date: date | None = None
     employment_end_date: date | None = None
@@ -118,7 +144,7 @@ class EmployeeUpdate(BaseModel):
     accommodation_id: UUID | None = None
     weekly_off_day: str | None = None
     is_driver: bool | None = None
-    country: str | None = None
+    country: CountryCode | None = None
     break_override_minutes: int | None = None
     effective_from: date | None = None
     join_date: date | None = None

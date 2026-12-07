@@ -18322,10 +18322,14 @@
         "properties": {
           "accommodation_code": {
             "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
             "title": "Accommodation Code"
           },
           "name": {
             "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
             "title": "Name"
           },
           "address": {
@@ -18342,7 +18346,9 @@
           "rep_latitude": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
               },
               {
                 "type": "string"
@@ -18356,7 +18362,9 @@
           "rep_longitude": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
               },
               {
                 "type": "string"
@@ -18464,7 +18472,9 @@
           "name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1
               },
               {
                 "type": "null"
@@ -18486,7 +18496,9 @@
           "rep_latitude": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
               },
               {
                 "type": "string"
@@ -18500,7 +18512,9 @@
           "rep_longitude": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
               },
               {
                 "type": "string"
@@ -21274,6 +21288,22 @@
               }
             ],
             "title": "Blocked Reason"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "country_mismatch": {
+            "type": "boolean",
+            "title": "Country Mismatch",
+            "default": false
           }
         },
         "type": "object",
@@ -21372,7 +21402,8 @@
           "country": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "description": "Country code, one of: AE, SA (fw.rules.countries)."
               },
               {
                 "type": "null"
@@ -21978,6 +22009,7 @@
           "country": {
             "type": "string",
             "title": "Country",
+            "description": "Country code, one of: AE, SA (fw.rules.countries).",
             "default": "AE"
           },
           "break_override_minutes": {
@@ -23145,7 +23177,8 @@
           "country": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "description": "Country code, one of: AE, SA (fw.rules.countries)."
               },
               {
                 "type": "null"
@@ -24351,8 +24384,8 @@
         "properties": {
           "country": {
             "type": "string",
-            "pattern": "^(AE|SA)$",
-            "title": "Country"
+            "title": "Country",
+            "description": "Country code, one of: AE, SA (fw.rules.countries)."
           },
           "item": {
             "$ref": "#/components/schemas/JobItemCreate"
@@ -27030,8 +27063,8 @@
         "properties": {
           "country": {
             "type": "string",
-            "pattern": "^(AE|SA)$",
-            "title": "Country"
+            "title": "Country",
+            "description": "Country code, one of: AE, SA (fw.rules.countries)."
           },
           "salary_revision_code": {
             "anyOf": [
@@ -28284,6 +28317,7 @@
           "country": {
             "type": "string",
             "title": "Country",
+            "description": "Country code, one of: AE, SA (fw.rules.countries).",
             "default": "AE"
           },
           "notes": {
@@ -29450,7 +29484,8 @@
           },
           "country": {
             "type": "string",
-            "title": "Country"
+            "title": "Country",
+            "description": "Country code, one of: AE, SA (fw.rules.countries)."
           },
           "is_tentative": {
             "type": "boolean",
@@ -31022,8 +31057,8 @@
           },
           "country": {
             "type": "string",
-            "maxLength": 10,
             "title": "Country",
+            "description": "Country code, one of: AE, SA (fw.rules.countries).",
             "default": "AE"
           },
           "effective_from": {
@@ -33198,7 +33233,8 @@
           "country": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "description": "Country code, one of: AE, SA (fw.rules.countries)."
               },
               {
                 "type": "null"
@@ -33782,7 +33818,8 @@
           "country": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "description": "Country code, one of: AE, SA (fw.rules.countries)."
               },
               {
                 "type": "null"
@@ -34932,8 +34969,8 @@
           },
           "country": {
             "type": "string",
-            "maxLength": 2,
-            "title": "Country"
+            "title": "Country",
+            "description": "Country code, one of: AE, SA (fw.rules.countries)."
           },
           "contract_group_ref": {
             "anyOf": [

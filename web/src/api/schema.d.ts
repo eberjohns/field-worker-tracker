@@ -5875,6 +5875,13 @@ export interface components {
             is_blocked: boolean;
             /** Blocked Reason */
             blocked_reason?: string | null;
+            /** Country */
+            country?: string | null;
+            /**
+             * Country Mismatch
+             * @default false
+             */
+            country_mismatch: boolean;
         };
         /** CompanySettingRead */
         CompanySettingRead: {
@@ -6114,6 +6121,7 @@ export interface components {
             is_driver: boolean;
             /**
              * Country
+             * @description Country code, one of: AE, SA (fw.rules.countries).
              * @default AE
              */
             country: string;
@@ -7014,7 +7022,10 @@ export interface components {
          * @description Checks for a job item that is not saved yet (Add Worksite wizard rows).
          */
         JobItemChecksRequest: {
-            /** Country */
+            /**
+             * Country
+             * @description Country code, one of: AE, SA (fw.rules.countries).
+             */
             country: string;
             item: components["schemas"]["JobItemCreate"];
         };
@@ -8031,7 +8042,10 @@ export interface components {
          * @description Budget preview for a job item of a worksite that is not saved yet (Add Worksite form).
          */
         NewWorksiteBudgetPreview: {
-            /** Country */
+            /**
+             * Country
+             * @description Country code, one of: AE, SA (fw.rules.countries).
+             */
             country: string;
             /** Salary Revision Code */
             salary_revision_code?: string | null;
@@ -8513,6 +8527,7 @@ export interface components {
             period_end: string;
             /**
              * Country
+             * @description Country code, one of: AE, SA (fw.rules.countries).
              * @default AE
              */
             country: string;
@@ -9017,7 +9032,10 @@ export interface components {
             holiday_date: string;
             /** Name */
             name: string;
-            /** Country */
+            /**
+             * Country
+             * @description Country code, one of: AE, SA (fw.rules.countries).
+             */
             country: string;
             /**
              * Is Tentative
@@ -9682,6 +9700,7 @@ export interface components {
             name: string;
             /**
              * Country
+             * @description Country code, one of: AE, SA (fw.rules.countries).
              * @default AE
              */
             country: string;
@@ -11206,7 +11225,10 @@ export interface components {
             customer_type?: string | null;
             /** Is Outdoor */
             is_outdoor?: boolean | null;
-            /** Country */
+            /**
+             * Country
+             * @description Country code, one of: AE, SA (fw.rules.countries).
+             */
             country: string;
             /** Contract Group Ref */
             contract_group_ref?: string | null;

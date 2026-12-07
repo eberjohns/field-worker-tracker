@@ -93,7 +93,7 @@ erDiagram
 | accommodation_id | uuid FK accommodations | nullable |
 | weekly_off_day | text | weekday, nullable (company default) |
 | is_driver | bool | default false (driver time rule) |
-| country | text | AE or SA, not null (rule pack, holidays, salary scale, currency) |
+| country | text | a code from the country list (AE or SA; DEC-73, doc 16 §5), not null (time zone, holidays, salary scale, currency) |
 | break_override_minutes | int | nullable, >= 0 |
 | join_date, employment_end_date | date | nullable |
 | is_active | bool | default true |

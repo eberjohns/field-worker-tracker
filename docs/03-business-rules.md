@@ -22,7 +22,7 @@ Detailed algorithms live in docs 04, 05 and 06.
 - **BR-EM-08** `is_driver` marks drivers. A driver's work time runs from accommodation departure to accommodation return and their transit counts as productive.
 - **BR-EM-09** Weekly off day: each employee can have their own; if blank, the country's default weekly off day setting applies **[DEC-21]**.
 - **BR-EM-10** Bulk update is allowed for accommodation, break minutes and weekly off day, in scope, with one audit entry per employee.
-- **BR-EM-11** Every employee, worksite and salary revision carries a **country** (AE or SA). The country decides the rule pack, holidays, currency and salary scale used for that record **[DEC-34]**.
+- **BR-EM-11** Every employee, worksite and salary revision carries a **country** (AE or SA). The country decides the time zone, holidays, currency and salary scale used for that record, from the one country list (doc 16 §5) **[DEC-34, DEC-73]**.
 
 ## 3. Worksites and Job Items
 - **BR-JB-01** One Worksite = one job number = one boundary. Format: 2 digits + letter (A outdoor, B indoor, C water feature) + 5 digits, one number per record, no hyphens or combined numbers. `is_outdoor` is an explicit Y/N on the worksite.
@@ -89,15 +89,15 @@ Detailed algorithms live in docs 04, 05 and 06.
 - **BR-ST-05** **Work-period rules** (Ramadan, summer midday break, any seasonal rule) apply between two dates, per country, to all jobs (a Company season) or to chosen worksites (a Worksites rule, DEC-71). They can change the day's working minutes, the break, and/or define a blocked window that counts as break. The scheduler's daily capacity and attendance's required time follow them **[DEC-35]**.
 
 ## 8. Countries
-Each employee, worksite, salary revision, public holiday and country-scoped setting carries a **country** (AE or SA). A **Country Rule Pack** supplies defaults for a country: rest days, time zone, currency, gratuity formula, holiday source and time-rule templates. The pack is chosen by the record's country (the site's for scheduling and attendance, the employee's for payroll); engines never branch on country. **Each country runs as its own stack** (ADR-009): the UAE stack first, a separate Saudi stack inside the Kingdom when Saudi goes live, same code and images **[DEC-34, DEC-54]**.
+Each employee, worksite, salary revision, public holiday and country-scoped setting carries a **country** (AE or SA). The **country list** (`fw/rules/countries.py`, DEC-73; doc 16 §5) gives each country its time zone, currency, default weekly off and map area; holidays, time rules and settings are stored per country. Attendance, holidays, time rules and pay follow the **employee's** country; the worksite's country decides the planner's holiday warning for that site, the budget currency and report filters. A different country between an employee and the site is allowed with a warning (DEC-73). (The unused Country Rule Pack classes were deleted on 7 Dec 2026.) **Each country runs as its own stack** (ADR-009): the UAE stack first, a separate Saudi stack inside the Kingdom when Saudi goes live, same code and images **[DEC-34, DEC-54]**.
 
 ### 8.1 What the country selection does (19 Nov meeting item 1)
 The country picker appears on employees, worksites, public holidays, salary revisions and company settings. It decides which country's rules apply to that record. It is **not** a filter on who can see the record; access follows roles and scope (DEC-57).
 
 | Record | What its country decides |
 |---|---|
-| Worksite | The site's time zone and "today" (attendance days, the Live Map, pending visits, the template roll-out window); which public holidays make worked hours OT2 there |
-| Employee | Payroll: currency, the country's company settings (provisions, OT rates, standard hours), the salary revision used when no grade line is set, and the employee's own "today" on the phone |
+| Worksite | The planner's `PUBLIC_HOLIDAY` warning for that site, the eligible-worker count in the wizard, the budget currency and the report and budget country filters |
+| Employee | Their time zone and "today" (attendance days, day close, the phone), their public holidays (OT2), the time rules that apply, the default weekly off, and payroll: currency, the country's company settings (provisions, OT rates, standard hours), the salary revision used when no grade line is set. (Corrected 7 Dec 2026 to match the code: attendance follows the employee's country, not the site's.) |
 | Public holiday | Which country's calendar it belongs to; a holiday only affects work and pay in that country |
 | Salary revision | Which country's grades and salaries it holds; each country has its own active revision |
 | Company setting | Whether a value is for one country or for all (blank). A country value wins over the all-countries value |

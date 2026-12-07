@@ -49,7 +49,7 @@ flowchart LR
 4. Finalized attendance and payroll keep the values used, even if configuration changes later.
 5. Referenced records are deactivated, never deleted.
 6. Provider-specific code (file storage; Google Maps in the web app) sits behind adapters so it can be swapped. There are no push or email notifications in v1 (DEC-62, DEC-64).
-7. Country-specific rules live in a Country Rule Pack, chosen per record. Each country runs as its own stack (ADR-009).
+7. Countries come from one list (time zone, currency, default weekly off, map area; DEC-73, doc 16 §5); each record carries its country. Each country runs as its own stack (ADR-009).
 
 ## Glossary
 | Term | Meaning |
@@ -76,7 +76,7 @@ flowchart LR
 | CTC | Cost to company per month before provisions (8-hour total + FOT) |
 | Provision | Employer cost accrued per employee (gratuity, leave salary, visa, air ticket, uniform, accommodation, medical, transportation) |
 | HR OH | Overhead percentage added to total staff cost (5%, configurable) |
-| Rule Pack | Country-specific defaults (time zone, currency, weekend days, holiday calendar, time-rule templates) |
+| Country list | The supported countries with their time zone, currency, default weekly off and map area (`fw/rules/countries.py`, DEC-73); holidays, time rules and settings are stored per country |
 
 ## Success criteria
 - Import the client's data via the template with a clear preview and error report.

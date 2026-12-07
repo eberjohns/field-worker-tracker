@@ -26,6 +26,7 @@ import {
   BaseRosterTemplateCreate,
   CandidateRecommendation,
 } from "../features/planner/types";
+import { CountryMismatchNote, countryWarningOf } from "../features/planner/countryMismatch";
 import { EmptyState, ensureOk, Modal, SkeletonTable, Tooltip, useToast } from "../ui";
 import { PlannerHeader, UndoRedo, toolbarBox } from "../features/planner/PlannerHeader";
 
@@ -321,6 +322,8 @@ export const BasePlanner: React.FC = () => {
     if (cand.is_blocked) return;
     const exists = slotEntries.some((e) => e.employee_id === cand.employee_id);
     if (exists) return;
+    const countryWarning = countryWarningOf(cand);
+    if (countryWarning) toast.warning(`${cand.name}: country differs`, countryWarning);
 
     setSlotEntries((prev) => [
       ...prev,
@@ -565,6 +568,10 @@ export const BasePlanner: React.FC = () => {
     // 1. Same staff grade description (exact_staff_type_match)
     // 2. Ranking score
     return [...pool].sort((a, b) => {
+      // DEC-73: workers from another country are offered, after the site's own country.
+      if (Boolean(a.country_mismatch) !== Boolean(b.country_mismatch)) {
+        return a.country_mismatch ? 1 : -1;
+      }
       if (a.exact_staff_type_match !== b.exact_staff_type_match) {
         return a.exact_staff_type_match ? -1 : 1;
       }
@@ -1293,6 +1300,7 @@ export const BasePlanner: React.FC = () => {
                             </div>
                           )}
 
+                          <CountryMismatchNote cand={cand} />
                           {isOffDay && (
                             <div className="text-[10px] text-amber-700 font-semibold flex items-center gap-1">
                               <ShieldAlert className="h-3 w-3" />

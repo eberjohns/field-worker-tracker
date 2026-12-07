@@ -1,6 +1,7 @@
 """Country bounding boxes and the swapped-axis check for boundary polygons.
 
-The same boxes as the web editor (``web/src/features/map/geo.ts``, ``COUNTRY_BOUNDS``). GeoJSON
+The boxes are each country's ``map_bounds`` in ``fw.rules.countries`` (the web editor reads the
+same values through ``countries.generated.ts``). GeoJSON
 and WKT are [longitude, latitude]. A UAE polygon typed latitude first (``25.2 55.3``) is still
 inside the global ranges (latitude ±90, longitude ±180) but lands near Finland, so the global
 check alone can't catch it.
@@ -9,10 +10,11 @@ check alone can't catch it.
 from collections.abc import Iterable, Sequence
 from typing import Literal
 
+from fw.rules.countries import COUNTRIES
+
 # (min_lng, min_lat, max_lng, max_lat)
 COUNTRY_BOUNDS: dict[str, tuple[float, float, float, float]] = {
-    "AE": (51.0, 22.4, 56.6, 26.4),
-    "SA": (34.4, 16.2, 55.8, 32.3),
+    c.code: c.map_bounds for c in COUNTRIES
 }
 
 BoundaryIssue = Literal["SWAPPED_AXES", "OUTSIDE_COUNTRY"]

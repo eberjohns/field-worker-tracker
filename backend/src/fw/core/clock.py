@@ -2,6 +2,8 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
+from fw.rules.countries import COUNTRIES, time_zone_for
+
 
 class Clock(Protocol):
     """Clock protocol for UTC instants."""
@@ -43,12 +45,7 @@ class FrozenClock:
         self._time += timedelta(minutes=minutes, seconds=seconds, hours=hours)
 
 
-_COUNTRY_TIMEZONES: dict[str, str] = {
-    "AE": "Asia/Dubai",
-    "SA": "Asia/Riyadh",
-}
-
-SITE_COUNTRIES: tuple[str, ...] = tuple(_COUNTRY_TIMEZONES)
+SITE_COUNTRIES: tuple[str, ...] = tuple(c.code for c in COUNTRIES)
 """Countries with their own site day (each runs its daily jobs at its own midnight)."""
 
 _default_clock: Clock = SystemClock()
@@ -66,9 +63,8 @@ def get_system_clock() -> Clock:
 
 
 def get_country_timezone(country: str | None = None) -> ZoneInfo:
-    """Return timezone for given country, defaulting to Asia/Dubai."""
-    tz_name = _COUNTRY_TIMEZONES.get((country or "").upper(), "Asia/Dubai")
-    return ZoneInfo(tz_name)
+    """The country's time zone (``fw.rules.countries``); the default country's when unknown."""
+    return ZoneInfo(time_zone_for(country))
 
 
 def site_now(country: str | None = None) -> datetime:

@@ -17,6 +17,7 @@ import {
   type RuleForm,
   type TimeRule,
 } from "./timeRules";
+import { countryOptions } from "../countries";
 
 interface Props {
   token: string | null;
@@ -117,10 +118,7 @@ export const TimeRuleForm: React.FC<Props> = ({ token, role, onClose, onSaved, r
             label="Country"
             value={form.country}
             onChange={(v) => set("country", v)}
-            options={[
-              { value: "AE", label: "AE" },
-              { value: "SA", label: "SA" },
-            ]}
+            options={countryOptions("code")}
             placeholder="All countries"
           />
         </div>
