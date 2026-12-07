@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
+from fw.core.countries import COUNTRY_PATTERN
 from fw.core.db import get_db
 from fw.core.errors import AppError
 from fw.modules.attendance import MAX_CALENDAR_DAYS, WorksiteCalendarResponse, worksite_calendar
@@ -334,7 +335,7 @@ async def export_worksites_excel(
 @router.get("/worksites/time-rule-options", response_model=list[WorksiteTimeRuleOption])
 async def worksite_time_rule_options(
     job_number: str = Query(..., min_length=3),
-    country: str | None = Query(None, pattern="^(AE|SA)$"),
+    country: str | None = Query(None, pattern=COUNTRY_PATTERN),
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> list[WorksiteTimeRuleOption]:

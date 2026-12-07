@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from fw.core.countries import CountryCode
 from fw.modules.jobs import BudgetWarning, JobItemCreate
 
 
@@ -78,7 +79,7 @@ class WorksiteBudgetVsActualItem(PlannedActualFigures):
 class NewWorksiteBudgetPreview(BaseModel):
     """Budget preview for a job item of a worksite that is not saved yet (Add Worksite form)."""
 
-    country: str = Field(..., pattern="^(AE|SA)$")
+    country: CountryCode
     salary_revision_code: str | None = None
     contract_start: date | None = None
     contract_end: date | None = None

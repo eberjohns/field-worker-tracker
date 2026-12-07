@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { DatePicker, Modal, TextField, useDialogs, useToast } from "../ui";
+import { COUNTRIES, DEFAULT_COUNTRY } from "../features/countries";
 
 // --- Types ---
 
@@ -216,7 +217,7 @@ export const Payroll: React.FC = () => {
   const [generateModalOpen, setGenerateModalOpen] = useState(false);
   const [genPeriodStart, setGenPeriodStart] = useState("");
   const [genPeriodEnd, setGenPeriodEnd] = useState("");
-  const [genCountry, setGenCountry] = useState("AE");
+  const [genCountry, setGenCountry] = useState(DEFAULT_COUNTRY);
   const [genNotes, setGenNotes] = useState("");
   const [genTreatLeavesAsPaid, setGenTreatLeavesAsPaid] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -251,7 +252,7 @@ export const Payroll: React.FC = () => {
   // Tab 3: Budget vs Actual state
   const [budgetItems, setBudgetItems] = useState<BudgetVsActualItem[]>([]);
   const [budgetLoading, setBudgetLoading] = useState(false);
-  const [countryBudgetFilter, setCountryBudgetFilter] = useState("AE");
+  const [countryBudgetFilter, setCountryBudgetFilter] = useState(DEFAULT_COUNTRY);
   // Empty = each worksite's current contract year (DEC-59)
   const [budgetFrom, setBudgetFrom] = useState("");
   const [budgetTo, setBudgetTo] = useState("");
@@ -656,7 +657,7 @@ export const Payroll: React.FC = () => {
         body: JSON.stringify({
           code: code,
           name: targetRevisionName.trim() || `Salary Revision ${code}`,
-          country: "AE",
+          country: DEFAULT_COUNTRY,
           effective_from: targetEffectiveDate || new Date().toISOString().slice(0, 10),
           lines: previewLines,
         }),
@@ -1365,8 +1366,11 @@ export const Payroll: React.FC = () => {
                 onChange={(e) => setCountryBudgetFilter(e.target.value)}
                 className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg font-bold text-slate-700 focus:outline-none"
               >
-                <option value="AE">United Arab Emirates (AE)</option>
-                <option value="SA">Saudi Arabia (SA)</option>
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
                 <option value="QA">Qatar (QA)</option>
               </select>
               <DatePicker
@@ -1681,8 +1685,11 @@ export const Payroll: React.FC = () => {
                 onChange={(e) => setGenCountry(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-bold"
               >
-                <option value="AE">United Arab Emirates (AE)</option>
-                <option value="SA">Saudi Arabia (SA)</option>
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
                 <option value="QA">Qatar (QA)</option>
               </select>
             </div>

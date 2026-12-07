@@ -20,6 +20,7 @@ import {
   downloadFile,
 } from "./api";
 import { DatePicker, EmptyState, SkeletonText } from "../../ui";
+import { COUNTRIES, DEFAULT_COUNTRY } from "../countries";
 
 export const ReportsHub: React.FC = () => {
   const { token, user } = useAuth();
@@ -37,7 +38,7 @@ export const ReportsHub: React.FC = () => {
     date_to: new Date().toISOString().slice(0, 10),
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
-    country: "AE",
+    country: DEFAULT_COUNTRY,
   });
   const [reportData, setReportData] = useState<ReportDataResponse | null>(null);
   const [runningReport, setRunningReport] = useState(false);
@@ -381,14 +382,17 @@ export const ReportsHub: React.FC = () => {
                     <div>
                       <label className="block text-xs font-medium text-slate-700 mb-1">Country</label>
                       <select
-                        value={filterParams.country || "AE"}
+                        value={filterParams.country || DEFAULT_COUNTRY}
                         onChange={(e) =>
                           setFilterParams((prev) => ({ ...prev, country: e.target.value }))
                         }
                         className="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
-                        <option value="AE">United Arab Emirates (AE)</option>
-                        <option value="SA">Saudi Arabia (SA)</option>
+                        {COUNTRIES.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.name} ({c.code})
+                          </option>
+                        ))}
                         <option value="QA">Qatar (QA)</option>
                         <option value="OM">Oman (OM)</option>
                       </select>

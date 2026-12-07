@@ -31,6 +31,7 @@ import { levelLabel } from "../features/timeRules/timeRules";
 import { addLookupValue, lookupLoaded, useLookup } from "../features/lookups/useLookup";
 import { isBudgetOnly, splitBudgetOnly, valueKey } from "../features/lookups/lookupUtils";
 import { ApiError, DatePicker, EmptyState, HScroll, Modal, problemFromBody, SkeletonText, useDialogs, useToast } from "../ui";
+import { COUNTRY_CODES } from "../features/countries";
 
 interface SettingItem {
   id: string;
@@ -500,7 +501,7 @@ export const Settings: React.FC = () => {
         <div className={`flex flex-wrap items-center gap-3 ${activeTab === "holidays" ? "hidden" : ""}`}>
           <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg p-1 text-xs">
             <span className="px-2 font-medium text-slate-500">Country:</span>
-            {["ALL", "AE", "SA"].map((c) => (
+            {["ALL", ...COUNTRY_CODES].map((c) => (
               <button
                 key={c}
                 onClick={() => setCountryFilter(c)}

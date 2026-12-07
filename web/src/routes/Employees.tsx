@@ -30,6 +30,7 @@ import { useFilterOptions } from "../features/lookups/useLookup";
 import { filterOptionLabel } from "../features/lookups/lookupUtils";
 import { LookupSelect } from "../components/lookups/LookupSelect";
 import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SkeletonTable, useToast } from "../ui";
+import { COUNTRIES, DEFAULT_COUNTRY } from "../features/countries";
 
 interface Employee {
   id: string;
@@ -123,7 +124,7 @@ export const Employees: React.FC = () => {
     tally_id: "",
     name: "",
     role: "WORKER",
-    country: "AE",
+    country: DEFAULT_COUNTRY,
     staff_grade_description: "Landscape Gardener",
     grade_code: "",
     weekly_off_day: "FRIDAY",
@@ -555,7 +556,7 @@ export const Employees: React.FC = () => {
         tally_id: "",
         name: "",
         role: "WORKER",
-        country: "AE",
+        country: DEFAULT_COUNTRY,
         staff_grade_description: "Landscape Gardener",
         grade_code: "",
         weekly_off_day: "FRIDAY",
@@ -1829,8 +1830,11 @@ export const Employees: React.FC = () => {
                     }
                     className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
-                    <option value="AE">United Arab Emirates (AE)</option>
-                    <option value="SA">Saudi Arabia (SA)</option>
+                    {COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name} ({c.code})
+                      </option>
+                    ))}
                   </select>
                   <p className="mt-1 text-[11px] text-slate-500">Decides which country's time zone, public holidays, currency and pay rules apply. It doesn't limit who can see it.</p>
                 </div>

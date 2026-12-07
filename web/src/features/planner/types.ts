@@ -157,6 +157,9 @@ export interface CandidateRecommendation {
   shares_site_group?: boolean;
   is_blocked?: boolean;
   blocked_reason?: string | null;
+  /** The employee's country, and whether it differs from the worksite's (a warning, DEC-73). */
+  country?: string | null;
+  country_mismatch?: boolean;
 }
 
 export interface ValidationIssue {

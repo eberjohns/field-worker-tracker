@@ -31,6 +31,7 @@ from fw.modules.org import Employee
 from fw.modules.scheduling.models import ScheduledWork
 from fw.modules.scheduling.schemas import OperationalShiftCreate, ScheduledWorkValidateRequest
 from fw.modules.scheduling.scope import AccessScope
+from fw.rules.countries import countries_differ, country_mismatch_message
 
 SHEET = "Assignments"
 COLUMNS = (
@@ -206,6 +207,7 @@ async def import_assignments_xlsx(
     service = SchedulingService(session)
     result = ImportResult(dry_run=dry_run)
     seen: set[tuple[UUID, UUID, date]] = set()
+    site_country_cache: dict[Any, str] = {}
     item_cache: dict[tuple[str, str], JobItem | None] = {}
     emp_cache: dict[str, Employee | None] = {}
 
@@ -305,6 +307,17 @@ async def import_assignments_xlsx(
             result.rows.append(ImportRowResult(row_no, "ERROR", str(exc.detail)))
             continue
         warnings = [w.message for w in report.warnings]
+        site_country = site_country_cache.get(item.worksite_id)
+        if site_country is None:
+            site_country = (
+                await session.execute(
+                    select(Worksite.country).where(Worksite.id == item.worksite_id)
+                )
+            ).scalar_one_or_none() or ""
+            site_country_cache[item.worksite_id] = site_country
+        if countries_differ(emp.country, site_country):
+            # DEC-73: a warning, never a block.
+            warnings.append(country_mismatch_message(emp.country, site_country))
         if not report.is_valid:
             result.rows.append(
                 ImportRowResult(

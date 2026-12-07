@@ -80,7 +80,7 @@ Each module owns its tables and offers a public interface. A module may use only
 | 10 | settings, identity, audit | Effective-dated settings, time rules, public holidays, consent texts; users, sessions, roles; audit log |
 | 11 | core, tasks | Configuration, database sessions, errors, clock, domain-event bus; on-demand background jobs |
 
-`rules/` holds the pure business rules: scheduling, attendance, payroll, time rules and country packs. They have no database or network access, so they can be tested alone. `adapters/` holds the storage and push adapters.
+`rules/` holds the pure business rules: scheduling, attendance, payroll, time rules and country packs. They have no database or network access, so they can be tested alone. `adapters/` holds the storage and push adapters. *(Country packs replaced by `rules/countries.py`, DEC-73.)*
 
 **Domain events instead of upward calls.** When a lower module changes something a higher one cares about, it publishes an event on the in-process bus, for example `ScheduledWorkChanged`, `HolidayChanged`, `EmployeeProfileChanged` or `WorksiteBoundaryChanged`. Handlers registered at start-up run **in the same database transaction**: the sync module writes the phone change log, and attendance marks days for recalculation.
 
@@ -174,7 +174,7 @@ The local store is the only storage adapter; the `FILE_STORAGE_BACKEND` setting 
 
 ## 10. Country rules and deployment
 
-- **One deployment per country** (ADR-009). `DEPLOYMENT_COUNTRY` is AE or SA. A country pack in `rules/country` provides the time zone, currency and weekend days. Settings, holidays, salary revisions and time rules are stored with their country, and all dates are site-local dates.
+- **One deployment per country** (ADR-009). `DEPLOYMENT_COUNTRY` is AE or SA. A country pack in `rules/country` provides the time zone, currency and weekend days. Settings, holidays, salary revisions and time rules are stored with their country, and all dates are site-local dates. *(Since 7 Dec 2026, DEC-73: the country list `rules/countries.py`; the packs were deleted.)*
 - **Local development:** `docker compose up -d db` (PostGIS 16) from the repository root. The compose file also defines `api`, `worker` and `web` services. `docker-compose.prod.yml` is the VPS stack (runbook 11): PostGIS, migrator, API with 3 uvicorn workers, a worker container, the web container (nginx, same-origin `/api`) and daily encrypted backups, behind the shared edge proxy (`infra/edge`).
 - **Render (pilot)**, described by `render.yaml` (a Blueprint for new environments; runbook 09):
 

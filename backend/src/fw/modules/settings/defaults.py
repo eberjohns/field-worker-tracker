@@ -8,13 +8,14 @@ Tuples: (setting_key, country or None, value, unit).
 from datetime import date
 from typing import Any
 
+from fw.rules.countries import COUNTRIES
+
 DEFAULTS_EFFECTIVE_FROM = date(2026, 1, 1)
 
 DEFAULT_COMPANY_SETTINGS: list[tuple[str, str | None, Any, str | None]] = [
-    ("currency", "AE", "AED", None),
-    ("currency", "SA", "SAR", None),
-    ("default_weekly_off_day", "AE", "SUNDAY", None),
-    ("default_weekly_off_day", "SA", "FRIDAY", None),
+    # Per country, from the central list (DEC-73).
+    *[("currency", c.code, c.currency, None) for c in COUNTRIES],
+    *[("default_weekly_off_day", c.code, c.default_weekly_off_day, None) for c in COUNTRIES],
     ("standard_ot_divisor_hours", None, 208, "h"),
     ("ot1_multiplier", None, 1.25, "x"),
     ("ot2_multiplier", None, 1.5, "x"),

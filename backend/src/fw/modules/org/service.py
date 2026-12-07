@@ -1672,6 +1672,19 @@ class OrgService:
         actor_user_id: UUID,
         actor_role: str,
     ) -> Accommodation:
+        taken = (
+            await session.execute(
+                select(Accommodation.id).where(
+                    func.upper(Accommodation.accommodation_code) == data.accommodation_code.upper()
+                )
+            )
+        ).first()
+        if taken:
+            raise AppError(
+                code="DUPLICATE_CODE",
+                message=f"Accommodation code {data.accommodation_code} is already used.",
+                status_code=409,
+            )
         acc = Accommodation(
             accommodation_code=data.accommodation_code,
             name=data.name,
@@ -1708,8 +1721,11 @@ class OrgService:
             raise AppError(code="VERSION_CONFLICT", message="Conflict.", status_code=409)
 
         diff: dict[str, Any] = {}
-        for field, value in data.model_dump(exclude_unset=True, exclude={"version"}).items():
-            diff[field] = value
+        changes = data.model_dump(exclude_unset=True, exclude={"version"})
+        # The audit diff is JSON: coordinates are Decimals (a location edit raised a 500).
+        as_json = data.model_dump(mode="json", exclude_unset=True, exclude={"version"})
+        for field, value in changes.items():
+            diff[field] = as_json[field]
             setattr(acc, field, value)
         acc.version += 1
         await session.flush()

@@ -207,7 +207,7 @@ async def test_grade_list_follows_active_revisions() -> None:
             json={
                 "code": rev_code,
                 "name": "Grade list test",
-                "country": "ZZ",
+                "country": "SA",  # a real code (DEC-73); archived again below
                 "effective_from": "2000-01-01",
                 "lines": [{"grade_code": f"{code}-2026", "basic_salary": "1000"}],
             },

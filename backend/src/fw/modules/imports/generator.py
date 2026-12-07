@@ -17,6 +17,7 @@ from fw.modules.imports.registry import (
     SHEET_REGISTRY,
 )
 from fw.modules.settings.defaults import DEFAULT_COMPANY_SETTINGS, DEFAULTS_EFFECTIVE_FROM
+from fw.rules.countries import COUNTRY_CODES
 from fw.rules.lookups import GRADE_CODE, SEED_STAFF_TYPES, STAFF_GRADE_DESCRIPTION, sort_values
 
 
@@ -228,7 +229,7 @@ def generate_import_template_bytes(
         "applies_to": ["ALL"],
         "scope_type": ["COMPANY", "WORKSITES", "DRIVERS", "EMPLOYEE"],
         "level": ["COMPANY_DEFAULT", "COMPANY_SEASON", "WORKSITES", "DRIVERS", "EMPLOYEE"],
-        "country": ["AE", "SA"],
+        "country": list(COUNTRY_CODES),
         "customer_type": ["Direct", "Indirect"],
         "frequency_unit": ["WEEK", "MONTH", "QUARTER", "YEAR"],
         "deployment_type": ["PERMANENT", "REMOTE"],

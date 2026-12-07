@@ -1,4 +1,5 @@
 // Time rule levels (DEC-71, owner 2 Dec 2026): Company default, Company season, Worksites,
+import { DEFAULT_COUNTRY } from "../countries";
 // Drivers, Employee. Most specific first: Employee > Drivers > Worksites > Company season >
 // Company default. A rule sets only the times it fills; blank times inherit from the level below.
 
@@ -163,7 +164,7 @@ const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : "");
 export function emptyForm(preset: Partial<RuleForm> = {}, today = ""): RuleForm {
   return {
     name: "",
-    country: "AE",
+    country: DEFAULT_COUNTRY,
     level: "",
     worksite_ids: [],
     scope_employee_id: "",

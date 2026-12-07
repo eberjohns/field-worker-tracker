@@ -43,6 +43,7 @@ import {
   OperationalShiftCreate,
   CandidateRecommendation,
 } from "../features/planner/types";
+import { CountryMismatchNote, countryWarningOf } from "../features/planner/countryMismatch";
 import { ApiError, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, SkeletonTable, useDialogs, useToast } from "../ui";
 
 function formatReadableWeek(weekStartStr: string): string {
@@ -872,6 +873,8 @@ export const OperationalPlanner: React.FC = () => {
 
   // Stage adding a worker
   const handleAddCandidateToStaged = (cand: CandidateRecommendation) => {
+    const countryWarning = countryWarningOf(cand);
+    if (countryWarning) toast.warning(`${cand.name}: country differs`, countryWarning);
     const isReplacement = !!replacementTargetId;
     const targetWorker = isReplacement
       ? selectedCell?.cell.workers.find((w) => w.employee_id === replacementTargetId)
@@ -1435,6 +1438,10 @@ export const OperationalPlanner: React.FC = () => {
       // Unblocked candidates always rank before blocked candidates
       if (Boolean(a.is_blocked) !== Boolean(b.is_blocked)) {
         return a.is_blocked ? 1 : -1;
+      }
+      // DEC-73: workers from another country are offered, after the site's own country.
+      if (Boolean(a.country_mismatch) !== Boolean(b.country_mismatch)) {
+        return a.country_mismatch ? 1 : -1;
       }
       if (a.exact_staff_type_match !== b.exact_staff_type_match) {
         return a.exact_staff_type_match ? -1 : 1;
@@ -3205,6 +3212,7 @@ export const OperationalPlanner: React.FC = () => {
                                 Off: {cand.weekly_off_day || "None"}
                               </span>
                             </div>
+                            <CountryMismatchNote cand={cand} />
   
                             {/* Capacity or Blocked reason */}
                             {cand.is_blocked ? (

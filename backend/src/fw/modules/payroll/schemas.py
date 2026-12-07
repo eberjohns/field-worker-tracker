@@ -6,6 +6,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from fw.core.countries import CountryCode
+from fw.rules.countries import COUNTRIES, currency_for
+
 
 class EmployeeSalaryRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -140,7 +143,7 @@ class SalaryRevisionLineRead(BaseModel):
 class SalaryRevisionCreate(BaseModel):
     code: str = Field(..., min_length=2, max_length=50)
     name: str = Field(..., min_length=2, max_length=255)
-    country: str = Field(default="AE", max_length=10)
+    country: CountryCode = "AE"
     effective_from: date
     effective_to: date | None = None
     notes: str | None = None
@@ -194,7 +197,7 @@ class SalaryRevisionImportDiffResponse(BaseModel):
 class PayrollRunCreate(BaseModel):
     period_start: date
     period_end: date
-    country: str = "AE"
+    country: CountryCode = "AE"
     notes: str | None = None
     treat_leaves_as_paid: bool = False
 
@@ -250,7 +253,7 @@ class PayrollRecordRead(BaseModel):
     created_at: datetime
 
 
-COUNTRY_CURRENCY = {"AE": "AED", "SA": "SAR"}
+COUNTRY_CURRENCY = {c.code: c.currency for c in COUNTRIES}  # fw.rules.countries (DEC-73)
 
 
 class PayrollTotalsSnapshot(BaseModel):
@@ -300,7 +303,7 @@ class PayrollRunRead(BaseModel):
             stored = (
                 snap.get("currency") if isinstance(snap, dict) else getattr(snap, "currency", None)
             )
-            self.currency = str(stored) if stored else COUNTRY_CURRENCY.get(self.country, "AED")
+            self.currency = str(stored) if stored else currency_for(self.country)
         return self
 
 

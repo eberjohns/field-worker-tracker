@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
+from fw.core.countries import CountryCode
 from fw.rules.time_rules import LEVEL_LABELS, is_default_rule, missing_default_fields, rule_level
 
 
@@ -22,7 +23,7 @@ class CompanySettingRead(BaseModel):
 
 class CompanySettingUpdate(BaseModel):
     value: Any
-    country: str | None = None
+    country: CountryCode | None = None
     effective_from: date | None = None
     unit: str | None = None
 
@@ -90,7 +91,7 @@ class TimeRuleCreate(BaseModel):
     COMPANY_DEFAULT must not have one. Blank times inherit from the level below."""
 
     name: str = Field(..., min_length=1, max_length=100)
-    country: str | None = None
+    country: CountryCode | None = None
     level: str | None = Field(None, description="One of " + ", ".join(TIME_RULE_LEVELS))
     scope_type: str | None = Field(None, description="COMPANY, WORKSITES, DRIVERS or EMPLOYEE")
     scope_employee_id: UUID | None = None
@@ -114,7 +115,7 @@ class TimeRuleUpdate(BaseModel):
     version: int
     effective_from: date | None = None
     name: str | None = None
-    country: str | None = None
+    country: CountryCode | None = None
     scope_employee_id: UUID | None = None
     worksite_ids: list[UUID] | None = None
     start_date: date | None = None
@@ -183,7 +184,7 @@ class PublicHolidayRead(BaseModel):
 class PublicHolidayCreate(BaseModel):
     holiday_date: date
     name: str
-    country: str
+    country: CountryCode
     is_tentative: bool = False
     # Optional last day: one row per date from holiday_date to to_date (at most 14 days).
     to_date: date | None = None

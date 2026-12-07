@@ -1,6 +1,30 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.51.0] - 2026-12-07
+### Added (owner, 7 Dec 2026; DEC-73)
+- **New accommodation** on the Accommodations tab, for Admin and Engineer. The form takes the code, name and address, and a location you click on the map (with place search) or type. A point outside every country's area gets a warning, and the form says when latitude and longitude look swapped. **Create and draw boundary** opens the boundary editor next. **Edit** uses the same form and can now change the location. Deactivating stays Admin only (DEC-61).
+  - `POST /accommodations` checks the input. Code and name are trimmed and required. The code is unique ignoring case (`409 DUPLICATE_CODE`; this was a `500` before). Latitude and longitude must be in range and come both or neither (`422`).
+- **One central country list**, `backend/src/fw/rules/countries.py`: code, name, time zone, currency, default weekly off and map area. Everything reads it:
+  - on the server: the clock, payroll currency, the boundary checks, the seeded settings, the planner's holiday lists and the payroll auto-run loop;
+  - `DEPLOYMENT_COUNTRY`, which is now refused at start-up if it isn't in the list;
+  - the import template's `country` columns;
+  - the database check constraints;
+  - on the web: every country picker, label, currency and map area, through `web/src/features/countries/countries.generated.ts` (written by `tools/export_countries.py`). A test fails when that file is stale.
+  - Adding a country is one entry plus a migration for the constraints (doc 16 §5).
+- **Unknown country codes are refused** with `422` naming the allowed codes. This covers employees, worksites, time rules, public holidays, settings, salary revisions, payroll runs, and the budget and job-item checks. Before this, any text was accepted, and the database refused only some of it, as a `500`.
+- **Country differs: a warning, never a block.**
+  - **Both planners:** workers from another country are now offered, after the site's own country (before this, they weren't listed at all). They're marked *Country differs*, and adding one shows a warning toast.
+  - The **reassignment preview** and the **planner assignments import** warn the same way.
+  - The **worksite wizard** marks a supervisor from another country, and repeats it on the review step.
+  - The **master import** gives a `Worksite_Supervisors` row a `COUNTRY_MISMATCH` warning.
+  - Recommendations gain `country` and `country_mismatch`.
+### Removed
+- The unused `CountryRulePack` classes (`backend/src/fw/rules/country/`) and their test. No engine ever used them.
+### Fixed
+- Changing an accommodation's location returned a `500`: the audit entry couldn't store decimal coordinates.
+- Docs 03 and 13 said attendance follows the worksite's country. It follows the employee's country, and they now say so.
+
 ## [1.50.0] - 2026-12-02
 ### Changed (owner, 2 Dec: per-account one-time temporary passwords, DEC-72)
 - **No company default password.** Every account gets its own random temporary password (12 characters in 3 groups, no look-alike characters). It is never stored in plain text, logged or audited. It must be changed at first sign-in, on the web and on the phone, and it expires after `default_password_max_days` (7): the existing lock rule.

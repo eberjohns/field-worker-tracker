@@ -21,6 +21,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from fw.core.db import Base, ModelBase
+from fw.rules.countries import country_check_sql
 
 
 class Group(ModelBase):
@@ -75,10 +76,7 @@ class Employee(ModelBase):
             "role IN ('WORKER', 'SUPERVISOR', 'SUPERINTENDENT', 'ENGINEER')",
             name="check_employees_role_valid",
         ),
-        CheckConstraint(
-            "country IN ('AE', 'SA')",
-            name="check_employees_country_valid",
-        ),
+        CheckConstraint(country_check_sql(), name="check_employees_country_valid"),
         CheckConstraint(
             "weekly_off_day IS NULL OR weekly_off_day IN ('MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY')",
             name="check_employees_weekly_off_day_valid",

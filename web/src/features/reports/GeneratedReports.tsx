@@ -15,6 +15,7 @@ import {
   fetchGeneratedReports,
   downloadFile,
 } from "./api";
+import { COUNTRIES } from "../countries";
 
 export const GeneratedReports: React.FC = () => {
   const { token } = useAuth();
@@ -129,8 +130,11 @@ export const GeneratedReports: React.FC = () => {
               className="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="">All Countries</option>
-              <option value="AE">United Arab Emirates (AE)</option>
-              <option value="SA">Saudi Arabia (SA)</option>
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name} ({c.code})
+                </option>
+              ))}
               <option value="QA">Qatar (QA)</option>
               <option value="OM">Oman (OM)</option>
             </select>

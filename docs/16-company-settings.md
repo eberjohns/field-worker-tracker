@@ -126,3 +126,46 @@ Settings can be managed and reviewed via two mechanisms:
    - The `Company_Settings` sheet is pre-populated with example rows for all catalog settings above.
    - Re-uploading this sheet applies effective-dated updates to settings idempotently.
 
+## 5. Countries (DEC-73, owner 7 Dec 2026)
+
+### 5.1 The one list
+Every country the system supports is one entry in **`backend/src/fw/rules/countries.py`**:
+
+| Field | AE | SA | Used for |
+|---|---|---|---|
+| `code` | AE | SA | stored on employees, worksites, public holidays, salary revisions, payroll runs, time rules and country-scoped settings |
+| `name` / `short_name` | United Arab Emirates / UAE | Saudi Arabia | every country picker and label on the web |
+| `time_zone` | Asia/Dubai | Asia/Riyadh | each country's "today", day close at its own midnight, event times |
+| `currency` | AED | SAR | salary, payslips and payroll amounts; seeds the `currency` setting |
+| `default_weekly_off_day` | SUNDAY | FRIDAY | seeds the `default_weekly_off_day` setting (used for anyone without their own weekly off) |
+| `map_bounds` | 51.0–56.6 E, 22.4–26.4 N | 34.4–55.8 E, 16.2–32.3 N | the boundary checks (`SWAPPED_AXES`, `OUTSIDE_COUNTRY`) on the server and in the web editor |
+
+Everything reads from it:
+- the server: time zones, currencies, map areas, the seeded settings, the planners' holiday lists, the payroll auto-run loop, `DEPLOYMENT_COUNTRY` (refused at start-up if it isn't in the list);
+- **request checks:** an unknown country code is refused with `422` naming the allowed ones. This covers employees, worksites, time rules, public holidays, settings, salary revisions, payroll runs and the budget and job-item checks;
+- the **import template**: the allowed values of every `country` column;
+- the **database**: the check constraints on `employees`, `worksites` and `public_holidays` are written from it (`country_check_sql()`), and a test checks that the live database matches;
+- the **web**: `web/src/features/countries/countries.generated.ts`, written by `tools/export_countries.py`. A backend test fails when that file is stale.
+
+The settings `currency` and `default_weekly_off_day` can still be changed per country in Settings (an effective-dated value wins over the seeded one). The list only gives their starting values.
+
+### 5.2 Which country applies
+- **The employee's country** decides their time zone and "today", public holidays (OT2), time rules (their country's plus the *All countries* rules), default weekly off, currency and payroll run. An employee on a site in another country still follows their own country.
+- **The worksite's country** decides the `PUBLIC_HOLIDAY` warning when a day is checked for that site, the eligible-worker count in the worksite wizard, the budget currency, and the country filter in reports and budgets.
+- **Different countries are allowed, with a warning, never a block:**
+  - **both planners:** a worker from another country is offered after the site's own country, marked *Country differs*, and a warning toast appears when they are added;
+  - **the reassignment preview:** the same warning;
+  - **the worksite wizard:** next to a supervisor from another country, and on the review step;
+  - **the master import:** a `Worksite_Supervisors` row gets a `COUNTRY_MISMATCH` warning;
+  - **the planner assignments import:** a row warning.
+
+### 5.3 Adding a country later
+1. Add a `Country(...)` to `COUNTRIES` in `backend/src/fw/rules/countries.py`.
+2. Run `uv run --directory backend python ../tools/export_countries.py` (the web copy).
+3. Add a migration that drops and re-creates `check_employees_country_valid`, `ck_worksites_country_valid` and `ck_public_holidays_country` with `country_check_sql()`. Write the SQL text out in the migration; don't import the list, because a migration must not change when the list changes later.
+4. Add the country's public holidays (Settings → Public holidays or the import). Add its company-settings values if they differ from the global ones.
+5. Run the tests: `test_countries_and_accommodations.py` checks the list, the web copy and the database constraints.
+
+### 5.4 One server, more countries (unchanged until Saudi goes live, DEC-54)
+`DEPLOYMENT_COUNTRY` (server setting, default AE) still decides when the timed jobs run (that country's midnight), the time zone of lockout and notification messages, and the import's checks. SA workers on the UAE server have their jobs run at UAE midnight. That is audit finding **L3**, left as it is until Saudi Arabia gets its own server (DEC-54).
+

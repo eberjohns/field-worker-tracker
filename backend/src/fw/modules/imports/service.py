@@ -66,6 +66,7 @@ from fw.modules.scheduling import LeaveRequest
 from fw.modules.scheduling.events import LeaveApprovedEvent
 from fw.modules.scheduling.materialise import RosterMaterialiser
 from fw.modules.settings import CompanySettingValue, PublicHoliday, SettingsService, TimeRule
+from fw.rules.countries import countries_differ, country_mismatch_message
 from fw.rules.geo_bounds import OUTSIDE_MESSAGE, SWAPPED_MESSAGE, boundary_country_issue
 from fw.rules.grades import INVALID_GRADE_CODE, InvalidGradeCodeError, try_base_grade_code
 from fw.rules.groups import INVALID_GROUP_CODE, is_group_code
@@ -278,6 +279,69 @@ class ImportService:
                         + ". Add it in Settings > Time rules (or the Time_Rules sheet) if they "
                         "should apply."
                     ),
+                },
+            ]
+            if r.status == "OK":
+                r.status = "WARNING"
+                became_warning += 1
+        return became_warning
+
+    @staticmethod
+    async def _warn_country_mismatch(session: AsyncSession, rows: list[ImportRow]) -> int:
+        """Owner, 7 Dec 2026 (DEC-73): a Worksite_Supervisors row whose supervisor's country differs
+        from the worksite's gets a COUNTRY_MISMATCH warning (never an error). The file's own
+        Employees and Worksites rows win over the database. Returns how many rows newly became
+        warnings."""
+        links = [r for r in rows if r.sheet == "Worksite_Supervisors" and r.status != "ERROR"]
+        if not links:
+            return 0
+
+        def key(value: object) -> str:
+            return str(value or "").strip().upper()
+
+        emp_country: dict[str, str] = {}
+        site_country: dict[str, str] = {}
+        for r in rows:
+            if r.status == "ERROR":
+                continue
+            if r.sheet == "Employees" and r.normalized.get("country"):
+                emp_country[key(r.normalized.get("tally_id"))] = key(r.normalized.get("country"))
+            elif r.sheet == "Worksites" and r.normalized.get("country"):
+                site_country[key(r.normalized.get("job_number"))] = key(r.normalized.get("country"))
+        tallies = {key(r.normalized.get("supervisor_tally_id")) for r in links} - set(emp_country)
+        jobs = {key(r.normalized.get("job_number")) for r in links} - set(site_country)
+        if tallies:
+            for tally, country in (
+                await session.execute(
+                    select(Employee.tally_id, Employee.country).where(
+                        Employee.tally_id.in_(tallies)
+                    )
+                )
+            ).all():
+                emp_country[key(tally)] = key(country)
+        if jobs:
+            for job, country in (
+                await session.execute(
+                    select(Worksite.job_number, Worksite.country).where(
+                        Worksite.job_number.in_(jobs)
+                    )
+                )
+            ).all():
+                site_country[key(job)] = key(country)
+
+        became_warning = 0
+        for r in links:
+            e = emp_country.get(key(r.normalized.get("supervisor_tally_id")))
+            w = site_country.get(key(r.normalized.get("job_number")))
+            if not countries_differ(e, w):
+                continue
+            r.codes = [*r.codes, "COUNTRY_MISMATCH"]
+            r.messages = [
+                *r.messages,
+                {
+                    "field": "supervisor_tally_id",
+                    "code": "COUNTRY_MISMATCH",
+                    "message": country_mismatch_message(e, w),
                 },
             ]
             if r.status == "OK":
@@ -1771,6 +1835,11 @@ class ImportService:
         counts["WARNING"] += added
         if added:
             sheet_counts["Worksites"]["warnings"] += added
+        # DEC-73: a supervisor whose country differs from the worksite's (a warning only).
+        added = await ImportService._warn_country_mismatch(session, preview_rows_made)
+        counts["WARNING"] += added
+        if added and "Worksite_Supervisors" in sheet_counts:
+            sheet_counts["Worksite_Supervisors"]["warnings"] += added
 
         # Batch summary
         can_commit = counts["ERROR"] == 0 and total_rows > 0

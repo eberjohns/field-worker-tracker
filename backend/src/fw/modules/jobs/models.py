@@ -23,6 +23,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from fw.core.db import Base, ModelBase
+from fw.rules.countries import country_check_sql
 
 
 class Worksite(ModelBase):
@@ -30,7 +31,7 @@ class Worksite(ModelBase):
 
     __tablename__ = "worksites"
     __table_args__ = (
-        CheckConstraint("country IN ('AE', 'SA')", name="ck_worksites_country_valid"),
+        CheckConstraint(country_check_sql(), name="ck_worksites_country_valid"),
         Index("ix_worksites_is_active", "is_active"),
     )
 

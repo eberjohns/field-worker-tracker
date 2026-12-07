@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from fw.rules.countries import countries_differ, country_mismatch_message
 from fw.rules.scheduling.assignment import INT_TO_WEEKDAY
 from fw.rules.scheduling.validation import extract_grade_group
 
@@ -33,6 +34,7 @@ class CandidateWorker:
     supervisor_name: str | None = None
     is_blocked: bool = False
     blocked_reason: str | None = None
+    country: str | None = None
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,7 @@ class TargetJobItem:
     staff_grade_description: str
     deployment_type: str
     required_hours: Decimal
+    country: str | None = None  # the worksite's
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,7 @@ class ScoredCandidate:
     is_blocked: bool = False
     blocked_reason: str | None = None
     shares_site_group: bool = False
+    country_mismatch: bool = False
 
 
 def rank_candidates_for_job(
@@ -147,6 +151,11 @@ def rank_candidates_for_job(
         if w.weekly_off_day and w.weekly_off_day.strip().upper()[:3] == target_weekday[:3]:
             warnings.append(f"Weekly off day ({target_weekday.capitalize()})")
 
+        # Owner, 7 Dec 2026: a warning, never a block (DEC-73).
+        country_mismatch = countries_differ(w.country, job.country)
+        if country_mismatch:
+            warnings.append(country_mismatch_message(w.country, job.country))
+
         if w.is_blocked and w.blocked_reason:
             warnings.append(f"Blocked: {w.blocked_reason}")
         elif w.today_allocated_hours + job.required_hours > w.standard_hours:
@@ -165,6 +174,9 @@ def rank_candidates_for_job(
             score += 1000.0
         if not w.is_blocked and w.worked_at_site_recently:
             score += 100.0
+        if country_mismatch:
+            # After every same-country worker who isn't blocked.
+            score -= 15000.0
         score += float(free_weekly_hours)
 
         scored_list.append(
@@ -181,6 +193,7 @@ def rank_candidates_for_job(
                 is_blocked=w.is_blocked,
                 blocked_reason=w.blocked_reason,
                 shares_site_group=w.shares_supervisor,
+                country_mismatch=country_mismatch,
             )
         )
 
