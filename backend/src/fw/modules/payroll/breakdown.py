@@ -104,7 +104,7 @@ def default_currency(country: str | None) -> str:
 def record_not_tracked(snapshot: Mapping[str, Any], role: str | None, scheduled_hours: Any) -> bool:
     """Whether a payroll record's person was not tracked that month (owner, 7 Dec 2026).
 
-    Drafts made from v1.53.0 store the answer in ``snapshot["not_tracked"]``. For older ones it
+    Drafts made from v1.53.2 store the answer in ``snapshot["not_tracked"]``. For older ones it
     is read off the record: a non-worker with no scheduled hours and no attendance used.
     """
     stored = snapshot.get("not_tracked")
