@@ -108,3 +108,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.49.1** | 2026-12-02 | `feat/vps-deploy` | `8c6a685` | Commit on 'feat/vps-deploy' |
 | **v1.50.0** | 2026-12-02 | `feat/temp-passwords` | `d429300` | New branch 'feat/temp-passwords' |
 | **v1.51.0** | 2026-12-07 | `feat/accommodations-and-countries` | `0b4cdce` | New branch 'feat/accommodations-and-countries' |
+| **v1.52.0** | 2026-12-07 | `feat/default-password-review-fixes` | `8e883d0` | New branch 'feat/default-password-review-fixes' |

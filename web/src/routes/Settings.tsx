@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { DefaultPasswordCard } from "../features/admin/DefaultPasswordCard";
 import { useAuth } from "../context/AuthContext";
 import { PublicHolidays } from "../components/settings/PublicHolidays";
 import {
@@ -111,7 +112,12 @@ export const Settings: React.FC = () => {
   const { token, user } = useAuth();
   const [activeTab, setActiveTab] = useState<
     "company" | "timerules" | "checktool" | "holidays" | "budget" | "lists" | "password" | "consent" | "database" | "archive" | "system"
-  >("company");
+  >(() => {
+    // ?tab=password etc. opens a tab directly (the import page links to Passwords).
+    const t = new URLSearchParams(window.location.search).get("tab");
+    const tabs = ["company", "timerules", "checktool", "holidays", "budget", "lists", "password", "consent", "database", "archive", "system"] as const;
+    return (tabs as readonly string[]).includes(t ?? "") ? (t as (typeof tabs)[number]) : "company";
+  });
 
   // Reset database state
   const [resetModalOpen, setResetModalOpen] = useState(false);
@@ -973,19 +979,10 @@ export const Settings: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 6: Default Password */}
+      {/* TAB 6: Passwords (owner, 7 Dec 2026: one company default password) */}
       {activeTab === "password" && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4 max-w-2xl">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">Temporary passwords</h3>
-            <p className="text-xs text-slate-500">
-              There is no company default password. Every new account and every reset gets its own random temporary
-              password, shown to you once (Add employee, Reset password) or downloaded once as printable slips (after an
-              import, or Crew first passwords on a supervisor's profile). It is never stored in a form anyone can read
-              back. People must change it at their first sign-in; if they don't within{" "}
-              <code>default_password_max_days</code>, the account locks until you issue a new one.
-            </p>
-          </div>
+          <DefaultPasswordCard token={token} isAdmin={user?.role === "ADMIN"} />
 
           <div className="bg-slate-50 rounded-lg p-4 border border-slate-200 space-y-3 text-xs">
             <div className="flex justify-between items-center py-1">
@@ -995,7 +992,7 @@ export const Settings: React.FC = () => {
               </span>
             </div>
             <div className="flex justify-between items-center py-1">
-              <span className="text-slate-600 font-medium">Temporary password valid for:</span>
+              <span className="text-slate-600 font-medium">Default password valid for:</span>
               <span className="font-semibold text-slate-900">
                 {settings.find((s) => s.setting_key === "default_password_max_days")?.value || 7} days
               </span>

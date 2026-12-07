@@ -4,7 +4,7 @@
 
 The machine-readable OpenAPI schema is exported in [`openapi-mobile.json`](openapi-mobile.json) (routes tagged `mobile`). Additive changes (new optional fields, new entity types) may appear at any time — **clients must ignore unknown fields and unknown entity types**. Breaking changes ship under a new API version path with at least 60 days' notice.
 
-- **Contract version:** `1` (recommended header `X-Contract-Version: 1`); document revision 1.4.0 (2 Dec 2026, see §14)
+- **Contract version:** `1` (recommended header `X-Contract-Version: 1`); document revision 1.5.0 (7 Dec 2026, see §14)
 - **Base path:** `/api/v1/mobile`
 - **Content type:** `application/json` over HTTPS (TLS only)
 
@@ -75,7 +75,7 @@ The mobile app is strictly an **offline-first data collector and schedule/paysli
 
 ## 4. Authentication & Account Endpoints
 
-Workers log in with **`tally_id`** (their employee ID) and a **password**. Since rev 1.4.0 there is **no company default password and no auto-provisioning**: Admin creates every account (new employee, import, crew hand-out) with its **own random temporary password**, which the worker gets on a printed slip or from the Admin. The first sign-in with it returns `must_change_password: true`. A tally ID with no account gets `401 INVALID_CREDENTIALS`, like a wrong password. Only an Admin can issue a new temporary password (Reset password) or revoke a device binding.
+Workers log in with **`tally_id`** (their employee ID) and a **password**. Since rev 1.5.0 new accounts start on the **company default password**: Admin creates every account (new employee, import) and sets the default in Settings; the worker gets it from the Admin. The first sign-in with it returns `must_change_password: true`. There is **no auto-provisioning** (rev 1.4.0): a tally ID with no account gets `401 INVALID_CREDENTIALS`, like a wrong password. Only an Admin can reset a password (back to the default) or revoke a device binding.
 
 ### 4.1 `POST /api/v1/mobile/auth/login`
 
@@ -118,7 +118,7 @@ Workers log in with **`tally_id`** (their employee ID) and a **password**. Since
 **Behaviour & Errors:**
 - If `must_change_password` is `true`, **only `POST /mobile/auth/change-password` is permitted**. Every other authenticated endpoint returns `403 PASSWORD_CHANGE_REQUIRED`.
 - First successful login binds `device_identifier` to the employee. Any login from a different `device_identifier` returns `403 DEVICE_MISMATCH`.
-- Errors: `401 INVALID_CREDENTIALS`, `403 DEVICE_MISMATCH`, `403 ACCOUNT_LOCKED` (too many failures, or temporary password expired), `403 ACCOUNT_DISABLED`.
+- Errors: `401 INVALID_CREDENTIALS`, `403 DEVICE_MISMATCH`, `403 ACCOUNT_LOCKED` (too many failures, or default password expired), `403 ACCOUNT_DISABLED`.
 - **Lockout:** each wrong password counts; the 5th in a row locks the account for 15 minutes and that reply is already `403 ACCOUNT_LOCKED`. The lock is checked before the password. A successful login resets the count; Admin can unlock early (Users page). An unknown `tally_id` gets the same `401 INVALID_CREDENTIALS` as a wrong password.
 - `403 ACCOUNT_LOCKED` body:
   ```json
@@ -130,7 +130,7 @@ Workers log in with **`tally_id`** (their employee ID) and a **password**. Since
     "locked_until_local": "2026-11-25 14:35"
   }
   ```
-  `reason` is `TOO_MANY_ATTEMPTS` (temporary; `locked_until_local` is site time), `DEFAULT_PASSWORD_EXPIRED` or `LOCKED` (both need Admin). Show `detail` as is. The app's own 30-second local lock can stay.
+  `reason` is `TOO_MANY_ATTEMPTS` (temporary; `locked_until_local` is in the server's home time zone, named in `detail`, e.g. "UAE time"), `DEFAULT_PASSWORD_EXPIRED` or `LOCKED` (both need Admin). Show `detail` as is. The app's own 30-second local lock can stay.
 - A `403 DEVICE_MISMATCH` also raises an Admin alert (one per worker per day); the reply itself is unchanged.
 
 ---
@@ -161,7 +161,7 @@ Used in two cases:
 
 **Validation Rules & Errors:**
 - `new_password` must be **at least 8 characters** long (`PASSWORD_TOO_SHORT`).
-- `new_password` **cannot equal `old_password`**, i.e. the temporary password (`CANNOT_REUSE_DEFAULT_PASSWORD`; the code keeps its name).
+- `new_password` **cannot equal `old_password`** or the company default password (`CANNOT_REUSE_DEFAULT_PASSWORD`).
 - Both refusals are `400` with the code in `code` (rev 1.4.0 fixed a `500` the server returned for them before).
 - Wrong `old_password` returns `400 INVALID_CURRENT_PASSWORD`.
 - On success, `must_change_password` becomes `false` and the existing access token immediately unlocks all other endpoints.
@@ -864,7 +864,7 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 ## 10. End-to-End Operational Scenarios
 
 ### Scenario 1: First-Time Onboarding & Device Binding
-1. Worker opens app and enters `tally_id` + the temporary password from their slip (or from the Admin).
+1. Worker opens app and enters `tally_id` + the company default password (from the Admin).
 2. App calls `POST /mobile/auth/login` with unique hardware `device_identifier`.
 3. Server binds the device and returns `must_change_password: true`.
 4. App forces the **Change Password** screen and submits `POST /mobile/auth/change-password`.
@@ -921,7 +921,7 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 
 ### Scenario 9: Voluntary Password Change & Admin Password Reset
 - **Voluntary:** Worker opens Profile -> Change Password -> calls `POST /mobile/auth/change-password` with `{ old_password, new_password }`.
-- **Admin Reset:** If worker forgets password, Admin uses Reset password on Employee Detail -> backend issues a new random temporary password (shown once to the Admin), clears lockouts, signs out every session and sets `must_change_password = true`. Worker logs in with it and is prompted to set a new password. It expires after `default_password_max_days` (7): then `403 ACCOUNT_LOCKED`, `reason: DEFAULT_PASSWORD_EXPIRED`, and the Admin issues a new one.
+- **Admin Reset:** If worker forgets password, Admin uses Reset password on Employee Detail -> the account goes back to the company default password, lockouts are cleared, every session is signed out and `must_change_password = true`. Worker logs in with the default and is prompted to set a new password. It expires after `default_password_max_days` (7): then `403 ACCOUNT_LOCKED`, `reason: DEFAULT_PASSWORD_EXPIRED`, and the Admin resets it again.
 
 ---
 
@@ -931,7 +931,7 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 |---|---|---|---|
 | `400` | `INVALID_CURRENT_PASSWORD` | `old_password` does not match on password change | Show validation error on current password field |
 | `400` | `PASSWORD_TOO_SHORT` | `new_password` < 8 characters | Show validation error |
-| `400` | `CANNOT_REUSE_DEFAULT_PASSWORD` | `new_password` equals the temporary (old) password | Ask worker to choose a personal password |
+| `400` | `CANNOT_REUSE_DEFAULT_PASSWORD` | `new_password` equals the old password or the company default | Ask worker to choose a personal password |
 | `400` | `NO_EMPLOYEE_LINKED` | Token belongs to a non-employee account | Show error; contact Admin |
 | `401` | `UNAUTHENTICATED` / `INVALID_TOKEN` | Missing, malformed, or expired access token | Call `POST /mobile/auth/refresh`; if refresh fails, redirect to Login |
 | `401` | `INVALID_CREDENTIALS` | Wrong `tally_id` or password on login | Show login error |
@@ -939,7 +939,7 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 | `403` | `PASSWORD_CHANGE_REQUIRED` | `must_change_password` is true | Lock navigation to Change Password screen |
 | `403` | `DEVICE_MISMATCH` | Account is bound to a different phone | Show "Contact Admin to reset device binding" |
 | `403` | `DEVICE_NOT_ACTIVE` | Current device was revoked by Admin | Stop tracking, clear session, show re-login message |
-| `403` | `ACCOUNT_LOCKED` | 5 wrong passwords (locked 15 min), or temporary password expired | Show `detail`; for `reason: TOO_MANY_ATTEMPTS` allow a retry after `locked_until`, otherwise "contact Admin" |
+| `403` | `ACCOUNT_LOCKED` | 5 wrong passwords (locked 15 min), or default password expired | Show `detail`; for `reason: TOO_MANY_ATTEMPTS` allow a retry after `locked_until`, otherwise "contact Admin" |
 | `403` | `ACCOUNT_DISABLED` | Worker account deactivated | Stop tracking, clear session, show contact Admin |
 | `403` | `CONSENT_WITHDRAWN` | Location batch rejected after consent withdrawal | Stop tracking immediately; prompt re-consent if worker wishes to resume |
 | `404` | `PAYROLL_NOT_FOUND` | Requested `?period=YYYY-MM` has no approved slip | Show "Payslip not available yet for this month" |
@@ -979,3 +979,4 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 | 2026-11-25 | 1.2.0 | Owner decisions 19 and 25 Nov (Batch 7). Login lockout is `403 ACCOUNT_LOCKED` after 5 wrong passwords for 15 min, with `reason`, `locked_until` and `locked_until_local` in the body; `429 RATE_LIMITED` and `Retry-After` removed. Silent push not used in v1 (§7.4); `push_token` still accepted, unused. Weekly scorecard removed (`GET /mobile/me/scorecard`, `SCORECARD`). Gzip on responses over 1 KB when asked. A device mismatch raises an Admin alert. No other field changes. |
 | 2026-11-30 | 1.3.0 | `DAY_PLAN` gains `is_public_holiday` and `holiday_name` (optional, additive). A worker with scheduled work on a public holiday gets `WORKING` with planned times and alarm instead of `SKIPPED`. Planned times, break and standard hours resolve like attendance (time-rule scopes, crew break). Holiday add, move, rename and remove reach phones through `/sync/changes` (DEC-69, DEC-70). Note: `note-2026-11-30-contract-1.3.0.md`. |
 | 2026-12-02 | 1.4.0 | Behaviour only, no endpoint, field or code change: **no company default password, no auto-provisioning on first phone login.** Each account gets its own random temporary password from Admin (shown once, or on a printed slip); the first sign-in forces a change (`must_change_password`), and it expires after 7 days (`ACCOUNT_LOCKED`, `DEFAULT_PASSWORD_EXPIRED`). `CANNOT_REUSE_DEFAULT_PASSWORD` now means "same as the temporary password". `PASSWORD_TOO_SHORT` and `CANNOT_REUSE_DEFAULT_PASSWORD` are returned as `400` (they were a `500`). Note: `note-2026-12-02-contract-1.4.0-temporary-passwords.md`. |
+| 2026-12-07 | 1.5.0 | Behaviour only, no endpoint, field or code change: **the company default password is back** (owner, 7 Dec 2026). New employees, imported accounts and Admin resets sign in with it (set by Admin; stored as a hash only) and must change it; it can't be kept (`CANNOT_REUSE_DEFAULT_PASSWORD`); 7-day expiry unchanged. No printed slips. Still no auto-provisioning. The lockout `detail` names its time zone. Note: `note-2026-12-07-contract-1.5.0-default-password.md`. |

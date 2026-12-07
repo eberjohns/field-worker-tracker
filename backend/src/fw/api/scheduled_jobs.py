@@ -42,18 +42,12 @@ class RunDueJobsResponse(BaseModel):
 
 
 async def _status() -> list[ScheduledJobStatus]:
-    from fw.worker import DAILY_JOBS, WorkerScheduler
+    from fw.worker import DAILY_JOBS, WorkerScheduler, job_names_by_country
 
     country = get_settings().DEPLOYMENT_COUNTRY
     runs = await WorkerScheduler.load_runs()
     due = WorkerScheduler.due_jobs(runs, country)
-    names = [
-        "profile_changes",
-        "watchdogs",
-        f"day_close_{country}",
-        f"pending_visits_{country}",
-        *DAILY_JOBS,
-    ]
+    names = ["profile_changes", "watchdogs", *job_names_by_country(), *DAILY_JOBS]
     out: list[ScheduledJobStatus] = []
     for name in names:
         run = runs.get(name)

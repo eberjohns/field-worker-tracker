@@ -1,15 +1,13 @@
 """Public interface for org module."""
 
-from fw.modules.org.first_passwords import (
-    FirstPasswordSlip,
+from fw.modules.org.accounts import (
     account_for,
-    awaiting_count,
-    build_handout,
-    create_awaiting_accounts,
-    crew_of,
-    issue_first_passwords,
-    issue_for_employee,
-    temporary_password_max_days,
+    can_have_account,
+    create_account_on_default,
+    create_accounts_on_default,
+    default_password_expires_at,
+    default_password_max_days,
+    on_default_count,
 )
 from fw.modules.org.models import (
     Accommodation,
@@ -43,7 +41,6 @@ from fw.modules.org.schemas import (
     EntityLifecycleResponse,
     ExpiringDocumentItem,
     ExpiringDocumentsResponse,
-    FirstPasswordsRequest,
     GradeChangeRequest,
     GradeHistoryRead,
     GroupCreate,
@@ -66,15 +63,13 @@ from fw.modules.org.schemas import (
 from fw.modules.org.service import OrgService, ScopeService
 
 __all__ = [
-    "FirstPasswordSlip",
     "account_for",
-    "awaiting_count",
-    "build_handout",
-    "create_awaiting_accounts",
-    "crew_of",
-    "issue_first_passwords",
-    "issue_for_employee",
-    "temporary_password_max_days",
+    "can_have_account",
+    "create_account_on_default",
+    "create_accounts_on_default",
+    "default_password_expires_at",
+    "default_password_max_days",
+    "on_default_count",
     "Accommodation",
     "AccommodationCreate",
     "AccommodationRead",
@@ -97,7 +92,6 @@ __all__ = [
     "EmployeeRead",
     "EmployeeReportingLine",
     "EmployeeUpdate",
-    "FirstPasswordsRequest",
     "PendingProfileChange",
     "PendingProfileChangeRead",
     "EntityLifecycleResponse",

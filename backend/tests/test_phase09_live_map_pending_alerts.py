@@ -489,6 +489,21 @@ async def test_pending_visit_lifecycle_and_reminders():
 
         # Reschedule pending visit
         new_date = today + timedelta(days=2)
+        # The worker already has a visit that day: the follow-up must go after it, not
+        # clash with it on sequence 1 (unique per active employee and day).
+        session.add(
+            ScheduledWork(
+                id=uuid.uuid4(),
+                employee_id=emp1.id,
+                worksite_id=site.id,
+                job_item_id=job_item.id,
+                work_date=new_date,
+                assigned_hours=Decimal("4.00"),
+                status="ACTIVE",
+                source="STANDING",
+            )
+        )
+        await session.flush()
         rescheduled = await PendingVisitsService.reschedule_pending_visit(
             session=session,
             pending_visit_id=pv.id,
@@ -498,6 +513,7 @@ async def test_pending_visit_lifecycle_and_reminders():
         )
         assert len(rescheduled) == 1
         assert rescheduled[0].source == "FOLLOW_UP"
+        assert rescheduled[0].sequence == 2
         assert pv.status == "RESCHEDULED"
 
         # Close pending visit

@@ -48,8 +48,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    # Made in bulk (import, crew) and not handed out yet: nobody can sign in until an Admin
-    # downloads the first-password sheet (owner, 2 Dec 2026).
+    # On the company default password: never chose their own (new account, import, Admin
+    # reset). Signs in with the default and must change it (owner, 7 Dec 2026).
     awaiting_first_password: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false", nullable=False
     )
@@ -97,4 +97,18 @@ class UserSession(Base):
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
         nullable=False,
+    )
+
+
+class CompanyDefaultPassword(Base):
+    """The company default password: one row (id 1), its hash only (owner, 7 Dec 2026)."""
+
+    __tablename__ = "company_default_password"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_company_default_password_single"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    credential_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    set_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

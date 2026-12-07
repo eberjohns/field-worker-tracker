@@ -29,6 +29,7 @@ from fw.core.config import get_settings
 from fw.core.errors import AppError
 from fw.core.events import HolidayChanged, TimeRuleChanged, event_bus
 from fw.modules.audit import AuditService
+from fw.modules.identity import get_default_password
 from fw.modules.imports.models import ImportBatch, ImportRow
 from fw.modules.imports.registry import SHEET_REGISTRY
 from fw.modules.imports.schemas import (
@@ -45,13 +46,11 @@ from fw.modules.org import (
     Employee,
     EmployeeDocument,
     EmployeeReportingLine,
-    FirstPasswordSlip,
     Group,
     OrgService,
     Zone,
-    awaiting_count,
-    create_awaiting_accounts,
-    issue_first_passwords,
+    create_accounts_on_default,
+    on_default_count,
 )
 from fw.modules.payroll import (
     EmployeeSalary,
@@ -67,7 +66,13 @@ from fw.modules.scheduling.events import LeaveApprovedEvent
 from fw.modules.scheduling.materialise import RosterMaterialiser
 from fw.modules.settings import CompanySettingValue, PublicHoliday, SettingsService, TimeRule
 from fw.rules.countries import countries_differ, country_mismatch_message
-from fw.rules.geo_bounds import OUTSIDE_MESSAGE, SWAPPED_MESSAGE, boundary_country_issue
+from fw.rules.geo_bounds import (
+    ANY_COUNTRY_LABEL,
+    OUTSIDE_MESSAGE,
+    SWAPPED_MESSAGE,
+    boundary_country_issue,
+    boundary_issue_any_country,
+)
 from fw.rules.grades import INVALID_GRADE_CODE, InvalidGradeCodeError, try_base_grade_code
 from fw.rules.groups import INVALID_GROUP_CODE, is_group_code
 from fw.rules.hierarchy import HierarchyRuleViolation, validate_reporting_link
@@ -217,17 +222,24 @@ def to_json_serializable(val: Any) -> Any:
 
 def _flag_boundary_country(
     polygon: dict[str, Any] | None,
-    country: str,
+    country: str | None,
     row_codes: list[str],
     row_messages: list[dict[str, Any]],
     row_status: str,
 ) -> str:
-    """Swapped longitude/latitude is an error; points outside the country are a warning."""
-    issue = boundary_country_issue(polygon, country) if polygon else None
+    """Swapped longitude/latitude is an error; points outside the country are a warning.
+
+    ``country`` None (accommodations, which have no country): any covered country will do.
+    """
+    if not polygon:
+        return row_status
+    issue = (
+        boundary_country_issue(polygon, country) if country else boundary_issue_any_country(polygon)
+    )
     if issue is None:
         return row_status
     message = (SWAPPED_MESSAGE if issue == "SWAPPED_AXES" else OUTSIDE_MESSAGE).format(
-        country=country
+        country=country or ANY_COUNTRY_LABEL
     )
     row_codes.append(issue)
     row_messages.append({"field": "boundary_polygon", "code": issue, "message": message})
@@ -935,8 +947,9 @@ class ImportService:
                             row_status = "ERROR"
                         else:
                             normalized_dict["boundary_polygon"]["value"] = parsed_poly
+                            # Accommodations have no country (one server for every country).
                             row_status = _flag_boundary_country(
-                                parsed_poly, deployment_country, row_codes, row_messages, row_status
+                                parsed_poly, None, row_codes, row_messages, row_status
                             )
 
                     if acc_code in existing_accommodations:
@@ -1894,9 +1907,10 @@ class ImportService:
                 status=batch.status,
                 committed_at=batch.committed_at or datetime.now(UTC),
                 summary=batch.summary,
-                accounts_awaiting_first_password=await awaiting_count(
+                accounts_on_default_password=await on_default_count(
                     session, await ImportService.batch_tally_ids(session, batch.id)
                 ),
+                default_password_set=await get_default_password(session) is not None,
             )
 
         # Check errors
@@ -2078,10 +2092,9 @@ class ImportService:
                 account_candidates.append(emp)
 
         await session.flush()
-        # Every role, workers included, gets an account awaiting its first password; the Admin
-        # downloads the hand-out after the commit (owner, 2 Dec 2026). Phones no longer create
-        # accounts.
-        await create_awaiting_accounts(session, account_candidates)
+        # Every role, workers included, gets an account on the company default password, to be
+        # changed at the first sign-in (owner, 7 Dec 2026). Phones don't create accounts.
+        await create_accounts_on_default(session, account_candidates)
 
         # 5. Employee_Reporting
         all_emps = (await session.execute(select(Employee))).scalars().all()
@@ -2816,7 +2829,8 @@ class ImportService:
             status=batch.status,
             committed_at=commit_now,
             summary=batch.summary,
-            accounts_awaiting_first_password=await awaiting_count(
+            default_password_set=await get_default_password(session) is not None,
+            accounts_on_default_password=await on_default_count(
                 session,
                 [
                     str(t)
@@ -2837,39 +2851,6 @@ class ImportService:
             )
         )
         return [str(n["tally_id"]) for (n,) in rows.all() if n and n.get("tally_id")]
-
-    @staticmethod
-    async def issue_batch_first_passwords(
-        session: AsyncSession, batch_id: UUID
-    ) -> list[FirstPasswordSlip]:
-        """First passwords for the accounts this committed batch made that still await one.
-
-        Generated now and not stored; a second call finds nobody left.
-        """
-        batch = await session.get(ImportBatch, batch_id)
-        if batch is None:
-            raise AppError(code="NOT_FOUND", message="Import batch not found.", status_code=404)
-        if batch.status != "COMMITTED":
-            raise AppError(
-                code="IMPORT_NOT_COMMITTED",
-                message="Commit the import first.",
-                status_code=409,
-            )
-        tally_ids = await ImportService.batch_tally_ids(session, batch_id)
-        employees = (
-            (
-                await session.execute(
-                    select(Employee)
-                    .where(Employee.tally_id.in_(tally_ids))
-                    .order_by(Employee.tally_id)
-                )
-            )
-            .scalars()
-            .all()
-            if tally_ids
-            else []
-        )
-        return await issue_first_passwords(session, list(employees), create_missing=False)
 
     @staticmethod
     async def rollback_batch(

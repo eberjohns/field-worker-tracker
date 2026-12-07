@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.config import get_settings
@@ -13,13 +13,18 @@ from fw.core.errors import AppError
 from fw.core.events import HolidayChanged, event_bus
 from fw.modules.audit import AuditService
 from fw.modules.identity import (
+    DefaultPasswordStatus,
+    DefaultPasswordUpdate,
     User,
     get_current_user,
+    get_default_password,
     hash_password,
     require_role,
+    set_default_password,
     verify_password,
 )
 from fw.modules.lookups import LookupService
+from fw.modules.org import default_password_max_days
 from fw.modules.payroll.locks import locked_attendance_dates
 from fw.modules.settings import (
     CompanySettingRead,
@@ -120,6 +125,51 @@ async def list_staff_grades(
     from fw.api.lookups import lookup_options
 
     return await lookup_options(session, STAFF_GRADE_DESCRIPTION)
+
+
+# --- Company default password (owner, 7 Dec 2026) ---------------------------------------
+# Declared before /settings/{key}. The password is never returned, logged or audited.
+
+
+@router.get("/settings/default-password", response_model=DefaultPasswordStatus)
+async def get_default_password_status(
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> DefaultPasswordStatus:
+    row = await get_default_password(session)
+    on_default = await session.scalar(
+        select(func.count())
+        .select_from(User)
+        .where(User.awaiting_first_password.is_(True), User.is_active.is_(True))
+    )
+    return DefaultPasswordStatus(
+        is_set=row is not None,
+        set_at=row.set_at if row else None,
+        accounts_on_default=int(on_default or 0),
+        max_days=await default_password_max_days(session),
+    )
+
+
+@router.put("/settings/default-password", response_model=DefaultPasswordStatus)
+async def put_default_password(
+    payload: DefaultPasswordUpdate,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> DefaultPasswordStatus:
+    """Set the company default password. Every account still on the default moves to the new
+    one, and its expiry window restarts."""
+    moved = await set_default_password(session, payload.password, actor_user_id=current_user.id)
+    await AuditService.log_action(
+        session=session,
+        action="SET_DEFAULT_PASSWORD",
+        entity_type="company_default_password",
+        entity_id="1",
+        diff={"accounts_moved": moved},
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+    )
+    await session.commit()
+    return await get_default_password_status(current_user, session)
 
 
 @router.put("/settings/{key}", response_model=CompanySettingRead)

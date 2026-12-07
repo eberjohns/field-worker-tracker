@@ -12,9 +12,9 @@ from fw.core.clock import get_system_clock, site_today
 from fw.core.errors import AppError
 from fw.core.events import EmployeeProfileChanged, event_bus
 from fw.modules.audit import AuditLog, AuditService
-from fw.modules.identity import IssuedPassword, User
+from fw.modules.identity import User
 from fw.modules.lookups import LookupService
-from fw.modules.org.first_passwords import issue_for_employee
+from fw.modules.org.accounts import create_account_on_default
 from fw.modules.org.models import (
     Accommodation,
     Employee,
@@ -52,6 +52,7 @@ from fw.modules.org.schemas import (
     ZoneUpdate,
 )
 from fw.modules.settings import SettingsService
+from fw.rules.codes import next_code
 from fw.rules.groups import (
     DUPLICATE_CODE,
     DUPLICATE_NAME,
@@ -340,8 +341,8 @@ class OrgService:
         data: EmployeeCreate,
         actor_user_id: UUID,
         actor_role: str,
-    ) -> tuple[Employee, IssuedPassword]:
-        """The employee and its account, with the account's temporary password (shown once)."""
+    ) -> tuple[Employee, User]:
+        """The employee and its account, on the company default password (owner, 7 Dec 2026)."""
         clean_tally = data.tally_id.strip()
         if data.role.strip().upper() == "ADMIN":
             raise AppError(
@@ -400,9 +401,8 @@ class OrgService:
         session.add(employee)
         await session.flush()
 
-        # Linked account with its own temporary password (owner, 2 Dec 2026; was DEC-53's
-        # company default).
-        _, issued, _ = await issue_for_employee(session, employee)
+        # Linked account on the company default password (owner, 7 Dec 2026).
+        user = await create_account_on_default(session, employee)
 
         await AuditService.log_action(
             session=session,
@@ -413,7 +413,7 @@ class OrgService:
             actor_user_id=actor_user_id,
             actor_role=actor_role,
         )
-        return employee, issued
+        return employee, user
 
     @staticmethod
     async def update_employee(
@@ -1650,6 +1650,12 @@ class OrgService:
             actor_role=actor_role,
         )
         return zone
+
+    @staticmethod
+    async def suggest_accommodation_code(session: AsyncSession) -> str:
+        """The next free code after every accommodation's, active or not."""
+        codes = (await session.execute(select(Accommodation.accommodation_code))).scalars().all()
+        return next_code(codes, default_prefix="ACC-")
 
     @staticmethod
     async def list_accommodations(

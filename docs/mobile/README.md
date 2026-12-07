@@ -40,6 +40,7 @@ Then open http://localhost:8085 with the backend on :8000 (the backend must allo
 | 2026-11-25 | 1.2.0 | Lockout `403 ACCOUNT_LOCKED` (5 tries, 15 min), `429 RATE_LIMITED` removed; no silent push in v1; weekly scorecard removed; gzip; boundaries documented (DEC-62 to DEC-66) | [`handover-v1.md`](handover-v1.md) |
 | 2026-11-30 | 1.3.0 | `DAY_PLAN.is_public_holiday` and `holiday_name`; scheduled work on a holiday is `WORKING`; planned times and break resolve like attendance (DEC-70) | [`note-2026-11-30-contract-1.3.0.md`](note-2026-11-30-contract-1.3.0.md) |
 | 2026-12-02 | 1.4.0 | Behaviour only (no endpoint, field or code change): no company default password and no auto-provisioning; each account gets its own temporary password from Admin; first sign-in forces a change; 7-day expiry. **The app needs no change** (optional wording) | [`note-2026-12-02-contract-1.4.0-temporary-passwords.md`](note-2026-12-02-contract-1.4.0-temporary-passwords.md) |
+| 2026-12-07 | 1.5.0 | Behaviour only (no endpoint, field or code change): one company default password again (set by Admin, hash only) for new, imported and reset accounts; first sign-in forces a change; 7-day expiry; no slips; no auto-provisioning. **The app needs no change** | [`note-2026-12-07-contract-1.5.0-default-password.md`](note-2026-12-07-contract-1.5.0-default-password.md) |
 
 Full details per revision: [`sync-contract.md` §14](sync-contract.md#14-contract-changelog). A change to the contract always needs the owner's approval, a new row here and in §14, and a note for the team.
 

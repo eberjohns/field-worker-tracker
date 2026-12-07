@@ -82,7 +82,7 @@ export const Login: React.FC = () => {
             Password Change Required
           </h2>
           <p className="mt-2 text-center text-sm text-slate-600">
-            You signed in with a temporary password. Choose your own password to continue: nothing else in the
+            You signed in with the company default password (or one you must change). Choose your own password to continue: nothing else in the
             app is available until you do.
           </p>
         </div>

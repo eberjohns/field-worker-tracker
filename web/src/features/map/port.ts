@@ -88,9 +88,6 @@ export interface MapPort {
   createDrawAdapter(): Promise<TerraDrawAdapter>;
 
   placeSearch(): PlaceSearchService;
-
-  /** Calls `handler` with the clicked point; returns a function that stops listening. */
-  onMapClick(handler: (point: LngLat) => void): () => void;
 }
 
 /** Reads the colour for one feature from a ColorSpec. */

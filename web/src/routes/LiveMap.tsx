@@ -11,7 +11,7 @@ import {
   Navigation,
   Maximize2,
 } from "lucide-react";
-import { MapContainer } from "../features/map";
+import { MapContainer, PlaceSearch } from "../features/map";
 import { boundsOfAll } from "../features/map/geo";
 import type { MapPort } from "../features/map/port";
 import { DatePicker, EmptyState, SkeletonTable, SkeletonText, dates } from "../ui";
@@ -579,6 +579,8 @@ export const LiveMap: React.FC = () => {
             onMapReady={(map) => setMapInstance(map)}
             onMapUnmount={() => setMapInstance(null)}
           />
+          {/* Place search (owner, 7 Dec 2026): moves the map only, like the boundary editor. */}
+          <PlaceSearch map={mapInstance} />
           {mapInstance && boundaries.length > 0 && (
             <button
               type="button"

@@ -47,11 +47,13 @@ async def test_mobile_login_device_binding_and_password_workflow():
         )
         session.add(emp)
         await session.flush()
-        # Admin made the account (2 Dec 2026): its own temporary password, not a default.
-        from fw.modules.org import issue_for_employee
+        # Admin made the account, on the company default password (7 Dec 2026).
+        from fw.modules.org import create_account_on_default
+        from tests.default_password_helpers import TEST_DEFAULT_PASSWORD, ensure_test_default
 
-        _, issued, _ = await issue_for_employee(session, emp)
-        default_pwd = issued.password
+        await ensure_test_default(session)
+        await create_account_on_default(session, emp)
+        default_pwd = TEST_DEFAULT_PASSWORD
         await session.commit()
 
     try:
@@ -185,11 +187,13 @@ async def test_admin_device_reset_allows_rebinding():
         await session.flush()
 
         from fw.modules.identity import UserService
-        from fw.modules.org import issue_for_employee
+        from fw.modules.org import create_account_on_default
+        from tests.default_password_helpers import TEST_DEFAULT_PASSWORD, ensure_test_default
 
         admin = await UserService.get_or_create_system_admin(session)
-        _, issued, _ = await issue_for_employee(session, emp)
-        default_pwd = issued.password
+        await ensure_test_default(session)
+        await create_account_on_default(session, emp)
+        default_pwd = TEST_DEFAULT_PASSWORD
         await session.commit()
 
     admin_token = AuthService.create_access_token(admin)

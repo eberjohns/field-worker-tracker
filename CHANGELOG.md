@@ -1,6 +1,28 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.52.0] - 2026-12-07
+### Changed (owner's review, 7 Dec 2026; DEC-74)
+- **The company default password is back** and replaces the per-account temporary passwords (DEC-72).
+  - The Admin sets it in **Settings › Passwords**. Only its hash is stored (new table `company_default_password`, migration 0036), and no API, log or audit entry shows it.
+  - New employees, imported accounts and Admin resets sign in with it, on the web and the phone. They must change it at the first sign-in, can't keep it, and it expires after `default_password_max_days`.
+  - Setting a new default moves everyone still on it to the new one. No more printed slips: the first-password downloads (`POST /imports/{id}/first-passwords`, `POST /employees/first-passwords`) are removed.
+  - Reset password and Add employee return no password; `GET/PUT /settings/default-password` are new.
+  - Mobile contract rev 1.5.0 (behaviour only; the app needs no change).
+- **One server for every country** (replaces DEC-54's separate Saudi server).
+  - Day close and pending-visit detection now run for every country, each after its own midnight. Before this, Saudi workers never got their day closed (audit L3).
+  - Accommodation boundaries are checked against every country's area, so a Saudi camp no longer gets an "outside UAE" warning.
+  - The lockout message names its time zone.
+- **New worksite wizard:** the *Contract renewal no.* and *Manual labour budget* fields are gone. The budget is always calculated. The stored fields and import columns stay.
+- **New / Edit accommodation:** code, name and address only; the location comes from the boundary drawn next. The code is pre-filled with the next free one (`GET /accommodations/next-code`). This also fixes Search in that form submitting the page.
+- **Live Map:** a place search box, like the boundary editor's.
+- **My Location** (boundary editor): moves the map only to a precise position inside a covered country. A computer's internet-based guess (for example London) gets a warning instead.
+- **Demo generator:** P6's pending visits now cover every status (open, escalated, explained, rescheduled to a coming day, closed), through the real services.
+- Country hints on Add employee and the wizard now say what the country decides, time rules included.
+### Fixed
+- **Pending visits: Reschedule** failed with a server error when the worker already had work on the new day (every follow-up was saved as the day's first visit). It now goes after that day's visits. Found by the new demo data.
+- **Add employee** started with *Landscape Gardener*, which isn't in the managed list, so saving failed. The trade now starts empty and offers only the managed list, for every role.
+
 ## [1.51.0] - 2026-12-07
 ### Added (owner, 7 Dec 2026; DEC-73)
 - **New accommodation** on the Accommodations tab, for Admin and Engineer. The form takes the code, name and address, and a location you click on the map (with place search) or type. A point outside every country's area gets a warning, and the form says when latitude and longitude look swapped. **Create and draw boundary** opens the boundary editor next. **Edit** uses the same form and can now change the location. Deactivating stays Admin only (DEC-61).

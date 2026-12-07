@@ -93,6 +93,10 @@ P9_TALLY, P11_TALLY, P12_TALLY = "2020", "2024", "2008"
 P5_SUPERVISOR_TALLY = "2702"
 P5_TARGET = ("22A11702", "A")  # Le Pont
 P6_SKIPPED_JOB = "22A14107"
+# Pending-visit follow-ups, by the scenario's words (owner, 7 Dec 2026): the supervisor explains,
+# the engineer reschedules to a coming day or closes it. D-1 and D-9 stay OPEN.
+PV_EXPLANATION = "Gate locked when the crew arrived; the client's guard came after 14:00 (demo)."
+PV_CLOSE_REASON = "Client cancelled the visit for that week (demo)."
 TABLES = (
     "base_roster_templates",
     "base_roster_entries",
@@ -187,6 +191,7 @@ class Summary:
     worker_days: int = 0
     day_close_calculations: int = 0
     pending_visits_detected: int = 0
+    pending_visit_follow_ups: Counter[str] = field(default_factory=Counter)
     reviews_approved: int = 0
     reviews_refused: int = 0
     payroll_run_id: UUID | None = None
@@ -526,6 +531,9 @@ def plan_scenarios(
         ("P4", P4_TALLY, d_last - timedelta(days=10), "stays 75 min after the planned end (OT1)"),
         ("P6", P6_TALLY, d_last - timedelta(days=1), f"skips {P6_SKIPPED_JOB} (pending visit)"),
         ("P6", P6_TALLY, d_last - timedelta(days=9), f"skips {P6_SKIPPED_JOB} (escalated)"),
+        ("P6", P6_TALLY, d_last - timedelta(days=5), f"skips {P6_SKIPPED_JOB} (explained)"),
+        ("P6", P6_TALLY, d_last - timedelta(days=12), f"skips {P6_SKIPPED_JOB} (rescheduled)"),
+        ("P6", P6_TALLY, d_last - timedelta(days=16), f"skips {P6_SKIPPED_JOB} (closed)"),
         ("P7", P7_TALLY, d_last - timedelta(days=4), "no events at all, no leave (absent)"),
         ("P8", P8_TALLY, d_last - timedelta(days=2), "location off 11:00-12:30 (tracking gap)"),
         ("P9", P9_TALLY, d_last - timedelta(days=3), "events uploaded on D-1 evening (late)"),
@@ -818,13 +826,13 @@ async def ensure_devices(session: AsyncSession, ctx: Context, summary: Summary) 
     """Log each worker in once through the mobile login service (binds ``DEMO-<tally>``) and
     accept the current consent version. Returns tally -> registered device id.
 
-    Accounts have no shared default password any more (2 Dec 2026): a demo worker who hasn't
-    chosen a password yet (no account, awaiting the hand-out, or still on a temporary one) is
-    given the known demo password through the same service Admin uses (``issue_for_employee``),
-    still flagged to change it. Workers who chose their own password are signed in with it only
-    if it is ``FW_DEMO_WORKER_PASSWORD``.
+    The generator doesn't know the company default password (only its hash is stored, 7 Dec
+    2026). A demo worker who hasn't chosen a password yet (no account, or still on the default)
+    gets the known demo password, still flagged to change it, like a reset. Workers who chose
+    their own password are signed in with it only if it is ``FW_DEMO_WORKER_PASSWORD``.
     """
-    from fw.modules.org import RegisteredDevice, account_for, issue_for_employee
+    from fw.modules.identity import hash_password
+    from fw.modules.org import RegisteredDevice, account_for, create_account_on_default
     from fw.modules.sync import ConsentRecord, MobileLoginRequest, SyncService
     from fw.modules.sync.schemas import MobileDeviceRegistration, PlatformEnum
 
@@ -856,8 +864,16 @@ async def ensure_devices(session: AsyncSession, ctx: Context, summary: Summary) 
                 os_version="Android 14",
             )
             account = await account_for(session, emp)
-            if account is None or account.must_change_password:
-                await issue_for_employee(session, emp, password=demo_password)
+            if account is None:
+                account = await create_account_on_default(session, emp)
+            if account.must_change_password:
+                account.credential_hash = hash_password(demo_password)
+                account.awaiting_first_password = False
+                account.password_changed_at = datetime.now(UTC)
+                account.locked_until = None
+                account.failed_attempts = 0
+                account.version += 1
+                await session.flush()
                 summary.passwords_set += 1
             try:
                 _, _, _, _, active = await SyncService.authenticate_mobile_worker(
@@ -1282,9 +1298,10 @@ async def run(opts: Options) -> Summary:
             log(opts, "3-4/6 Events and day close, day by day")
             await play_days(session, ctx, assignments, devices, scenarios, opts, clock, summary)
 
-            log(opts, "5/6 Reviews")
+            log(opts, "5/6 Reviews and pending-visit follow-ups")
             clock.set(datetime.now(UTC))
             await approve_reviews(session, ctx, opts, summary)
+            await follow_up_pending_visits(session, ctx, scenarios, opts, summary)
 
             set_system_clock(previous_clock)  # payroll runs on the real clock
             if opts.payroll and opts.date_from <= date(2026, 10, 31):
@@ -1452,6 +1469,84 @@ async def approve_reviews(
         )
 
 
+async def follow_up_pending_visits(
+    session: AsyncSession,
+    ctx: Context,
+    scenarios: list[Scenario],
+    opts: Options,
+    summary: Summary,
+) -> None:
+    """Give the planted pending visits every status through the real services (owner, 7 Dec
+    2026): EXPLAINED by the worker's supervisor; RESCHEDULED by the engineer to the next day the
+    worker works after --to (a FOLLOW_UP shift); explained, then CLOSED by the engineer. The
+    others stay OPEN (D-1 new, D-9 escalated). Only OPEN visits are touched, so a rerun is a no-op.
+    """
+    from fw.modules.attendance import PendingVisit, PendingVisitsService
+    from fw.modules.org import EmployeeReportingLine, account_for, create_account_on_default
+
+    worker = ctx.emp(P6_TALLY)
+    actions = {
+        s.day: s.what.rsplit("(", 1)[-1].rstrip(")")
+        for s in scenarios
+        if s.code == "P6" and not s.note.startswith("skipped")
+    }
+    wanted = {d: a for d, a in actions.items() if a in ("explained", "rescheduled", "closed")}
+    if not wanted:
+        return
+    sup_id = (
+        await session.execute(
+            select(EmployeeReportingLine.manager_id).where(
+                EmployeeReportingLine.employee_id == worker.id,
+                EmployeeReportingLine.relationship == "SUPERVISOR",
+                EmployeeReportingLine.is_active.is_(True),
+            )
+        )
+    ).scalar()
+    supervisor_user = None
+    if sup_id is not None and sup_id in ctx.by_id:
+        sup_emp = ctx.by_id[sup_id]
+        supervisor_user = await account_for(session, sup_emp) or await create_account_on_default(
+            session, sup_emp
+        )
+    explainer = supervisor_user or ctx.engineer
+
+    visits = (
+        (
+            await session.execute(
+                select(PendingVisit).where(
+                    PendingVisit.employee_id == worker.id,
+                    PendingVisit.due_date.in_(list(wanted)),
+                    PendingVisit.status == "OPEN",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for pv in visits:
+        action = wanted[pv.due_date]
+        try:
+            if action in ("explained", "closed"):
+                await PendingVisitsService.explain_pending_visit(
+                    session, pv.id, explainer, PV_EXPLANATION
+                )
+            if action == "closed":
+                await PendingVisitsService.close_pending_visit(
+                    session, pv.id, ctx.engineer, PV_CLOSE_REASON
+                )
+            if action == "rescheduled":
+                day = opts.date_to + timedelta(days=1)
+                while is_off(worker, day) or day in ctx.holidays:
+                    day += timedelta(days=1)
+                await PendingVisitsService.reschedule_pending_visit(
+                    session, pv.id, ctx.engineer, day, [worker.id]
+                )
+            summary.pending_visit_follow_ups[action] += 1
+        except AppError as exc:
+            summary.notes.append(f"Pending visit {pv.due_date} not {action}: {app_error_text(exc)}")
+    await session.commit()
+
+
 async def payroll_draft(session: AsyncSession, ctx: Context, summary: Summary) -> None:
     from fw.modules.payroll import PayrollRunCreate, PayrollService
 
@@ -1607,6 +1702,9 @@ async def reset_generated(
                         ScheduledWork.reassignment_request_id.in_(reassign_ids)
                         if reassign_ids
                         else false(),
+                        # Follow-ups the generator's reschedule made (owner, 7 Dec 2026).
+                        (ScheduledWork.source == "FOLLOW_UP")
+                        & (ScheduledWork.work_date >= since),
                     ),
                 )
             )
@@ -1799,6 +1897,11 @@ def print_summary(opts: Options, summary: Summary, names: dict[str, str]) -> Non
         f"{summary.pending_visits_detected} pending visit(s) detected; reviews approved "
         f"{summary.reviews_approved}"
     )
+    if summary.pending_visit_follow_ups:
+        print(
+            "Pending-visit follow-ups: "
+            + ", ".join(f"{k} {v}" for k, v in sorted(summary.pending_visit_follow_ups.items()))
+        )
     if summary.payroll_run_id:
         print(f"October payroll draft: run {summary.payroll_run_id} (DRAFT, not approved)")
     print("Planted scenarios:")

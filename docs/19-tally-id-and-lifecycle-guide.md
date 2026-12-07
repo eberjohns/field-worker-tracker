@@ -4,7 +4,7 @@ This guide explains how **Field Worker Tracker (FWT)** handles:
 1. Changing an employee's **Tally ID** (e.g., transitioning a newly onboarded worker from a temporary probation ID to a permanent Tally payroll number).
 2. What happens to the **old Tally ID**, why historical records stay intact, and the **reuse guardrail**.
 3. **Admin-only Deactivation** and **Option A Clean Reactivation** for Employees, Worksites, and Job Items.
-4. **Passwords** (Admin): temporary passwords for new accounts, resets and first-password hand-outs (DEC-72).
+4. **Passwords** (Admin): the company default password for new accounts, imports and resets (DEC-74).
 
 ---
 
@@ -121,27 +121,26 @@ Therefore, FWT implements **Option A (Clean Reactivation)**:
 
 ## 4. Passwords (Admin)
 
-There is **no company default password** (DEC-72, 2 Dec 2026). Every account gets its **own random temporary password**, for example `Kp7m-4Xq9-Wt2z`. It is never stored where anyone can read it back, and it isn't in any log or audit entry. The person must change it at their first sign-in, on the web or on the phone. If they don't within `default_password_max_days` (7 days), the account locks until you issue a new one.
+Since 7 Dec 2026 there is **one company default password** (DEC-74; it replaces DEC-72's per-account temporary passwords). You set it in **Settings › Passwords**. Only a scrambled copy (a hash) is stored, so nobody can read it back, and it isn't in any log or audit entry. Tell people the password yourself.
 
-### 4.1 Where a temporary password comes from
+### 4.1 Who uses it
 
-| Situation | What you do | What you get |
-|---|---|---|
-| You add one employee (Employees → Add employee) | Save | A dialog shows the password **once**, with **Copy**. Hand it over in person. |
-| Someone forgot their password, or it expired | Employee → Devices & Security → **Reset password** (or Users → Reset password) | A new password, shown **once**. The old one stops working and the person is signed out everywhere. |
-| An import added people | Imports → after the commit, **Download first passwords** | A ZIP, **once**: a printable PDF (one page group per supervisor, one slip per person with name, Tally ID, password and valid-until date, cut lines) and the same list as a CSV. |
-| A crew never got their passwords, or the import file was lost | The supervisor's profile → Devices & Security → **Crew first passwords** | The same ZIP, for their direct reports who have no password yet. Once. |
+| Situation | What happens |
+|---|---|
+| You add one employee (Employees → Add employee) | Their account starts on the default. They sign in with their Tally ID and the default. |
+| An import added people | Same, for every new account. The Imports page says how many. |
+| Someone forgot their password, or it expired | Employee → Devices & Security → **Reset password** (or Users → Reset password). The account goes back to the default, the old password stops working, and the person is signed out everywhere. |
 
-Accounts made by an import show **Not handed out yet** on the Users page. Nobody can sign in to them until you download their first passwords.
+Everyone on the default must choose their own password at the first sign-in, on the web or the phone, and can't keep the default. If they don't sign in within `default_password_max_days` (7 days), the account locks until you reset it. The Users page shows these accounts as **Company default**.
 
-### 4.2 Handing out slips
+### 4.2 Setting or changing the default
 
-1. Print the PDF. Each page group is for one supervisor.
-2. Give each supervisor their pages. The supervisor cuts along the lines and gives each worker **only their own** slip.
-3. Delete the ZIP and the CSV once the slips are out. They can't be downloaded again, so a lost slip means **Reset password** for that person.
+1. Settings › Passwords › **Company default password**. Type the new password twice (at least 8 characters).
+2. Everyone still on the old default moves to the new one, and their 7 days start again. People who chose their own password aren't affected.
+3. Until a default is set, accounts on it **can't sign in**. Add employee, Reset password and the Imports page warn you.
 
 ### 4.3 What you can't do
 
-- **See a password again.** Close the dialog and it's gone; issue a new one instead.
+- **See the default again.** Set a new one instead.
 - **Reset the Admin account here.** The only Admin is reset on the server: `docker compose exec api python tools/admin_account.py reset` (runbook 11).
-- **Set a shared password for everyone.** The old `default_password` setting is retired; an old workbook's row for it is skipped with a warning.
+- **Set it through Company Settings or an import.** The old `default_password` setting row is retired; an old workbook's row for it is skipped with a warning.

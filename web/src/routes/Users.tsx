@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { TemporaryPasswordDialog, issuedPasswordFrom, type IssuedPassword } from "../features/admin/TemporaryPassword";
+import { RESET_TITLE, resetMessage, resetOutcome } from "../features/admin/defaultPassword";
 import { describeError, ensureOk, SkeletonTable, useDialogs, useToast } from "../ui";
 import { KeyRound, AlertCircle, RefreshCw, LockOpen } from "lucide-react";
 
@@ -26,7 +26,6 @@ export const UsersAdmin: React.FC = () => {
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [issuedPassword, setIssuedPassword] = useState<IssuedPassword | null>(null);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -53,9 +52,9 @@ export const UsersAdmin: React.FC = () => {
 
   const handleResetPassword = async (userId: string, username: string) => {
     const ok = await dialogs.confirm({
-      title: "Issue a new temporary password?",
-      message: `'${username}' gets a new temporary password, shown to you once. The current one stops working and every session is signed out.`,
-      confirmLabel: "Issue password",
+      title: RESET_TITLE,
+      message: resetMessage(username),
+      confirmLabel: "Reset password",
       variant: "destructive",
     });
     if (!ok) return;
@@ -67,7 +66,8 @@ export const UsersAdmin: React.FC = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       await ensureOk(res, "Failed to reset password");
-      setIssuedPassword(issuedPasswordFrom(await res.json()));
+      const outcome = resetOutcome(await res.json());
+      toast[outcome.tone](outcome.title, outcome.detail);
       fetchUsers();
     } catch (err: any) {
       setErrorMessage(describeError(err, "Failed to reset password").message);
@@ -148,11 +148,11 @@ export const UsersAdmin: React.FC = () => {
                   <td className="p-4">
                     {u.awaiting_first_password ? (
                       <span className="px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-700 font-medium">
-                        Not handed out yet
+                        Company default
                       </span>
                     ) : u.must_change_password ? (
                       <span className="px-2 py-0.5 rounded text-xs bg-amber-100 text-amber-800 font-medium">
-                        Temporary: must change
+                        Must change
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded text-xs bg-emerald-100 text-emerald-800 font-medium">
@@ -204,7 +204,6 @@ export const UsersAdmin: React.FC = () => {
           </table>
         )}
       </div>
-      <TemporaryPasswordDialog issued={issuedPassword} onClose={() => setIssuedPassword(null)} />
     </div>
   );
 };

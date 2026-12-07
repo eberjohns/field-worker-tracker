@@ -150,6 +150,6 @@ Effective-dated values in `company_setting_values` (country-scoped where noted).
 | `login_max_failed_attempts` / `login_lockout_minutes` | 5 / 15 | attempts / min | client (DEC-66) |
 | `budget_only_staff_types` | list | - | chosen by Admin from the staff types found in job items |
 | `max_location_accuracy_m`, `clock_skew_tolerance_s`, `event_future_tolerance_s`, `event_max_age_days`, `no_activity_alert_after_minutes`, `stale_device_hours`, `location_policy_version` | 100, 120, 300, 7, 60, 24, 1 | - | proposed |
-The full catalog, with what is seeded, is `16-company-settings.md`. There is no default password: every account gets its own temporary password (DEC-72). Planned times and seasons live in **time rules** (`design/D3-time-rules-and-attendance-report.md`).
+The full catalog, with what is seeded, is `16-company-settings.md`. The company default password is set by the Admin in Settings › Passwords and stored as a hash only (DEC-74). Planned times and seasons live in **time rules** (`design/D3-time-rules-and-attendance-report.md`).
 
 Notes: `provision_*` values are **defaults** used when a salary-revision line leaves that provision blank (per-grade values win). Country-specific settings (currency, default weekly off day, provisions, gratuity) are stored per country. Every value is effective-dated; changing one adds a new row with a start date.

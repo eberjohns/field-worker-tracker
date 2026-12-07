@@ -45,6 +45,11 @@ MAX_CATCH_UP_DAYS = 31
 DAILY_JOBS = ("roster_materialise", "document_expiry", "retention_purge", "yearly_archive")
 
 
+def job_names_by_country() -> list[str]:
+    """``day_close_AE``, ``pending_visits_AE``, ``day_close_SA``, … for every country."""
+    return [name for c in SITE_COUNTRIES for name in (f"day_close_{c}", f"pending_visits_{c}")]
+
+
 def _json_safe(result: Any) -> dict[str, Any]:
     value = json.loads(json.dumps(result, default=str))
     return value if isinstance(value, dict) else {"value": value}
@@ -233,13 +238,12 @@ class WorkerScheduler:
 
     async def run_all_once(self) -> None:
         """Execute all scheduled jobs once (useful for tests and manual invocations)."""
-        settings = get_settings()
-        country = settings.DEPLOYMENT_COUNTRY
         # Profile changes first: everything after reads the profile in force today (DEC-68).
         await self.run_profile_changes()
         await self.run_watchdogs()
-        await self.run_day_close(country)
-        await self.run_pending_visits(country)
+        for country in SITE_COUNTRIES:
+            await self.run_day_close(country)
+            await self.run_pending_visits(country)
         await self.run_roster_materialise()
         await self.run_document_expiry()
         await self.run_retention_purge()
@@ -316,11 +320,14 @@ class WorkerScheduler:
             or _now() - watchdogs.last_success_at >= WATCHDOG_EVERY
         ):
             due["watchdogs"] = []
-        yesterday = site_today(country) - timedelta(days=1)
-        for name in (f"day_close_{country}", f"pending_visits_{country}"):
-            dates = cls.catch_up_dates(runs.get(name), yesterday)
-            if dates:
-                due[name] = dates
+        # One server for every country (owner, 7 Dec 2026): each country's day jobs run after
+        # that country's own midnight (was: the deployment country only, audit L3).
+        for site_country in SITE_COUNTRIES:
+            yesterday = site_today(site_country) - timedelta(days=1)
+            for name in (f"day_close_{site_country}", f"pending_visits_{site_country}"):
+                dates = cls.catch_up_dates(runs.get(name), yesterday)
+                if dates:
+                    due[name] = dates
         for name in DAILY_JOBS:
             if cls._daily_due(runs.get(name), country):
                 due[name] = []
@@ -337,27 +344,22 @@ class WorkerScheduler:
             "retention_purge": self.run_retention_purge,
             "yearly_archive": self.run_yearly_archive,
         }
-        day_runners: dict[str, Callable[[str, date], Coroutine[Any, Any, Any]]] = {
-            f"day_close_{country}": self.run_day_close,
-            f"pending_visits_{country}": self.run_pending_visits,
-        }
+        day_runners: dict[str, tuple[str, Callable[[str, date], Coroutine[Any, Any, Any]]]] = {}
+        for site_country in SITE_COUNTRIES:
+            day_runners[f"day_close_{site_country}"] = (site_country, self.run_day_close)
+            day_runners[f"pending_visits_{site_country}"] = (site_country, self.run_pending_visits)
         # Profile changes first: everything after reads the profile in force today (DEC-68).
-        order = [
-            "profile_changes",
-            "watchdogs",
-            f"day_close_{country}",
-            f"pending_visits_{country}",
-            *DAILY_JOBS,
-        ]
+        order = ["profile_changes", "watchdogs", *job_names_by_country(), *DAILY_JOBS]
         done: dict[str, Any] = {}
         for name in order:
             if name not in due or (only is not None and name not in only):
                 continue
             if name in day_runners:
                 days: list[str] = []
+                job_country, runner = day_runners[name]
                 for day in due[name]:
                     started = _now()
-                    result = await day_runners[name](country, day)
+                    result = await runner(job_country, day)
                     await self._record(name, started_at=started, result=result, covered_date=day)
                     if result is None:
                         break  # retried from this day on the next pass
