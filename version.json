@@ -1,9 +1,9 @@
 {
-  "version": "1.55.0",
+  "version": "1.56.0",
   "major": 1,
-  "minor": 55,
+  "minor": 56,
   "patch": 0,
-  "last_branch": "feat/supervision-cost",
-  "last_commit": "9d805ad",
-  "updated_at": "2026-12-07T18:39:33.559183+00:00"
+  "last_branch": "feat/driver-sched-leave-pay",
+  "last_commit": "e8a4cd5",
+  "updated_at": "2026-12-07T19:06:13.736607+00:00"
 }

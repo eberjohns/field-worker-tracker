@@ -40,6 +40,7 @@ from fw.modules.settings import (
     SettingsService,
 )
 from fw.rules.lookups import STAFF_GRADE_DESCRIPTION
+from fw.rules.scheduling.leave import normalize_paid_leave_types
 from fw.rules.settings_visibility import (
     RETIRED_SETTING_KEYS,
     SECRET_SETTING_KEYS,
@@ -188,10 +189,16 @@ async def update_setting(
             ),
             status_code=422,
         )
+    value = payload.value
+    if key == "paid_leave_types":  # DEC-78: only known leave types, each once
+        try:
+            value = normalize_paid_leave_types(value)
+        except ValueError as exc:
+            raise AppError(code="INVALID_SETTING_VALUE", message=str(exc), status_code=422) from exc
     row = await SettingsService.set_setting(
         session=session,
         key=key,
-        value=payload.value,
+        value=value,
         country=payload.country,
         effective_from=payload.effective_from,
         unit=payload.unit,
@@ -206,7 +213,7 @@ async def update_setting(
             {
                 "key": key,
                 "country": payload.country,
-                "value": payload.value,
+                "value": value,
                 "effective_from": str(row.effective_from),
             }
         )

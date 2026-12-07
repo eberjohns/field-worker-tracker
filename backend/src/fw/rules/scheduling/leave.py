@@ -48,6 +48,43 @@ class LeaveRecord:
 
 URGENT_LEAVE_TYPES = frozenset({LeaveType.EMERGENCY.value, LeaveType.SICK.value})
 
+# Which leave types payroll pays (DEC-78, pending client confirmation, C6): the company setting
+# ``paid_leave_types`` (a list); these are its defaults. Any type not in the list is unpaid: its
+# hours are deducted as missed hours.
+DEFAULT_PAID_LEAVE_TYPES: tuple[str, ...] = (LeaveType.ANNUAL.value, LeaveType.SICK.value)
+
+
+def normalize_paid_leave_types(value: object) -> list[str]:
+    """The ``paid_leave_types`` setting as a clean list: upper case, known types only, each once,
+    in the order of ``LeaveType``. Takes a list, a JSON list or comma-separated text (an import
+    cell). Raises ValueError for anything else, naming the unknown types."""
+    if isinstance(value, str):
+        text = value.strip()
+        if text.startswith("[") and text.endswith("]"):
+            text = text[1:-1]
+        value = [x.strip().strip("'\"") for x in text.split(",") if x.strip()]
+    if not isinstance(value, list):
+        raise ValueError("paid_leave_types must be a list of leave types.")
+    wanted = {str(v).strip().upper() for v in value if str(v).strip()}
+    known = {lt.value for lt in LeaveType}
+    unknown = sorted(wanted - known)
+    if unknown:
+        raise ValueError(
+            f"Unknown leave type(s): {', '.join(unknown)}. Use {', '.join(sorted(known))}."
+        )
+    return [lt.value for lt in LeaveType if lt.value in wanted]
+
+
+def paid_leave_types_or_default(value: object) -> frozenset[str]:
+    """The paid leave types from a stored setting value, ignoring entries that aren't leave types;
+    the defaults when there is no setting."""
+    if value is None:
+        return frozenset(DEFAULT_PAID_LEAVE_TYPES)
+    if not isinstance(value, list):
+        return frozenset()
+    known = {lt.value for lt in LeaveType}
+    return frozenset(v for v in (str(x).strip().upper() for x in value) if v in known)
+
 
 def validate_leave_dates(
     from_date: date,

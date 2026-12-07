@@ -32,6 +32,7 @@ PAY_SETTING_KEYS: Final[frozenset[str]] = frozenset(
         "provision_medical",
         "gratuity_days_per_year",
         "leave_salary_divisor",
+        "paid_leave_types",  # DEC-78
     }
 )
 

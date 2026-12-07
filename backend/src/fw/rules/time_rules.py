@@ -162,6 +162,20 @@ class ResolvedTimeSchedule:
     site_ids: list[UUID] = field(default_factory=list)
 
 
+def driver_planned_minutes(schedule: ResolvedTimeSchedule) -> int | None:
+    """A driver's plan for a day with assigned work (DEC-76): the planned camp-to-camp day minus
+    the break. None without planned accommodation times (then the site hours stay the plan).
+    Attendance (the day's required minutes) and payroll (the Sched column) both use this."""
+    if (
+        schedule.has_accommodation
+        and schedule.accommodation_start is not None
+        and schedule.accommodation_end is not None
+        and schedule.planned_total_minutes > schedule.break_minutes
+    ):
+        return schedule.planned_total_minutes - schedule.break_minutes
+    return None
+
+
 @dataclass(frozen=True)
 class DefaultTimes:
     """Company default planned times (settings ``default_*``), used where no time rule sets one."""

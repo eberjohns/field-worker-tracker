@@ -22,11 +22,13 @@ import {
   EyeOff,
   ListChecks,
   Server,
+  CalendarCheck,
 } from "lucide-react";
 import { ArchiveSettings } from "../features/admin/ArchiveSettings";
 import { MapUsagePanel } from "../features/admin/MapUsagePanel";
 import { ScheduledJobsPanel } from "../features/admin/ScheduledJobsPanel";
 import { ManagedListsPanel } from "../features/lookups/ManagedListsPanel";
+import { LeaveTypesPanel } from "../features/leave/LeaveTypesPanel";
 import { TimeRulesPanel } from "../features/timeRules/TimeRulesPanel";
 import { levelLabel } from "../features/timeRules/timeRules";
 import { addLookupValue, lookupLoaded, useLookup } from "../features/lookups/useLookup";
@@ -111,11 +113,11 @@ export const Settings: React.FC = () => {
   const toast = useToast();
   const { token, user } = useAuth();
   const [activeTab, setActiveTab] = useState<
-    "company" | "timerules" | "checktool" | "holidays" | "budget" | "lists" | "password" | "consent" | "database" | "archive" | "system"
+    "company" | "timerules" | "checktool" | "holidays" | "budget" | "lists" | "leave" | "password" | "consent" | "database" | "archive" | "system"
   >(() => {
     // ?tab=password etc. opens a tab directly (the import page links to Passwords).
     const t = new URLSearchParams(window.location.search).get("tab");
-    const tabs = ["company", "timerules", "checktool", "holidays", "budget", "lists", "password", "consent", "database", "archive", "system"] as const;
+    const tabs = ["company", "timerules", "checktool", "holidays", "budget", "lists", "leave", "password", "consent", "database", "archive", "system"] as const;
     return (tabs as readonly string[]).includes(t ?? "") ? (t as (typeof tabs)[number]) : "company";
   });
 
@@ -221,7 +223,7 @@ export const Settings: React.FC = () => {
 
   useEffect(() => {
     setErrorMessage(null);
-    if (activeTab === "company" || activeTab === "budget" || activeTab === "password") {
+    if (activeTab === "company" || activeTab === "budget" || activeTab === "leave" || activeTab === "password") {
       fetchSettings();
     } else if (activeTab === "timerules") {
     } else if (activeTab === "consent") {
@@ -544,6 +546,8 @@ export const Settings: React.FC = () => {
           { id: "holidays", label: "Public Holidays", icon: Calendar },
           { id: "budget", label: "Budget-Only Roles", icon: Users },
           { id: "lists", label: "Managed Lists", icon: ListChecks },
+          // Which leave types payroll pays (DEC-78): a pay rule, Admin only.
+          ...(user?.role === "ADMIN" ? [{ id: "leave", label: "Leave Types", icon: CalendarCheck }] : []),
           { id: "password", label: "Passwords", icon: KeyRound },
           { id: "consent", label: "Consent Notice", icon: ShieldCheck },
           ...(user?.role === "ADMIN"
@@ -977,6 +981,18 @@ export const Settings: React.FC = () => {
             );
           })()}
         </div>
+      )}
+
+      {/* Leave Types (DEC-78, Admin only): which leave types payroll pays */}
+      {activeTab === "leave" && user?.role === "ADMIN" && (
+        <LeaveTypesPanel
+          setting={settings.find((s) => s.setting_key === "paid_leave_types")}
+          countryFilter={countryFilter}
+          asOfDate={asOfDate}
+          token={token}
+          onSaved={fetchSettings}
+          onHistory={handleOpenHistory}
+        />
       )}
 
       {/* TAB 6: Passwords (owner, 7 Dec 2026: one company default password) */}

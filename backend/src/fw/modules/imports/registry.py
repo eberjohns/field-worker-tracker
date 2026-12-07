@@ -1294,6 +1294,16 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "rounded down; 0 = every minute (DEC-75, pending client confirmation)",
             },
             {
+                "setting_key": "paid_leave_types",
+                "value": '["ANNUAL", "SICK"]',
+                "unit": "list",
+                "country": None,
+                "effective_from": "2026-01-01",
+                "status": "PROPOSED_DEFAULT",
+                "description": "Leave types payroll pays (ANNUAL, SICK, EMERGENCY, UNPAID, OTHER); "
+                "any other type is deducted as missed hours (DEC-78, pending client confirmation)",
+            },
+            {
                 "setting_key": "min_visit_minutes",
                 "value": "10",
                 "unit": "min",

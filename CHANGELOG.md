@@ -1,6 +1,11 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.56.0] - 2026-12-08
+### Changed (owner, 8 Dec 2026)
+- **A driver's scheduled hours are their camp-to-camp plan** (DEC-76). Payroll's Sched for a driver is the planned camp-to-camp day minus the break on each day with assigned work, resolved as attendance resolves the day's plan, not the hours of the site jobs they drive to (for example 312 h instead of 208 h in October). The Payroll screen now shows Sched in the Std / Sched / Worked column, marked *camp to camp* for drivers; the record's snapshot says `scheduled_hours_basis`.
+- **Leave pay is a setting per leave type** (DEC-78, pending client confirmation, C6). The new company setting `paid_leave_types` lists the paid types; the defaults keep today's behaviour (annual and sick paid; emergency, unpaid and other leave deducted as missed hours). Admin changes it in the new Settings › Leave Types tab (Admin only), effective from a date and per country if needed. Unknown leave types are refused (`422 INVALID_SETTING_VALUE`), in the API and in the settings import. Migration 0039 seeds it.
+
 ## [1.55.0] - 2026-12-08
 ### Added (supervision cost, owner, 7 Dec 2026, DEC-77)
 - **Supervision cost goes to worksites.** A supervisor, superintendent or engineer with no hours of their own was "cost not allocated". Now a supervisor's cost goes to their assigned worksites, weighted by their crew's approved attended minutes (equal split if none), and a superintendent's or engineer's to the worksites of the supervisors reporting to them. Anyone with no worksites goes to the overhead pool, by each site's share of the run's worker cost, and is listed as `COST_BY_POOL` in the run issues. Job cost allocations now carry `kind` (DIRECT or SUPERVISION) and `staff_type` (migration 0038).

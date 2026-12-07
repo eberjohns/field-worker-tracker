@@ -28,6 +28,7 @@ from fw.rules.scheduling.excel import (
     build_roster_excel_bytes,
 )
 from fw.rules.scheduling.leave import (
+    DEFAULT_PAID_LEAVE_TYPES,
     LeaveRecord,
     LeaveStatus,
     LeaveType,
@@ -101,6 +102,7 @@ __all__ = [
     "LeaveRecord",
     "LeaveStatus",
     "LeaveType",
+    "DEFAULT_PAID_LEAVE_TYPES",
     "OperationalShiftInput",
     "PacingWindow",
     "PeriodQuotaResult",
