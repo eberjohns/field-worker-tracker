@@ -1,6 +1,14 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.53.3] - 2026-12-07
+### Changed (Payroll screen, owner, 7 Dec 2026)
+- **Not tracked.** A supervisor, superintendent, engineer or other non-worker with no scheduled work and no attendance in the month shows **Not tracked** in Std / Worked, not "Worked 0.0h". No shortfall is ever counted for them; approved unpaid leave is still deducted. DEC-49 is unchanged: someone who does get a plan is measured like a worker.
+- **Missing salary structure.** The draft no longer gives these records a cost made of provisions only (for example AED 884.10). Gross, net and staff cost show "—" with a *Missing salary structure* flag. The record's costs are zero, it gets no job cost allocation, and it is left out of the run's totals until a salary exists and the draft is recalculated. The issues panel and the Employer Cost card say how many are left out.
+- **New draft issue `NO_SCHEDULED_WORK`:** "N workers had no scheduled work this month", with their Tally IDs, so a month with no plan is noticed before approval.
+- Records carry `not_tracked` and `missing_salary_structure`; the issues reply has `no_scheduled_work_count`; the run totals have `not_tracked_count` and `missing_salary_structure_count`. Drafts made before this read `not_tracked` from the record (non-worker, no scheduled hours, no attendance).
+- The role filter on the records table now has Superintendents.
+
 ## [1.52.0] - 2026-12-07
 ### Changed (owner's review, 7 Dec 2026; DEC-74)
 - **The company default password is back** and replaces the per-account temporary passwords (DEC-72).

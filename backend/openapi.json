@@ -28082,6 +28082,16 @@
             ],
             "title": "Role"
           },
+          "not_tracked": {
+            "type": "boolean",
+            "title": "Not Tracked",
+            "default": false
+          },
+          "missing_salary_structure": {
+            "type": "boolean",
+            "title": "Missing Salary Structure",
+            "default": false
+          },
           "standard_hours": {
             "type": "string",
             "title": "Standard Hours"
@@ -28610,6 +28620,11 @@
             "title": "Cost Not Allocated Count",
             "default": 0
           },
+          "no_scheduled_work_count": {
+            "type": "integer",
+            "title": "No Scheduled Work Count",
+            "default": 0
+          },
           "issues": {
             "items": {
               "$ref": "#/components/schemas/PayrollIssueItem"
@@ -28846,6 +28861,16 @@
               }
             ],
             "title": "Currency"
+          },
+          "not_tracked_count": {
+            "type": "integer",
+            "title": "Not Tracked Count",
+            "default": 0
+          },
+          "missing_salary_structure_count": {
+            "type": "integer",
+            "title": "Missing Salary Structure Count",
+            "default": 0
           }
         },
         "type": "object",

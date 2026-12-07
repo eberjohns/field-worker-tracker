@@ -8440,6 +8440,16 @@ export interface components {
             employee_role?: string | null;
             /** Role */
             role?: string | null;
+            /**
+             * Not Tracked
+             * @default false
+             */
+            not_tracked: boolean;
+            /**
+             * Missing Salary Structure
+             * @default false
+             */
+            missing_salary_structure: boolean;
             /** Standard Hours */
             standard_hours: string;
             /** Standard Monthly Hours */
@@ -8639,6 +8649,11 @@ export interface components {
              * @default 0
              */
             cost_not_allocated_count: number;
+            /**
+             * No Scheduled Work Count
+             * @default 0
+             */
+            no_scheduled_work_count: number;
             /** Issues */
             issues?: components["schemas"]["PayrollIssueItem"][];
         };
@@ -8768,6 +8783,16 @@ export interface components {
             treat_leaves_as_paid: boolean;
             /** Currency */
             currency?: string | null;
+            /**
+             * Not Tracked Count
+             * @default 0
+             */
+            not_tracked_count: number;
+            /**
+             * Missing Salary Structure Count
+             * @default 0
+             */
+            missing_salary_structure_count: number;
         };
         /**
          * PendingProfileChangeRead
