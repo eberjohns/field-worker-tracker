@@ -60,6 +60,7 @@ from fw.modules.payroll.schemas import (
     SalaryStructureListItem,
     WorkerMobilePayrollSlip,
 )
+from fw.modules.settings import country_time_rules, load_default_times, time_rule_definitions
 from fw.modules.settings.service import SettingsService
 from fw.rules.countries import COUNTRY_CODES, currency_for
 from fw.rules.grades import (
@@ -91,6 +92,14 @@ from fw.rules.payroll import (
     deductible_shortfall_minutes,
     round_money,
     supervision_weights,
+)
+from fw.rules.scheduling.leave import paid_leave_types_or_default
+from fw.rules.time_rules import (
+    DefaultTimes,
+    TimeRuleDefinition,
+    WorkerContext,
+    driver_planned_minutes,
+    resolve_day_schedule,
 )
 
 
@@ -171,6 +180,46 @@ async def _supervision_allocations(
                 )
             )
     return out
+
+
+async def _driver_scheduled_hours(
+    session: AsyncSession,
+    emp: Employee,
+    emp_sched: list[Any],
+    salary_break_minutes: int | None,
+    rules: list[TimeRuleDefinition],
+    defaults_by_day: dict[date, DefaultTimes],
+) -> tuple[Decimal, bool]:
+    """A driver's scheduled hours (DEC-76, owner 8 Dec 2026): on each day with assigned work, the
+    planned camp-to-camp day minus the break, resolved exactly as attendance resolves the day's
+    plan; a day without planned accommodation times keeps its site hours. Also says whether any
+    day used the camp-to-camp plan."""
+    by_day: dict[date, list[Any]] = {}
+    for s in emp_sched:
+        by_day.setdefault(s.work_date, []).append(s)
+    worker = WorkerContext(
+        employee_id=emp.id,
+        country=emp.country,
+        is_driver=True,
+        has_accommodation=emp.accommodation_id is not None,
+    )
+    total = Decimal("0.0")
+    used_plan = False
+    for day, rows in sorted(by_day.items()):
+        if day not in defaults_by_day:
+            defaults_by_day[day] = await load_default_times(session, emp.country, as_of=day)
+        ordered = [s.worksite_id for s in sorted(rows, key=lambda x: (x.sequence, x.id))]
+        plan = driver_planned_minutes(
+            resolve_day_schedule(
+                rules, worker, day, ordered, defaults_by_day[day], salary_break_minutes
+            )
+        )
+        if plan is None:
+            total += sum((Decimal(str(s.assigned_hours)) for s in rows), Decimal("0.0"))
+        else:
+            total += Decimal(plan) / Decimal("60")
+            used_plan = True
+    return round_money(total), used_plan
 
 
 def _bool_setting(value: object) -> bool:
@@ -1120,6 +1169,15 @@ class PayrollService:
                 session, "shortfall_rounding_minutes", payload.country, payload.period_end
             )
         )
+        # Which leave types are paid (DEC-78, pending client confirmation, C6).
+        paid_leave_types = paid_leave_types_or_default(
+            await _required_setting(
+                session, "paid_leave_types", payload.country, payload.period_end
+            )
+        )
+        # Drivers' planned days (DEC-76): the country's time rules, loaded once if needed.
+        driver_rules: list[TimeRuleDefinition] | None = None
+        driver_defaults: dict[date, DefaultTimes] = {}
 
         company_provisions = calculate_provisions(
             visa=visa_prov,
@@ -1247,6 +1305,24 @@ class PayrollService:
                 (Decimal(str(s.assigned_hours)) for s in emp_sched),
                 Decimal("0.0"),
             )
+            # A driver's Sched is their planned camp-to-camp days, the plan attendance measures
+            # them against (DEC-76), not the hours of the site jobs they drive to.
+            scheduled_hours_basis = "SITE_HOURS"
+            if emp.is_driver and emp_sched:
+                if driver_rules is None:
+                    driver_rules = time_rule_definitions(
+                        await country_time_rules(session, payload.country)
+                    )
+                scheduled_hours, used_plan = await _driver_scheduled_hours(
+                    session,
+                    emp,
+                    emp_sched,
+                    salary.break_minutes if salary else None,
+                    driver_rules,
+                    driver_defaults,
+                )
+                if used_plan:
+                    scheduled_hours_basis = "DRIVER_PLAN"
 
             emp_leaves = leave_by_emp.get(emp.id, [])
             approved_leave_dates: set[date] = set()
@@ -1327,11 +1403,8 @@ class PayrollService:
                 if end_d >= start_d:
                     days_count = Decimal(str((end_d - start_d).days + 1))
                     h = days_count * std_hours
-                    if (
-                        payload.treat_leaves_as_paid
-                        or getattr(lv, "is_paid", False)
-                        or lv.leave_type in ("ANNUAL", "SICK")
-                    ):
+                    # Paid or not by leave type: the `paid_leave_types` setting (DEC-78).
+                    if payload.treat_leaves_as_paid or lv.leave_type in paid_leave_types:
                         paid_leave_hours += h
                     else:
                         unpaid_leave_hours += h
@@ -1390,6 +1463,7 @@ class PayrollService:
                     "currency": currency,
                     "shortfall_grace_applies": shortfall_grace_applies,
                     "shortfall_rounding_minutes": shortfall_rounding,
+                    "paid_leave_types": sorted(paid_leave_types),
                     "provisions": {
                         "visa": str(visa_prov),
                         "air_ticket": str(air_prov),
@@ -1414,6 +1488,8 @@ class PayrollService:
                 "missed_hours_deduction": str(missed_deduction),
                 "not_tracked": not_tracked,
                 "missing_salary_structure": salary is None,
+                # SITE_HOURS, or DRIVER_PLAN: a driver's planned camp-to-camp days (DEC-76).
+                "scheduled_hours_basis": scheduled_hours_basis,
             }
 
             rec = PayrollRecord(

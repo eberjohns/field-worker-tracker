@@ -1125,8 +1125,8 @@ export const Payroll: React.FC = () => {
                         <th className="py-2.5 px-4">Worker</th>
                         <th className="py-2.5 px-3">Role</th>
                         <th className="py-2.5 px-3">
-                          <span>Std / Worked</span>
-                          <span className="block text-4xs normal-case text-slate-400 font-normal">26-day target vs actual</span>
+                          <span>Std / Sched / Worked</span>
+                          <span className="block text-4xs normal-case text-slate-400 font-normal">26-day target, plan, actual</span>
                         </th>
                         <th className="py-2.5 px-3">Missed (Ded)</th>
                         <th className="py-2.5 px-3">OT1 (Normal)</th>
@@ -1151,6 +1151,9 @@ export const Payroll: React.FC = () => {
                         const stdDaily = Number(r.standard_hours || 8);
                         const stdMonthly = Number(r.standard_monthly_hours ?? stdDaily * 26);
                         const worked = Number(r.actual_worked_hours ?? r.worked_hours ?? 0);
+                        const sched = Number(r.scheduled_hours ?? 0);
+                        // A driver's plan is their planned camp-to-camp days (DEC-76).
+                        const schedCampToCamp = r.snapshot?.scheduled_hours_basis === "DRIVER_PLAN";
                         const missed = Number(r.missed_hours ?? 0);
                         const missedDed = Number(r.missed_hours_deduction ?? 0);
                         const ot1 = Number(r.ot1_hours ?? 0);
@@ -1192,9 +1195,21 @@ export const Payroll: React.FC = () => {
                                 {r.not_tracked ? (
                                   <span className="text-3xs text-slate-500 font-bold">Not tracked</span>
                                 ) : (
-                                  <span className="text-3xs text-indigo-700 font-bold">
-                                    Worked: {worked.toFixed(1)}h
-                                  </span>
+                                  <>
+                                    <span
+                                      className="text-3xs text-slate-500"
+                                      title={
+                                        schedCampToCamp
+                                          ? "Driver: the planned camp-to-camp days minus the break, the plan attendance measures them against"
+                                          : "Hours of the scheduled site work this month"
+                                      }
+                                    >
+                                      Sched: {sched.toFixed(1)}h{schedCampToCamp ? " (camp to camp)" : ""}
+                                    </span>
+                                    <span className="text-3xs text-indigo-700 font-bold">
+                                      Worked: {worked.toFixed(1)}h
+                                    </span>
+                                  </>
                                 )}
                               </div>
                             </td>

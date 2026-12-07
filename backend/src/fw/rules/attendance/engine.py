@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fw.rules.attendance.gaps import ConstructedGap, calculate_unaccounted_time_minutes
 from fw.rules.attendance.visits import ConstructedVisit
-from fw.rules.time_rules import ResolvedTimeSchedule
+from fw.rules.time_rules import ResolvedTimeSchedule, driver_planned_minutes
 
 
 @dataclass(frozen=True)
@@ -113,15 +113,10 @@ def compute_daily_attendance(inputs: DailyCalculationInputs) -> DailyCalculation
     # A driver is measured camp to camp minus the break (DEC-49), so their plan is the planned
     # camp-to-camp day minus the break, not the hours of the site jobs they drive to (DEC-76,
     # owner review 7 Dec 2026). Without planned accommodation times the site hours stay.
-    if (
-        inputs.is_driver
-        and active_assignments
-        and sched.has_accommodation
-        and sched.accommodation_start is not None
-        and sched.accommodation_end is not None
-        and sched.planned_total_minutes > sched.break_minutes
-    ):
-        required_minutes = sched.planned_total_minutes - sched.break_minutes
+    if inputs.is_driver and active_assignments:
+        driver_plan = driver_planned_minutes(sched)
+        if driver_plan is not None:
+            required_minutes = driver_plan
 
     # 2. Visits classification (Site visits vs Accommodation visits)
     site_visits = [v for v in inputs.visits if v.place_type == "SITE"]

@@ -99,12 +99,22 @@ from fw.rules.lookups import (
     value_key,
 )
 from fw.rules.payroll import compute_next_payroll_month_start
+from fw.rules.scheduling.leave import normalize_paid_leave_types
 from fw.rules.settings_visibility import (
     RETIRED_SETTING_KEYS,
     is_secret_import_row,
     masked_import_payload,
 )
 from fw.rules.time_rules import DEFAULT_RULE_FIELDS, missing_default_fields
+
+
+def _paid_leave_problem(value: object) -> str | None:
+    """Why an imported ``paid_leave_types`` value can't be used (DEC-78), or None."""
+    try:
+        normalize_paid_leave_types(value)
+    except ValueError as exc:
+        return str(exc)
+    return None
 
 
 def to_date_obj(val: Any) -> date | None:
@@ -1338,6 +1348,16 @@ class ImportService:
                         )
                         if row_status == "OK":
                             row_status = "WARNING"
+                    elif s_key == "paid_leave_types" and _paid_leave_problem(s_val):
+                        row_status = "ERROR"
+                        row_codes.append("INVALID_SETTING_VALUE")
+                        row_messages.append(
+                            {
+                                "field": "value",
+                                "code": "INVALID_SETTING_VALUE",
+                                "message": _paid_leave_problem(s_val) or "",
+                            }
+                        )
                     elif (s_key, s_country, s_eff) in existing_settings:
                         s_obj = existing_settings[(s_key, s_country, s_eff)]
                         # Compare json string or raw
@@ -2346,6 +2366,8 @@ class ImportService:
                     except ValueError:
                         parsed_val = trimmed
 
+            if s_key == "paid_leave_types":  # DEC-78; checked in the preview
+                parsed_val = normalize_paid_leave_types(parsed_val)
             if s_key == "budget_only_staff_types":
                 if isinstance(parsed_val, str):
                     if parsed_val.startswith("[") and parsed_val.endswith("]"):
