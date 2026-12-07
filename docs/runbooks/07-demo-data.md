@@ -92,7 +92,7 @@ The full range (1 Oct to 23 Nov: about 1,100 worker-days and 71,000 events) take
 | P8 | 2008 | D-2 | location off 11:00–12:30 (LOCATION_DISABLED / ENABLED): tracking gap |
 | P9 | 2020 | D-3 | that day's events reach the server on D-1 evening: a second calculation version, and the pending visits opened at day close are closed as `VISIT_CONFIRMED_LATE` |
 | P10 | 2023, 2017, 2003 | their leave days | no events; 2017's leave is unpaid |
-| P11 | 2024 (driver) | every working day | camp about 05:45 to about 17:30, measured camp to camp (no overtime: the driver's salary row sets a 12-hour standard day) |
+| P11 | 2024 (driver) | every working day | camp about 05:32 to about 18:26, following the Drivers rule (05:30 to 18:30, break 60). Measured camp to camp, and planned camp to camp minus the break (DEC-76): 720 minutes, his 12-hour standard day. Each day stays inside the grace, so no missed hours and no overtime |
 | P12 | 2008 | weekdays | at 22A15201, another supervisor's site (DEC-57 cross-crew view) |
 
 **The summary at the end** lists:

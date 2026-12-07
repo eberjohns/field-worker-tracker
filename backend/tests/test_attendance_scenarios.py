@@ -595,3 +595,109 @@ def test_scenario_h_client_attendance_table_example():
     assert "SHORTFALL_BEYOND_GRACE" in calc.flags
     assert calc.review_status == "PENDING_REVIEW"
     assert "Short hours" in calc.review_reasons
+
+
+def _driver_day(dep: datetime, ret: datetime, assignments, schedule, std: float = 12.0):
+    acc_id = uuid4()
+    visits = [
+        ConstructedVisit(
+            work_date=dep.date(),
+            place_type="ACCOMMODATION",
+            worksite_id=None,
+            accommodation_id=acc_id,
+            entry_event_id=uuid4(),
+            exit_event_id=uuid4(),
+            entry_at=dep.replace(hour=4),
+            exit_at=dep,
+            exit_inferred=False,
+            last_inside_at=dep,
+            counts_as_completed=True,
+            duration_minutes=30,
+        ),
+        ConstructedVisit(
+            work_date=dep.date(),
+            place_type="ACCOMMODATION",
+            worksite_id=None,
+            accommodation_id=acc_id,
+            entry_event_id=uuid4(),
+            exit_event_id=None,
+            entry_at=ret,
+            exit_at=None,
+            exit_inferred=False,
+            last_inside_at=ret,
+            counts_as_completed=True,
+            duration_minutes=0,
+        ),
+    ]
+    return compute_daily_attendance(
+        DailyCalculationInputs(
+            employee_id=uuid4(),
+            tally_id="DRV02",
+            work_date=dep.date(),
+            is_driver=True,
+            has_accommodation=True,
+            standard_hours=std,
+            schedule=schedule,
+            assignments=assignments,
+            visits=visits,
+            gaps=[],
+            is_public_holiday=False,
+            is_weekly_off=False,
+        )
+    )
+
+
+def test_driver_plan_is_camp_to_camp_minus_break():
+    """DEC-76 (owner review, 7 Dec 2026): a driver is measured camp to camp minus the break
+    (DEC-49), so the day's plan is the planned camp-to-camp day minus the break, not the 8 h of
+    the site job he drives to. Drivers rule 05:30-18:30, break 60 -> plan 720 min."""
+    drivers_rule = make_dummy_schedule(
+        acc_start=time(5, 30),
+        first_site=time(6, 30),
+        break_m=60,
+        last_site=time(17, 0),
+        acc_end=time(18, 30),
+        planned_total=780,
+        planned_worked=570,
+    )
+    job = [ScheduledAssignment(scheduled_work_id=uuid4(), worksite_id=uuid4(), assigned_hours=8.0)]
+
+    # The October demo day: 05:45 to 17:30 -> 705 - 60 = 645 worked, 75 short of the plan.
+    short = _driver_day(
+        datetime(2026, 10, 5, 5, 45, tzinfo=UTC),
+        datetime(2026, 10, 5, 17, 30, tzinfo=UTC),
+        job,
+        drivers_rule,
+    )
+    assert short.worked_minutes == 645
+    assert short.required_minutes == 720  # was 480, the site job's hours
+    assert short.shortfall_minutes == 75
+    assert "SHORTFALL_BEYOND_GRACE" in short.flags
+    assert short.ot1_minutes == 0
+
+    # A full duty to plan: no shortfall, no overtime against the 12 h standard.
+    full = _driver_day(
+        datetime(2026, 10, 5, 5, 30, tzinfo=UTC),
+        datetime(2026, 10, 5, 18, 30, tzinfo=UTC),
+        job,
+        drivers_rule,
+    )
+    assert (full.worked_minutes, full.shortfall_minutes, full.ot1_minutes) == (720, 0, 0)
+
+    # Staying 40 min past the plan: 40 min OT1 over the 12 h standard.
+    late = _driver_day(
+        datetime(2026, 10, 5, 5, 30, tzinfo=UTC),
+        datetime(2026, 10, 5, 19, 10, tzinfo=UTC),
+        job,
+        drivers_rule,
+    )
+    assert (late.shortfall_minutes, late.ot1_minutes) == (0, 40)
+
+    # A day with nothing assigned keeps the unassigned rule (no plan, all hours OT1).
+    free = _driver_day(
+        datetime(2026, 10, 5, 5, 30, tzinfo=UTC),
+        datetime(2026, 10, 5, 18, 30, tzinfo=UTC),
+        [],
+        drivers_rule,
+    )
+    assert free.required_minutes == 0

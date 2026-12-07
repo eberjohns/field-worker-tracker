@@ -69,7 +69,7 @@ The same logic runs for accommodation polygons to produce accommodation departur
 Inputs: ACTIVE Scheduled Work for the date, settings and time rules **as in force on the work date** (effective-dated, see 03 BR-ST-04/05; recalculating an old date uses that date's values), employee `is_driver`, visits, gaps, approved leave, public-holiday and weekly-off flags.
 
 **Planned values** come from the shared time-rule resolver (`fw.rules.time_rules.resolve_day_schedule`, DEC-71, 03 BR-ST-01) for the worker, the date and the day's scheduled sites in order: the start times from the first site's rules, the end times from the last site's (see also `design/D3-time-rules-and-attendance-report.md`): accommodation start, first-site start, break, last-site end, accommodation end, and the standard-hours change. Planned total time = accommodation end - accommodation start; planned worked time = last-site end - first-site start - break (e.g. 05:00 / 06:00 / 0:30 / 15:30 / 17:00 gives 12:00 total and 09:00 worked).
-`required_minutes = sum(assigned_hours) * 60` over ACTIVE assignments (the day's assigned work); `standard_minutes` = the worker's standard hours (salary structure) adjusted by time rules.
+`required_minutes = sum(assigned_hours) * 60` over ACTIVE assignments (the day's assigned work); for a **driver** with assigned work it is the planned camp-to-camp day minus the break (`planned_total_minutes - break`, the Drivers rule), since a driver is measured camp to camp (DEC-76); `standard_minutes` = the worker's standard hours (salary structure) adjusted by time rules.
 
 **Effective break** **[DEC-03, DEC-41, DEC-71]**: an Employee or Drivers rule that sets a break wins. Otherwise the **crew break** in `employee_salary.break_minutes` (if set, > 0; propagated to crew members when set on a supervisor) is the break, unless a **Company season or Worksites rule** in effect that day (for one of the day's sites) has a **longer** break, which then wins. Without a crew break the rules' break is used (on a mixed day the longest among the day's site rules), else the company default (`default_break_minutes`). Job-item `break_override_minutes` is display only and never affects calculation. Save `break_minutes_used` and `break_source` (`SALARY_STRUCTURE`, `TIME_RULE`, or `COMPANY_DEFAULT`). The phone's DAY_PLAN uses the same resolver, so its break and times match. The calculation's `inputs_snapshot.planned_sources` records, for each planned point, the rule (name, level and, for a Worksites rule, the site) or default; the attendance Planned Times table shows it. The attendance table shows the break applied, since actual break timing is not measured.
 
@@ -95,7 +95,7 @@ shortfall_min = max(0, -variation_min)
 grace_applied = 0 < shortfall_min <= grace_period_minutes
 satisfied     = shortfall_min == 0 or grace_applied
 ```
-Actual worked time is never changed to match the plan.
+Actual worked time is never changed to match the plan. The shortfall shown here is the measured one; payroll deducts only the part DEC-75 counts (06 §3).
 
 **Counts**: `assigned_count` = ACTIVE Scheduled Work rows; `completed_count` = rows whose worksite has a confirmed visit (>= `min_visit_minutes`).
 
@@ -183,7 +183,7 @@ Items: events, visits, gaps, accommodation departure/return, inferred segments, 
 **B - grace.** Required 480, worked 475: shortfall 5 <= 10 -> `grace_applied=true`, satisfied; variation stays -5.
 **C - missing exit.** ENTRY 06:30, last inside PING 14:55, no EXIT. Visit closed 14:55 INFERRED, flag `MISSING_EXIT` -> PENDING_REVIEW. Supervisor comments; Engineer approves or rejects.
 **D - tracking gap.** DISABLED 10:05 (last location inside Site A, captured 10:03), ENABLED 11:40 (inside Site A). Gap 95 min; break used 30 -> **unaccounted 65 min** > 15 -> flag `TRACKING_GAP`; visit continues; PENDING_REVIEW; worked time unchanged.
-**E - driver.** Departure 05:30, return 16:10, break 30 -> worked 610 min.
+**E - driver.** Departure 05:30, return 16:10, break 30 -> worked 610 min. With a Drivers rule of 05:30 to 18:30 and break 60 the plan is 720 min (DEC-76); a 05:45 to 17:30 day works 645 and is 75 short.
 **F - public holiday or the worker's own weekly off day.** A worker works 8 h -> `ot2 = 480`, `ot1 = 0` (DEC-01).
 **G - normal day with no assignment.** A worker works 8 h on a day that is neither their weekly off nor a holiday, with nothing assigned -> `ot1 = 480` (all hours OT1), flag `UNSCHEDULED_WORK`.
 **H - client's attendance table.** Planned 05:00 / 06:00 / 0:30 / 15:30 / 17:00 (total 12:00, worked 09:00); actual 05:20 / 06:20 / 0:30 / 15:20 / 16:50 (total 11:30, worked 08:30): variation in total time -00:30, in worked time -00:30 -> row needs supervisor comment and engineer approval.

@@ -1108,10 +1108,15 @@ def build_day(
 
     driver = bool(emp.is_driver)
     if driver:
-        leave_camp = 5 * 60 + 45 + rng.uniform(-5, 5)
+        # The demo workbook's Drivers rule: camp 05:30 to 18:30, break 60 (a 12 h duty, the
+        # driver's standard day). The plan is camp to camp minus the break (DEC-76), so the day
+        # stays inside the 10-minute grace: late + early <= 9 minutes.
+        late_min = rng.uniform(0, 4)
+        early_min = rng.uniform(0, 9 - late_min)
+        leave_camp = 5 * 60 + 30 + late_min
         first_arrival = leave_camp + rng.uniform(25, 35)
         last_exit = 17 * 60 + rng.uniform(-5, 5)
-        back_at_camp = 17 * 60 + 30 + rng.uniform(-5, 5)
+        back_at_camp = 18 * 60 + 30 - early_min
     else:
         # Normal days stay inside the 10-minute grace: late + early <= 9 minutes.
         late_min = late if late is not None else rng.uniform(0, 5)
