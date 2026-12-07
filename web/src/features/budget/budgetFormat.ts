@@ -51,6 +51,9 @@ export interface PlannedActualFigures {
 export interface PlannedActualMonth extends PlannedActualFigures {
   month_from: string;
   month_to: string;
+  /** Worksite months, Admin only (DEC-77): supervision in the actual, and the unbudgeted part. */
+  supervision_cost?: number | string | null;
+  unbudgeted_supervision_cost?: number | string | null;
 }
 
 export interface PlannedActualItem extends PlannedActualFigures {
@@ -62,6 +65,8 @@ export interface PlannedActualItem extends PlannedActualFigures {
   is_active: boolean;
   excluded_from_totals: boolean;
   hourly_rate: number | string | null;
+  /** Budget-only lines (Admin, DEC-77): PLANNED, SUPERVISION (real payroll cost) or MIXED. */
+  actual_source?: "PLANNED" | "SUPERVISION" | "MIXED" | null;
   months: PlannedActualMonth[];
 }
 
@@ -75,6 +80,9 @@ export interface WorksitePlannedVsActual extends PlannedActualFigures {
   revision_code: string | null;
   unplanned_hours: number | string;
   unallocated_actual_cost: number | string | null;
+  /** Supervision cost in the actual (DEC-77, Admin only), and the part no budget line matched. */
+  supervision_cost?: number | string | null;
+  unbudgeted_supervision_cost?: number | string | null;
   items: PlannedActualItem[];
   months: PlannedActualMonth[];
   warnings: BudgetWarning[];

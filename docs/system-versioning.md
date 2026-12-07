@@ -114,3 +114,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.53.2** | 2026-12-07 | `feat/payroll-screen-polish` | `6036522` | Commit on 'feat/payroll-screen-polish' |
 | **v1.53.3** | 2026-12-07 | `feat/payroll-screen-polish` | `1daa132` | Commit on 'feat/payroll-screen-polish' |
 | **v1.54.0** | 2026-12-07 | `feat/payroll-october-review` | `7b5dc51` | New branch 'feat/payroll-october-review' |
+| **v1.55.0** | 2026-12-07 | `feat/supervision-cost` | `9d805ad` | New branch 'feat/supervision-cost' |

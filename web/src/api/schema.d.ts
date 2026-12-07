@@ -8650,6 +8650,11 @@ export interface components {
              */
             cost_not_allocated_count: number;
             /**
+             * Cost By Pool Count
+             * @default 0
+             */
+            cost_by_pool_count: number;
+            /**
              * No Scheduled Work Count
              * @default 0
              */
@@ -9013,6 +9018,8 @@ export interface components {
             excluded_from_totals: boolean;
             /** Hourly Rate */
             hourly_rate?: string | null;
+            /** Actual Source */
+            actual_source?: string | null;
             /** Months */
             months?: components["schemas"]["PlannedActualMonth"][];
         };
@@ -9053,6 +9060,10 @@ export interface components {
              * Format: date
              */
             month_to: string;
+            /** Supervision Cost */
+            supervision_cost?: string | null;
+            /** Unbudgeted Supervision Cost */
+            unbudgeted_supervision_cost?: string | null;
         };
         /**
          * PlatformEnum
@@ -11160,6 +11171,10 @@ export interface components {
             unplanned_hours: string;
             /** Unallocated Actual Cost */
             unallocated_actual_cost?: string | null;
+            /** Supervision Cost */
+            supervision_cost?: string | null;
+            /** Unbudgeted Supervision Cost */
+            unbudgeted_supervision_cost?: string | null;
             /** Items */
             items?: components["schemas"]["PlannedActualItem"][];
             /** Months */

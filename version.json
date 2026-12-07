@@ -1,9 +1,9 @@
 {
-  "version": "1.54.0",
+  "version": "1.55.0",
   "major": 1,
-  "minor": 54,
+  "minor": 55,
   "patch": 0,
-  "last_branch": "feat/payroll-october-review",
-  "last_commit": "7b5dc51",
-  "updated_at": "2026-12-07T17:52:27.124292+00:00"
+  "last_branch": "feat/supervision-cost",
+  "last_commit": "9d805ad",
+  "updated_at": "2026-12-07T18:39:33.559183+00:00"
 }

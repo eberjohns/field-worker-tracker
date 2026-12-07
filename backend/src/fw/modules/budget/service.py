@@ -632,13 +632,22 @@ class BudgetService:
                 actual_item_month[(item_id, month_key(d))] += hours * h / total
 
         # Approved payroll allocations, pro-rated by days into the worksite's range months.
+        # DIRECT cost is split over the field items; SUPERVISION cost (DEC-77) is kept per staff
+        # type, to replace the matching budget-only lines' actual = planned.
         alloc_ws_month: dict[tuple[UUID, date], Decimal] = defaultdict(lambda: _ZERO)
-        for ws_id, ps, pe, amount in allocs:
+        sup_ws_month: dict[tuple[UUID, date], dict[str, Decimal]] = defaultdict(dict)
+        for ws_id, ps, pe, kind, staff_type, amount in allocs:
             r_from, r_to = ranges[ws_id]
             run_days = (pe - ps).days + 1
             for m_from, m_to in month_ranges(max(ps, r_from), min(pe, r_to)):
                 days = (m_to - m_from).days + 1
-                alloc_ws_month[(ws_id, month_key(m_from))] += amount * days / run_days
+                part = amount * days / run_days
+                if kind == "SUPERVISION":
+                    by_type = sup_ws_month[(ws_id, month_key(m_from))]
+                    key = _staff_type_key(staff_type)
+                    by_type[key] = by_type.get(key, _ZERO) + part
+                else:
+                    alloc_ws_month[(ws_id, month_key(m_from))] += part
 
         out: list[WorksiteBudgetVsActualItem] = []
         for site_no, site in enumerate(sites):
@@ -658,10 +667,16 @@ class BudgetService:
                     sched_item_month,
                     unplanned_ws_month,
                     alloc_ws_month,
+                    sup_ws_month,
                     ctx,
                 )
             )
         return out
+
+
+def _staff_type_key(value: str | None) -> str:
+    """Staff types match ignoring case and surrounding spaces (DEC-77)."""
+    return (value or "").strip().casefold()
 
 
 def _worksite_result(
@@ -673,6 +688,7 @@ def _worksite_result(
     sched_item_month: dict[tuple[UUID, date], Decimal],
     unplanned_ws_month: dict[tuple[UUID, date], Decimal],
     alloc_ws_month: dict[tuple[UUID, date], Decimal],
+    sup_ws_month: dict[tuple[UUID, date], dict[str, Decimal]],
     ctx: _Context,
 ) -> WorksiteBudgetVsActualItem:
     assert site.id is not None
@@ -698,6 +714,11 @@ def _worksite_result(
     # (scheduled hours when the month has none); budget-only items: actual = planned.
     item_actual_c: dict[UUID, dict[date, Decimal]] = defaultdict(dict)
     unallocated = _ZERO
+    # Supervision (DEC-77): per month, all of it and the part with no matching budget-only line;
+    # per budget-only line, which months got real cost instead of actual = planned.
+    supervision_month: dict[date, Decimal] = {}
+    unbudgeted_month: dict[date, Decimal] = {}
+    item_source: dict[UUID, set[str]] = defaultdict(set)
     if money:
         field_items = [r for r in plan.items if not r.is_budget_only and r.item.id is not None]
         for m in month_starts:
@@ -719,19 +740,49 @@ def _worksite_result(
                     unallocated += amount
                 for iid, val in shares.items():
                     item_actual_c[iid][m] = val  # type: ignore[index]
-        for r in plan.items:
-            if r.is_budget_only and r.item.id is not None:
-                for m in month_starts:
+        # Budget-only lines: actual = planned, unless payroll allocated real supervision cost of
+        # the line's staff type to this site that month (owner, 7 Dec 2026): then that cost is
+        # the line's actual (split by planned cost over several matching lines), so it counts
+        # once. Supervision cost with no matching active line is "Supervision, unbudgeted".
+        budget_only = [r for r in plan.items if r.is_budget_only and r.item.id is not None]
+        for m in month_starts:
+            by_type = sup_ws_month.get((ws_id, mk(m)), {})
+            supervision_month[m] = sum(by_type.values(), _ZERO)
+            real: set[UUID] = set()
+            for key, amount in by_type.items():
+                lines = [
+                    r
+                    for r in budget_only
+                    if r.item.is_active and _staff_type_key(r.item.staff_grade_description) == key
+                ]
+                if not lines:
+                    unbudgeted_month[m] = unbudgeted_month.get(m, _ZERO) + amount
+                    continue
+                line_weights: dict[object, Decimal] = {
+                    r.item.id: r.month_cost.get(m) or _ZERO
+                    for r in lines
+                    if (r.month_cost.get(m) or _ZERO) > 0
+                } or {r.item.id: Decimal(1) for r in lines}
+                for iid, val in split_by_weights(amount, line_weights).items():
+                    item_actual_c[iid][m] = item_actual_c[iid].get(m, _ZERO) + val  # type: ignore[index]
+                    real.add(iid)  # type: ignore[arg-type]
+            for r in budget_only:
+                assert r.item.id is not None
+                if r.item.id in real:
+                    item_source[r.item.id].add("SUPERVISION")
+                else:
                     item_actual_c[r.item.id][m] = r.month_cost.get(m) or _ZERO
+                    item_source[r.item.id].add("PLANNED")
 
     items_out: list[PlannedActualItem] = []
     for r in plan.items:
         iid = r.item.id
         assert iid is not None
         months_out = []
+        shows_cost = money and (r.has_line or "SUPERVISION" in item_source[iid])
         for m_from, m_to in plan.months:
             pc = r.month_cost.get(m_from) if money and r.has_line else None
-            ac = item_actual_c[iid].get(m_from, _ZERO) if money and r.has_line else None
+            ac = item_actual_c[iid].get(m_from, _ZERO) if shows_cost else None
             months_out.append(
                 PlannedActualMonth(
                     month_from=m_from,
@@ -739,7 +790,15 @@ def _worksite_result(
                     **_figures(r.month_hours[m_from], item_actual_h[iid][m_from], pc, ac),
                 )
             )
-        tot_ac = sum(item_actual_c[iid].values(), _ZERO) if money and r.has_line else None
+        tot_ac = sum(item_actual_c[iid].values(), _ZERO) if shows_cost else None
+        sources = item_source.get(iid, set())
+        actual_source = (
+            None
+            if not (money and r.is_budget_only)
+            else "MIXED"
+            if len(sources) > 1
+            else next(iter(sources), "PLANNED")
+        )
         items_out.append(
             PlannedActualItem(
                 job_item_id=iid,
@@ -750,6 +809,7 @@ def _worksite_result(
                 is_active=r.item.is_active,
                 excluded_from_totals=not r.has_line,
                 hourly_rate=r.hourly_rate if money else None,
+                actual_source=actual_source,
                 months=months_out,
                 **_figures(
                     r.hours,
@@ -789,21 +849,37 @@ def _worksite_result(
                 pc = round_money(override * frac)
             else:
                 pc = round_money(sum((r.month_cost.get(m_from) or _ZERO for r in in_totals), _ZERO))
+            # Budget-only lines at their actual (planned, or real supervision cost), plus the
+            # supervision cost no line matched: every cost counts once (DEC-77).
             budget_only_c = sum(
                 (
-                    r.month_cost.get(m_from) or _ZERO
+                    item_actual_c[r.item.id].get(m_from, _ZERO)
                     for r in plan.items
-                    if r.is_budget_only and r.item.is_active
+                    if r.is_budget_only and r.item.is_active and r.item.id is not None
                 ),
                 _ZERO,
             )
-            ac = round_money(alloc_ws_month.get((ws_id, mk(m_from)), _ZERO) + budget_only_c)
+            ac = round_money(
+                alloc_ws_month.get((ws_id, mk(m_from)), _ZERO)
+                + budget_only_c
+                + unbudgeted_month.get(m_from, _ZERO)
+            )
             tot_pc += pc
             tot_ac_ws += ac
         tot_ph += ph
         tot_ah += ah
         ws_months.append(
-            PlannedActualMonth(month_from=m_from, month_to=m_to, **_figures(ph, ah, pc, ac))
+            PlannedActualMonth(
+                month_from=m_from,
+                month_to=m_to,
+                supervision_cost=(
+                    round_money(supervision_month.get(m_from, _ZERO)) if money else None
+                ),
+                unbudgeted_supervision_cost=(
+                    round_money(unbudgeted_month.get(m_from, _ZERO)) if money else None
+                ),
+                **_figures(ph, ah, pc, ac),
+            )
         )
 
     # Annual figures (current contract year containing the range start), kept for old callers.
@@ -835,6 +911,10 @@ def _worksite_result(
         revision_code=plan.revision.code if plan.revision else None,
         unplanned_hours=unplanned_total.quantize(_H),
         unallocated_actual_cost=round_money(unallocated) if money else None,
+        supervision_cost=(round_money(sum(supervision_month.values(), _ZERO)) if money else None),
+        unbudgeted_supervision_cost=(
+            round_money(sum(unbudgeted_month.values(), _ZERO)) if money else None
+        ),
         items=items_out,
         months=ws_months,
         warnings=plan.warnings if is_admin else _hours_only(plan.warnings),

@@ -82,7 +82,7 @@ Per worker per month: salary portion, OT amounts, **gratuity**, **leave salary**
 
 ### 3.8 `job-costing`  (client #5)   [DEC-29]
 **Intent**: for each project, actual labour cost against the budget, with variance per job (display only).
-Budget per contract is calculated from the **salary revision file** (grade cost incl. its provisions and HR OH) and the job items, with an optional manual override on the worksite. Per worksite: budget, cumulative actual cost since contract start (final total staff cost allocated by worked minutes), budget pro-rated by elapsed days, variance (actual - budget) and %. The report notes that **budget provisions come from the revision file while actual provisions come from company settings**.
+Budget per contract is calculated from the **salary revision file** (grade cost incl. its provisions and HR OH) and the job items, with an optional manual override on the worksite. Per worksite: budget, cumulative actual cost since contract start (final total staff cost allocated by worked minutes), budget pro-rated by elapsed days, variance (actual - budget) and %. Two more columns (DEC-77): *of which Supervision* (supervision cost inside the actual labour cost) and *Supervision, unbudgeted* (the part with no matching budget-only line). The report notes that **budget provisions come from the revision file while actual provisions come from company settings**.
 
 ### 3.9 `transportation-time`  (client #7)
 **Intent**: how much time workers spend travelling between accommodation and sites. This is the client's report #7 and stays: it measures workers' own travel from their phone events, including driver days (camp to camp). It is not the dropped transport feature (vehicles and runs).

@@ -71,6 +71,9 @@ from fw.rules.grades import (
 )
 from fw.rules.jobs import GradeLine, grade_hourly_rate, grade_monthly_cost, split_by_weights
 from fw.rules.payroll import (
+    NONE,
+    SUPERVISION,
+    SUPERVISION_POOL,
     allocation_minutes,
     calculate_final_total_staff_cost,
     calculate_gratuity,
@@ -87,6 +90,7 @@ from fw.rules.payroll import (
     compute_next_payroll_month_start,
     deductible_shortfall_minutes,
     round_money,
+    supervision_weights,
 )
 
 
@@ -118,6 +122,55 @@ async def _required_setting(
             extra={"setting_key": key, "country": country, "as_of": str(as_of)},
         )
     return val
+
+
+async def _supervision_allocations(
+    session: AsyncSession,
+    people: list[tuple[Employee, PayrollRecord, Decimal, dict[str, Any]]],
+    attended_by_emp: Mapping[UUID, Mapping[UUID, int]],
+    direct_cost_by_site: dict[UUID, Decimal],
+) -> list[JobCostAllocation]:
+    """Supervision cost to worksites (DEC-77, owner 7 Dec 2026).
+
+    A supervisor: their assigned worksites, weighted by their crew's approved attended minutes on
+    each (an equal share when the crew attended none). A superintendent or engineer: the
+    worksites of the supervisors attached to them, weighted by those crews' minutes. Anyone with
+    no worksites: the overhead pool, each site's share of the run's direct (worker) cost. The
+    parts add up to the person's final cost exactly; ``cost_allocation_basis`` says which way.
+    """
+    sites_by_sup, crew_by_sup, sups_by_manager = await PayrollRepository.get_supervision_links(
+        session
+    )
+    out: list[JobCostAllocation] = []
+    for emp, rec, final_cost, snapshot in people:
+        if emp.role == "SUPERVISOR":
+            supervisors = {emp.id}
+        else:
+            supervisors = set(sups_by_manager.get(emp.id, set()))
+        sites: set[UUID] = set()
+        for sup in supervisors:
+            sites |= sites_by_sup.get(sup, set())
+        crew_minutes: dict[UUID, int] = {}
+        for sup in supervisors:
+            for member in crew_by_sup.get(sup, set()):
+                for ws_id, minutes in attended_by_emp.get(member, {}).items():
+                    crew_minutes[ws_id] = crew_minutes.get(ws_id, 0) + minutes
+        weights, basis = supervision_weights(sites, crew_minutes, direct_cost_by_site)
+        snapshot["cost_allocation_basis"] = basis
+        split_weights: dict[object, Decimal] = {k: w for k, w in weights.items()}
+        shares = split_by_weights(final_cost, split_weights)
+        for ws_id in weights:
+            out.append(
+                JobCostAllocation(
+                    payroll_record_id=rec.id,
+                    worksite_id=ws_id,
+                    worked_minutes=crew_minutes.get(ws_id, 0) if basis == SUPERVISION else 0,
+                    allocated_amount=shares.get(ws_id, Decimal("0.00")),
+                    kind="SUPERVISION",
+                    staff_type=emp.staff_grade_description,
+                )
+            )
+    return out
 
 
 def _bool_setting(value: object) -> bool:
@@ -1126,6 +1179,10 @@ class PayrollService:
 
         records_to_create: list[PayrollRecord] = []
         cost_allocations_to_create: list[JobCostAllocation] = []
+        # Supervision cost (DEC-77): the run's direct cost per worksite (the overhead pool's
+        # weights) and the people whose cost goes by responsibility instead.
+        direct_cost_by_site: dict[UUID, Decimal] = {}
+        needs_supervision: list[tuple[Employee, PayrollRecord, Decimal, dict[str, Any]]] = []
 
         # Totals accumulators
         t_scheduled_hours = Decimal("0.0")
@@ -1405,14 +1462,22 @@ class PayrollService:
                 final_cost, {ws: Decimal(m) for ws, m in worksite_minutes.items()}
             )
             for ws_id, minutes in worksite_minutes.items():
+                amount = shares.get(ws_id, Decimal("0.00"))
+                direct_cost_by_site[ws_id] = direct_cost_by_site.get(ws_id, Decimal("0")) + amount
                 cost_allocations_to_create.append(
                     JobCostAllocation(
                         payroll_record_id=rec.id,
                         worksite_id=ws_id,
                         worked_minutes=minutes,
-                        allocated_amount=shares.get(ws_id, Decimal("0.00")),
+                        allocated_amount=amount,
+                        kind="DIRECT",
+                        staff_type=emp.staff_grade_description,
                     )
                 )
+            # A supervisor, superintendent or engineer with no minutes of their own: their cost
+            # goes to the worksites they answer for, after this loop (DEC-77).
+            if basis == NONE and emp.role != "WORKER" and final_cost > 0:
+                needs_supervision.append((emp, rec, final_cost, snapshot))
 
             # Totals
             t_scheduled_hours += scheduled_hours
@@ -1426,6 +1491,13 @@ class PayrollService:
             t_prov += per_month_prov
             t_staff_cost += total_staff_cost
             t_final_cost += final_cost
+
+        if needs_supervision:
+            cost_allocations_to_create.extend(
+                await _supervision_allocations(
+                    session, needs_supervision, attended_by_emp, direct_cost_by_site
+                )
+            )
 
         session.add_all(records_to_create)
         session.add_all(cost_allocations_to_create)
@@ -1694,6 +1766,7 @@ class PayrollService:
         # 3. Job cost allocation basis (owner, 25 Nov 2026): attended hours, else the plan.
         cost_by_schedule = 0
         cost_not_allocated = 0
+        cost_by_pool = 0
         basis_rows = (
             await session.execute(
                 select(
@@ -1737,6 +1810,20 @@ class PayrollService:
                         ),
                     )
                 )
+            elif basis == SUPERVISION_POOL:
+                cost_by_pool += 1
+                issues.append(
+                    PayrollIssueItem(
+                        issue_type="COST_BY_POOL",
+                        employee_id=emp.id,
+                        tally_id=emp.tally_id,
+                        employee_name=emp.name,
+                        details=(
+                            "No worksites assigned (directly or through their supervisors): cost "
+                            "spread over all worksites by their share of worker cost (DEC-77)."
+                        ),
+                    )
+                )
             elif basis == "NONE" and final_cost and final_cost > 0:
                 cost_not_allocated += 1
                 issues.append(
@@ -1757,6 +1844,7 @@ class PayrollService:
             total_issues=len(issues),
             cost_by_schedule_count=cost_by_schedule,
             cost_not_allocated_count=cost_not_allocated,
+            cost_by_pool_count=cost_by_pool,
             unapproved_overtime_count=unapproved_ot_count,
             pending_absence_count=pending_absence_count,
             missing_salary_structure_count=missing_sal_count,

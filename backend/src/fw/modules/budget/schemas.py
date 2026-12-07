@@ -24,6 +24,10 @@ class PlannedActualFigures(BaseModel):
 class PlannedActualMonth(PlannedActualFigures):
     month_from: date
     month_to: date
+    # Worksite months, Admin only (DEC-77): supervision cost in the actual, and the part with no
+    # matching budget-only line ("Supervision, unbudgeted"). None on item months.
+    supervision_cost: Decimal | None = None
+    unbudgeted_supervision_cost: Decimal | None = None
 
 
 class PlannedActualItem(PlannedActualFigures):
@@ -35,6 +39,9 @@ class PlannedActualItem(PlannedActualFigures):
     is_active: bool = True
     excluded_from_totals: bool = False  # MISSING_GRADE_RATE
     hourly_rate: Decimal | None = None
+    # Budget-only lines (Admin): PLANNED (actual = planned), SUPERVISION (real supervision cost
+    # from payroll replaced it, DEC-77) or MIXED (some months each). None for field lines.
+    actual_source: str | None = None
     months: list[PlannedActualMonth] = Field(default_factory=list)
 
 
@@ -54,6 +61,10 @@ class WorksiteBudgetVsActualItem(PlannedActualFigures):
     revision_code: str | None = None
     unplanned_hours: Decimal = Decimal("0")  # approved hours with no scheduled job item
     unallocated_actual_cost: Decimal | None = None  # allocation in months with no hours to split by
+    # Supervision cost in the actual (DEC-77, Admin only): all of it, and the part with no matching
+    # budget-only line, shown as "Supervision, unbudgeted".
+    supervision_cost: Decimal | None = None
+    unbudgeted_supervision_cost: Decimal | None = None
     items: list[PlannedActualItem] = Field(default_factory=list)
     months: list[PlannedActualMonth] = Field(default_factory=list)
     warnings: list[BudgetWarning] = Field(default_factory=list)

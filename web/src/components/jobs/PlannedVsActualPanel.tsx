@@ -140,7 +140,10 @@ export const PlannedVsActualPanel: React.FC<Props> = ({ worksiteId, isAdmin, tok
         Planned: job items pro-rated by day inside the item and contract dates. Actual hours: site
         visits on approved attendance days, split over the day's scheduled items.
         {isAdmin && " Actual cost: approved payroll allocations, split by those hours."} Budget-only
-        staff count as actual = planned.
+        staff count as actual = planned
+        {isAdmin &&
+          ", unless payroll allocated real supervision cost of the same staff type to this site; supervision cost with no matching line shows as Supervision, unbudgeted"}
+        .
       </p>
 
       {error && (
@@ -173,13 +176,33 @@ export const PlannedVsActualPanel: React.FC<Props> = ({ worksiteId, isAdmin, tok
                       {it.staff_grade_description}
                       <span className="block text-[10px] text-slate-400">
                         {it.grade_code}
-                        {it.is_budget_only && " · budget-only (actual = planned)"}
+                        {it.is_budget_only &&
+                          (it.actual_source === "SUPERVISION"
+                            ? " · budget-only, actual = supervision cost from payroll"
+                            : it.actual_source === "MIXED"
+                            ? " · budget-only, actual = supervision cost from payroll in some months, planned in others"
+                            : " · budget-only (actual = planned)")}
                         {it.excluded_from_totals && " · no grade rate, not in totals"}
                       </span>
                     </td>
                     {figures(it)}
                   </tr>
                 ))}
+                {isAdmin && Number(data.unbudgeted_supervision_cost ?? 0) > 0 && (
+                  <tr>
+                    <td className="px-3 py-2 text-slate-500 italic">
+                      Supervision, unbudgeted
+                      <span className="block text-[10px] text-slate-400 not-italic">
+                        supervision cost from payroll with no matching budget-only line
+                      </span>
+                    </td>
+                    <td colSpan={4} />
+                    <td className="px-3 py-2 text-right font-mono">
+                      {fmtMoney(data.unbudgeted_supervision_cost ?? null, currency)}
+                    </td>
+                    <td />
+                  </tr>
+                )}
                 {Number(data.unplanned_hours) > 0 && (
                   <tr>
                     <td className="px-3 py-2 text-slate-500 italic">Unscheduled hours on site</td>
@@ -193,6 +216,13 @@ export const PlannedVsActualPanel: React.FC<Props> = ({ worksiteId, isAdmin, tok
                 <tr>
                   <td className="px-3 py-2">
                     Worksite ({data.period_from} – {data.period_to})
+                    {isAdmin && Number(data.supervision_cost ?? 0) > 0 && (
+                      <span className="block text-[10px] font-normal text-slate-500">
+                        Actual includes supervision {fmtMoney(data.supervision_cost ?? null, currency)}
+                        {Number(data.unbudgeted_supervision_cost ?? 0) > 0 &&
+                          ` (${fmtMoney(data.unbudgeted_supervision_cost ?? null, currency)} unbudgeted)`}
+                      </span>
+                    )}
                   </td>
                   {figures(data)}
                 </tr>

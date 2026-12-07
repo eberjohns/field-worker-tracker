@@ -28620,6 +28620,11 @@
             "title": "Cost Not Allocated Count",
             "default": 0
           },
+          "cost_by_pool_count": {
+            "type": "integer",
+            "title": "Cost By Pool Count",
+            "default": 0
+          },
           "no_scheduled_work_count": {
             "type": "integer",
             "title": "No Scheduled Work Count",
@@ -29461,6 +29466,17 @@
             ],
             "title": "Hourly Rate"
           },
+          "actual_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Source"
+          },
           "months": {
             "items": {
               "$ref": "#/components/schemas/PlannedActualMonth"
@@ -29559,6 +29575,28 @@
             "type": "string",
             "format": "date",
             "title": "Month To"
+          },
+          "supervision_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supervision Cost"
+          },
+          "unbudgeted_supervision_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unbudgeted Supervision Cost"
           }
         },
         "type": "object",
@@ -34778,6 +34816,28 @@
               }
             ],
             "title": "Unallocated Actual Cost"
+          },
+          "supervision_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supervision Cost"
+          },
+          "unbudgeted_supervision_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unbudgeted Supervision Cost"
           },
           "items": {
             "items": {
