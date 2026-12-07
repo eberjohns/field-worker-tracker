@@ -112,3 +112,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.53.0** | 2026-12-07 | `feat/payroll-screen-polish` | `7cdfc5d` | New branch 'feat/payroll-screen-polish' |
 | **v1.53.1** | 2026-12-07 | `feat/payroll-screen-polish` | `13826b9` | Commit on 'feat/payroll-screen-polish' |
 | **v1.53.2** | 2026-12-07 | `feat/payroll-screen-polish` | `6036522` | Commit on 'feat/payroll-screen-polish' |
+| **v1.53.3** | 2026-12-07 | `feat/payroll-screen-polish` | `1daa132` | Commit on 'feat/payroll-screen-polish' |
