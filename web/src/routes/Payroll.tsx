@@ -109,6 +109,7 @@ interface RunIssuesData {
   missing_salary_structure_count: number;
   cost_by_schedule_count?: number;
   cost_not_allocated_count?: number;
+  cost_by_pool_count?: number;
   no_scheduled_work_count?: number;
   issues: Array<{
     issue_type:
@@ -118,6 +119,7 @@ interface RunIssuesData {
       | "MISSING_STANDARD_HOURS"
       | "COST_BY_SCHEDULE"
       | "COST_NOT_ALLOCATED"
+      | "COST_BY_POOL"
       | "NO_SCHEDULED_WORK";
     employee_id: string;
     employee_name: string;
@@ -166,6 +168,9 @@ interface BudgetVsActualItem {
   pro_rated_budget?: number;
   actual_cost_allocated?: number;
   actual_allocated_cost?: number;
+  /** Supervision in the actual cost (DEC-77), and the part with no matching budget-only line. */
+  supervision_cost?: number | string | null;
+  unbudgeted_supervision_cost?: number | string | null;
   variance?: number;
   variance_amount?: number;
   variance_percent?: number;
@@ -1005,7 +1010,7 @@ export const Payroll: React.FC = () => {
                 </div>
 
                 {/* Issues Notification Panel */}
-                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0) && (
+                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.cost_by_pool_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0) && (
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-amber-900 font-bold">
@@ -1016,6 +1021,7 @@ export const Payroll: React.FC = () => {
                           {runIssues.missing_salary_structure_count} missing salary structure
                           {(runIssues.cost_by_schedule_count ?? 0) > 0 && `, ${runIssues.cost_by_schedule_count} costed by schedule`}
                           {(runIssues.cost_not_allocated_count ?? 0) > 0 && `, ${runIssues.cost_not_allocated_count} cost not allocated`}
+                          {(runIssues.cost_by_pool_count ?? 0) > 0 && `, ${runIssues.cost_by_pool_count} costed by the overhead pool`}
                           {(runIssues.no_scheduled_work_count ?? 0) > 0 && `, ${runIssues.no_scheduled_work_count} without scheduled work`})
                         </span>
                       </div>
@@ -1034,6 +1040,9 @@ export const Payroll: React.FC = () => {
                       Absent days are deducted only once approved in the same inbox.
                       Job costs are allocated by approved attended hours; a worker with none approved yet is
                       allocated by scheduled hours until the draft is recalculated.
+                      Supervisors, superintendents and engineers with no hours of their own are costed to the
+                      worksites they answer for, weighted by their crew's hours; anyone with no worksites goes to
+                      the overhead pool, spread by each site's share of worker cost.
                     </p>
 
                     {runIssues.missing_salary_structure_count > 0 && (
@@ -1559,6 +1568,13 @@ export const Payroll: React.FC = () => {
                       <td className="py-2.5 px-3 text-right font-mono">{fmtMoney(item.planned_cost, currencyForCountry(item.country))}</td>
                       <td className="py-2.5 px-3 text-right font-mono font-bold text-indigo-700">
                         {fmtMoney(item.actual_cost, currencyForCountry(item.country))}
+                        {Number(item.supervision_cost ?? 0) > 0 && (
+                          <span className="block text-3xs font-normal text-slate-500">
+                            incl. supervision {fmtMoney(item.supervision_cost ?? null, currencyForCountry(item.country))}
+                            {Number(item.unbudgeted_supervision_cost ?? 0) > 0 &&
+                              ` (${fmtMoney(item.unbudgeted_supervision_cost ?? null, currencyForCountry(item.country))} unbudgeted)`}
+                          </span>
+                        )}
                       </td>
                       <td className={`py-2.5 px-4 text-right font-mono ${diffClass(item.cost_diff)}`}>
                         {fmtDiff(item.cost_diff, (n) => formatMoney(n, currencyForCountry(item.country)))}

@@ -1,5 +1,6 @@
 """Repository for Payroll, Salary Revisions, and Job Cost Allocations."""
 
+from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -11,8 +12,8 @@ from sqlalchemy.orm import selectinload
 
 from fw.core.progress import fetch_rows_in_parts
 from fw.modules.attendance.models import AttendanceCalculation, AttendanceRecord
-from fw.modules.jobs.models import JobItem, JobOccurrence
-from fw.modules.org.models import Employee
+from fw.modules.jobs.models import JobItem, JobOccurrence, Worksite, WorksiteSupervisor
+from fw.modules.org.models import Employee, EmployeeReportingLine
 from fw.modules.payroll.models import (
     EmployeeSalary,
     PayrollRecord,
@@ -296,6 +297,41 @@ class PayrollRepository:
         return int(getattr(res, "rowcount", 0) or 0)
 
     # --- Payroll Engine Aggregations ---
+
+    @staticmethod
+    async def get_supervision_links(
+        session: AsyncSession,
+    ) -> tuple[dict[UUID, set[UUID]], dict[UUID, set[UUID]], dict[UUID, set[UUID]]]:
+        """Who answers for which worksites (DEC-77), from the active links only.
+
+        Returns (active worksites per supervisor, crew per supervisor, supervisors per
+        superintendent or engineer).
+        """
+        sites: dict[UUID, set[UUID]] = defaultdict(set)
+        for sup_id, ws_id in (
+            await session.execute(
+                select(WorksiteSupervisor.supervisor_id, WorksiteSupervisor.worksite_id)
+                .join(Worksite, Worksite.id == WorksiteSupervisor.worksite_id)
+                .where(WorksiteSupervisor.is_active.is_(True), Worksite.is_active.is_(True))
+            )
+        ).all():
+            sites[sup_id].add(ws_id)
+        crew: dict[UUID, set[UUID]] = defaultdict(set)
+        supervisors: dict[UUID, set[UUID]] = defaultdict(set)
+        for emp_id, manager_id, relationship in (
+            await session.execute(
+                select(
+                    EmployeeReportingLine.employee_id,
+                    EmployeeReportingLine.manager_id,
+                    EmployeeReportingLine.relationship,
+                ).where(EmployeeReportingLine.is_active.is_(True))
+            )
+        ).all():
+            if relationship == "SUPERVISOR":
+                crew[manager_id].add(emp_id)
+            else:  # SUPERINTENDENT or ENGINEER: attached to a supervisor (DEC-10)
+                supervisors[manager_id].add(emp_id)
+        return dict(sites), dict(crew), dict(supervisors)
 
     @staticmethod
     async def get_active_employees_for_country(

@@ -93,9 +93,10 @@ class BudgetRepository:
     @staticmethod
     async def approved_allocations(
         session: AsyncSession, worksite_ids: list[UUID], date_from: date, date_to: date
-    ) -> list[tuple[UUID, date, date, Decimal]]:
-        """(worksite_id, run period_start, run period_end, amount) from APPROVED payroll runs
-        whose period overlaps the range."""
+    ) -> list[tuple[UUID, date, date, str, str | None, Decimal]]:
+        """(worksite_id, run period_start, run period_end, kind, staff_type, amount) from APPROVED
+        payroll runs whose period overlaps the range. ``kind`` is DIRECT or SUPERVISION (DEC-77);
+        ``staff_type`` matters for SUPERVISION, which replaces matching budget-only lines."""
         if not worksite_ids:
             return []
         stmt = (
@@ -103,6 +104,8 @@ class BudgetRepository:
                 JobCostAllocation.worksite_id,
                 PayrollRun.period_start,
                 PayrollRun.period_end,
+                JobCostAllocation.kind,
+                JobCostAllocation.staff_type,
                 func.sum(JobCostAllocation.allocated_amount),
             )
             .join(PayrollRecord, JobCostAllocation.payroll_record_id == PayrollRecord.id)
@@ -113,7 +116,13 @@ class BudgetRepository:
                 PayrollRun.period_start <= date_to,
                 PayrollRun.period_end >= date_from,
             )
-            .group_by(JobCostAllocation.worksite_id, PayrollRun.period_start, PayrollRun.period_end)
+            .group_by(
+                JobCostAllocation.worksite_id,
+                PayrollRun.period_start,
+                PayrollRun.period_end,
+                JobCostAllocation.kind,
+                JobCostAllocation.staff_type,
+            )
         )
         rows = (await session.execute(stmt)).all()
-        return [(r[0], r[1], r[2], Decimal(str(r[3] or 0))) for r in rows]
+        return [(r[0], r[1], r[2], r[3], r[4], Decimal(str(r[5] or 0))) for r in rows]

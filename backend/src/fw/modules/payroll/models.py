@@ -378,6 +378,14 @@ class JobCostAllocation(Base):
     allocated_amount: Mapped[Decimal] = mapped_column(
         Numeric(14, 2), default=Decimal("0.00"), nullable=False
     )
+    # DIRECT: the person's own attended (or scheduled) minutes on the site. SUPERVISION: a
+    # supervisor's, superintendent's or engineer's cost spread by responsibility or the
+    # overhead pool (DEC-77). Budget vs actual shows SUPERVISION on its own line.
+    kind: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="DIRECT", server_default="DIRECT"
+    )
+    # The person's staff type when the draft was made, matched to budget-only lines (DEC-77).
+    staff_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),

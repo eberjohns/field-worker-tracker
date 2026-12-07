@@ -1,6 +1,12 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.55.0] - 2026-12-08
+### Added (supervision cost, owner, 7 Dec 2026, DEC-77)
+- **Supervision cost goes to worksites.** A supervisor, superintendent or engineer with no hours of their own was "cost not allocated". Now a supervisor's cost goes to their assigned worksites, weighted by their crew's approved attended minutes (equal split if none), and a superintendent's or engineer's to the worksites of the supervisors reporting to them. Anyone with no worksites goes to the overhead pool, by each site's share of the run's worker cost, and is listed as `COST_BY_POOL` in the run issues. Job cost allocations now carry `kind` (DIRECT or SUPERVISION) and `staff_type` (migration 0038).
+- **Counted once in budget vs actual.** Real supervision cost replaces actual = planned on the worksite's budget-only lines of the same staff type in that month; with no matching line it shows as *Supervision, unbudgeted* (still in the actual). Budget-only lines with no real cost keep actual = planned. New fields: `supervision_cost` and `unbudgeted_supervision_cost` (worksite and month), item `actual_source` (PLANNED, SUPERVISION, MIXED).
+- **Job Costing report:** two columns, *of which Supervision* and *Supervision, unbudgeted*. The Payroll budget tab and the worksite planned-vs-actual view show the same split.
+
 ## [1.54.0] - 2026-12-07
 ### Changed (October demo draft review, owner, 7 Dec 2026)
 - **A driver's plan is camp to camp** (DEC-76). On a day with assigned work, a driver's plan is the planned camp-to-camp day minus the break (the Drivers rule), not the hours of the site job they drive to. Before, an 8 h site job was compared with a ~11 h camp-to-camp day, so a driver was never short (and P11 2024 showed 0 missed with 279 h worked against 312 h).

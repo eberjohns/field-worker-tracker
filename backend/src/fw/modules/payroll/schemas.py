@@ -318,7 +318,7 @@ class PayrollRunDetailRead(PayrollRunRead):
 
 
 class PayrollIssueItem(BaseModel):
-    issue_type: str  # UNAPPROVED_OVERTIME, PENDING_ABSENCE, MISSING_SALARY_STRUCTURE, MISSING_STANDARD_HOURS, COST_BY_SCHEDULE, COST_NOT_ALLOCATED, NO_SCHEDULED_WORK
+    issue_type: str  # UNAPPROVED_OVERTIME, PENDING_ABSENCE, MISSING_SALARY_STRUCTURE, MISSING_STANDARD_HOURS, COST_BY_SCHEDULE, COST_NOT_ALLOCATED, COST_BY_POOL, NO_SCHEDULED_WORK
     employee_id: UUID
     tally_id: str
     employee_name: str
@@ -336,6 +336,8 @@ class PayrollRunIssuesResponse(BaseModel):
     # Workers whose cost was allocated by scheduled hours (nothing approved attended) or not at all.
     cost_by_schedule_count: int = 0
     cost_not_allocated_count: int = 0
+    # Supervision cost spread by the overhead pool: no worksites to answer for (DEC-77).
+    cost_by_pool_count: int = 0
     # Workers (role WORKER) with no scheduled work in the run's month.
     no_scheduled_work_count: int = 0
     issues: list[PayrollIssueItem] = Field(default_factory=list)

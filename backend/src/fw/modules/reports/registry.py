@@ -271,6 +271,9 @@ JOB_COSTING_COLS = [
     ReportColumn(key="contract_end_date", label="Contract End", type="date"),
     ReportColumn(key="contract_budget", label="Contract Budget", type="money"),
     ReportColumn(key="actual_labour_cost", label="Actual Labour Cost", type="money"),
+    # Included in Actual Labour Cost (DEC-77).
+    ReportColumn(key="supervision_cost", label="of which Supervision", type="money"),
+    ReportColumn(key="unbudgeted_supervision_cost", label="Supervision, unbudgeted", type="money"),
     ReportColumn(key="prorated_budget", label="Pro-rated Budget", type="money"),
     ReportColumn(key="variance_amount", label="Variance", type="money"),
     ReportColumn(key="variance_pct", label="Variance %", type="number"),

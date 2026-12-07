@@ -58,6 +58,10 @@ async def fetch_job_costing(
                 "contract_end_date": end_d,
                 "contract_budget": it.annual_labor_budget,
                 "actual_labour_cost": it.actual_cost_allocated,
+                # Supervision in the actual labour cost (DEC-77): all of it, and the part with no
+                # matching budget-only line.
+                "supervision_cost": it.supervision_cost,
+                "unbudgeted_supervision_cost": it.unbudgeted_supervision_cost,
                 "prorated_budget": it.prorated_budget,
                 "variance_amount": it.variance,
                 "variance_pct": float(it.variance_percent or 0),
