@@ -5,7 +5,7 @@ from typing import cast
 from uuid import UUID
 
 import structlog
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import get_system_clock, site_today
@@ -271,7 +271,20 @@ class PendingVisitsService:
 
         new_items = []
         for emp_id in employee_ids:
+            # The follow-up goes after the worker's other visits that day: the active
+            # (employee, day, sequence) is unique, so a fixed sequence of 1 failed on any
+            # day that already had work.
+            last_seq = (
+                await session.execute(
+                    select(func.coalesce(func.max(ScheduledWork.sequence), 0)).where(
+                        ScheduledWork.employee_id == emp_id,
+                        ScheduledWork.work_date == work_date,
+                        ScheduledWork.status == "ACTIVE",
+                    )
+                )
+            ).scalar_one()
             new_sw = ScheduledWork(
+                sequence=int(last_seq) + 1,
                 employee_id=emp_id,
                 worksite_id=orig_sw.worksite_id,
                 job_item_id=orig_sw.job_item_id,

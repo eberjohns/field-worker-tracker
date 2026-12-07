@@ -1,0 +1,31 @@
+/**
+ * "My Location" (owner, 7 Dec 2026): a desktop without GPS gets only a guess from its internet
+ * connection, often far away (another country). Move the map only to a position that is precise
+ * enough and inside a country we cover; otherwise say why.
+ */
+import { COUNTRIES } from "../countries";
+
+/** Coarser than this (metres) is an internet-based guess, not the device's real place. */
+export const MAX_ACCURACY_M = 2000;
+
+export type LocationVerdict = { ok: true } | { ok: false; reason: string };
+
+const inside = (lng: number, lat: number, b: readonly number[]) => lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3];
+
+export function judgeDevicePosition(lng: number, lat: number, accuracyM: number | null | undefined): LocationVerdict {
+  const covered = COUNTRIES.map((c) => c.shortName).join(" or ");
+  if (!COUNTRIES.some((c) => inside(lng, lat, c.mapBounds))) {
+    return {
+      ok: false,
+      reason: `Your device reported a place outside ${covered}. On a computer without GPS that is usually a guess from the internet connection. Search for the place instead.`,
+    };
+  }
+  if (accuracyM != null && accuracyM > MAX_ACCURACY_M) {
+    const km = Math.round(accuracyM / 1000);
+    return {
+      ok: false,
+      reason: `Your device only knows its place to within about ${km} km, too rough to draw a boundary. Search for the place instead, or use a phone or laptop with location turned on.`,
+    };
+  }
+  return { ok: true };
+}

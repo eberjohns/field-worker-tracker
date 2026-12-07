@@ -588,7 +588,7 @@
           "employees"
         ],
         "summary": "Create Employee",
-        "description": "Creates the employee and its account. The response carries the account's temporary\npassword, once (owner, 2 Dec 2026).",
+        "description": "Creates the employee and its account, on the company default password (owner,\n7 Dec 2026): the person signs in with it and must change it.",
         "operationId": "create_employee_api_v1_employees_post",
         "parameters": [
           {
@@ -877,7 +877,7 @@
           "employees"
         ],
         "summary": "Reset Employee Password",
-        "description": "Admin gives the employee's account a new temporary password, returned once.\n\nCreates the account if the employee has none yet. The password is never stored in plain\ntext, logged or audited, and no other endpoint returns it (owner, 2 Dec 2026).",
+        "description": "Admin puts the employee's account back on the company default password (owner,\n7 Dec 2026). It must be changed at the next sign-in. Creates the account if there is none.",
         "operationId": "reset_employee_password_api_v1_employees__employee_id__reset_password_post",
         "parameters": [
           {
@@ -915,64 +915,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/ResetPasswordResponse"
                 }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/employees/first-passwords": {
-      "post": {
-        "tags": [
-          "employees"
-        ],
-        "summary": "Issue Crew First Passwords",
-        "description": "First passwords for one crew, as a ZIP (printable PDF slips + CSV), downloaded once.\n\nCovers everyone reporting directly to ``manager_id`` who has no account yet or whose\naccount still awaits its first password. The passwords are generated now and not stored;\na second call finds nobody left (409). Re-issue a single person with Reset password.",
-        "operationId": "issue_crew_first_passwords_api_v1_employees_first_passwords_post",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FirstPasswordsRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           },
@@ -2808,7 +2750,7 @@
           "users"
         ],
         "summary": "Reset Password",
-        "description": "A new temporary password for the account, returned once (owner, 2 Dec 2026).\n\nNot for the Admin account itself: that one is reset on the server (runbook 11).",
+        "description": "Back to the company default password, to be changed at the next sign-in (owner,\n7 Dec 2026). Not for the Admin account itself: that one is reset on the server (runbook 11).",
         "operationId": "reset_password_api_v1_users__user_id__reset_password_post",
         "parameters": [
           {
@@ -3330,6 +3272,60 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AccommodationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accommodations/next-code": {
+      "get": {
+        "tags": [
+          "org_entities"
+        ],
+        "summary": "Suggest Accommodation Code",
+        "description": "The next free accommodation code, active or not, for the New accommodation form\n(owner, 7 Dec 2026). Only a suggestion: the form lets you change it.",
+        "operationId": "suggest_accommodation_code_api_v1_accommodations_next_code_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Suggest Accommodation Code Api V1 Accommodations Next Code Get"
                 }
               }
             }
@@ -4778,6 +4774,113 @@
                     "type": "string"
                   },
                   "title": "Response List Staff Grades Api V1 Settings Staff Grades Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings/default-password": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Default Password Status",
+        "operationId": "get_default_password_status_api_v1_settings_default_password_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultPasswordStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Put Default Password",
+        "description": "Set the company default password. Every account still on the default moves to the new\none, and its expiry window restarts.",
+        "operationId": "put_default_password_api_v1_settings_default_password_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultPasswordUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultPasswordStatus"
                 }
               }
             }
@@ -6608,64 +6711,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/ImportCommitResponse"
                 }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/imports/{batch_id}/first-passwords": {
-      "post": {
-        "tags": [
-          "imports"
-        ],
-        "summary": "Download Import First Passwords",
-        "description": "First passwords for the accounts this import made, as a ZIP (printable PDF slips per\nsupervisor + CSV). Downloadable once: the passwords are generated now and not stored, so a\nsecond call finds nobody left (409 ``NO_ACCOUNTS_AWAITING``).",
-        "operationId": "download_import_first_passwords_api_v1_imports__batch_id__first_passwords_post",
-        "parameters": [
-          {
-            "name": "batch_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Batch Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           },
@@ -21631,6 +21676,57 @@
         ],
         "title": "DeactivateRequest"
       },
+      "DefaultPasswordStatus": {
+        "properties": {
+          "is_set": {
+            "type": "boolean",
+            "title": "Is Set"
+          },
+          "set_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          },
+          "accounts_on_default": {
+            "type": "integer",
+            "title": "Accounts On Default",
+            "default": 0
+          },
+          "max_days": {
+            "type": "integer",
+            "title": "Max Days",
+            "default": 7
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_set"
+        ],
+        "title": "DefaultPasswordStatus",
+        "description": "Settings: whether a company default password is set. Never the password itself."
+      },
+      "DefaultPasswordUpdate": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "DefaultPasswordUpdate"
+      },
       "DeviceStatusRead": {
         "properties": {
           "device_id": {
@@ -22218,14 +22314,10 @@
             "type": "string",
             "title": "Username"
           },
-          "temporary_password": {
-            "type": "string",
-            "title": "Temporary Password"
-          },
-          "temporary_password_expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Temporary Password Expires At"
+          "default_password_set": {
+            "type": "boolean",
+            "title": "Default Password Set",
+            "default": true
           }
         },
         "type": "object",
@@ -22240,12 +22332,10 @@
           "version",
           "created_at",
           "updated_at",
-          "username",
-          "temporary_password",
-          "temporary_password_expires_at"
+          "username"
         ],
         "title": "EmployeeCreatedRead",
-        "description": "A new employee with its account's temporary password: returned once, never again."
+        "description": "A new employee and its account, on the company default password (owner, 7 Dec 2026)."
       },
       "EmployeeDeactivationImpactResponse": {
         "properties": {
@@ -23537,21 +23627,6 @@
         ],
         "title": "ExpiringDocumentsResponse"
       },
-      "FirstPasswordsRequest": {
-        "properties": {
-          "manager_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Manager Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "manager_id"
-        ],
-        "title": "FirstPasswordsRequest",
-        "description": "Hand out first passwords to one crew: everyone reporting directly to ``manager_id``."
-      },
       "GenerateOccurrencesRequest": {
         "properties": {
           "from_date": {
@@ -24087,10 +24162,15 @@
             "type": "object",
             "title": "Summary"
           },
-          "accounts_awaiting_first_password": {
+          "accounts_on_default_password": {
             "type": "integer",
-            "title": "Accounts Awaiting First Password",
+            "title": "Accounts On Default Password",
             "default": 0
+          },
+          "default_password_set": {
+            "type": "boolean",
+            "title": "Default Password Set",
+            "default": true
           }
         },
         "type": "object",
@@ -30941,10 +31021,10 @@
             "title": "Username",
             "default": ""
           },
-          "temporary_password": {
-            "type": "string",
-            "title": "Temporary Password",
-            "default": ""
+          "default_password_set": {
+            "type": "boolean",
+            "title": "Default Password Set",
+            "default": true
           },
           "expires_at": {
             "anyOf": [
@@ -30957,6 +31037,11 @@
               }
             ],
             "title": "Expires At"
+          },
+          "sessions_signed_out": {
+            "type": "integer",
+            "title": "Sessions Signed Out",
+            "default": 0
           }
         },
         "type": "object",
@@ -30964,7 +31049,7 @@
           "message"
         ],
         "title": "ResetPasswordResponse",
-        "description": "An Admin reset or a new account: the temporary password, shown once.\n\nIt is never stored in plain text and no other endpoint returns it."
+        "description": "An Admin reset: the account is back on the company default password (owner, 7 Dec 2026).\n\nNo password is returned: the Admin already knows the default."
       },
       "RetentionPurgeRequest": {
         "properties": {

@@ -381,3 +381,70 @@ async def test_engineer_creates_an_accommodation_and_admin_alone_deactivates(cli
         json={"is_active": False, "version": moved.json()["version"]},
     )
     assert off.status_code == 403
+
+
+# --- One server for every country (owner, 7 Dec 2026) -----------------------------------------
+
+
+def test_each_country_gets_its_own_day_jobs() -> None:
+    from fw.worker import WorkerScheduler, job_names_by_country
+
+    names = job_names_by_country()
+    for code in COUNTRY_CODES:
+        assert f"day_close_{code}" in names and f"pending_visits_{code}" in names
+    # Nothing has run yet: every country's day close and pending visits are due, whatever the
+    # server's own country.
+    due = WorkerScheduler.due_jobs({}, "AE")
+    for code in COUNTRY_CODES:
+        assert f"day_close_{code}" in due and f"pending_visits_{code}" in due
+
+
+def test_accommodation_boundaries_are_checked_against_every_country() -> None:
+    from fw.rules.geo_bounds import boundary_issue_any_country
+
+    def square(lng: float, lat: float) -> dict:
+        d = 0.01
+        ring = [[lng, lat], [lng + d, lat], [lng + d, lat + d], [lng, lat + d], [lng, lat]]
+        return {"type": "Polygon", "coordinates": [ring]}
+
+    assert boundary_issue_any_country(square(55.3, 25.2)) is None  # Dubai
+    assert boundary_issue_any_country(square(46.7, 24.7)) is None  # Riyadh
+    assert boundary_issue_any_country(square(25.2, 55.3)) == "SWAPPED_AXES"
+    assert boundary_issue_any_country(square(-0.12, 51.5)) == "OUTSIDE_COUNTRY"  # London
+
+
+def test_next_code_continues_the_main_series() -> None:
+    from fw.rules.codes import next_code
+
+    assert next_code([], default_prefix="ACC-") == "ACC-001"
+    assert next_code(["ACC-001", "acc-007", "CAMP2"], default_prefix="ACC-") == "ACC-008"
+    assert next_code(["C9", "C10", "X1"], default_prefix="ACC-") == "C11"
+    assert next_code(["ACC-099"], default_prefix="ACC-") == "ACC-100"
+
+
+async def test_accommodation_next_code_sees_inactive_codes() -> None:
+    async with async_session_factory() as session:
+        _, admin = await get_admin_user_and_token(session)
+        _, engineer = await create_user_with_token(session, "ENGINEER")
+        _, supervisor = await create_user_with_token(session, "SUPERVISOR")
+        await session.commit()
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://t") as c:
+        code = (await c.get("/api/v1/accommodations/next-code", headers=_h(engineer))).json()[
+            "code"
+        ]
+        made = await c.post(
+            "/api/v1/accommodations",
+            headers=_h(admin),
+            json={"accommodation_code": code, "name": "Suggested Camp"},
+        )
+        assert made.status_code == 201, made.text
+        off = await c.patch(
+            f"/api/v1/accommodations/{made.json()['id']}",
+            headers=_h(admin),
+            json={"is_active": False, "version": made.json()["version"]},
+        )
+        assert off.status_code == 200, off.text
+        after = (await c.get("/api/v1/accommodations/next-code", headers=_h(engineer))).json()
+        assert after["code"] != code  # the inactive one still counts
+        denied = await c.get("/api/v1/accommodations/next-code", headers=_h(supervisor))
+        assert denied.status_code == 403

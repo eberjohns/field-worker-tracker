@@ -23,6 +23,7 @@ from fw.modules.identity import (
     User,
     UserSession,
     hash_password,
+    refuse_company_default,
     spend_password_check,
     verify_password,
 )
@@ -181,9 +182,8 @@ class SyncService:
         user_res = await session.execute(user_query)
         user = user_res.scalar_one_or_none()
 
-        # No account, no sign-in: accounts are made by Admin (new employee, import, crew
-        # hand-out) with their own temporary password. Phones no longer create them (contract
-        # 1.4.0, owner 2 Dec 2026).
+        # No account, no sign-in: accounts are made by Admin (new employee, import) on the
+        # company default password. Phones don't create them (contract 1.4.0).
         if not user:
             spend_password_check(request.password)
             raise invalid
@@ -322,11 +322,14 @@ class SyncService:
                 status_code=400,
             )
 
-        # The new password can't be the temporary (old) one: CANNOT_REUSE_DEFAULT_PASSWORD.
+        # The new password can't be the old one or the company default:
+        # CANNOT_REUSE_DEFAULT_PASSWORD.
         validate_password_strength(request.new_password, default_password=request.old_password)
+        await refuse_company_default(session, request.new_password)
 
         user.credential_hash = hash_password(request.new_password)
         user.must_change_password = False
+        user.awaiting_first_password = False
         user.password_changed_at = datetime.now(UTC)
         user.locked_until = None
         user.version += 1

@@ -289,11 +289,9 @@ The Android key is separate: `docs/mobile/google-maps-key.md`.
 
 Sign in as the Admin at `https://<FWT_DOMAIN>/`:
 
-1. **Settings:** check the company settings and the time rules. There is no default password to set: every account gets its own temporary password (DEC-72).
+1. **Settings:** check the company settings and the time rules. In **Settings › Passwords**, set the **company default password** (DEC-74). Every new and imported account signs in with it and must change it. Keep it in the password manager.
 2. **Imports:** upload the master workbook, read the preview (errors block the commit; warnings don't), then commit. Runbook 05 covers the details. Import the pilot crew, sites and time rules first. An old workbook's `default_password` row is skipped with a warning.
-3. **First passwords:** after the commit, the Imports page shows **Download first passwords**. It works **once**: a ZIP with a printable PDF (one page group per supervisor, one slip per person: name, Tally ID, temporary password, valid-until date, cut lines) and the same list as CSV. Print the slips, hand them out through the supervisors, then delete the file. Nobody can sign in before this step. The passwords expire after 7 days (`default_password_max_days`).
-   - Lost the file, or a slip? **Reset password** on that person's profile shows a new one once. A whole crew that never got theirs: **Crew first passwords** on the supervisor's profile.
-   - People added later on the Employees page get their temporary password in a dialog when you save.
+3. **First sign-in:** tell the supervisors the default password; each person signs in with their Tally ID and the default and chooses their own. It expires after 7 days (`default_password_max_days`) for anyone who hasn't changed it: then **Reset password** on their profile puts them back on the default.
 4. **Settings → System → Scheduled jobs:** the jobs show their last run. **Run due jobs now** runs what is due.
 
 To carry over the pilot data from Render instead (item 8), ask for the one-off migration script. Don't import over it.

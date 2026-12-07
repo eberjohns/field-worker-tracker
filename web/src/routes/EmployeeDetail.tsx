@@ -2,12 +2,7 @@ import React, { useState, useEffect } from "react";
 import { currencyForCountry, formatMoney } from "../features/format/money";
 import { useParams, Link } from "@tanstack/react-router";
 import { useAuth } from "../context/AuthContext";
-import {
-  TemporaryPasswordDialog,
-  downloadFirstPasswords,
-  issuedPasswordFrom,
-  type IssuedPassword,
-} from "../features/admin/TemporaryPassword";
+import { RESET_TITLE, resetMessage, resetOutcome } from "../features/admin/defaultPassword";
 import {
   User as UserIcon,
   GitFork,
@@ -80,7 +75,6 @@ export const EmployeeDetail: React.FC = () => {
   const [employee, setEmployee] = useState<any>(null);
   const [accommodations, setAccommodations] = useState<any[]>([]);
   const [reportingLines, setReportingLines] = useState<any[]>([]);
-  const [issuedPassword, setIssuedPassword] = useState<IssuedPassword | null>(null);
   const [documents, setDocuments] = useState<any[]>([]);
   const [devices, setDevices] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
@@ -490,10 +484,9 @@ export const EmployeeDetail: React.FC = () => {
   const handleResetPassword = async () => {
     if (
       !(await dialogs.confirm({
-        title: "Issue a new temporary password?",
-        message:
-          "The current password stops working and every session is signed out. You'll see the new temporary password once, to hand over in person.",
-        confirmLabel: "Issue password",
+        title: RESET_TITLE,
+        message: resetMessage(employee.tally_id),
+        confirmLabel: "Reset password",
         variant: "destructive",
       }))
     )
@@ -507,26 +500,8 @@ export const EmployeeDetail: React.FC = () => {
       });
       const data = await res.json();
       if (!res.ok) throw new ApiError(problemFromBody(null, data, "Failed to reset password"));
-      setIssuedPassword(issuedPasswordFrom(data));
-    } catch (err: any) {
-      setErrorMessage(err.message);
-    }
-  };
-
-  const handleCrewFirstPasswords = async () => {
-    if (
-      !(await dialogs.confirm({
-        title: "Download first passwords for this crew?",
-        message:
-          "Everyone reporting directly to this person who has no password yet gets one now. The file (printable slips and a CSV) downloads once and the passwords can't be shown again.",
-        confirmLabel: "Download",
-      }))
-    )
-      return;
-    setErrorMessage(null);
-    try {
-      await downloadFirstPasswords("/api/v1/employees/first-passwords", token, { manager_id: employee.id });
-      toast.success("First passwords downloaded. Print the slips and hand them out; then delete the file.");
+      const outcome = resetOutcome(data);
+      toast[outcome.tone](outcome.title, outcome.detail);
     } catch (err: any) {
       setErrorMessage(err.message);
     }
@@ -1695,14 +1670,6 @@ export const EmployeeDetail: React.FC = () => {
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">Security & Credentials</h3>
             <div className="flex flex-wrap items-center gap-2">
-              {employee.role !== "WORKER" && (
-                <button
-                  onClick={handleCrewFirstPasswords}
-                  className="px-3.5 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 flex items-center gap-2 transition"
-                >
-                  <Download className="h-4 w-4" /> Crew first passwords
-                </button>
-              )}
               <button
                 onClick={handleResetPassword}
                 className="px-3.5 py-2 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 flex items-center gap-2 transition"
@@ -1711,7 +1678,6 @@ export const EmployeeDetail: React.FC = () => {
               </button>
             </div>
           </div>
-          <TemporaryPasswordDialog issued={issuedPassword} onClose={() => setIssuedPassword(null)} />
 
           <div className="pt-4 border-t border-slate-100">
             <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wider mb-3">

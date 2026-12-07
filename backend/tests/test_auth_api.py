@@ -110,6 +110,7 @@ async def test_auth_service_change_password_clears_must_change_flag() -> None:
         current_password="OldPassword123!",
         new_password="BrandNewPassword123!",
     )
+    session.get.return_value = None  # no company default set
 
     updated_user = await AuthService.change_password(
         session=session,

@@ -1,12 +1,13 @@
-"""List the accounts still on a temporary password (DEC-72; was audit 2026-12-01 C1).
+"""List the accounts still on the company default password (owner, 7 Dec 2026).
 
-There is no company default password since 2 Dec 2026 (migration 0035 deleted it): every account
-gets its own temporary password. This lists, by Tally ID (or username when the account has no
-employee), each account that hasn't chosen its own password yet:
+Every account that hasn't chosen its own password signs in with the company default (set by
+the Admin in Settings; only its hash is stored). This lists, by Tally ID (or username when the
+account has no employee), each account that hasn't chosen its own password yet:
 
-- awaiting its first password (made by an import or crew hand-out, nobody can sign in yet);
-- on a temporary password it must change, with the day it expires (`default_password_max_days`);
-- expired (the next sign-in locks it; Admin issues a new one with Reset password).
+- on the company default (or, while none is set, unable to sign in);
+- on another password it must change (a demo password), with the day it expires
+  (`default_password_max_days`);
+- expired (the next sign-in locks it; Admin resets it with Reset password).
 
 It also flags any account whose password is still the built-in development password
 `ChangeMe123!` (the local reset tool sets it for ADMIN001).
@@ -27,16 +28,16 @@ from sqlalchemy import select
 
 from fw.core.db import async_session_factory
 from fw.modules.identity import User, verify_password
-from fw.modules.identity.temporary_passwords import temporary_password_expires_at
-from fw.modules.org import Employee
-from fw.modules.org.first_passwords import temporary_password_max_days
+from fw.modules.identity import get_default_password
+from fw.modules.org import Employee, default_password_expires_at, default_password_max_days
 
 BUILT_IN_DEFAULT = "ChangeMe123!"
 
 
 async def main(active_only: bool) -> None:
     async with async_session_factory() as session:
-        max_days = await temporary_password_max_days(session)
+        max_days = await default_password_max_days(session)
+        default_set = await get_default_password(session) is not None
         stmt = select(
             User.username,
             User.role,
@@ -59,20 +60,29 @@ async def main(active_only: bool) -> None:
     now = datetime.now(UTC)
     rows: list[tuple[object, str]] = []
     for u, is_built_in in zip(users, built_in, strict=True):
-        if u.awaiting_first_password:
-            state = "awaiting first password (not handed out)"
+        expires = (
+            default_password_expires_at(u.password_changed_at, max_days)
+            if u.password_changed_at
+            else None
+        )
+        if u.awaiting_first_password and not default_set:
+            state = "on the company default, but none is set: can't sign in"
+        elif u.awaiting_first_password:
+            state = "on the company default" + (
+                f", must change by {expires:%Y-%m-%d}" if expires and expires > now else ", EXPIRED"
+            )
         elif u.must_change_password:
             expires = (
-                temporary_password_expires_at(u.password_changed_at, max_days)
+                default_password_expires_at(u.password_changed_at, max_days)
                 if u.password_changed_at
                 else None
             )
             if expires is None:
-                state = "temporary, must change"
+                state = "must change"
             elif expires <= now:
-                state = f"temporary, EXPIRED {expires:%Y-%m-%d}"
+                state = f"must change, EXPIRED {expires:%Y-%m-%d}"
             else:
-                state = f"temporary, must change by {expires:%Y-%m-%d}"
+                state = f"must change by {expires:%Y-%m-%d}"
         elif is_built_in:
             state = "own password, but it is the built-in development password"
         else:
@@ -81,7 +91,8 @@ async def main(active_only: bool) -> None:
             state += " (built-in development password)"
         rows.append((u, state))
 
-    print(f"Accounts checked: {len(users)}  (temporary passwords valid {max_days} days)")
+    print(f"Accounts checked: {len(users)}  (default password valid {max_days} days)")
+    print("Company default password: " + ("set" if default_set else "NOT SET"))
     print(f"Accounts not on a password of their own: {len(rows)}")
     by_role: dict[str, int] = {}
     for u, state in rows:

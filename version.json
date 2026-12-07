@@ -1,9 +1,9 @@
 {
-  "version": "1.51.0",
+  "version": "1.52.0",
   "major": 1,
-  "minor": 51,
+  "minor": 52,
   "patch": 0,
-  "last_branch": "feat/accommodations-and-countries",
-  "last_commit": "0b4cdce",
-  "updated_at": "2026-12-07T06:08:53.890252+00:00"
+  "last_branch": "feat/default-password-review-fixes",
+  "last_commit": "8e883d0",
+  "updated_at": "2026-12-07T14:10:28.518041+00:00"
 }

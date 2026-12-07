@@ -111,7 +111,6 @@ type Overlay = PolygonOverlay | LineOverlay | PointsOverlay;
 
 export class GoogleMapsAdapter implements MapPort {
   private overlays = new Map<string, Overlay>();
-  private clickListeners: google.maps.MapsEventListener[] = [];
   private disposed = false;
 
   constructor(
@@ -122,9 +121,6 @@ export class GoogleMapsAdapter implements MapPort {
   /** Removes everything this page drew; the map itself goes back to the pool. */
   dispose(): void {
     this.disposed = true;
-    // The map goes back to the pool: the next page must not get this page's click handlers.
-    for (const l of this.clickListeners) l.remove();
-    this.clickListeners = [];
     for (const id of [...this.overlays.keys()]) {
       // When Google refuses the key (referrer, quota) its own setters can throw on detach. The
       // map is being dropped anyway; a throw here would crash the page instead of showing the
@@ -357,18 +353,6 @@ export class GoogleMapsAdapter implements MapPort {
 
   placeSearch(): PlaceSearchService {
     return createGeocodeSearch(this.libs.geocoding);
-  }
-
-  onMapClick(handler: (point: LngLat) => void): () => void {
-    if (this.disposed) return () => undefined;
-    const listener = this.map.addListener("click", (e: google.maps.MapMouseEvent) => {
-      if (e.latLng) handler([e.latLng.lng(), e.latLng.lat()]);
-    });
-    this.clickListeners.push(listener);
-    return () => {
-      listener.remove();
-      this.clickListeners = this.clickListeners.filter((l) => l !== listener);
-    };
   }
 }
 

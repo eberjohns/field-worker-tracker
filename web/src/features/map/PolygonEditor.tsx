@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { judgeDevicePosition } from "./myLocation";
 import {
   TerraDraw,
   TerraDrawPolygonMode,
@@ -59,14 +60,27 @@ export const PolygonEditor: React.FC<PolygonEditorProps> = ({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLocating(false);
-        const { longitude, latitude } = pos.coords;
+        const { longitude, latitude, accuracy } = pos.coords;
+        // A computer without GPS reports a guess from its internet connection (owner, 7 Dec
+        // 2026: "London"): only move to a precise place inside a country we cover.
+        const verdict = judgeDevicePosition(longitude, latitude, accuracy);
+        if (!verdict.ok) {
+          toast.warning("Location not used", verdict.reason);
+          return;
+        }
         map?.flyTo([longitude, latitude], 16);
       },
       (err) => {
         setLocating(false);
-        toast.error(err, "Could not get GPS location");
+        toast.warning(
+          "Location not available",
+          err.code === err.PERMISSION_DENIED
+            ? "The browser isn't allowed to share this device's location. Search for the place instead."
+            : "This device couldn't find its location. Search for the place instead.",
+        );
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      // maximumAge 0: never reuse an old (possibly guessed) position.
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   };
 

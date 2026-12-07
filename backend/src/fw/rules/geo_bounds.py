@@ -44,6 +44,24 @@ def boundary_country_issue(polygon: dict, country: str | None) -> BoundaryIssue 
     return "OUTSIDE_COUNTRY"
 
 
+def boundary_issue_any_country(polygon: dict) -> BoundaryIssue | None:
+    """The same check for a record with no country (accommodations; one server for every
+    country, owner 7 Dec 2026): fine when the polygon lies inside any one country's box."""
+    pts = _points(polygon)
+    if not pts:
+        return None
+    boxes = list(COUNTRY_BOUNDS.values())
+    if any(all(_inside(lng, lat, b) for lng, lat in pts) for b in boxes):
+        return None
+    if any(all(_inside(lat, lng, b) for lng, lat in pts) for b in boxes):
+        return "SWAPPED_AXES"
+    return "OUTSIDE_COUNTRY"
+
+
+# How the any-country check names the area in its messages: "UAE or Saudi Arabia".
+ANY_COUNTRY_LABEL = " or ".join(c.short_name for c in COUNTRIES)
+
+
 SWAPPED_MESSAGE = (
     "Longitude and latitude look swapped: the points fall outside {country} as written but inside "
     "it when each pair is reversed. Write each point as longitude then latitude "

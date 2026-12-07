@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fw.api.password_reset import reset_to_default_response
 from fw.core.clock import site_today
 from fw.core.db import get_db
 from fw.core.errors import AppError
@@ -19,8 +20,8 @@ from fw.modules.identity import (
     User,
     UserSession,
     get_current_user,
+    get_default_password,
     require_role,
-    temporary_password_expires_at,
     verify_password,
 )
 from fw.modules.notifications import NotificationService
@@ -38,7 +39,6 @@ from fw.modules.org import (
     EmployeeRead,
     EmployeeUpdate,
     EntityLifecycleResponse,
-    FirstPasswordsRequest,
     GradeChangeRequest,
     HierarchyTreeNode,
     HierarchyViolationItem,
@@ -51,11 +51,8 @@ from fw.modules.org import (
     ScopeService,
     TallyIdChangeRequest,
     TallyIdCheckResponse,
-    build_handout,
-    crew_of,
-    issue_first_passwords,
-    issue_for_employee,
-    temporary_password_max_days,
+    account_for,
+    create_account_on_default,
 )
 from fw.modules.payroll import PayrollSalaryService
 from fw.modules.scheduling import AccessScope, SchedulingService
@@ -219,21 +216,14 @@ async def admin_withdraw_consent(
     return {"status": "CONSENT_WITHDRAWN", "employee_id": str(employee_id)}
 
 
-NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
-
-
 @router.post("/{employee_id}/reset-password", response_model=ResetPasswordResponse)
 async def reset_employee_password(
     employee_id: UUID,
-    response: Response,
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> ResetPasswordResponse:
-    """Admin gives the employee's account a new temporary password, returned once.
-
-    Creates the account if the employee has none yet. The password is never stored in plain
-    text, logged or audited, and no other endpoint returns it (owner, 2 Dec 2026).
-    """
+    """Admin puts the employee's account back on the company default password (owner,
+    7 Dec 2026). It must be changed at the next sign-in. Creates the account if there is none."""
     employee = await session.get(Employee, employee_id)
     if not employee:
         raise AppError(code="NOT_FOUND", message="Employee not found.", status_code=404)
@@ -243,113 +233,36 @@ async def reset_employee_password(
             message="The Admin account is reset on the server (runbook 11).",
             status_code=422,
         )
-
-    user, issued, created = await issue_for_employee(session, employee)
-    max_days = await temporary_password_max_days(session)
-    await AuditService.log_action(
-        session=session,
-        action="RESET_PASSWORD",
-        entity_type="employee",
-        entity_id=str(employee.id),
-        diff={
-            "tally_id": employee.tally_id,
-            "username": user.username,
-            "temporary_password_issued": True,
-            "account_created": created,
-            "sessions_signed_out": issued.sessions_signed_out,
-        },
-        actor_user_id=current_user.id,
-        actor_role=current_user.role,
-    )
-    await session.commit()
-    response.headers.update(NO_STORE)
-    return ResetPasswordResponse(
-        message=(
-            f"Temporary password for {user.username}. It is shown once: give it to the person, "
-            "who must change it at the first sign-in."
-        ),
-        must_change_password=True,
-        username=user.username,
-        temporary_password=issued.password,
-        expires_at=temporary_password_expires_at(issued.issued_at, max_days),
-    )
-
-
-@router.post("/first-passwords")
-async def issue_crew_first_passwords(
-    request: FirstPasswordsRequest,
-    current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
-) -> Response:
-    """First passwords for one crew, as a ZIP (printable PDF slips + CSV), downloaded once.
-
-    Covers everyone reporting directly to ``manager_id`` who has no account yet or whose
-    account still awaits its first password. The passwords are generated now and not stored;
-    a second call finds nobody left (409). Re-issue a single person with Reset password.
-    """
-    manager = await session.get(Employee, request.manager_id)
-    if not manager:
-        raise AppError(code="NOT_FOUND", message="Employee not found.", status_code=404)
-    crew = await crew_of(session, manager.id)
-    slips = await issue_first_passwords(session, crew, create_missing=True)
-    if not slips:
-        raise AppError(
-            code="NO_ACCOUNTS_AWAITING",
-            message=(
-                f"Everyone in {manager.name}'s crew already has a password. To give someone a "
-                "new one, use Reset password on their profile."
-            ),
-            status_code=409,
-        )
-    await AuditService.log_action(
-        session=session,
-        action="FIRST_PASSWORDS_ISSUED",
-        entity_type="employee",
-        entity_id=str(manager.id),
-        diff={
-            "crew_of": manager.tally_id,
-            "count": len(slips),
-            "tally_ids": [s.tally_id for s in slips],
-        },
-        actor_user_id=current_user.id,
-        actor_role=current_user.role,
-    )
-    filename, content = build_handout(slips, site_today())
-    await session.commit()
-    return Response(
-        content=content,
-        media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"', **NO_STORE},
+    user = await account_for(session, employee)
+    created = user is None
+    if user is None:
+        user = await create_account_on_default(session, employee)
+    return await reset_to_default_response(
+        session, user, current_user, entity=("employee", str(employee.id)), created=created
     )
 
 
 @router.post("", response_model=EmployeeCreatedRead, status_code=201)
 async def create_employee(
     request: EmployeeCreate,
-    response: Response,
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> EmployeeCreatedRead:
-    """Creates the employee and its account. The response carries the account's temporary
-    password, once (owner, 2 Dec 2026)."""
-    employee, issued = await OrgService.create_employee(
+    """Creates the employee and its account, on the company default password (owner,
+    7 Dec 2026): the person signs in with it and must change it."""
+    employee, user = await OrgService.create_employee(
         session=session,
         data=request,
         actor_user_id=current_user.id,
         actor_role=current_user.role,
     )
-    max_days = await temporary_password_max_days(session)
-    # Committed before the password leaves the server: it must work once shown.
+    default_set = await get_default_password(session) is not None
     await session.commit()
-    response.headers.update(NO_STORE)
     return EmployeeCreatedRead.model_validate(
         {
             **EmployeeRead.model_validate(employee).model_dump(),
-            "username": issued.username,
-            "temporary_password": issued.password,
-            "temporary_password_expires_at": temporary_password_expires_at(
-                issued.issued_at, max_days
-            ),
+            "username": user.username,
+            "default_password_set": default_set,
         }
     )
 

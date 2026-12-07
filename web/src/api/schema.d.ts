@@ -169,8 +169,8 @@ export interface paths {
         put?: never;
         /**
          * Create Employee
-         * @description Creates the employee and its account. The response carries the account's temporary
-         *     password, once (owner, 2 Dec 2026).
+         * @description Creates the employee and its account, on the company default password (owner,
+         *     7 Dec 2026): the person signs in with it and must change it.
          */
         post: operations["create_employee_api_v1_employees_post"];
         delete?: never;
@@ -250,36 +250,10 @@ export interface paths {
         put?: never;
         /**
          * Reset Employee Password
-         * @description Admin gives the employee's account a new temporary password, returned once.
-         *
-         *     Creates the account if the employee has none yet. The password is never stored in plain
-         *     text, logged or audited, and no other endpoint returns it (owner, 2 Dec 2026).
+         * @description Admin puts the employee's account back on the company default password (owner,
+         *     7 Dec 2026). It must be changed at the next sign-in. Creates the account if there is none.
          */
         post: operations["reset_employee_password_api_v1_employees__employee_id__reset_password_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/employees/first-passwords": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Issue Crew First Passwords
-         * @description First passwords for one crew, as a ZIP (printable PDF slips + CSV), downloaded once.
-         *
-         *     Covers everyone reporting directly to ``manager_id`` who has no account yet or whose
-         *     account still awaits its first password. The passwords are generated now and not stored;
-         *     a second call finds nobody left (409). Re-issue a single person with Reset password.
-         */
-        post: operations["issue_crew_first_passwords_api_v1_employees_first_passwords_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -750,9 +724,8 @@ export interface paths {
         put?: never;
         /**
          * Reset Password
-         * @description A new temporary password for the account, returned once (owner, 2 Dec 2026).
-         *
-         *     Not for the Admin account itself: that one is reset on the server (runbook 11).
+         * @description Back to the company default password, to be changed at the next sign-in (owner,
+         *     7 Dec 2026). Not for the Admin account itself: that one is reset on the server (runbook 11).
          */
         post: operations["reset_password_api_v1_users__user_id__reset_password_post"];
         delete?: never;
@@ -843,6 +816,27 @@ export interface paths {
         put?: never;
         /** Create Accommodation */
         post: operations["create_accommodation_api_v1_accommodations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accommodations/next-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest Accommodation Code
+         * @description The next free accommodation code, active or not, for the New accommodation form
+         *     (owner, 7 Dec 2026). Only a suggestion: the form lets you change it.
+         */
+        get: operations["suggest_accommodation_code_api_v1_accommodations_next_code_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1233,6 +1227,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/default-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Default Password Status */
+        get: operations["get_default_password_status_api_v1_settings_default_password_get"];
+        /**
+         * Put Default Password
+         * @description Set the company default password. Every account still on the default moves to the new
+         *     one, and its expiry window restarts.
+         */
+        put: operations["put_default_password_api_v1_settings_default_password_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/{key}": {
         parameters: {
             query?: never;
@@ -1608,28 +1624,6 @@ export interface paths {
          * @description Commit an uploaded and previewed import batch in a single atomic transaction.
          */
         post: operations["commit_import_batch_api_v1_imports__batch_id__commit_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/{batch_id}/first-passwords": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Download Import First Passwords
-         * @description First passwords for the accounts this import made, as a ZIP (printable PDF slips per
-         *     supervisor + CSV). Downloadable once: the passwords are generated now and not stored, so a
-         *     second call finds nobody left (409 ``NO_ACCOUNTS_AWAITING``).
-         */
-        post: operations["download_import_first_passwords_api_v1_imports__batch_id__first_passwords_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5998,6 +5992,31 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * DefaultPasswordStatus
+         * @description Settings: whether a company default password is set. Never the password itself.
+         */
+        DefaultPasswordStatus: {
+            /** Is Set */
+            is_set: boolean;
+            /** Set At */
+            set_at?: string | null;
+            /**
+             * Accounts On Default
+             * @default 0
+             */
+            accounts_on_default: number;
+            /**
+             * Max Days
+             * @default 7
+             */
+            max_days: number;
+        };
+        /** DefaultPasswordUpdate */
+        DefaultPasswordUpdate: {
+            /** Password */
+            password: string;
+        };
         /** DeviceStatusRead */
         DeviceStatusRead: {
             /**
@@ -6139,7 +6158,7 @@ export interface components {
         };
         /**
          * EmployeeCreatedRead
-         * @description A new employee with its account's temporary password: returned once, never again.
+         * @description A new employee and its account, on the company default password (owner, 7 Dec 2026).
          */
         EmployeeCreatedRead: {
             /**
@@ -6197,13 +6216,11 @@ export interface components {
             read_only: boolean;
             /** Username */
             username: string;
-            /** Temporary Password */
-            temporary_password: string;
             /**
-             * Temporary Password Expires At
-             * Format: date-time
+             * Default Password Set
+             * @default true
              */
-            temporary_password_expires_at: string;
+            default_password_set: boolean;
         };
         /** EmployeeDeactivationImpactResponse */
         EmployeeDeactivationImpactResponse: {
@@ -6636,17 +6653,6 @@ export interface components {
              */
             within_days: number;
         };
-        /**
-         * FirstPasswordsRequest
-         * @description Hand out first passwords to one crew: everyone reporting directly to ``manager_id``.
-         */
-        FirstPasswordsRequest: {
-            /**
-             * Manager Id
-             * Format: uuid
-             */
-            manager_id: string;
-        };
         /** GenerateOccurrencesRequest */
         GenerateOccurrencesRequest: {
             /** From Date */
@@ -6882,10 +6888,15 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
-             * Accounts Awaiting First Password
+             * Accounts On Default Password
              * @default 0
              */
-            accounts_awaiting_first_password: number;
+            accounts_on_default_password: number;
+            /**
+             * Default Password Set
+             * @default true
+             */
+            default_password_set: boolean;
         };
         /** ImportPreviewResponse */
         ImportPreviewResponse: {
@@ -9620,9 +9631,9 @@ export interface components {
         };
         /**
          * ResetPasswordResponse
-         * @description An Admin reset or a new account: the temporary password, shown once.
+         * @description An Admin reset: the account is back on the company default password (owner, 7 Dec 2026).
          *
-         *     It is never stored in plain text and no other endpoint returns it.
+         *     No password is returned: the Admin already knows the default.
          */
         ResetPasswordResponse: {
             /** Message */
@@ -9638,12 +9649,17 @@ export interface components {
              */
             username: string;
             /**
-             * Temporary Password
-             * @default
+             * Default Password Set
+             * @default true
              */
-            temporary_password: string;
+            default_password_set: boolean;
             /** Expires At */
             expires_at?: string | null;
+            /**
+             * Sessions Signed Out
+             * @default 0
+             */
+            sessions_signed_out: number;
         };
         /**
          * RetentionPurgeRequest
@@ -12063,41 +12079,6 @@ export interface operations {
             };
         };
     };
-    issue_crew_first_passwords_api_v1_employees_first_passwords_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FirstPasswordsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_hierarchy_api_v1_employees_hierarchy_get: {
         parameters: {
             query?: never;
@@ -13346,6 +13327,39 @@ export interface operations {
             };
         };
     };
+    suggest_accommodation_code_api_v1_accommodations_next_code_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_accommodation_api_v1_accommodations__acc_id__patch: {
         parameters: {
             query?: never;
@@ -14104,6 +14118,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_default_password_status_api_v1_settings_default_password_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultPasswordStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_default_password_api_v1_settings_default_password_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultPasswordUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultPasswordStatus"];
                 };
             };
             /** @description Validation Error */
@@ -14982,39 +15062,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportCommitResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    download_import_first_passwords_api_v1_imports__batch_id__first_passwords_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                batch_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

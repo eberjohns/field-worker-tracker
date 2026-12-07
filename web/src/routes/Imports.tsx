@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { downloadFirstPasswords } from "../features/admin/TemporaryPassword";
 import {
   UploadCloud,
   FileSpreadsheet,
@@ -88,8 +87,8 @@ export const Imports: React.FC = () => {
 
   // Commit / rollback state
   const [isCommitting, setIsCommitting] = useState(false);
-  // After a commit: accounts that wait for their first password (downloadable once).
-  const [awaitingPasswords, setAwaitingPasswords] = useState<{ batchId: string; count: number; downloaded?: boolean } | null>(null);
+  // Accounts this import put on the company default password (owner, 7 Dec 2026).
+  const [onDefault, setOnDefault] = useState<{ batchId: string; count: number; defaultSet: boolean } | null>(null);
   const [batchesHistory, setBatchesHistory] = useState<ImportBatch[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
@@ -208,31 +207,16 @@ export const Imports: React.FC = () => {
 
       const commitRes = await res.json();
       setCurrentBatch((prev) => (prev ? { ...prev, status: "COMMITTED", committed_at: commitRes.committed_at } : null));
-      setAwaitingPasswords({ batchId: currentBatch.id, count: Number(commitRes.accounts_awaiting_first_password ?? 0) });
+      setOnDefault({
+        batchId: currentBatch.id,
+        count: Number(commitRes.accounts_on_default_password ?? 0),
+        defaultSet: commitRes.default_password_set !== false,
+      });
       toast.success("Batch committed successfully! Master data and salary records have been saved.");
     } catch (err: any) {
       setErrorMessage(err.message);
     } finally {
       setIsCommitting(false);
-    }
-  };
-
-  const handleFirstPasswords = async () => {
-    if (!awaitingPasswords) return;
-    const ok = await dialogs.confirm({
-      title: "Download the first passwords?",
-      message:
-        "The passwords are made now and can be downloaded only once: a ZIP with printable slips (one page group per supervisor) and a CSV. Keep it safe, hand the slips out, then delete it.",
-      confirmLabel: "Download",
-    });
-    if (!ok) return;
-    setErrorMessage(null);
-    try {
-      await downloadFirstPasswords(`/api/v1/imports/${awaitingPasswords.batchId}/first-passwords`, token);
-      setAwaitingPasswords({ ...awaitingPasswords, count: 0, downloaded: true });
-      toast.success("First passwords downloaded.");
-    } catch (err: any) {
-      setErrorMessage(err.message);
     }
   };
 
@@ -601,25 +585,24 @@ export const Imports: React.FC = () => {
             </div>
           )}
 
-          {awaitingPasswords && currentBatch?.id === awaitingPasswords.batchId && (awaitingPasswords.count > 0 || awaitingPasswords.downloaded) && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              {awaitingPasswords.downloaded ? (
-                <p className="text-sm text-amber-900">
-                  First passwords downloaded. They can't be downloaded again: to give someone a new one, use Reset password on their profile.
-                </p>
-              ) : (
-                <>
-                  <p className="text-sm text-amber-900">
-                    <span className="font-semibold">{awaitingPasswords.count} new account(s)</span> can't sign in until you hand out their first passwords. The download works once.
-                  </p>
-                  <button
-                    onClick={handleFirstPasswords}
-                    className="px-3.5 py-2 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 inline-flex items-center gap-2 shrink-0"
-                  >
-                    <KeyRound className="h-4 w-4" /> Download first passwords
-                  </button>
-                </>
-              )}
+          {onDefault && currentBatch?.id === onDefault.batchId && onDefault.count > 0 && (
+            <div
+              className={`rounded-xl border p-4 text-sm ${onDefault.defaultSet ? "border-sky-200 bg-sky-50 text-sky-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <KeyRound className="h-4 w-4 shrink-0" />
+                {onDefault.defaultSet ? (
+                  <span>
+                    <span className="font-semibold">{onDefault.count} new account(s)</span> sign in with their Tally ID and the
+                    company default password, and must choose their own at the first sign-in.
+                  </span>
+                ) : (
+                  <span>
+                    <span className="font-semibold">{onDefault.count} new account(s)</span> can't sign in yet: set the company
+                    default password in <a className="font-semibold underline" href="/settings?tab=password">Settings › Passwords</a>.
+                  </span>
+                )}
+              </span>
             </div>
           )}
 

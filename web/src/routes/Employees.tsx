@@ -3,7 +3,7 @@ import { loadAll } from "../api/apiCache";
 import { currencyForCountry } from "../features/format/money";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "../context/AuthContext";
-import { TemporaryPasswordDialog, issuedPasswordFrom, type IssuedPassword } from "../features/admin/TemporaryPassword";
+import { createdOutcome } from "../features/admin/defaultPassword";
 import {
   Search,
   Filter,
@@ -125,7 +125,7 @@ export const Employees: React.FC = () => {
     name: "",
     role: "WORKER",
     country: DEFAULT_COUNTRY,
-    staff_grade_description: "Landscape Gardener",
+    staff_grade_description: "",
     grade_code: "",
     weekly_off_day: "FRIDAY",
     is_driver: false,
@@ -140,7 +140,6 @@ export const Employees: React.FC = () => {
   });
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [issuedPassword, setIssuedPassword] = useState<IssuedPassword | null>(null);
   const [createTallyCheck, setCreateTallyCheck] = useState<any | null>(null);
   const [createConfirmReuse, setCreateConfirmReuse] = useState(false);
   const [includeInitialSalary, setIncludeInitialSalary] = useState(false);
@@ -468,8 +467,9 @@ export const Employees: React.FC = () => {
       }
 
       const created = await res.json();
-      // The account's temporary password, shown once (set first, so a later step's error can't lose it).
-      setIssuedPassword(issuedPasswordFrom(created));
+      // The account is on the company default password (owner, 7 Dec 2026).
+      const outcome = createdOutcome(created);
+      toast[outcome.tone](outcome.title, outcome.detail);
 
       // Assign reporting lines if selected
       const reportingPromises = [];
@@ -557,7 +557,7 @@ export const Employees: React.FC = () => {
         name: "",
         role: "WORKER",
         country: DEFAULT_COUNTRY,
-        staff_grade_description: "Landscape Gardener",
+        staff_grade_description: "",
         grade_code: "",
         weekly_off_day: "FRIDAY",
         is_driver: false,
@@ -1703,18 +1703,13 @@ export const Employees: React.FC = () => {
       )}
 
       {/* Add Employee Modal */}
-      <TemporaryPasswordDialog
-        title="Employee created: temporary password"
-        issued={issuedPassword}
-        onClose={() => setIssuedPassword(null)}
-      />
       {createModalOpen && (
         <Modal
           open
           onClose={() => setCreateModalOpen(false)}
           size="md"
           title={<span className="inline-flex items-center gap-2"><UserPlus className="h-5 w-5 text-indigo-600" /> Add New Employee</span>}
-          description="Creates the employee and their account. You'll see the account's temporary password once, to hand over."
+          description="Creates the employee and their account. They sign in with their Tally ID and the company default password, and must change it."
         >
           <div className="space-y-4">
             {createError && (
@@ -1798,19 +1793,8 @@ export const Employees: React.FC = () => {
                   <select
                     value={createFormData.role}
                     onChange={(e) => {
-                      const newRole = e.target.value;
-                      let newDesig = createFormData.staff_grade_description;
-                      if (newRole === "SUPERVISOR") newDesig = "Supervisor";
-                      else if (newRole === "SUPERINTENDENT") newDesig = "Superintendent";
-                      else if (newRole === "ENGINEER") newDesig = "Landscaping Engineer";
-                      else if (!newDesig || newDesig === "Supervisor" || newDesig === "Superintendent") {
-                        newDesig = "Gardener Helper";
-                      }
-                      setCreateFormData({
-                        ...createFormData,
-                        role: newRole,
-                        staff_grade_description: newDesig,
-                      });
+                      // The trade stays as picked: every role chooses from the managed list.
+                      setCreateFormData({ ...createFormData, role: e.target.value });
                     }}
                     className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
@@ -1836,46 +1820,21 @@ export const Employees: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                  <p className="mt-1 text-[11px] text-slate-500">Decides which country's time zone, public holidays, currency and pay rules apply. It doesn't limit who can see it.</p>
+                  <p className="mt-1 text-[11px] text-slate-500">Decides which country's time zone, public holidays, time rules, currency and pay rules apply. It doesn't limit who can see it.</p>
                 </div>
   
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Trade / Designation
                   </label>
-                  {createFormData.role === "SUPERVISOR" || createFormData.role === "SUPERINTENDENT" ? (
-                    <input
-                      type="text"
-                      disabled
-                      value={createFormData.role === "SUPERVISOR" ? "Supervisor" : "Superintendent"}
-                      className="w-full border border-slate-200 bg-slate-50 text-slate-500 rounded-lg p-2 text-xs font-medium cursor-not-allowed"
-                    />
-                  ) : createFormData.role === "ENGINEER" ? (
-                    <select
-                      value={createFormData.staff_grade_description}
-                      onChange={(e) =>
-                        setCreateFormData({
-                          ...createFormData,
-                          staff_grade_description: e.target.value,
-                        })
-                      }
-                      className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    >
-                      <option value="Landscaping Engineer">Landscaping Engineer</option>
-                      <option value="Irrigation Engineer">Irrigation Engineer</option>
-                      <option value="HSE Engineer">HSE Engineer</option>
-                      <option value="Project Manager">Project Manager</option>
-                    </select>
-                  ) : (
-                    <LookupSelect
-                      listKey="staff_grade_description"
-                      value={createFormData.staff_grade_description}
-                      onChange={(v) =>
-                        setCreateFormData({ ...createFormData, staff_grade_description: v })
-                      }
-                      inputClassName="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
-                  )}
+                  <LookupSelect
+                    listKey="staff_grade_description"
+                    value={createFormData.staff_grade_description}
+                    onChange={(v) =>
+                      setCreateFormData({ ...createFormData, staff_grade_description: v })
+                    }
+                    inputClassName="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
                 </div>
   
                 <div>

@@ -195,17 +195,11 @@ class EmployeeRead(BaseModel):
 
 
 class EmployeeCreatedRead(EmployeeRead):
-    """A new employee with its account's temporary password: returned once, never again."""
+    """A new employee and its account, on the company default password (owner, 7 Dec 2026)."""
 
     username: str
-    temporary_password: str
-    temporary_password_expires_at: datetime
-
-
-class FirstPasswordsRequest(BaseModel):
-    """Hand out first passwords to one crew: everyone reporting directly to ``manager_id``."""
-
-    manager_id: UUID
+    # False: no default is set yet, so the account can't sign in until the Admin sets one.
+    default_password_set: bool = True
 
 
 class ReportingLineCreate(BaseModel):

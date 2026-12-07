@@ -77,9 +77,10 @@ class ImportCommitResponse(BaseModel):
     status: str
     committed_at: datetime
     summary: dict[str, Any] = Field(default_factory=dict)
-    # Accounts this batch made that still wait for their first password: download the hand-out
-    # once with POST /imports/{batch_id}/first-passwords (owner, 2 Dec 2026).
-    accounts_awaiting_first_password: int = 0
+    # This batch's accounts still on the company default password (owner, 7 Dec 2026). With
+    # ``default_password_set`` false they can't sign in until the Admin sets one in Settings.
+    accounts_on_default_password: int = 0
+    default_password_set: bool = True
 
 
 class ImportRollbackResponse(BaseModel):

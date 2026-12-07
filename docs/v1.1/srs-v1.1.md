@@ -117,7 +117,7 @@ Each requirement has an ID (for example FR-PL-03) and uses "must". Values such a
 ### 3.1 Accounts
 - **FR-AC-01** There must be exactly one Admin account. It is not an employee, so Admin never appears in schedules, attendance or payroll.
 - **FR-AC-02** Every other person must have one login. Their user name is their Tally ID.
-- **FR-AC-03** Every account must start with the company default password and must change it at first sign-in. An account that keeps the default password longer than 7 days must be locked. *(Superseded 2 Dec 2026 by DEC-72: each account gets its own temporary password, shown or downloaded once.)*
+- **FR-AC-03** Every account must start with the company default password and must change it at first sign-in. An account that keeps the default password longer than 7 days must be locked. *(Superseded 2 Dec 2026 by DEC-72, per-account temporary passwords; restored 7 Dec 2026 by DEC-74: the company default password, set by Admin and stored as a hash only.)*
 - **FR-AC-04** Users must be able to change their own password. Only Admin can reset a password (back to the default).
 - **FR-AC-05** Five wrong passwords in a row must lock the account for 15 minutes, on the web and the phone. Admin can unlock earlier.
 - **FR-AC-06** A worker's account must be bound to the first phone they sign in from. Other phones must be refused and logged. Admin resets the binding when a worker changes phone.

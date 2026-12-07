@@ -1,5 +1,5 @@
 # 009 - One stack per country, and hosting
-Status: Accepted (supersedes ADR-007)
+Status: Accepted (supersedes ADR-007); the one-stack-per-country part is superseded by DEC-74 (owner, 7 Dec 2026: one server for every country)
 Date: 2026-10-30
 
 ## Context

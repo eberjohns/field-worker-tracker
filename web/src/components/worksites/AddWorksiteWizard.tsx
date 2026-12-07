@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { currencyForCountry } from "../../features/format/money";
-import { RENEWAL_HINT, RENEWAL_LABEL, RenewalLabel } from "./RenewalLabel";
 import {
   AlertCircle,
   AlertTriangle,
@@ -133,9 +132,7 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [renewalRef, setRenewalRef] = useState("");
   const [revisionCode, setRevisionCode] = useState("");
-  const [budget, setBudget] = useState("");
   const [supervisors, setSupervisors] = useState<Supervisor[]>([]);
   const [supervisorIds, setSupervisorIds] = useState<string[]>([]);
   const [supervisorFilter, setSupervisorFilter] = useState("");
@@ -160,9 +157,7 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
     setCountry(DEFAULT_COUNTRY);
     setStartDate("");
     setEndDate("");
-    setRenewalRef("");
     setRevisionCode("");
-    setBudget("");
     setSupervisorIds([]);
     setSupervisorFilter("");
     setRows([]);
@@ -321,9 +316,7 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
           country,
           start_date: startDate || null,
           end_date: endDate || null,
-          renewal_reference: renewalRef.trim() || null,
           salary_revision_code: revisionCode || null,
-          budget_amount: budget ? parseFloat(budget) : null,
           supervisor_ids: supervisorIds,
           job_items: drafts.map(draftToPayload),
           time_rule_ids: ruleIds,
@@ -538,7 +531,7 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-[11px] text-slate-500">Decides which country's time zone, public holidays, currency and pay rules apply. It doesn't limit who can see it.</p>
+                <p className="mt-1 text-[11px] text-slate-500">Decides which country's public holidays and time rules the site's checks use, and the budget currency. Each worker's own time zone, holidays, time rules and pay follow the worker's country. It doesn't limit who can see it.</p>
               </div>
               <div>
                 <label className={label} htmlFor="wz-start">
@@ -563,10 +556,6 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
                 />
               </div>
               <div>
-                <RenewalLabel className={label} htmlFor="wz-renewal" />
-                <input id="wz-renewal" value={renewalRef} onChange={(e) => setRenewalRef(e.target.value)} className={input} />
-              </div>
-              <div>
                 <label className={label} htmlFor="wz-revision">
                   Salary revision
                 </label>
@@ -583,20 +572,6 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
                     </option>
                   ))}
                 </select>
-              </div>
-              <div>
-                <label className={label} htmlFor="wz-budget">
-                  Manual labour budget ({currencyForCountry(country)}, optional)
-                </label>
-                <input
-                  id="wz-budget"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={budget}
-                  onChange={(e) => setBudget(e.target.value)}
-                  className={input}
-                />
               </div>
             </div>
 
@@ -723,7 +698,6 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
               <div><span className="text-slate-500">Country / customer type:</span> {country} · {customerType}</div>
               <div><span className="text-slate-500">Contract:</span> {startDate || "–"} to {endDate || "open"}</div>
               <div><span className="text-slate-500">Salary revision:</span> {revisionCode || `default for ${country}`}</div>
-              <div><span className="text-slate-500" title={RENEWAL_HINT}>{RENEWAL_LABEL}:</span> {renewalRef || "–"}</div>
               <div className="sm:col-span-2">
                 <span className="text-slate-500">Supervisors:</span>{" "}
                 {supervisorIds.length
@@ -772,7 +746,6 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
                 <tr>
                   <td className="px-3 py-2" colSpan={4}>
                     Contract labour budget (calculated)
-                    {budget ? <span className="font-normal text-slate-600"> · manual budget {fmtMoney(budget, currencyForCountry(country))}</span> : null}
                   </td>
                   <td className="px-3 py-2 text-right">{fmtHours(totalHours)}</td>
                   <td className="px-3 py-2 text-right">{fmtMoney(totalCost, currencyForCountry(country))}</td>

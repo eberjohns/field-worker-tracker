@@ -112,6 +112,16 @@ async def list_accommodations(
     return items
 
 
+@router.get("/accommodations/next-code", response_model=dict[str, str])
+async def suggest_accommodation_code(
+    current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    """The next free accommodation code, active or not, for the New accommodation form
+    (owner, 7 Dec 2026). Only a suggestion: the form lets you change it."""
+    return {"code": await OrgService.suggest_accommodation_code(session)}
+
+
 @router.post("/accommodations", response_model=AccommodationRead, status_code=201)
 async def create_accommodation(
     request: AccommodationCreate,

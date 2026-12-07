@@ -45,13 +45,29 @@ class UserUpdate(BaseModel):
 
 
 class ResetPasswordResponse(BaseModel):
-    """An Admin reset or a new account: the temporary password, shown once.
+    """An Admin reset: the account is back on the company default password (owner, 7 Dec 2026).
 
-    It is never stored in plain text and no other endpoint returns it.
+    No password is returned: the Admin already knows the default.
     """
 
     message: str
     must_change_password: bool = True
     username: str = ""
-    temporary_password: str = ""
+    # False: no default is set yet, so the account can't sign in until the Admin sets one.
+    default_password_set: bool = True
+    # When the default expires for this account if it isn't changed (default_password_max_days).
     expires_at: datetime | None = None
+    sessions_signed_out: int = 0
+
+
+class DefaultPasswordStatus(BaseModel):
+    """Settings: whether a company default password is set. Never the password itself."""
+
+    is_set: bool
+    set_at: datetime | None = None
+    accounts_on_default: int = 0
+    max_days: int = 7
+
+
+class DefaultPasswordUpdate(BaseModel):
+    password: str = Field(min_length=1, max_length=128)

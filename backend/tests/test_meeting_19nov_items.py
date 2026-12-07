@@ -26,6 +26,7 @@ from fw.modules.scheduling import (
 from fw.rules.password import is_default_password_expired
 from fw.rules.scheduling.leave import cover_weekly_off_affected
 from fw.rules.scheduling.operational import OperationalShiftInput, resolve_operational_cell
+from tests.default_password_helpers import TEST_DEFAULT_PASSWORD, ensure_test_default
 from tests.test_batch6_features import get_admin_user_and_token
 
 
@@ -163,15 +164,15 @@ async def test_admin_reset_of_old_account_lets_user_log_in() -> None:
             created_at=datetime.now(UTC) - timedelta(days=90),
         )
         session.add(user)
+        await ensure_test_default(session)
         await session.commit()
         user_id, username = user.id, user.username
 
     async with _client() as client:
         res = await client.post(f"/api/v1/users/{user_id}/reset-password", headers=headers)
         assert res.status_code == 200, res.text
-        temporary = res.json()["temporary_password"]
         login = await client.post(
-            "/api/v1/auth/login", json={"username": username, "password": temporary}
+            "/api/v1/auth/login", json={"username": username, "password": TEST_DEFAULT_PASSWORD}
         )
         assert login.status_code == 200, login.text
 

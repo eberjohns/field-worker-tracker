@@ -27,6 +27,7 @@ from fw.core.clock import get_country_timezone
 from fw.core.config import get_settings
 from fw.core.errors import AppError
 from fw.modules.identity.models import User
+from fw.rules.countries import country_or_default
 
 # identity sits beside audit in the layer contract, so the caller passes how to audit:
 # (user, action, diff, reason).
@@ -81,13 +82,17 @@ def _locked_error(user: User, policy: LockoutPolicy) -> AppError:
     locked_until = user.locked_until
     assert locked_until is not None
     if user.failed_attempts >= policy.max_failed_attempts:
-        tz = get_country_timezone(get_settings().DEPLOYMENT_COUNTRY)
+        # One server for every country (owner, 7 Dec 2026): name the time zone used, the
+        # server's home country, instead of "site time".
+        home = get_settings().DEPLOYMENT_COUNTRY
+        tz = get_country_timezone(home)
         local = locked_until.astimezone(tz)
         return AppError(
             code="ACCOUNT_LOCKED",
             message=(
                 f"Too many failed sign-in attempts. Try again after {local:%H:%M} "
-                f"({local:%d %b %Y}, site time) or ask Admin to unlock the account."
+                f"({local:%d %b %Y}, {country_or_default(home).short_name} time) or ask Admin to unlock "
+                "the account."
             ),
             status_code=403,
             extra={

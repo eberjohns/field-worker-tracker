@@ -18,9 +18,13 @@ from fw.modules.identity.lockout import (
     no_audit,
     spend_password_check,
 )
-from fw.modules.identity.models import User, UserSession
+from fw.modules.identity.models import CompanyDefaultPassword, User, UserSession
 from fw.modules.identity.schemas import LoginRequest, PasswordChangeRequest, UserUpdate
-from fw.rules.password import is_default_password_expired, validate_password_strength
+from fw.rules.password import (
+    PasswordPolicyViolation,
+    is_default_password_expired,
+    validate_password_strength,
+)
 
 hasher = PasswordHasher()
 
@@ -38,6 +42,16 @@ def verify_password(password: str, hashed: str) -> bool:
 
 def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+async def refuse_company_default(session: AsyncSession, new_password: str) -> None:
+    """A person's own password can't be the company default (owner, 7 Dec 2026)."""
+    row = await session.get(CompanyDefaultPassword, 1)
+    if row and verify_password(new_password, row.credential_hash):
+        raise PasswordPolicyViolation(
+            "CANNOT_REUSE_DEFAULT_PASSWORD",
+            "Choose your own password: it can't be the company default password.",
+        )
 
 
 class AuthService:
@@ -181,13 +195,15 @@ class AuthService:
                 status_code=400,
             )
 
-        # The new password can't be the temporary (or current) one.
+        # The new password can't be the current one or the company default.
         validate_password_strength(
             request.new_password, default_password=request.current_password or None
         )
+        await refuse_company_default(session, request.new_password)
 
         user.credential_hash = hash_password(request.new_password)
         user.must_change_password = False
+        user.awaiting_first_password = False
         user.password_changed_at = datetime.now(UTC)
         user.locked_until = None
         user.version += 1

@@ -25,7 +25,7 @@ The mobile application:
 ## 2. Authentication & Device Binding Lifecycle
 
 ### Step 1: Login (`POST /api/v1/mobile/auth/login`)
-- Workers authenticate with their Employee ID (`tally_id`) and password (new workers start with their own temporary password from the Admin, on a printed slip; contract rev 1.4.0).
+- Workers authenticate with their Employee ID (`tally_id`) and password (new workers start on the company default password, from the Admin; contract rev 1.5.0).
 - Device metadata **must be nested under `"device"`**:
   ```json
   {
@@ -53,7 +53,7 @@ The mobile application:
     "new_password": "MyNewSecurePassword9"
   }
   ```
-- Rules: `new_password` must be **at least 8 characters** (`PASSWORD_TOO_SHORT`) and **cannot match the temporary (old) password** (`CANNOT_REUSE_DEFAULT_PASSWORD`). Wrong `old_password` returns `400 INVALID_CURRENT_PASSWORD`.
+- Rules: `new_password` must be **at least 8 characters** (`PASSWORD_TOO_SHORT`) and **cannot match the old password or the company default** (`CANNOT_REUSE_DEFAULT_PASSWORD`). Wrong `old_password` returns `400 INVALID_CURRENT_PASSWORD`.
 - Response (`200 OK`): `{ "status": "PASSWORD_CHANGED", "server_time_utc": "..." }`.
 
 ### Step 3: Token Refresh & Logout

@@ -9,7 +9,7 @@ A 75-minute demo on the mock demo data (`tools/demo_data/`): seven acts, from ma
    - `uv run --directory backend python ../tools/reset_database.py`;
    - sign in as `ADMIN001`, import `tools/demo_data/FieldWorkerTracker_Demo_Import.xlsx`, preview (0 errors), commit.
 3. **Activity:** `uv run --directory backend python ../tools/seed_demo_activity.py` (1 Oct to yesterday, about 4 minutes). Keep the summary it prints: it gives the date of each planted scenario (P1–P12).
-4. **Passwords.** Sign in once as each person you'll show (`ADMIN001`, 2901, 2801, 2701) with the temporary password from the import's first-password download (or Reset password on the employee), and set a demo password. Temporary passwords expire after 7 days.
+4. **Passwords.** Before the import, set the company default password in Settings › Passwords. Then sign in once as each person you'll show (2901, 2801, 2701) with their Tally ID and that default, and choose a demo password. The default expires after 7 days for anyone who hasn't changed it.
 5. **Phone.** Devices → reset 2001's `DEMO-2001` binding; in the proxy, sign in as 2001 and Full Sync. Keep `route_2001_ravi_MWF_ministries.json` (or the Tue/Thu/Sat route, to match the demo weekday) ready.
 6. **Maps.** Open a worksite boundary once to check the Google key works (runbook 08), and that Settings → System shows the usage counter.
 7. **Browser.** One window per role, already signed in: Admin, Engineer 2901, Supervisor 2701; plus the proxy at :8085. Zoom 110 %.

@@ -36,8 +36,8 @@ It clears every master and transactional table, then creates the standalone Admi
 3. Check the preview (0 errors), then commit.
 
 **What the import creates:**
-- 4 crews (32 people), 23 sites, 57 job items, worksite supervisors, time rules, AE/SA public holidays, salaries and the company settings. The workbook's old `default_password` row is skipped with a `SETTING_RETIRED` warning: expected (DEC-72);
-- an account for **every** person (username = Tally ID), workers included, each **awaiting its first password**. After the commit, Imports shows **Download first passwords**: a ZIP with printable slips per supervisor and a CSV. It works **once**. Keep it while you demo (it's mock data), or issue passwords later per person (Reset password) or per crew (Crew first passwords on the supervisor's profile).
+- 4 crews (32 people), 23 sites, 57 job items, worksite supervisors, time rules, AE/SA public holidays, salaries and the company settings. The workbook's old `default_password` row is skipped with a `SETTING_RETIRED` warning: expected (the default is set in Settings › Passwords, DEC-74);
+- an account for **every** person (username = Tally ID), workers included, each **on the company default password** (DEC-74). Set the default in Settings › Passwords before or after the import; Imports says how many accounts use it.
 
 Phones no longer create accounts. Since v1.22.0 the master import also reads the **Leave** sheet (approved unless its `status` says PENDING), so step 1 of the generator finds the leave already there and skips it.
 
@@ -67,7 +67,7 @@ The full range (1 Oct to 23 Nov: about 1,100 worker-days and 71,000 events) take
    - One Operational Planner shift per worker, day and item (`create_operational_shift`), from `--from` to `--to` + 30 days. Public holidays and weekly offs are skipped. Each shift first passes the scheduler's own validation, and any error stops the run.
    - The shifts carry the note "Demo plan (generated)". Running again adds only what's missing.
 3. **Phones.** Each worker, the driver included, logs in once through the mobile login service on a device called `DEMO-<tally>`, then accepts the current consent version. Supervisors, superintendents and engineers get no device.
-   - Workers who haven't chosen a password yet (awaiting the hand-out, or still on a temporary one) get the **demo password** `Demo-Worker-2026` (or `FW_DEMO_WORKER_PASSWORD`) through the same service Admin uses (`issue_for_employee`), still flagged to change it. This replaces a temporary password from the hand-out file. A worker who chose their own password is signed in only if it is `FW_DEMO_WORKER_PASSWORD`.
+   - Workers who haven't chosen a password yet (still on the company default, or with no account) get the **demo password** `Demo-Worker-2026` (or `FW_DEMO_WORKER_PASSWORD`), still flagged to change it: the generator can't know the default, because only its hash is stored. A worker who chose their own password is signed in only if it is `FW_DEMO_WORKER_PASSWORD`.
    - A worker bound to another device (for example the simulator) stops the run. Reset that binding first (step 6).
 4. **Events.** For each planned working day:
    - **Shape of the day:** camp pings; leave camp about 06:20; transit pings; ENTRY, pings every 8–12 minutes and EXIT at each site in plan order (the 30-minute break is taken on site); back at camp about 16:00.
@@ -75,7 +75,7 @@ The full range (1 Oct to 23 Nov: about 1,100 worker-days and 71,000 events) take
    - **Upload:** through the same service as `POST /mobile/events/batch`, with the app clock set to that evening, so the 5-minute and 7-day checks apply as they would live.
    - **Normal days** stay inside the 10-minute grace.
 5. **Day close.** As the next morning's jobs would: attendance for every planned worker (including those with no events), then pending-visit detection and reminders.
-6. **Reviews.** Engineer 2901 approves every day waiting for review that is more than 7 days old. The DEC-10 check of the decision screen applies. The last 7 days stay open for the demo.
+6. **Reviews and pending-visit follow-ups.** Engineer 2901 approves every day waiting for review that is more than 7 days old. The DEC-10 check of the decision screen applies. The last 7 days stay open for the demo. Then P6's pending visits get their follow-ups through the real services (explain, reschedule, close; see the P6 row). `--reset-generated` also removes the generated follow-up shifts.
 7. **Payroll.** The October 2026 draft (AE, leave unpaid), **not approved**. Approving it locks October.
 
 **Planted scenarios** (D = the last day played; a date on a weekly off or holiday moves to the nearest earlier working day, and the summary says so):
@@ -87,7 +87,7 @@ The full range (1 Oct to 23 Nov: about 1,100 worker-days and 71,000 events) take
 | P3 | 2012 | D-2 | leaves 70 min early: shortfall beyond grace |
 | P4 | 2013 | D-3 and D-10 | stays 75 min after the planned end: OT1 |
 | P5 | 2010 | latest Tuesday ≤ D (his weekly off) | works at Le Pont through an approved temporary reassignment (supervisor 2702 asks 4 days ahead, engineer 2901 approves): OT2 |
-| P6 | 2019 | D-1 and D-9 | skips 22A14107: an open pending visit; the older one is escalated |
+| P6 | 2019 | D-1, D-5, D-9, D-12, D-16 | skips 22A14107. D-1 stays OPEN; D-9 stays OPEN and is escalated; D-5 is **explained** by the supervisor; D-12 is **rescheduled** by engineer 2901 to the first working day after `--to` (a `FOLLOW_UP` shift); D-16 is explained, then **closed** by 2901. Every status, with its history, for testing Pending Visits (owner, 7 Dec 2026) |
 | P7 | 2011 | D-4 | no events and no leave: absent |
 | P8 | 2008 | D-2 | location off 11:00–12:30 (LOCATION_DISABLED / ENABLED): tracking gap |
 | P9 | 2020 | D-3 | that day's events reach the server on D-1 evening: a second calculation version, and the pending visits opened at day close are closed as `VISIT_CONFIRMED_LATE` |
@@ -114,10 +114,10 @@ Imported data, user accounts and anything made by hand stay. The payroll draft i
 | Who | Username | First sign-in |
 |---|---|---|
 | Admin | `ADMIN001` | `ChangeMe123!` from `tools/reset_database.py`; change it |
-| Engineers 2901, 2902; superintendents 2801, 2802; supervisors 2701–2704 | Tally ID | the temporary password from the import's first-password download (or Reset password on the employee: shown once); they must change it on first sign-in |
-| Workers | Tally ID (phone only) | `Demo-Worker-2026` once the generator has run (step 3 of section 4), flagged to change it; before that, the hand-out file |
+| Engineers 2901, 2902; superintendents 2801, 2802; supervisors 2701–2704 | Tally ID | the company default password (Settings › Passwords); they must change it on first sign-in |
+| Workers | Tally ID (phone only) | `Demo-Worker-2026` once the generator has run (step 3 of section 4), flagged to change it; before that, the company default |
 
-Temporary passwords expire after `default_password_max_days` (7). After that, or to put one person back, an Admin uses **Reset password** on the employee and gets a new temporary password, shown once (DEC-72).
+The default expires after `default_password_max_days` (7) for anyone still on it. After that, or to put one person back, an Admin uses **Reset password** on the employee: the account goes back to the default (DEC-74).
 
 ## 6. Play today in the simulator
 
