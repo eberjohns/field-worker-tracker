@@ -212,6 +212,10 @@ class PayrollRecordRead(BaseModel):
     employee_name: str | None = None
     employee_role: str | None = None
     role: str | None = None
+    # A non-worker with no scheduled work and no attendance in the month (owner, 7 Dec 2026).
+    not_tracked: bool = False
+    # No salary structure: the costs are zero and left out of the run's totals.
+    missing_salary_structure: bool = False
     standard_hours: Decimal
     standard_monthly_hours: Decimal | None = None
     scheduled_hours: Decimal
@@ -271,6 +275,8 @@ class PayrollTotalsSnapshot(BaseModel):
     final_total_staff_cost_total: Decimal = Decimal("0.00")
     treat_leaves_as_paid: bool = False
     currency: str | None = None
+    not_tracked_count: int = 0
+    missing_salary_structure_count: int = 0
 
 
 class PayrollRunRead(BaseModel):
@@ -312,7 +318,7 @@ class PayrollRunDetailRead(PayrollRunRead):
 
 
 class PayrollIssueItem(BaseModel):
-    issue_type: str  # UNAPPROVED_OVERTIME, PENDING_ABSENCE, MISSING_SALARY_STRUCTURE, MISSING_STANDARD_HOURS, COST_BY_SCHEDULE, COST_NOT_ALLOCATED
+    issue_type: str  # UNAPPROVED_OVERTIME, PENDING_ABSENCE, MISSING_SALARY_STRUCTURE, MISSING_STANDARD_HOURS, COST_BY_SCHEDULE, COST_NOT_ALLOCATED, NO_SCHEDULED_WORK
     employee_id: UUID
     tally_id: str
     employee_name: str
@@ -330,6 +336,8 @@ class PayrollRunIssuesResponse(BaseModel):
     # Workers whose cost was allocated by scheduled hours (nothing approved attended) or not at all.
     cost_by_schedule_count: int = 0
     cost_not_allocated_count: int = 0
+    # Workers (role WORKER) with no scheduled work in the run's month.
+    no_scheduled_work_count: int = 0
     issues: list[PayrollIssueItem] = Field(default_factory=list)
 
 

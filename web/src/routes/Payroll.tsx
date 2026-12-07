@@ -48,6 +48,8 @@ interface PayrollRunItem {
     gross_pay_total?: string | number;
     net_pay_total?: string | number;
     final_total_staff_cost_total?: string | number;
+    /** Records left out of the cost totals because they have no salary structure. */
+    missing_salary_structure_count?: number;
     [key: string]: any;
   };
 }
@@ -60,6 +62,10 @@ interface PayrollRecordItem {
   employee_name: string;
   employee_role?: string;
   role?: string;
+  /** A non-worker with no scheduled work and no attendance this month (owner, 7 Dec 2026). */
+  not_tracked?: boolean;
+  /** No salary structure: costs are not real yet and left out of the totals. */
+  missing_salary_structure?: boolean;
   standard_hours: number;
   standard_monthly_hours?: number;
   scheduled_hours: number;
@@ -103,6 +109,7 @@ interface RunIssuesData {
   missing_salary_structure_count: number;
   cost_by_schedule_count?: number;
   cost_not_allocated_count?: number;
+  no_scheduled_work_count?: number;
   issues: Array<{
     issue_type:
       | "UNAPPROVED_OVERTIME"
@@ -110,7 +117,8 @@ interface RunIssuesData {
       | "MISSING_SALARY_STRUCTURE"
       | "MISSING_STANDARD_HOURS"
       | "COST_BY_SCHEDULE"
-      | "COST_NOT_ALLOCATED";
+      | "COST_NOT_ALLOCATED"
+      | "NO_SCHEDULED_WORK";
     employee_id: string;
     employee_name: string;
     tally_id: string;
@@ -988,11 +996,16 @@ export const Payroll: React.FC = () => {
                     <span className="text-lg font-bold text-indigo-900 font-mono">
                       {money(selectedRunDetail.run.totals_snapshot?.final_total_staff_cost_total)}
                     </span>
+                    {Number(selectedRunDetail.run.totals_snapshot?.missing_salary_structure_count ?? 0) > 0 && (
+                      <span className="block text-3xs text-amber-700 mt-0.5">
+                        Excludes {selectedRunDetail.run.totals_snapshot?.missing_salary_structure_count} without a salary structure
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 {/* Issues Notification Panel */}
-                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0) && (
+                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0) && (
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-amber-900 font-bold">
@@ -1002,7 +1015,8 @@ export const Payroll: React.FC = () => {
                           {runIssues.pending_absence_count ?? 0} absences pending review,{" "}
                           {runIssues.missing_salary_structure_count} missing salary structure
                           {(runIssues.cost_by_schedule_count ?? 0) > 0 && `, ${runIssues.cost_by_schedule_count} costed by schedule`}
-                          {(runIssues.cost_not_allocated_count ?? 0) > 0 && `, ${runIssues.cost_not_allocated_count} cost not allocated`})
+                          {(runIssues.cost_not_allocated_count ?? 0) > 0 && `, ${runIssues.cost_not_allocated_count} cost not allocated`}
+                          {(runIssues.no_scheduled_work_count ?? 0) > 0 && `, ${runIssues.no_scheduled_work_count} without scheduled work`})
                         </span>
                       </div>
                       <button
@@ -1021,6 +1035,25 @@ export const Payroll: React.FC = () => {
                       Job costs are allocated by approved attended hours; a worker with none approved yet is
                       allocated by scheduled hours until the draft is recalculated.
                     </p>
+
+                    {runIssues.missing_salary_structure_count > 0 && (
+                      <p className="text-amber-900 leading-relaxed text-3xs font-semibold">
+                        {runIssues.missing_salary_structure_count} with a missing salary structure{" "}
+                        {runIssues.missing_salary_structure_count === 1 ? "is" : "are"} left out of the employer cost total
+                        until a salary exists and the draft is recalculated.
+                      </p>
+                    )}
+                    {(runIssues.no_scheduled_work_count ?? 0) > 0 && (
+                      <p className="text-amber-900 leading-relaxed text-3xs font-semibold">
+                        {runIssues.no_scheduled_work_count} worker{runIssues.no_scheduled_work_count === 1 ? "" : "s"} had no
+                        scheduled work this month:{" "}
+                        {runIssues.issues
+                          .filter((iss) => iss.issue_type === "NO_SCHEDULED_WORK")
+                          .map((iss) => iss.tally_id)
+                          .join(", ")}
+                        . Check the plan before approving.
+                      </p>
+                    )}
 
                     {issuesOpen && (
                       <div className="pt-2 border-t border-amber-200/60 space-y-1.5 max-h-48 overflow-y-auto">
@@ -1058,6 +1091,7 @@ export const Payroll: React.FC = () => {
                       <option value="ALL">All Roles</option>
                       <option value="WORKER">Workers</option>
                       <option value="SUPERVISOR">Supervisors</option>
+                      <option value="SUPERINTENDENT">Superintendents</option>
                       <option value="ENGINEER">Engineers</option>
                       <option value="ADMIN">Admins</option>
                     </select>
@@ -1117,12 +1151,24 @@ export const Payroll: React.FC = () => {
                         const gross = Number(r.gross_pay ?? 0);
                         const net = Number(r.net_pay ?? 0);
                         const totalCost = Number(r.final_total_staff_cost ?? 0);
+                        const noSalary = r.missing_salary_structure === true;
+                        const noSalaryCell = (
+                          <span className="text-slate-400" title="Missing salary structure: not counted in the totals">
+                            —
+                          </span>
+                        );
 
                         return (
                           <tr key={r.id} className="hover:bg-slate-50/60 transition">
                             <td className="py-2.5 px-4">
                               <span className="font-bold text-slate-900 block">{r.employee_name}</span>
                               <span className="text-3xs font-mono text-slate-500">{r.employee_tally_id || r.tally_id || "—"}</span>
+                              {noSalary && (
+                                <span className="mt-0.5 flex items-center gap-1 text-3xs font-semibold text-amber-700">
+                                  <AlertTriangle className="w-3 h-3" />
+                                  Missing salary structure
+                                </span>
+                              )}
                             </td>
                             <td className="py-2.5 px-3">
                               <span className={`px-2 py-0.5 rounded text-3xs font-semibold border ${roleColor}`}>
@@ -1134,9 +1180,13 @@ export const Payroll: React.FC = () => {
                                 <span className="text-slate-700 font-medium">
                                   {stdDaily}h/d ({stdMonthly.toFixed(0)}h)
                                 </span>
-                                <span className="text-3xs text-indigo-700 font-bold">
-                                  Worked: {worked.toFixed(1)}h
-                                </span>
+                                {r.not_tracked ? (
+                                  <span className="text-3xs text-slate-500 font-bold">Not tracked</span>
+                                ) : (
+                                  <span className="text-3xs text-indigo-700 font-bold">
+                                    Worked: {worked.toFixed(1)}h
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="py-2.5 px-3 font-mono">
@@ -1167,13 +1217,13 @@ export const Payroll: React.FC = () => {
                               )}
                             </td>
                             <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
-                              {money(gross)}
+                              {noSalary ? noSalaryCell : money(gross)}
                             </td>
                             <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">
-                              {money(net)}
+                              {noSalary ? noSalaryCell : money(net)}
                             </td>
                             <td className="py-2.5 px-3 font-mono font-semibold text-slate-800">
-                              {money(totalCost)}
+                              {noSalary ? noSalaryCell : money(totalCost)}
                             </td>
                             <td className="py-2.5 px-4 text-right">
                               <button
@@ -1611,6 +1661,12 @@ export const Payroll: React.FC = () => {
 
             {/* Employer Statutory Provisions & Staff Cost */}
             <div className="space-y-3">
+              {selectedRecord.missing_salary_structure && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                  Missing salary structure: no pay or employer cost is calculated, and this person is left out
+                  of the run's totals until a salary exists and the draft is recalculated.
+                </div>
+              )}
               <h4 className="text-xs font-bold uppercase text-slate-400 tracking-wider">
                 Employer Provisions & Total Staff Cost
               </h4>

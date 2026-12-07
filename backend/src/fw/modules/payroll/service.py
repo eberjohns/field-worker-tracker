@@ -25,6 +25,7 @@ from fw.modules.org import Employee
 from fw.modules.payroll.breakdown import (
     SALARY_COMPONENTS,
     default_currency,
+    record_not_tracked,
     salary_components,
     salary_rows_for_records,
     salary_snapshot,
@@ -1111,6 +1112,8 @@ class PayrollService:
         t_prov = Decimal("0.00")
         t_staff_cost = Decimal("0.00")
         t_final_cost = Decimal("0.00")
+        not_tracked_count = 0
+        missing_salary_count = 0
 
         # Salaries and worksite minutes for everyone in two queries, not two per employee
         # (Batch 9 step 4).
@@ -1172,6 +1175,13 @@ class PayrollService:
                     cur_ld += timedelta(days=1)
 
             emp_att = att_by_emp.get(emp.id, [])
+            # Not tracked this month (owner, 7 Dec 2026; DEC-49 kept): a supervisor,
+            # superintendent, engineer or other non-worker with no scheduled work and no
+            # attendance. The screen shows "Not tracked" and no shortfall is ever counted;
+            # approved unpaid leave is still deducted.
+            not_tracked = emp.role != "WORKER" and not emp_sched and not emp_att
+            if not_tracked:
+                not_tracked_count += 1
             worked_hours = Decimal("0.0")
             ot1_hours = Decimal("0.0")
             ot2_hours = Decimal("0.0")
@@ -1233,6 +1243,9 @@ class PayrollService:
                     else:
                         unpaid_leave_hours += h
 
+            if not_tracked:
+                shortfall_hours = Decimal("0.0")
+
             # Missed hours deduction
             missed_unpaid_hours = unpaid_leave_hours + shortfall_hours
             missed_deduction = calculate_missed_hours_deduction(
@@ -1256,17 +1269,23 @@ class PayrollService:
             )
             net_pay = gross_pay  # zero deductions per DEC-30
 
-            # Employer provisions & cost
+            # Employer provisions & cost. Without a salary structure there is no real cost yet
+            # (owner, 7 Dec 2026): provisions alone are not shown or counted. The record keeps
+            # zero costs, gets no job cost allocation and stays out of the run's totals until a
+            # salary exists and the draft is recalculated.
             gratuity = calculate_gratuity(basic_sal)
             leave_salary = calculate_leave_salary(basic_sal)
+            record_provisions = company_provisions if salary else Decimal("0.00")
             per_month_prov = calculate_per_month_provision(
-                provisions_sum=company_provisions,
+                provisions_sum=record_provisions,
                 gratuity=gratuity,
                 leave_salary=leave_salary,
             )
             total_staff_cost = calculate_total_staff_cost(gross_pay, per_month_prov)
             hr_oh = calculate_hr_overhead(total_staff_cost, hr_oh_rate)
             final_cost = calculate_final_total_staff_cost(total_staff_cost, hr_oh)
+            if not salary:
+                missing_salary_count += 1
 
             snapshot = {
                 "settings": {
@@ -1295,6 +1314,8 @@ class PayrollService:
                 "ot2_rate": str(ot2_rate),
                 "missed_hours": str(missed_unpaid_hours),
                 "missed_hours_deduction": str(missed_deduction),
+                "not_tracked": not_tracked,
+                "missing_salary_structure": salary is None,
             }
 
             rec = PayrollRecord(
@@ -1319,7 +1340,7 @@ class PayrollService:
                 net_pay=net_pay,
                 gratuity=gratuity,
                 leave_salary=leave_salary,
-                provisions=company_provisions,
+                provisions=record_provisions,
                 per_month_provision=per_month_prov,
                 total_staff_cost=total_staff_cost,
                 hr_oh_amount=hr_oh,
@@ -1331,8 +1352,12 @@ class PayrollService:
             # Job cost allocations: final cost split by approved attended minutes per worksite
             # (scheduled minutes when the worker attended nothing approved). The parts add up
             # to the final cost exactly.
-            worksite_minutes, basis = allocation_minutes(
-                attended_by_emp.get(emp.id, {}), scheduled_by_emp.get(emp.id, {})
+            worksite_minutes, basis = (
+                allocation_minutes(
+                    attended_by_emp.get(emp.id, {}), scheduled_by_emp.get(emp.id, {})
+                )
+                if salary
+                else ({}, "NO_SALARY")
             )
             snapshot["cost_allocation_basis"] = basis
             shares = split_by_weights(
@@ -1379,6 +1404,9 @@ class PayrollService:
             "final_total_staff_cost_total": str(t_final_cost),
             "treat_leaves_as_paid": payload.treat_leaves_as_paid,
             "currency": currency,
+            "not_tracked_count": not_tracked_count,
+            # Left out of the cost totals above until a salary structure exists.
+            "missing_salary_structure_count": missing_salary_count,
         }
         run.totals_snapshot = totals_dict
         await session.flush()
@@ -1435,6 +1463,7 @@ class PayrollService:
             std_daily = r.standard_hours
             std_monthly = round_money(std_daily * Decimal("26"))
             missed_h = round_money(r.unpaid_leave_hours + r.shortfall_hours)
+            role = emp.role if emp else "WORKER"
 
             record_reads.append(
                 PayrollRecordRead(
@@ -1443,8 +1472,10 @@ class PayrollService:
                     tally_id=emp.tally_id if emp else None,
                     employee_tally_id=emp.tally_id if emp else None,
                     employee_name=emp.name if emp else None,
-                    employee_role=emp.role if emp else "WORKER",
-                    role=emp.role if emp else "WORKER",
+                    employee_role=role,
+                    role=role,
+                    not_tracked=record_not_tracked(snap, role, r.scheduled_hours),
+                    missing_salary_structure=r.salary_id is None,
                     standard_hours=std_daily,
                     standard_monthly_hours=std_monthly,
                     scheduled_hours=r.scheduled_hours,
@@ -1546,6 +1577,7 @@ class PayrollService:
         pending_absence_count = 0
         missing_sal_count = 0
         missing_std_count = 0
+        no_sched_count = 0
 
         # 1. Unapproved overtime records (status == PENDING_REVIEW with OT minutes)
         att_pairs = await PayrollRepository.get_attendance_calculations_for_period(
@@ -1600,7 +1632,10 @@ class PayrollService:
                         employee_id=emp.id,
                         tally_id=emp.tally_id,
                         employee_name=emp.name,
-                        details="No effective salary structure record found for this worker.",
+                        details=(
+                            "No effective salary structure: left out of the employer cost "
+                            "total until a salary exists and the draft is recalculated."
+                        ),
                     )
                 )
             elif sal.standard_hours is None or sal.standard_hours <= Decimal("0.0"):
@@ -1620,12 +1655,32 @@ class PayrollService:
         cost_not_allocated = 0
         basis_rows = (
             await session.execute(
-                select(PayrollRecord.snapshot, PayrollRecord.final_total_staff_cost, Employee)
+                select(
+                    PayrollRecord.snapshot,
+                    PayrollRecord.final_total_staff_cost,
+                    PayrollRecord.scheduled_hours,
+                    Employee,
+                )
                 .join(Employee, PayrollRecord.employee_id == Employee.id)
                 .where(PayrollRecord.payroll_run_id == run.id)
+                .order_by(Employee.tally_id)
             )
         ).all()
-        for snap, final_cost, emp in basis_rows:
+        # 4. Workers with no scheduled work this month (owner, 7 Dec 2026), so a month with no
+        # plan is noticed before approval.
+        for _snap, _cost, sched_hours, emp in basis_rows:
+            if emp.role == "WORKER" and not sched_hours:
+                no_sched_count += 1
+                issues.append(
+                    PayrollIssueItem(
+                        issue_type="NO_SCHEDULED_WORK",
+                        employee_id=emp.id,
+                        tally_id=emp.tally_id,
+                        employee_name=emp.name,
+                        details="No scheduled work this month.",
+                    )
+                )
+        for snap, final_cost, _sched, emp in basis_rows:
             basis = (snap or {}).get("cost_allocation_basis")
             if basis == "SCHEDULED":
                 cost_by_schedule += 1
@@ -1665,6 +1720,7 @@ class PayrollService:
             pending_absence_count=pending_absence_count,
             missing_salary_structure_count=missing_sal_count,
             missing_standard_hours_count=missing_std_count,
+            no_scheduled_work_count=no_sched_count,
             issues=issues,
         )
 
