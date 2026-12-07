@@ -23,6 +23,7 @@ from fw.rules.payroll.salary import (
     compute_next_payroll_month_start,
     round_money,
 )
+from fw.rules.payroll.shortfall import deductible_shortfall_minutes
 
 __all__ = [
     "ATTENDED",
@@ -46,5 +47,6 @@ __all__ = [
     "calculate_salary_portion",
     "calculate_total_staff_cost",
     "compute_next_payroll_month_start",
+    "deductible_shortfall_minutes",
     "round_money",
 ]

@@ -53,6 +53,7 @@ Detailed algorithms live in docs 04, 05 and 06.
 - **BR-AT-02** The server verifies each ENTRY/EXIT/PING against the stored polygons with PostGIS. The device's claim is stored; the **server verdict** drives attendance.
 - **BR-AT-03** Regular worker: `worked = (last site exit - first site entry) - effective break`. Inter-site travel stays inside the interval. Accommodation commute is excluded.
 - **BR-AT-04** Driver: `worked = accommodation return - accommodation departure - effective break` **[DEC-49]**.
+- **BR-AT-04a** A driver's plan on a day with assigned work is the **planned** camp-to-camp day minus the break (Drivers rule; e.g. 05:30 to 18:30, break 60 = 720 min), not the site jobs' hours, so shortfall compares like with like **[DEC-76]**.
 - **BR-AT-05** Grace: if shortfall <= grace minutes the requirement counts as satisfied; actual time and shortfall are unchanged and `grace_applied` is recorded.
 - **BR-AT-06** Planned times come from the most specific **time rule** in force on the work date: employee, then team (supervisor/superintendent/engineer link), then drivers, then company, with a narrower `applies_to` (outdoor/indoor) winning over ALL; the company default times fill any point no rule sets. The break is the crew break on the worker's salary row, else the time rule's break, else the company default break. A job item's break override is shown only and never used. The value used and its source are saved with each calculation, and the phone's day plan uses the same resolution **[DEC-03, DEC-41, DEC-70]**.
 - **BR-AT-07** Business status: PRESENT / PARTIAL / ABSENT. Review status: AUTO / PENDING_REVIEW / APPROVED / REJECTED (returned for correction). They are separate fields.
@@ -72,7 +73,7 @@ Detailed algorithms live in docs 04, 05 and 06.
 - **BR-PY-03** Provisions (actual) = visa + air ticket + uniform + accommodation + medical from company settings (one value for everyone) plus gratuity (basic/365 x 30) and leave salary (basic/12), calculated for everyone. Transportation is not a provision **[DEC-39]**.
 - **BR-PY-04** Gross pay = salary portion + OT. Total staff cost = gross pay + per-month provision. HR OH (5%) is added: **final total staff cost = total staff cost + HR OH**.
 - **BR-PY-05** OT hourly rate = basic / 208 x multiplier (1.25, 1.5; settings). **OT2 (1.5)** = all hours worked on a public holiday or on the worker's own weekly off day (DEC-01, owner confirmed 19 Nov 2026; Sunday default removed). **OT1 (1.25)** = hours beyond standard hours on normal days, and all hours on an unassigned non-off day. Fixed OT is paid as given. Overtime is reviewed and approved before it is paid **[DEC-01]**.
-- **BR-PY-06** Insufficient hours raise review flags. Shortfall is deducted as missed hours (BR-PY-09); an ABSENT day only once its review is approved **[DEC-30]**.
+- **BR-PY-06** Insufficient hours raise review flags. Shortfall is deducted as missed hours (BR-PY-09); an ABSENT day only once its review is approved **[DEC-30]**. Per day, a shortfall within the grace is not deducted (`shortfall_grace_applies`, default true) and only whole blocks of `shortfall_rounding_minutes` (default 15) count, rounded down **[DEC-75, pending client confirmation]**.
 - **BR-PY-07** Employee payroll and employer cost are shown separately. Provisions are employer cost, not cash to the employee.
 - **BR-PY-08** Finalized payroll is an immutable snapshot.
 - **BR-PY-09** Deductions apply per DEC-30: missed hours deduct at basic / 208 per hour (`missed_hours * (basic / 208)`). Net pay = gross pay - deductions **[DEC-30]**.
@@ -130,6 +131,8 @@ Effective-dated values in `company_setting_values` (country-scoped where noted).
 | `standard_hours_default` | 8 | h | proposed (used when a worker has none) |
 | `planned_workday_hours` | 9 | h | job unit day for splitting job hours |
 | `grace_period_minutes` | 10 | min | client |
+| `shortfall_grace_applies` | true | yes/no | owner; client to confirm (DEC-75) |
+| `shortfall_rounding_minutes` | 15 | min | owner; client to confirm (DEC-75) |
 | `min_visit_minutes` | 10 | min | client (a minimum time at site) |
 | `gap_flag_minutes` | 15 | min | proposed |
 | `max_transit_minutes` | 90 | min | proposed |

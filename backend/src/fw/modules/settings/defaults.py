@@ -30,6 +30,9 @@ DEFAULT_COMPANY_SETTINGS: list[tuple[str, str | None, Any, str | None]] = [
     ("standard_hours_default", None, 8, "h"),
     ("planned_workday_hours", None, 9, "h"),
     ("grace_period_minutes", None, 10, "min"),
+    # DEC-75 (pending client confirmation): how much of a day's shortfall payroll deducts.
+    ("shortfall_grace_applies", None, True, None),
+    ("shortfall_rounding_minutes", None, 15, "min"),
     ("min_visit_minutes", None, 10, "min"),
     ("gap_flag_minutes", None, 15, "min"),
     ("max_transit_minutes", None, 90, "min"),

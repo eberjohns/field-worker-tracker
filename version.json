@@ -1,9 +1,9 @@
 {
-  "version": "1.53.3",
+  "version": "1.54.0",
   "major": 1,
-  "minor": 53,
-  "patch": 3,
-  "last_branch": "feat/payroll-screen-polish",
-  "last_commit": "1daa132",
-  "updated_at": "2026-12-07T17:47:14.806247+00:00"
+  "minor": 54,
+  "patch": 0,
+  "last_branch": "feat/payroll-october-review",
+  "last_commit": "7b5dc51",
+  "updated_at": "2026-12-07T17:52:27.124292+00:00"
 }

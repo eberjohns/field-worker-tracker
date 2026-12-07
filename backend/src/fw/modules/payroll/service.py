@@ -85,6 +85,7 @@ from fw.rules.payroll import (
     calculate_salary_portion,
     calculate_total_staff_cost,
     compute_next_payroll_month_start,
+    deductible_shortfall_minutes,
     round_money,
 )
 
@@ -101,6 +102,13 @@ async def _required_decimal_setting(
     session: AsyncSession, key: str, country: str | None, as_of: date
 ) -> Decimal:
     """Money/rate settings have no hard-coded fallback: a missing value stops the calculation."""
+    return Decimal(str(await _required_setting(session, key, country, as_of)))
+
+
+async def _required_setting(
+    session: AsyncSession, key: str, country: str | None, as_of: date
+) -> Any:
+    """A setting the payroll needs, with no hard-coded fallback (DEC-58)."""
     val = await SettingsService.get_setting(session, key, country=country, as_of=as_of)
     if val is None:
         raise AppError(
@@ -109,7 +117,14 @@ async def _required_decimal_setting(
             status_code=422,
             extra={"setting_key": key, "country": country, "as_of": str(as_of)},
         )
-    return Decimal(str(val))
+    return val
+
+
+def _bool_setting(value: object) -> bool:
+    """A yes/no company setting stored as JSON true/false (or "true"/"false")."""
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("true", "1", "yes")
 
 
 _SALARY_AMOUNT_FIELDS = (
@@ -1041,6 +1056,18 @@ class PayrollService:
             session, "provision_medical", payload.country, payload.period_end
         )
 
+        # How much of each day's shortfall is deducted (DEC-75, pending client confirmation).
+        shortfall_grace_applies = _bool_setting(
+            await _required_setting(
+                session, "shortfall_grace_applies", payload.country, payload.period_end
+            )
+        )
+        shortfall_rounding = int(
+            await _required_decimal_setting(
+                session, "shortfall_rounding_minutes", payload.country, payload.period_end
+            )
+        )
+
         company_provisions = calculate_provisions(
             visa=visa_prov,
             air_ticket=air_prov,
@@ -1185,7 +1212,8 @@ class PayrollService:
             worked_hours = Decimal("0.0")
             ot1_hours = Decimal("0.0")
             ot2_hours = Decimal("0.0")
-            shortfall_hours = Decimal("0.0")
+            shortfall_minutes_deducted = 0
+            shortfall_minutes_measured = 0
             source_calc_ids: list[str] = []
 
             for rec, calc in emp_att:
@@ -1202,14 +1230,20 @@ class PayrollService:
                 absent_unapproved = (
                     calc.business_status == "ABSENT" and rec.review_status != "APPROVED"
                 )
+                # Of what counts, only the part DEC-75 deducts: nothing inside the day's grace,
+                # whole blocks of `shortfall_rounding_minutes` rounded down.
                 if (
                     calc.shortfall_minutes
                     and calc.shortfall_minutes > 0
                     and not absent_unapproved
                     and rec.work_date not in approved_leave_dates
                 ):
-                    shortfall_hours += round_money(
-                        Decimal(str(calc.shortfall_minutes)) / Decimal("60")
+                    shortfall_minutes_measured += calc.shortfall_minutes
+                    shortfall_minutes_deducted += deductible_shortfall_minutes(
+                        calc.shortfall_minutes,
+                        calc.grace_minutes or 0,
+                        grace_applies=shortfall_grace_applies,
+                        rounding_minutes=shortfall_rounding,
                     )
 
                 # Overtime: ONLY calculate if approved
@@ -1222,6 +1256,8 @@ class PayrollService:
                         ot1_hours += round_money(Decimal(str(calc.ot1_minutes)) / Decimal("60"))
                     if calc.ot2_minutes and calc.ot2_minutes > 0:
                         ot2_hours += round_money(Decimal(str(calc.ot2_minutes)) / Decimal("60"))
+
+            shortfall_hours = round_money(Decimal(shortfall_minutes_deducted) / Decimal("60"))
 
             # Leave hours
             paid_leave_hours = Decimal("0.0")
@@ -1295,6 +1331,8 @@ class PayrollService:
                     "hr_overhead_rate": str(hr_oh_rate),
                     "treat_leaves_as_paid": payload.treat_leaves_as_paid,
                     "currency": currency,
+                    "shortfall_grace_applies": shortfall_grace_applies,
+                    "shortfall_rounding_minutes": shortfall_rounding,
                     "provisions": {
                         "visa": str(visa_prov),
                         "air_ticket": str(air_prov),
@@ -1313,6 +1351,9 @@ class PayrollService:
                 "ot1_rate": str(ot1_rate),
                 "ot2_rate": str(ot2_rate),
                 "missed_hours": str(missed_unpaid_hours),
+                # DEC-75: the shortfall measured on counted days, and the part deducted.
+                "shortfall_minutes_measured": shortfall_minutes_measured,
+                "shortfall_minutes_deducted": shortfall_minutes_deducted,
                 "missed_hours_deduction": str(missed_deduction),
                 "not_tracked": not_tracked,
                 "missing_salary_structure": salary is None,

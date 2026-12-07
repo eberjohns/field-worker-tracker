@@ -1,6 +1,12 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.54.0] - 2026-12-07
+### Changed (October demo draft review, owner, 7 Dec 2026)
+- **A driver's plan is camp to camp** (DEC-76). On a day with assigned work, a driver's plan is the planned camp-to-camp day minus the break (the Drivers rule), not the hours of the site job they drive to. Before, an 8 h site job was compared with a ~11 h camp-to-camp day, so a driver was never short (and P11 2024 showed 0 missed with 279 h worked against 312 h).
+- **Shortfall deduction settings** (DEC-75, pending client confirmation). Per day, payroll no longer deducts a shortfall within the grace (`shortfall_grace_applies`, default true), and deducts only whole blocks of `shortfall_rounding_minutes` (default 15), rounded down. Before, workers a few minutes short each day inside the grace lost about 2.8 h a month. Migration 0037 seeds both settings; the payroll record's snapshot keeps the measured and deducted minutes and the settings used. Attendance still shows the measured shortfall.
+- **Demo generator:** the driver (P11) now follows the Drivers rule (camp about 05:32 to 18:26), inside the grace every day.
+
 ## [1.53.3] - 2026-12-07
 ### Changed (Payroll screen, owner, 7 Dec 2026)
 - **Not tracked.** A supervisor, superintendent, engineer or other non-worker with no scheduled work and no attendance in the month shows **Not tracked** in Std / Worked, not "Worked 0.0h". No shortfall is ever counted for them; approved unpaid leave is still deducted. DEC-49 is unchanged: someone who does get a plan is measured like a worker.

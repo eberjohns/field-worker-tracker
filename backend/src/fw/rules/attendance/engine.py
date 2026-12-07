@@ -110,6 +110,18 @@ def compute_daily_attendance(inputs: DailyCalculationInputs) -> DailyCalculation
     active_assignments = [a for a in inputs.assignments if a.is_active]
     required_minutes = int(sum(a.assigned_hours * 60 for a in active_assignments))
     assigned_count = len(active_assignments)
+    # A driver is measured camp to camp minus the break (DEC-49), so their plan is the planned
+    # camp-to-camp day minus the break, not the hours of the site jobs they drive to (DEC-76,
+    # owner review 7 Dec 2026). Without planned accommodation times the site hours stay.
+    if (
+        inputs.is_driver
+        and active_assignments
+        and sched.has_accommodation
+        and sched.accommodation_start is not None
+        and sched.accommodation_end is not None
+        and sched.planned_total_minutes > sched.break_minutes
+    ):
+        required_minutes = sched.planned_total_minutes - sched.break_minutes
 
     # 2. Visits classification (Site visits vs Accommodation visits)
     site_visits = [v for v in inputs.visits if v.place_type == "SITE"]

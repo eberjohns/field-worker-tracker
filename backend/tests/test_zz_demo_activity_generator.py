@@ -165,3 +165,31 @@ async def test_three_day_run_goes_through_the_pipeline() -> None:
         assert len(report) == 1
         assert report[0]["late_arrival_minutes"] == 45
         assert report[0]["early_dep_minutes"] == 0
+
+        # P11, the driver: planned camp to camp minus the break from the Drivers rule
+        # (05:30-18:30, break 60 = 720 min, DEC-76), measured the same way (DEC-49); each day
+        # inside the grace and no overtime against his 12 h standard.
+        from fw.modules.org import Employee
+
+        driver_days = (
+            (
+                await session.execute(
+                    select(AttendanceCalculation)
+                    .join(
+                        AttendanceRecord,
+                        AttendanceRecord.current_calculation_id == AttendanceCalculation.id,
+                    )
+                    .join(Employee, Employee.id == AttendanceRecord.employee_id)
+                    .where(Employee.tally_id == "2024")
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert driver_days
+        for c in driver_days:
+            assert c.required_minutes == 720, c.required_minutes
+            assert c.standard_hours_minutes == 720
+            assert 711 <= c.worked_minutes <= 720, c.worked_minutes
+            assert c.shortfall_minutes <= c.grace_minutes
+            assert c.ot1_minutes == 0 and c.ot2_minutes == 0

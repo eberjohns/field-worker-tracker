@@ -1274,6 +1274,26 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "description": "Late arrival and early departure grace period in minutes",
             },
             {
+                "setting_key": "shortfall_grace_applies",
+                "value": "true",
+                "unit": None,
+                "country": None,
+                "effective_from": "2026-01-01",
+                "status": "PROPOSED_DEFAULT",
+                "description": "true: a day's shortfall within the grace period is not deducted "
+                "(DEC-75, pending client confirmation)",
+            },
+            {
+                "setting_key": "shortfall_rounding_minutes",
+                "value": "15",
+                "unit": "min",
+                "country": None,
+                "effective_from": "2026-01-01",
+                "status": "PROPOSED_DEFAULT",
+                "description": "Only whole blocks of this many minutes below the plan are deducted, "
+                "rounded down; 0 = every minute (DEC-75, pending client confirmation)",
+            },
+            {
                 "setting_key": "min_visit_minutes",
                 "value": "10",
                 "unit": "min",
