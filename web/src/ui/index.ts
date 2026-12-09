@@ -34,6 +34,7 @@ export { NumberField, type NumberFieldProps } from "./NumberField";
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { Popover, type PopoverProps } from "./Popover";
 export { ScrollArea, type ScrollAreaProps } from "./ScrollArea";
+export { MonthPicker, type MonthPickerProps } from "./MonthPicker";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { SidePanel, type SidePanelProps } from "./SidePanel";
 export { Skeleton, SkeletonTable, SkeletonText, type SkeletonProps } from "./Skeleton";

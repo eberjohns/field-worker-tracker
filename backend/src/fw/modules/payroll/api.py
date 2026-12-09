@@ -16,6 +16,7 @@ from fw.modules.identity import User, get_current_user, get_current_user_any_rol
 from fw.modules.lookups import LookupService
 from fw.modules.payroll.schemas import (
     PayrollRecordRead,
+    PayrollRunCancel,
     PayrollRunCreate,
     PayrollRunDetailRead,
     PayrollRunIssuesResponse,
@@ -66,6 +67,7 @@ async def generate_payroll_run(
 async def start_payroll_run_job(
     payload: PayrollRunCreate,
     current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
 ) -> BackgroundJobRead:
     """Generate the DRAFT run (and its month-end reports) in the background (Batch 9 step 4).
 
@@ -74,6 +76,8 @@ async def start_payroll_run_job(
     being generated.
     """
     user_id, role = current_user.id, current_user.role
+    # DEC-79: refuse a non-month period or a clash now, not in the background job.
+    await PayrollService.check_new_run(session, payload)
 
     async def work(session: AsyncSession) -> dict[str, object]:
         run = await PayrollService.generate_draft_run(
@@ -143,6 +147,24 @@ async def approve_payroll_run(
         run_id=run_id,
         user_id=current_user.id,
         reason=notes,
+    )
+
+
+@router.post("/payroll/runs/{run_id}/cancel", response_model=PayrollRunRead)
+async def cancel_payroll_run(
+    run_id: UUID,
+    payload: PayrollRunCancel | None = None,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> PayrollRunRead:
+    """Cancel a DRAFT run (DEC-79): kept for history, ignored everywhere else; the month can be
+    generated again. 409 for an approved run."""
+    return await PayrollService.cancel_run(
+        session=session,
+        run_id=run_id,
+        user_id=current_user.id,
+        actor_role=current_user.role,
+        reason=payload.reason if payload else None,
     )
 
 

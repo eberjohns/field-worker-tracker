@@ -22,9 +22,11 @@ import {
   Building,
   AlertCircle,
   FileSpreadsheet,
+  XCircle,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { DatePicker, Modal, TextField, useDialogs, useToast } from "../ui";
+import { DatePicker, Modal, MonthPicker, TextField, dates, useDialogs, useToast } from "../ui";
+import { monthRunState } from "../features/payroll/runMonth";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../features/countries";
 
 // --- Types ---
@@ -35,7 +37,8 @@ interface PayrollRunItem {
   period_start: string;
   period_end: string;
   run_no: number;
-  status: "DRAFT" | "APPROVED";
+  /** CANCELLED: a draft cancelled by the Admin, kept for history (DEC-79). */
+  status: "DRAFT" | "APPROVED" | "CANCELLED";
   created_at: string;
   approved_at: string | null;
   approved_by_user_id: string | null;
@@ -228,8 +231,8 @@ export const Payroll: React.FC = () => {
 
   // Draft generation modal
   const [generateModalOpen, setGenerateModalOpen] = useState(false);
-  const [genPeriodStart, setGenPeriodStart] = useState("");
-  const [genPeriodEnd, setGenPeriodEnd] = useState("");
+  // A run is one calendar month per country (DEC-79): the dialog asks only for the month.
+  const [genMonth, setGenMonth] = useState<dates.YearMonth>(() => dates.previousMonth());
   const [genCountry, setGenCountry] = useState(DEFAULT_COUNTRY);
   const [genNotes, setGenNotes] = useState("");
   const [genTreatLeavesAsPaid, setGenTreatLeavesAsPaid] = useState(false);
@@ -482,14 +485,16 @@ export const Payroll: React.FC = () => {
   }, [isAdmin, token]);
 
   // Actions
+  const genMonthState = monthRunState(runs, genCountry, genMonth);
   const handleGenerateDraft = async () => {
-    if (!genPeriodStart || !genPeriodEnd) return;
+    if (genMonthState.kind === "APPROVED" || genMonthState.kind === "OVERLAP") return;
+    const period = dates.monthPeriod(genMonth);
     setGenerating(true);
     try {
       const started = await startDraftJob(
         {
-          period_start: genPeriodStart,
-          period_end: genPeriodEnd,
+          period_start: period.start,
+          period_end: period.end,
           country: genCountry,
           notes: genNotes.trim() || undefined,
           treat_leaves_as_paid: genTreatLeavesAsPaid,
@@ -528,6 +533,37 @@ export const Payroll: React.FC = () => {
     } catch (err) {
       console.error("Failed to re-run draft", err);
       toast.error("Error re-running draft.");
+    }
+  };
+
+  const [cancelling, setCancelling] = useState(false);
+  const handleCancelDraft = async () => {
+    if (!selectedRunDetail || !isAdmin || selectedRunDetail.run.status !== "DRAFT") return;
+    const { run } = selectedRunDetail;
+    const reason = await dialogs.prompt({
+      title: "Cancel payroll draft?",
+      message: `Run #${run.run_no} for ${run.period_start} to ${run.period_end} (${run.country}) is kept for history, marked cancelled and left out of reports. The month can then be generated again.`,
+      confirmLabel: "Cancel draft",
+      variant: "destructive",
+      input: { label: "Reason (optional)" },
+    });
+    if (reason === null) return;
+    setCancelling(true);
+    try {
+      const res = await fetch(`/api/v1/payroll/runs/${run.id}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ reason: reason.trim() || null }),
+      });
+      if (res.ok) {
+        toast.success(`Run #${run.run_no} cancelled.`);
+        await fetchRuns();
+        await fetchRunDetail(run.id);
+      } else {
+        toast.error(await res.json().catch(() => ({})), "Failed to cancel the draft.");
+      }
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -748,11 +784,7 @@ export const Payroll: React.FC = () => {
           {isAdmin && (
             <button
               onClick={() => {
-                const now = new Date();
-                const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-                const lastDay = new Date(now.getFullYear(), now.getMonth(), 0);
-                setGenPeriodStart(prevMonth.toISOString().split("T")[0]);
-                setGenPeriodEnd(lastDay.toISOString().split("T")[0]);
+                setGenMonth(dates.previousMonth());
                 setGenerateModalOpen(true);
               }}
               disabled={draftJobActive}
@@ -851,6 +883,7 @@ export const Payroll: React.FC = () => {
                 {runs.map((r) => {
                   const isSel = r.id === selectedRunId;
                   const isDraft = r.status === "DRAFT";
+                  const isCancelled = r.status === "CANCELLED";
                   return (
                     <button
                       key={r.id}
@@ -865,7 +898,11 @@ export const Payroll: React.FC = () => {
                       <span className="font-mono text-3xs px-1.5 py-0.2 bg-white rounded border border-slate-200">
                         Run #{r.run_no}
                       </span>
-                      {isDraft ? (
+                      {isCancelled ? (
+                        <span className="text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded text-3xs font-bold line-through">
+                          CANCELLED
+                        </span>
+                      ) : isDraft ? (
                         <span className="text-amber-700 bg-amber-100 px-1.5 py-0.2 rounded text-3xs font-bold">
                           DRAFT
                         </span>
@@ -901,7 +938,11 @@ export const Payroll: React.FC = () => {
                       <h2 className="text-lg font-bold text-slate-900">
                         Payroll Run #{selectedRunDetail.run.run_no} ({selectedRunDetail.run.country})
                       </h2>
-                      {selectedRunDetail.run.status === "DRAFT" ? (
+                      {selectedRunDetail.run.status === "CANCELLED" ? (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                          CANCELLED (kept for history)
+                        </span>
+                      ) : selectedRunDetail.run.status === "DRAFT" ? (
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
                           DRAFT (Unapproved)
                         </span>
@@ -937,6 +978,16 @@ export const Payroll: React.FC = () => {
                         </button>
 
                         <button
+                          onClick={handleCancelDraft}
+                          disabled={draftJobActive || cancelling}
+                          className="disabled:opacity-50 px-3 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
+                          title="Cancel this draft: it is kept for history and the month can be generated again"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          Cancel Draft
+                        </button>
+
+                        <button
                           onClick={() => setApproveModalOpen(true)}
                           className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition"
                         >
@@ -944,6 +995,12 @@ export const Payroll: React.FC = () => {
                           Approve Payroll
                         </button>
                       </>
+                    )}
+
+                    {selectedRunDetail.run.status === "CANCELLED" && (
+                      <div className="text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 font-medium">
+                        Cancelled: generate the month again to make a new draft.
+                      </div>
                     )}
 
                     {selectedRunDetail.run.status === "APPROVED" && (
@@ -1756,7 +1813,12 @@ export const Payroll: React.FC = () => {
                 </button>
                 <button
                   onClick={handleGenerateDraft}
-                  disabled={generating || draftJobActive}
+                  disabled={
+                    generating ||
+                    draftJobActive ||
+                    genMonthState.kind === "APPROVED" ||
+                    genMonthState.kind === "OVERLAP"
+                  }
                   className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold disabled:opacity-50"
                 >
                   {generating ? "Starting..." : "Generate Draft"}
@@ -1777,28 +1839,31 @@ export const Payroll: React.FC = () => {
                     {c.name} ({c.code})
                   </option>
                 ))}
-                <option value="QA">Qatar (QA)</option>
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <DatePicker
-                  label="Period Start"
-                  value={genPeriodStart}
-                  onChange={(iso) => setGenPeriodStart(iso)}
-                  size="lg"
-                />
-              </div>
-              <div>
-                <DatePicker
-                  label="Period End"
-                  value={genPeriodEnd}
-                  onChange={(iso) => setGenPeriodEnd(iso)}
-                  size="lg"
-                />
-              </div>
-            </div>
+            <MonthPicker value={genMonth} onChange={setGenMonth} monthLabel="Payroll month" />
+            <p className="text-slate-500">
+              Period: <span className="font-mono">{dates.monthPeriod(genMonth).start}</span> to{" "}
+              <span className="font-mono">{dates.monthPeriod(genMonth).end}</span>. A payroll run always covers one whole
+              calendar month of one country.
+            </p>
+            {genMonthState.kind === "DRAFT" && (
+              <p className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
+                Draft Run #{genMonthState.runNo} exists for this month: generating re-runs it (it is replaced).
+              </p>
+            )}
+            {genMonthState.kind === "APPROVED" && (
+              <p className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800">
+                Run #{genMonthState.runNo} for this month is approved and final: no second run can be made.
+              </p>
+            )}
+            {genMonthState.kind === "OVERLAP" && (
+              <p className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800">
+                Run #{genMonthState.runNo} ({genMonthState.period}, {genMonthState.status}) covers part of this month.
+                {genMonthState.status === "DRAFT" ? " Cancel that draft first." : ""}
+              </p>
+            )}
 
             <div>
               <label className="text-slate-700 font-semibold block mb-1">Notes / Description (Optional)</label>

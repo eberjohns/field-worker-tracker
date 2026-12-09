@@ -22,6 +22,7 @@ import {
   LookupSelect,
   Menu,
   Modal,
+  MonthPicker,
   NumberField,
   PageHeader,
   HScroll,
@@ -54,6 +55,7 @@ export const GALLERY_SECTIONS = [
   "lookup-select",
   "date-picker",
   "date-range-picker",
+  "month-picker",
   "calendar",
   "tabs",
   "menu",
@@ -107,6 +109,7 @@ export const DevUi: React.FC = () => {
   const [date, setDate] = useState("2026-11-25");
   const [emptyDate, setEmptyDate] = useState("");
   const [range, setRange] = useState({ from: "2026-11-01", to: "2026-11-07" });
+  const [month, setMonth] = useState({ year: 2026, month: 11 });
   const [calendarDay, setCalendarDay] = useState("2026-12-02");
   const [tab, setTab] = useState("pending");
 
@@ -403,6 +406,11 @@ export const DevUi: React.FC = () => {
           <DatePicker label="With error" value="" onChange={() => undefined} error="Required" fieldClassName="w-48" />
           <DatePicker label="Disabled" value={date} onChange={() => undefined} disabled fieldClassName="w-48" />
           <DatePicker label="Small" size="sm" value={date} onChange={setDate} fieldClassName="w-40" />
+        </Section>
+
+        <Section id="month-picker" title="MonthPicker">
+          <MonthPicker value={month} onChange={setMonth} monthLabel="Payroll month" fromYear={2024} toYear={2027} className="w-72" />
+          <MonthPicker value={month} onChange={() => undefined} disabled fromYear={2024} toYear={2027} className="w-72" />
         </Section>
 
         <Section id="date-range-picker" title="DateRangePicker">

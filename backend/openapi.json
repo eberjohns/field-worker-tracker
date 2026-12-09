@@ -7601,6 +7601,83 @@
         }
       }
     },
+    "/api/v1/payroll/runs/{run_id}/cancel": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "Cancel Payroll Run",
+        "description": "Cancel a DRAFT run (DEC-79): kept for history, ignored everywhere else; the month can be\ngenerated again. 409 for an approved run.",
+        "operationId": "cancel_payroll_run_api_v1_payroll_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PayrollRunCancel"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollRunRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payroll/records": {
       "get": {
         "tags": [
@@ -28391,6 +28468,25 @@
           "created_at"
         ],
         "title": "PayrollRecordRead"
+      },
+      "PayrollRunCancel": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "PayrollRunCancel",
+        "description": "Cancel a DRAFT run (DEC-79). The reason goes to the audit log."
       },
       "PayrollRunCreate": {
         "properties": {

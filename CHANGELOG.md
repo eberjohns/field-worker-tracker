@@ -1,6 +1,14 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.59.0] - 2026-12-10
+### Fixed (audit 2026-12-09 H1; owner, 9 Dec 2026, DEC-79)
+- **A payroll run is always one calendar month of one country.** The Generate Draft dialog asked for a start and an end date and prefilled them from UTC, so east of UTC it offered 31 Oct to 29 Nov, and the server accepted any period, including two drafts that shared days. Now the dialog asks only for the month (a month and a year field, opening on the previous month) and the country, from the country list (the extra Qatar option is gone). The server refuses any other period (`422 PAYROLL_PERIOD_NOT_MONTH`), a month that is approved (`409 PAYROLL_ALREADY_APPROVED`) and a period that shares days with another run of the country (`409 PAYROLL_PERIOD_OVERLAP`), also before a background draft job starts. Generating a month that has a draft re-runs it, as before.
+- **Approval checks the period.** A cancelled run, a run that isn't one calendar month (a draft saved before this change: cancel it and generate the month) or a run overlapping an approved one can't be approved, so no day is paid twice.
+### Added
+- **Cancel Draft** (Admin, `POST /payroll/runs/{id}/cancel`, optional reason, audited `PAYROLL_CANCELLED`). The draft keeps its records with status CANCELLED, struck through in the run list; reports, the dashboard reminder and the one-run-per-month check ignore it, so the month can be generated again (the run number continues). An approved run can't be cancelled.
+- The dialog says what the month already has: a draft (generating re-runs it), an approved run, or another run covering part of the month (Generate is disabled). `MonthPicker` joins the `web/src/ui` kit and the `/dev/ui` gallery.
+
 ## [1.58.0] - 2026-12-09
 ### Added
 - **Full audit** `docs/reviews/audit-2026-12-09.md` (findings only, on `main` @ `4276029`). No code change.

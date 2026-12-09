@@ -9,7 +9,7 @@ The `payroll` module handles month-end payroll processing, draft generation, iss
   - Computes standard rates (208 divisor), OT1 rate (1.25x), OT2 rate (1.50x), missed hours deductions, statutory gratuity, leave salary provisions, employer company provisions, 5% HR overhead, and planned grade hourly costs.
 - **Data Models**: `fw.modules.payroll.models`
   - `SalaryRevision` & `SalaryRevisionLine`: Commercial grade cost revisions.
-  - `PayrollRun`: Month-end header (`DRAFT` / `APPROVED`, `run_no`, `calculation_version`).
+  - `PayrollRun`: Month-end header (`DRAFT` / `APPROVED` / `CANCELLED`, `run_no`, `calculation_version`). One calendar month per country (DEC-79).
   - `PayrollRecord`: Per-worker approved snapshot with full immutable audit JSON (`snapshot`).
   - `JobCostAllocation`: Prorated allocation of worker final staff cost to worksites by approved attended minutes (`fw.modules.attendance.approved_attended_minutes`, shared with planned vs actual); scheduled minutes only when nothing was approved.
   - `EmployeeSalary`: Worker salary structures with effective dating.
@@ -29,6 +29,7 @@ The `payroll` module handles month-end payroll processing, draft generation, iss
 | `GET` | `/api/v1/payroll/runs/{id}` | ADMIN, ENGINEER (scoped) | Get payroll run details and worker records. |
 | `GET` | `/api/v1/payroll/runs/{id}/issues` | ADMIN, ENGINEER | List draft issues (unapproved overtime, missing salaries). |
 | `POST` | `/api/v1/payroll/runs/{id}/approve` | ADMIN | Freeze records as immutable snapshots and lock attendance. |
+| `POST` | `/api/v1/payroll/runs/{id}/cancel` | ADMIN | Cancel a draft; kept as CANCELLED, ignored elsewhere (DEC-79). |
 | `GET` | `/api/v1/payroll/records` | ADMIN, ENGINEER (scoped) | Query frozen payroll records. |
 | `GET` | `/api/v1/payroll/my-records` | WORKER | Worker's own approved monthly slips (employee side only). |
 | `GET` | `/api/v1/mobile/me/payroll` | WORKER | Alias for mobile client contract. |
