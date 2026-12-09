@@ -1,9 +1,9 @@
 {
-  "version": "1.56.0",
+  "version": "1.57.0",
   "major": 1,
-  "minor": 56,
+  "minor": 57,
   "patch": 0,
-  "last_branch": "feat/driver-sched-leave-pay",
-  "last_commit": "e8a4cd5",
-  "updated_at": "2026-12-07T19:06:13.736607+00:00"
+  "last_branch": "chore/demo-engineer-salaries",
+  "last_commit": "4276029",
+  "updated_at": "2026-12-09T16:49:23.914866+00:00"
 }

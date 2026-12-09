@@ -36,7 +36,7 @@ It clears every master and transactional table, then creates the standalone Admi
 3. Check the preview (0 errors), then commit.
 
 **What the import creates:**
-- 4 crews (32 people), 23 sites, 57 job items, worksite supervisors, time rules, AE/SA public holidays, salaries and the company settings. The workbook's old `default_password` row is skipped with a `SETTING_RETIRED` warning: expected (the default is set in Settings › Passwords, DEC-74);
+- 4 crews (32 people), 23 sites, 57 job items, worksite supervisors, time rules, AE/SA public holidays, salaries and the company settings. **Everyone has a salary structure**: the engineers 2901 and 2902 got mock salaries on 9 Dec 2026 (their grade G16A, *G16 - Engineer Level*, from revision R2-2026: basic 4,000 and special allowance 4,000, 8 h, no fixed OT), so the payroll draft has no *missing salary structure* issue and their cost goes to their supervisors' worksites (DEC-77). A database imported before 9 Dec lacks these two rows: import the workbook again (it adds them and leaves the rest unchanged), then re-run the payroll drafts. The workbook's old `default_password` row is skipped with a `SETTING_RETIRED` warning: expected (the default is set in Settings › Passwords, DEC-74);
 - an account for **every** person (username = Tally ID), workers included, each **on the company default password** (DEC-74). Set the default in Settings › Passwords before or after the import; Imports says how many accounts use it.
 
 Phones no longer create accounts. Since v1.22.0 the master import also reads the **Leave** sheet (approved unless its `status` says PENDING), so step 1 of the generator finds the leave already there and skips it.
@@ -76,7 +76,7 @@ The full range (1 Oct to 23 Nov: about 1,100 worker-days and 71,000 events) take
    - **Normal days** stay inside the 10-minute grace.
 5. **Day close.** As the next morning's jobs would: attendance for every planned worker (including those with no events), then pending-visit detection and reminders.
 6. **Reviews and pending-visit follow-ups.** Engineer 2901 approves every day waiting for review that is more than 7 days old. The DEC-10 check of the decision screen applies. The last 7 days stay open for the demo. Then P6's pending visits get their follow-ups through the real services (explain, reschedule, close; see the P6 row). `--reset-generated` also removes the generated follow-up shifts.
-7. **Payroll.** The October 2026 draft (AE, leave unpaid), **not approved**. Approving it locks October.
+7. **Payroll.** The October 2026 draft (AE; *treat leaves as paid* off, so leave is paid or deducted by type, DEC-78), **not approved**. Approving it locks October. Supervisors, superintendents and engineers are costed to the worksites they answer for (DEC-77).
 
 **Planted scenarios** (D = the last day played; a date on a weekly off or holiday moves to the nearest earlier working day, and the summary says so):
 
