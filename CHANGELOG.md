@@ -1,9 +1,9 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
-## [1.57.0] - 2026-12-09
+## [1.57.1] - 2026-12-09
 ### Changed (demo data, owner, 9 Dec 2026)
-- **Demo workbook: mock salaries for engineers 2901 and 2902** (grade G16A, *G16 - Engineer Level*, from revision R2-2026: basic 4,000, special allowance 4,000, 8 h). Every mock person now has a salary structure, so the demo payroll draft has no *missing salary structure* issue and the engineers' cost is allocated by responsibility (DEC-77). Runbook 07 says so, and how to pick the rows up on a database imported earlier (import again, then re-run the drafts). The import template is unchanged (no column or setting changed).
+- **Demo workbook: mock salaries for engineers 2901 and 2902** (grade G16A, *G16 - Engineer Level*, from revision R2-2026: basic 4,000, special allowance 4,000, 8 h). Every mock person now has a salary structure, so the demo payroll draft has no *missing salary structure* issue and the engineers' cost is allocated by responsibility (DEC-77). Runbook 07 says so, and how to pick the rows up on a database imported earlier: import only the Employee_Salary sheet (2 new rows, 30 unchanged), then re-run the drafts. A full re-import would mark every worksite, job item and accommodation as updated and re-send the boundaries to the phones. The import template is unchanged (no column or setting changed).
 
 ## [1.56.0] - 2026-12-08
 ### Changed (owner, 8 Dec 2026)
