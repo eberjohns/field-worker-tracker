@@ -44,7 +44,7 @@ import {
   CandidateRecommendation,
 } from "../features/planner/types";
 import { CountryMismatchNote, countryWarningOf } from "../features/planner/countryMismatch";
-import { ApiError, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, SkeletonTable, useDialogs, useToast } from "../ui";
+import { ApiError, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, SkeletonTable, useDialogs, useToast, dates } from "../ui";
 
 function formatReadableWeek(weekStartStr: string): string {
   try {
@@ -206,22 +206,12 @@ export const OperationalPlanner: React.FC = () => {
       const params = new URLSearchParams(window.location.search);
       const dateParam = params.get("date");
       if (dateParam) {
-        const parts = dateParam.split("-").map(Number);
-        const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-        const day = d.getUTCDay();
-        const diff = d.getUTCDate() - day + (day === 0 ? -6 : 1);
-        const monday = new Date(d);
-        monday.setUTCDate(diff);
-        return monday.toISOString().split("T")[0];
+        if (dates.parseIso(dateParam)) return dates.mondayOf(dateParam);
       }
     } catch (e) {
       console.error("Failed to parse initial date query param", e);
     }
-    const now = new Date();
-    const day = now.getDay();
-    const diff = now.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(now.setDate(diff));
-    return monday.toISOString().split("T")[0];
+    return dates.mondayOf(dates.todayIso());
   });
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -260,8 +250,7 @@ export const OperationalPlanner: React.FC = () => {
   const handleExportAssignments = async () => {
     setExportingAssignments(true);
     try {
-      const start = new Date(`${weekStartDate}T00:00:00Z`);
-      const end = new Date(start.getTime() + 6 * 86400000).toISOString().slice(0, 10);
+      const end = dates.addDays(weekStartDate, 6);
       const res = await fetch(
         `/api/v1/operational-planner/assignments.xlsx?from_date=${weekStartDate}&to_date=${end}`,
         { headers: token ? { Authorization: `Bearer ${token}` } : {} },
@@ -293,14 +282,8 @@ export const OperationalPlanner: React.FC = () => {
   const [allEmployeesList, setAllEmployeesList] = useState<any[]>([]);
   const [reassignmentModalOpen, setReassignmentModalOpen] = useState<boolean>(false);
   const [reassignType, setReassignType] = useState<"REPLACE" | "MOVE" | "ADD" | "CANCEL">("REPLACE");
-  const [reassignDateFrom, setReassignDateFrom] = useState<string>(() => {
-    const d = new Date(Date.now() + 3 * 86400000);
-    return d.toISOString().split("T")[0];
-  });
-  const [reassignDateTo, setReassignDateTo] = useState<string>(() => {
-    const d = new Date(Date.now() + 3 * 86400000);
-    return d.toISOString().split("T")[0];
-  });
+  const [reassignDateFrom, setReassignDateFrom] = useState<string>(() => dates.addDays(dates.todayIso(), 3));
+  const [reassignDateTo, setReassignDateTo] = useState<string>(() => dates.addDays(dates.todayIso(), 3));
   const [reassignOrigEmpId, setReassignOrigEmpId] = useState<string>("");
   const [reassignNewEmpId, setReassignNewEmpId] = useState<string>("");
   const [reassignJobItemId, setReassignJobItemId] = useState<string>("");
@@ -481,8 +464,8 @@ export const OperationalPlanner: React.FC = () => {
   // Fetch Staffing Gaps (TO_BE_COVERED slots from approved leave)
   const fetchStaffingGaps = async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
-      const future = new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0];
+      const today = dates.todayIso();
+      const future = dates.addDays(today, 30);
       const res = await cachedResponse(`/api/v1/staffing-gaps?from_date=${today}&to_date=${future}`);
       if (res.ok) {
         const data = await res.json();
@@ -530,13 +513,8 @@ export const OperationalPlanner: React.FC = () => {
 
     if (dateParam) {
       try {
-        const parts = dateParam.split("-").map(Number);
-        const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-        const day = d.getUTCDay();
-        const diff = d.getUTCDate() - day + (day === 0 ? -6 : 1);
-        const monday = new Date(d);
-        monday.setUTCDate(diff);
-        const targetWeek = monday.toISOString().split("T")[0];
+        if (!dates.parseIso(dateParam)) throw new Error(`Invalid date ${dateParam}`);
+        const targetWeek = dates.mondayOf(dateParam);
         setWeekStartDate((prev) => (prev !== targetWeek ? targetWeek : prev));
       } catch (e) {
         console.error("Invalid date query param", e);
@@ -571,13 +549,8 @@ export const OperationalPlanner: React.FC = () => {
   const handleFocusReassignment = (item: any) => {
     if (item.date_from) {
       try {
-        const parts = item.date_from.split("-").map(Number);
-        const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-        const day = d.getUTCDay();
-        const diff = d.getUTCDate() - day + (day === 0 ? -6 : 1);
-        const monday = new Date(d);
-        monday.setUTCDate(diff);
-        setWeekStartDate(monday.toISOString().split("T")[0]);
+        if (!dates.parseIso(item.date_from)) throw new Error(`Invalid date ${item.date_from}`);
+        setWeekStartDate(dates.mondayOf(item.date_from));
       } catch (e) {
         console.error("Invalid date on reassignment", e);
       }
@@ -761,25 +734,17 @@ export const OperationalPlanner: React.FC = () => {
   // Week navigation helpers
   const handlePrevWeek = () => {
     scrollPosRef.current = window.scrollY;
-    const parts = weekStartDate.split("-").map(Number);
-    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - 7));
-    setWeekStartDate(d.toISOString().split("T")[0]);
+    setWeekStartDate(dates.addDays(weekStartDate, -7));
   };
 
   const handleNextWeek = () => {
     scrollPosRef.current = window.scrollY;
-    const parts = weekStartDate.split("-").map(Number);
-    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 7));
-    setWeekStartDate(d.toISOString().split("T")[0]);
+    setWeekStartDate(dates.addDays(weekStartDate, 7));
   };
 
   const handleCurrentWeek = () => {
     scrollPosRef.current = window.scrollY;
-    const now = new Date();
-    const day = now.getDay();
-    const diff = now.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(now.setDate(diff));
-    setWeekStartDate(monday.toISOString().split("T")[0]);
+    setWeekStartDate(dates.mondayOf(dates.todayIso()));
   };
 
   // Open operational action modal on cell click

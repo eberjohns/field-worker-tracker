@@ -35,6 +35,7 @@ from fw.modules.org import (
     Zone,
 )
 from fw.modules.scheduling import LeaveRequest, ScheduledWork
+from tests.system_admin import get_or_create_system_admin
 
 
 def is_db_available() -> bool:
@@ -189,9 +190,7 @@ async def test_late_upload_never_overwrites_newer_position():
 async def test_active_offline_states_follow_live_active_window_minutes():
     """Verify checklist requirement: Active/offline states follow live_active_window_minutes."""
     async with async_session_factory() as session:
-        from fw.modules.identity import UserService
-
-        admin = await UserService.get_or_create_system_admin(session)
+        admin = await get_or_create_system_admin(session)
 
         emp_active = _make_employee("Active Worker")
         emp_offline = _make_employee("Offline Worker")
@@ -533,9 +532,8 @@ async def test_expiring_documents_list_and_alerts():
     """Verify checklist requirement: Expiring documents list and alert at configured lead days."""
     async with async_session_factory() as session:
         today = datetime.now(UTC).date()
-        from fw.modules.identity import UserService
 
-        admin = await UserService.get_or_create_system_admin(session)
+        admin = await get_or_create_system_admin(session)
 
         emp = _make_employee("Doc Worker")
         session.add(emp)

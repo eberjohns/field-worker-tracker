@@ -28,6 +28,8 @@ hourly_rate_ot2 = basic / 208 * 1.50
 ot1_amount = ot1_hours * hourly_rate_ot1
 ot2_amount = ot2_hours * hourly_rate_ot2
 shortfall_hours = sum over counted days of deductible(day shortfall) / 60   # DEC-75
+unpaid_leave_hours = min(working leave days * standard_hours, 208)   # DEC-80: no weekly off or
+                                                               # public holiday; at most the basic
 missed_hours = unpaid_leave_hours + shortfall_hours
 missed_hours_deduction = missed_hours * (basic / 208)           # paid leaves incur zero deduction
 # paid or unpaid by leave type: the `paid_leave_types` setting (DEC-78; defaults ANNUAL, SICK)

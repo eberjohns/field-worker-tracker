@@ -29,7 +29,7 @@ import {
 import { useFilterOptions } from "../features/lookups/useLookup";
 import { filterOptionLabel } from "../features/lookups/lookupUtils";
 import { LookupSelect } from "../components/lookups/LookupSelect";
-import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SkeletonTable, useToast } from "../ui";
+import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SkeletonTable, useToast, dates } from "../ui";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../features/countries";
 
 interface Employee {
@@ -105,7 +105,7 @@ export const Employees: React.FC = () => {
   const [editingSupervisor, setEditingSupervisor] = useState<Employee | null>(null);
   const [supervisorBreakMinutes, setSupervisorBreakMinutes] = useState<number | "">("");
   const [supervisorBreakEffectiveFrom, setSupervisorBreakEffectiveFrom] = useState<string>(
-    new Date().toISOString().slice(0, 10)
+    dates.todayIso()
   );
   const [supervisorBreakLoading, setSupervisorBreakLoading] = useState(false);
 
@@ -168,7 +168,7 @@ export const Employees: React.FC = () => {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `employees_export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.download = `employees_export_${dates.todayIso()}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -541,7 +541,7 @@ export const Employees: React.FC = () => {
             effective_from:
               initialSalaryData.effective_from ||
               createFormData.join_date ||
-              new Date().toISOString().slice(0, 10),
+              dates.todayIso(),
           }),
         });
       }
@@ -649,7 +649,7 @@ export const Employees: React.FC = () => {
         body: JSON.stringify({
           break_override_minutes:
             supervisorBreakMinutes === "" ? null : Number(supervisorBreakMinutes),
-          effective_from: supervisorBreakEffectiveFrom || new Date().toISOString().slice(0, 10),
+          effective_from: supervisorBreakEffectiveFrom || dates.todayIso(),
           version: editingSupervisor.version,
         }),
       });
@@ -1335,7 +1335,7 @@ export const Employees: React.FC = () => {
                                           group.supervisor.break_override_minutes ?? ""
                                         );
                                         setSupervisorBreakEffectiveFrom(
-                                          new Date().toISOString().slice(0, 10)
+                                          dates.todayIso()
                                         );
                                       }}
                                       className="ml-1 p-0.5 text-amber-700 hover:text-amber-950 hover:bg-amber-100 rounded transition"

@@ -17,7 +17,7 @@ from sqlalchemy import delete, or_, select
 from fw.core.db import async_session_factory, engine
 from fw.main import app
 from fw.modules.audit import AuditLog
-from fw.modules.identity import AuthService, User, UserService, UserSession, hash_password
+from fw.modules.identity import AuthService, User, UserSession, hash_password
 from fw.modules.jobs import JobItem, JobOccurrence, Worksite
 from fw.modules.jobs.models import WorksiteSupervisor
 from fw.modules.org import Employee, EmployeeReportingLine, Group, Zone
@@ -28,6 +28,7 @@ from fw.modules.scheduling import (
     ReassignmentRequest,
     ScheduledWork,
 )
+from tests.system_admin import get_or_create_system_admin
 
 
 def is_db_available() -> bool:
@@ -64,7 +65,7 @@ async def seed_batch3_context():
             await session.execute(select(User).where(User.role == "ADMIN"))
         ).scalar_one_or_none()
         prev_admin_hash = existing_admin.credential_hash if existing_admin else None
-        admin_user = await UserService.get_or_create_system_admin(session, password=ADMIN_PW)
+        admin_user = await get_or_create_system_admin(session, password=ADMIN_PW)
 
         # Engineer
         eng_emp = Employee(

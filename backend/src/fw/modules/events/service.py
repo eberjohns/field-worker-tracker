@@ -19,6 +19,7 @@ from fw.modules.events.schemas import (
 from fw.modules.jobs import Worksite
 from fw.modules.org import Employee, EmployeeReportingLine
 from fw.modules.settings import SettingsService
+from fw.rules.countries import time_zone_for
 
 logger = structlog.get_logger(__name__)
 
@@ -379,6 +380,7 @@ class EventsService:
                     live_state=live_state,
                     has_schedule_today=has_sched,
                     today_assignments=assignments,
+                    time_zone=time_zone_for(emp.country),
                 )
             )
 

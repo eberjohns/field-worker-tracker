@@ -12,6 +12,7 @@ from fw.core.db import async_session_factory, engine
 from fw.main import app
 from fw.modules.identity import AuthService, User
 from fw.modules.org import Employee, RegisteredDevice
+from tests.system_admin import get_or_create_system_admin
 
 
 def is_db_available() -> bool:
@@ -186,11 +187,10 @@ async def test_admin_device_reset_allows_rebinding():
         session.add(emp)
         await session.flush()
 
-        from fw.modules.identity import UserService
         from fw.modules.org import create_account_on_default
         from tests.default_password_helpers import TEST_DEFAULT_PASSWORD, ensure_test_default
 
-        admin = await UserService.get_or_create_system_admin(session)
+        admin = await get_or_create_system_admin(session)
         await ensure_test_default(session)
         await create_account_on_default(session, emp)
         default_pwd = TEST_DEFAULT_PASSWORD

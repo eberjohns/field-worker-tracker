@@ -21,7 +21,7 @@ Previously, `users.employee_id` had a `NOT NULL` foreign key to `employees.id`, 
    - `check_employees_role_valid` restricts `employees.role` strictly to `('WORKER', 'SUPERVISOR', 'SUPERINTENDENT', 'ENGINEER')`.
 3. **API, Import & Test Guardrails:**
    - `OrgService.create_employee`, `OrgService.update_employee`, `UserService.update_user`, and the Excel import registry reject assigning `role = 'ADMIN'` (`400 ADMIN_ROLE_RESERVED`), reserving `ADMIN001` (`400 RESERVED_TALLY_ID`), and deactivating the system admin.
-   - `POST /api/v1/settings/reset-database`, seed scripts, and integration tests reuse the single standalone `ADMIN001` user via `UserService.get_or_create_system_admin()`.
+   - `POST /api/v1/settings/reset-database` (and `tools/reset_database.py`) re-create `ADMIN001` in `reset_to_bootstrap_state` (`api/settings.py`), with the password of the Admin who reset (local tool: the development password). On a server the first Admin comes from `backend/tools/admin_account.py` (runbook 11). Integration tests use their own helper, `tests/system_admin.py`. *(Amended 9 Dec 2026, audit 2026-12-09 L4: `UserService.get_or_create_system_admin()` had no caller outside the tests and would have made an Admin with a known password and no forced change; it was removed.)*
 
 ## Why
 Structural separation guarantees by construction that the System Administrator can never appear in scheduling, attendance, leave, salaries, payroll runs, reports, hierarchy, or mobile device sync — while PostgreSQL enforces the single-Admin invariant even against direct SQL or scripts.

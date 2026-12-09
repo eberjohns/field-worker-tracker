@@ -14,6 +14,7 @@ from fw.modules.jobs.models import JobItem, Worksite
 from fw.modules.org.models import Accommodation, Employee, Group, RegisteredDevice, Zone
 from fw.modules.scheduling.models import ScheduledWork
 from fw.modules.settings.models import PublicHoliday, TimeRule
+from tests.system_admin import get_or_create_system_admin
 
 
 def is_db_available() -> bool:
@@ -41,9 +42,8 @@ async def cleanup_db_engine():
 async def test_attendance_api_end_to_end():
     async with async_session_factory() as session:
         # Use single standalone system ADMIN001
-        from fw.modules.identity import UserService
 
-        admin_user = await UserService.get_or_create_system_admin(session)
+        admin_user = await get_or_create_system_admin(session)
 
         # Create worker & device
         worker_id = uuid4()

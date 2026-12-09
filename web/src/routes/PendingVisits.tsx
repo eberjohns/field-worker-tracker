@@ -5,7 +5,7 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
-import { DatePicker, EmptyState, Modal, problemFromBody, SkeletonTable } from "../ui";
+import { DatePicker, EmptyState, Modal, problemFromBody, SkeletonTable, dates } from "../ui";
 
 interface PendingVisitItem {
   id: string;
@@ -261,7 +261,7 @@ export const PendingVisits: React.FC = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `pending_visits_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `pending_visits_${dates.todayIso()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

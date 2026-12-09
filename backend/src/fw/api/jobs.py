@@ -1073,7 +1073,9 @@ async def get_job_item_validation(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> JobItemValidationResponse:
-    """Get validation calculations for job item validation panel."""
+    """Get validation calculations for job item validation panel (scoped, DEC-57; audit
+    2026-12-09 L1)."""
+    await _job_item_in_scope_or_404(session, current_user, job_item_id)
     return await JobsService.get_job_item_validation(session=session, job_item_id=job_item_id)
 
 

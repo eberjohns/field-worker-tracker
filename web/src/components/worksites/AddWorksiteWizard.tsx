@@ -26,7 +26,7 @@ import {
   type RowError,
 } from "../jobs/jobItemUtils";
 import { fmtHours, fmtMoney } from "../../features/budget/budgetFormat";
-import { DatePicker, EmptyState, Modal } from "../../ui";
+import { DatePicker, EmptyState, Modal, dates } from "../../ui";
 import { COUNTRIES, countriesDiffer, countryMismatchMessage, DEFAULT_COUNTRY } from "../../features/countries";
 
 /**
@@ -245,7 +245,7 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
     contract_start: startDate || null,
     contract_end: endDate || null,
   };
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = dates.todayIso();
 
   const step1Problem = (): string => {
     if (!jobNumber.trim()) return "Enter the job number.";

@@ -13,9 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
 from fw.main import app
-from fw.modules.identity import AuthService, UserService
+from fw.modules.identity import AuthService
 from fw.modules.imports import generate_import_template_bytes
 from fw.modules.scheduling import LeaveRequest, ScheduledWork
+from tests.system_admin import get_or_create_system_admin
 from tests.test_roster_materialise import _employee, _item, _off_name, _save
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -54,7 +55,7 @@ async def test_leave_sheet_imports_pending_and_approved(db_session: AsyncSession
     leave_from, leave_to = today + timedelta(days=2), today + timedelta(days=3)
     later_from, later_to = today + timedelta(days=60), today + timedelta(days=61)
 
-    admin = await UserService.get_or_create_system_admin(db_session)
+    admin = await get_or_create_system_admin(db_session)
     await db_session.commit()
     headers = {"Authorization": f"Bearer {AuthService.create_access_token(admin)}"}
     content = _workbook(
@@ -111,7 +112,7 @@ async def test_leave_sheet_imports_pending_and_approved(db_session: AsyncSession
 async def test_leave_sheet_validation_errors(db_session: AsyncSession) -> None:
     today = site_today("AE")
     emp = await _employee(db_session)
-    admin = await UserService.get_or_create_system_admin(db_session)
+    admin = await get_or_create_system_admin(db_session)
     db_session.add(
         LeaveRequest(
             employee_id=emp.id,

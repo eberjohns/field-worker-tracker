@@ -1,6 +1,19 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.60.0] - 2026-12-10
+### Fixed (audit 2026-12-09: H2, the Mediums, the Lows; owner answers O7 and O8, 9 Dec 2026)
+- **No-activity alerts follow doc 05 §10** (H2). An alert is raised only after the day's alarm time (from the worker's day plan) plus `no_activity_alert_after_minutes`, and only events of that site day count: before, any event ever received kept a worker quiet, and the alert could fire before the alarm. One alert per worker and day; the day's first event resolves it (event listener, or the next run). Workers on leave, or on a holiday without work, get none. Each country is checked on its own site day and with its own setting.
+- **Unpaid leave counts working days only, and never deducts more than the basic** (M2, O7, DEC-80, **pending client confirmation**, C7). A leave day that is the employee's weekly off (their own, else the country's) or a public holiday of their country is not deducted; leave hours are capped at the OT divisor (208). The snapshot shows the counted hours and whether the cap applied.
+- **Clear Database is off in production** (M3, O8, DEC-81). The API refuses it (403 `RESET_DISABLED`) and Settings hides the tab when `APP_ENV=production`; the new `GET /settings/reset-database` says whether it is allowed. Local and staging keep it.
+- **The phone honours the default password's expiry setting** (M1). Phone login used a fixed 7 days; it now reads `default_password_max_days`, as the web does.
+- **Re-importing the same data changes nothing** (M4). Numbers compare as numbers (`8.000` = `8`), dates as dates, settings by value, and boundaries as shapes (the same polygon from another corner is unchanged). An unchanged boundary is no longer rewritten, so phones aren't sent it again. Commit locks the batch, so two commits of the same preview can't run together.
+- **Scope on three reads** (L1): a Base Planner template, a job item's validation and the cover-availability list now follow the caller's scope (DEC-57): 404 `JOB_ITEM_NOT_FOUND` outside it.
+- **Each worker's own country's day** (L2). The Live Map's "today", a worker's trail and its day list, and the device-mismatch alert use the worker's country's site day, not the default country's. Live Map items carry the worker's `time_zone`, and exact times show in it.
+- **Web dates are local dates** (L3). About 50 places took "today" from the UTC clock (yesterday before 04:00 in Dubai); they use the date helpers now, and a new ui rule (`no-utc-date-string`) stops new ones.
+- **Wording and test-only code** (L4). The retired default-password setting and the expired-default lockout say what to do; `get_or_create_system_admin` moved from the identity service to the tests (ADR-023 amended).
+- **Country lists** (L5): the Payroll budget filter and the report country lists no longer add Qatar and Oman by hand; they list the countries in the central list.
+
 ## [1.59.0] - 2026-12-10
 ### Fixed (audit 2026-12-09 H1; owner, 9 Dec 2026, DEC-79)
 - **A payroll run is always one calendar month of one country.** The Generate Draft dialog asked for a start and an end date and prefilled them from UTC, so east of UTC it offered 31 Oct to 29 Nov, and the server accepted any period, including two drafts that shared days. Now the dialog asks only for the month (a month and a year field, opening on the previous month) and the country, from the country list (the extra Qatar option is gone). The server refuses any other period (`422 PAYROLL_PERIOD_NOT_MONTH`), a month that is approved (`409 PAYROLL_ALREADY_APPROVED`) and a period that shares days with another run of the country (`409 PAYROLL_PERIOD_OVERLAP`), also before a background draft job starts. Generating a month that has a draft re-runs it, as before.

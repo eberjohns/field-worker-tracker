@@ -296,6 +296,8 @@ Sign in as the Admin at `https://<FWT_DOMAIN>/`:
 
 To carry over the pilot data from Render instead (item 8), ask for the one-off migration script. Don't import over it.
 
+**No Clear Database here (DEC-81).** With `APP_ENV=production`, Settings has no Clear Database tab and the API refuses it (403 `RESET_DISABLED`); `tools/reset_database.py` refuses too. To start over, restore a backup (§13.5).
+
 ---
 
 ## 10. Smoke test (after every deploy)

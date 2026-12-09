@@ -27,7 +27,7 @@ import { BoundaryThumbnail } from "../features/map/BoundaryThumbnail";
 import SupervisorProposalsModal from "../components/jobs/SupervisorProposalsModal";
 import { AddWorksiteWizard } from "../components/worksites/AddWorksiteWizard";
 import { AccommodationFormDialog } from "../features/accommodations/AccommodationFormDialog";
-import { EmptyState, ensureOk, Modal, SkeletonTable, useDialogs, useToast } from "../ui";
+import { EmptyState, ensureOk, Modal, SkeletonTable, useDialogs, useToast, dates } from "../ui";
 import { COUNTRIES } from "../features/countries";
 
 interface Worksite {
@@ -139,7 +139,7 @@ export const Worksites: React.FC = () => {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `worksites_export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.download = `worksites_export_${dates.todayIso()}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();

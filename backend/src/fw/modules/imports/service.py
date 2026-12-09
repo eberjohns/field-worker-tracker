@@ -14,13 +14,15 @@ import io
 import json
 from collections import defaultdict
 from datetime import UTC, date, datetime, time
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
 import openpyxl
+from geoalchemy2.shape import to_shape
 from openpyxl.styles import Font, PatternFill
+from shapely.geometry import shape
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -228,6 +230,72 @@ def to_json_serializable(val: Any) -> Any:
     if isinstance(val, (list, tuple)):
         return [to_json_serializable(x) for x in val]
     return val
+
+
+def _comparable(value: Any) -> Any:
+    """JSON values with every number as a normalised Decimal, so 8, 8.0 and "8.00" match."""
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, (int, float, Decimal)):
+        return Decimal(str(value)).normalize()
+    if isinstance(value, dict):
+        return {str(k): _comparable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_comparable(v) for v in value]
+    if isinstance(value, str):
+        try:
+            return Decimal(value.strip()).normalize()
+        except InvalidOperation:
+            return value
+    return value
+
+
+def _same_value(new: Any, old: Any) -> bool:
+    """Whether an imported value equals the stored one (audit 2026-12-09 M4): numbers as numbers
+    (``8.00`` = ``8.000``, ``1.50`` = ``1.5``), dates as dates, JSON settings by content, the rest
+    as text. Text compared as text keeps codes such as ``007`` and ``7`` apart."""
+    if old is None or new is None:
+        return (old is None or str(old) == "") and (new is None or str(new) == "")
+    if isinstance(old, bool):
+        return str(new).strip().upper() in (
+            ("TRUE", "1", "YES", "Y") if old else ("FALSE", "0", "NO", "N")
+        )
+    if isinstance(old, (int, float, Decimal)):
+        try:
+            return Decimal(str(new).strip()) == Decimal(str(old))
+        except InvalidOperation:
+            return False
+    if isinstance(old, datetime):
+        return str(new) == str(old)
+    if isinstance(old, date):
+        if isinstance(new, datetime):
+            return new.date() == old
+        if isinstance(new, date):
+            return new == old
+        try:
+            return date.fromisoformat(str(new).strip()[:10]) == old
+        except ValueError:
+            return False
+    if isinstance(old, (dict, list)):
+        if isinstance(new, str):
+            try:
+                new = json.loads(new)
+            except ValueError:
+                return False
+        return _comparable(new) == _comparable(old)
+    return str(new) == str(old)
+
+
+def _same_boundary(stored: Any, polygon: dict[str, Any]) -> bool:
+    """Whether a stored boundary is the imported polygon (audit 2026-12-09 M4): the same shape
+    within 1e-7 degrees (about 1 cm), whatever the starting corner or direction."""
+    if stored is None:
+        return False
+    try:
+        a, b = to_shape(stored), shape(polygon)
+    except Exception:  # noqa: BLE001 - an unreadable geometry is simply "changed"
+        return False
+    return bool(a.normalize().equals_exact(b.normalize(), 1e-7))
 
 
 def _flag_boundary_country(
@@ -976,7 +1044,10 @@ class ImportService:
                             elif act == "SET" and new_v != old_v:
                                 row_action = "UPDATED"
                                 row_diff[field_name] = {"old": old_v, "new": new_v}
-                        if parsed_poly is not None:
+                        if parsed_poly is not None and _same_boundary(acc.boundary, parsed_poly):
+                            # The same polygon: not rewritten, so phones aren't sent it again.
+                            normalized_dict["boundary_polygon"]["value"] = None
+                        elif parsed_poly is not None:
                             row_action = "UPDATED"
                             pts_n = max(len(parsed_poly["coordinates"][0]) - 1, 0)
                             row_diff["boundary_polygon"] = {
@@ -1341,8 +1412,9 @@ class ImportService:
                                 "field": "setting_key",
                                 "code": "SETTING_RETIRED",
                                 "message": (
-                                    "No longer used: every account gets its own temporary "
-                                    "password. This row is skipped; you can delete it."
+                                    "Not imported: the company default password is set in "
+                                    "Settings > Passwords (DEC-74). This row is skipped; you "
+                                    "can delete it."
                                 ),
                             }
                         )
@@ -1361,7 +1433,7 @@ class ImportService:
                     elif (s_key, s_country, s_eff) in existing_settings:
                         s_obj = existing_settings[(s_key, s_country, s_eff)]
                         # Compare json string or raw
-                        if str(s_val) != str(s_obj.value):
+                        if not _same_value(s_val, s_obj.value):
                             row_action = "UPDATED"
                             row_diff["value"] = {"old": str(s_obj.value), "new": str(s_val)}
                         else:
@@ -1546,13 +1618,20 @@ class ImportService:
                             if act == "CLEAR" and old_v is not None:
                                 row_action = "UPDATED"
                                 row_diff[field_name] = {"old": str(old_v), "new": None}
-                            elif act == "SET" and new_v is not None and str(new_v) != str(old_v):
+                            elif (
+                                act == "SET" and new_v is not None and not _same_value(new_v, old_v)
+                            ):
                                 row_action = "UPDATED"
                                 row_diff[field_name] = {
                                     "old": str(old_v) if old_v is not None else None,
                                     "new": str(new_v),
                                 }
-                        if ws_parsed_poly is not None:
+                        if ws_parsed_poly is not None and _same_boundary(
+                            ws_obj.boundary, ws_parsed_poly
+                        ):
+                            # The same polygon: not rewritten, so phones aren't sent it again.
+                            normalized_dict["boundary_polygon"]["value"] = None
+                        elif ws_parsed_poly is not None:
                             row_action = "UPDATED"
                             pts_n = max(len(ws_parsed_poly["coordinates"][0]) - 1, 0)
                             row_diff["boundary_polygon"] = {
@@ -1614,7 +1693,9 @@ class ImportService:
                             if act == "CLEAR" and old_v is not None:
                                 row_action = "UPDATED"
                                 row_diff[field_name] = {"old": str(old_v), "new": None}
-                            elif act == "SET" and new_v is not None and str(new_v) != str(old_v):
+                            elif (
+                                act == "SET" and new_v is not None and not _same_value(new_v, old_v)
+                            ):
                                 row_action = "UPDATED"
                                 row_diff[field_name] = {
                                     "old": str(old_v) if old_v is not None else None,
@@ -1914,8 +1995,16 @@ class ImportService:
         user_id: UUID,
         actor_role: str = "ADMIN",
     ) -> ImportCommitResponse:
-        """Atomic commit of all rows in the batch in strict dependency order."""
-        b_stmt = select(ImportBatch).where(ImportBatch.id == batch_id)
+        """Atomic commit of all rows in the batch in strict dependency order.
+
+        The batch row is locked first (audit 2026-12-09 M4): a second commit of the same batch
+        (a double click, two tabs) waits, then finds it COMMITTED and changes nothing."""
+        b_stmt = (
+            select(ImportBatch)
+            .where(ImportBatch.id == batch_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
         b_res = await session.execute(b_stmt)
         batch = b_res.scalar_one_or_none()
         if not batch:

@@ -13,7 +13,7 @@ import {
   Trash2,
   Banknote,
 } from "lucide-react";
-import { DatePicker, EmptyState, ensureOk, Modal, SkeletonTable, useDialogs, useToast } from "../ui";
+import { DatePicker, EmptyState, ensureOk, Modal, SkeletonTable, useDialogs, useToast, dates } from "../ui";
 import { COUNTRIES } from "../features/countries";
 
 interface SalaryItem {
@@ -308,7 +308,7 @@ export const SalaryStructures: React.FC = () => {
   });
   const currency = currencyLine(sortedAndFiltered.map((s) => s.country));
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = dates.todayIso();
 
   return (
     <div className="space-y-6">
@@ -701,7 +701,7 @@ export const SalaryStructures: React.FC = () => {
                 <DatePicker
                   label="Effective From Date (Must be future)"
                   required
-                  min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+                  min={dates.addDays(dates.todayIso(), 1)}
                   value={editRevForm.effective_from}
                   onChange={(iso) => setEditRevForm({ ...editRevForm, effective_from: iso })}
                   size="lg"

@@ -10,7 +10,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { CoverageItemRow, CoverageDayCell, CandidateRecommendation } from "./types";
-import { EmptyState, ensureOk, Modal, problemFromBody, ScrollArea, SkeletonTable } from "../../ui";
+import { EmptyState, ensureOk, Modal, problemFromBody, ScrollArea, SkeletonTable, dates } from "../../ui";
 
 interface StagedWorker {
   employee_id: string;
@@ -71,7 +71,7 @@ export const AssignModal: React.FC<AssignModalProps> = ({
     (initialJobItemId ? availableJobItems.find((j) => j.id === initialJobItemId) : null);
 
   const activeDate =
-    targetDay?.work_date || initialDate || new Date().toISOString().split("T")[0];
+    targetDay?.work_date || initialDate || dates.todayIso();
 
   const requiredCount =
     targetDay !== undefined && targetDay !== null
@@ -246,9 +246,7 @@ export const AssignModal: React.FC<AssignModalProps> = ({
 
           // If worker has standing assignment, end series as of previous day so current and future dates are cancelled
           if (rem.standing_assignment_id) {
-            const prevD = new Date(activeDate);
-            prevD.setDate(prevD.getDate() - 1);
-            const prevDateStr = prevD.toISOString().split("T")[0];
+            const prevDateStr = dates.addDays(activeDate, -1);
             const endRes = await fetch(
               `/api/v1/standing-assignments/${rem.standing_assignment_id}/end`,
               {

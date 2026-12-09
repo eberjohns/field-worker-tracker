@@ -2,6 +2,8 @@
  * Public holidays page (Batch 10 C): one row per holiday date from the API, shown as holidays.
  * Consecutive days with the same name (and moon-sighting flag) are one holiday: "20–22 Mar".
  */
+import { addDays } from "../../ui/dates";
+
 export interface HolidayRow {
   id: string;
   holiday_date: string;
@@ -22,9 +24,7 @@ export interface HolidayGroup {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function nextDay(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + 1));
-  return dt.toISOString().slice(0, 10);
+  return addDays(iso, 1);
 }
 
 /** Group consecutive days of the same holiday. Input in any order; output by first day. */

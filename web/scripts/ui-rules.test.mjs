@@ -27,6 +27,18 @@ describe("ui-rules", () => {
     assert.deepEqual(rules("src/routes/A.tsx", '<input type="time" />'), []);
   });
 
+  it("flags dates cut from toISOString() outside src/ui", () => {
+    for (const code of [
+      'const d = new Date().toISOString().split("T")[0];',
+      "const d = monday.toISOString().slice(0, 10);",
+      "const d = x.toISOString().substring(0,10);",
+    ]) {
+      assert.deepEqual(rules("src/routes/A.tsx", code), ["no-utc-date-string"], code);
+    }
+    assert.deepEqual(rules("src/routes/A.tsx", "const at = new Date().toISOString();"), []);
+    assert.deepEqual(rules("src/ui/dates.ts", 'const d = x.toISOString().split("T")[0];'), []);
+  });
+
   it("allows wrapped libraries only in their adapter", () => {
     assert.deepEqual(rules("src/routes/A.tsx", 'import clsx from "clsx";'), ["no-wrapped-library-import"]);
     assert.deepEqual(rules("src/ui/Button.tsx", 'import { twMerge } from "tailwind-merge";'), ["no-wrapped-library-import"]);

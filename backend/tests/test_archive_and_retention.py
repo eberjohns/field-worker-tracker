@@ -26,6 +26,7 @@ from fw.modules.identity import User
 from fw.modules.notifications import Alert
 from fw.modules.org import Employee, RegisteredDevice
 from fw.modules.sync import ConsentRecord, SyncChange
+from tests.system_admin import get_or_create_system_admin
 
 
 def is_db_available() -> bool:
@@ -394,9 +395,8 @@ async def test_archive_api_endpoints_and_exports():
     """Verify Admin archive, retention, DSAR, and directory export HTTP endpoints."""
     async with async_session_factory() as session:
         # Use single standalone system ADMIN001 + create a worker employee for DSAR/consent tests
-        from fw.modules.identity import UserService
 
-        admin_user = await UserService.get_or_create_system_admin(session)
+        admin_user = await get_or_create_system_admin(session)
         admin_id = admin_user.id
 
         admin_emp_id = uuid4()

@@ -19,6 +19,7 @@ from fw.modules.jobs import JobItem, Worksite
 from fw.modules.org import Employee, Group, Zone
 from fw.modules.scheduling import ScheduledWork, StandingAssignment
 from fw.modules.settings import PublicHoliday
+from tests.system_admin import get_or_create_system_admin
 
 
 def is_db_available() -> bool:
@@ -42,9 +43,7 @@ async def admin_client():
         pytest.skip("PostgreSQL not available on localhost:5432")
 
     async with async_session_factory() as session:
-        from fw.modules.identity import UserService
-
-        user = await UserService.get_or_create_system_admin(session)
+        user = await get_or_create_system_admin(session)
         await session.commit()
 
         token = AuthService.create_access_token(user)

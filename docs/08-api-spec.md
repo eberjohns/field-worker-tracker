@@ -92,7 +92,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | PATCH | /job-items/{id} | A, E (in scope, else 404) | `is_active` is Admin only: 403 `FORBIDDEN` for anyone else (DEC-61); Admin also has `/deactivate` and `/reactivate` |
 | POST | /job-items/validation-preview | A E | checks for an unsaved item (wizard rows), saves nothing: body `{country, item: JobItemCreate}` -> `{calculated_activities_per_year, calculated_annual_hours, expected_occurrences_count, days_per_occurrence, daily_hours_split, eligible_workers_count}`; occurrences are the slots create would generate (item window, occurrence horizon); 422 `INVALID_JOB_ITEM` when no slots can be planned |
 | POST | /job-items/{id}/generate-occurrences | A E (E in scope, else 404) | body `{ from, to }`; idempotent |
-| GET | /job-items/{id}/validation | scope | declared vs computed activities/hours |
+| GET | /job-items/{id}/validation | scope | declared vs computed activities/hours; 404 `JOB_ITEM_NOT_FOUND` outside scope (v1.57.0) |
 | GET | /occurrences | scope | filters `job_item_id, worksite_id, from, to, status, understaffed`. DEC-57: a worksite or job item outside the caller's scope is a 404; without either filter only in-scope worksites are listed (v1.19.0) |
 | GET | /worksites/{id}/occurrences?from_date=&to_date= | scope | the worksite's occurrences whose window **overlaps** the range (at most 366 days, both dates required), plus `summary` over the whole schedule: `total_count`, `planned_hours`, `first_window_start`, `last_window_end`, `months` (YYYY-MM of due date, else window start), `roles`. 404 outside scope. The Schedule tab asks for one month (v1.19.0) |
 | GET | /job-items/{id}/occurrences?from_date=&to_date= | scope | the same for one job item (v1.19.0) |
@@ -133,7 +133,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | DELETE | /operational-planner/shifts/{id} | A E S | Remove operational shift or restore cancelled base blueprint shift: a cancelled TEMPLATE row becomes ACTIVE again; a removal marker outside the materialised window is deleted; removing a cover restores the original's TEMPLATE row unless they are on approved leave (v1.22.0) |
 | GET | /operational-planner/assignments.xlsx?from_date=&to_date= | A E S, scope | Job item assignments (active scheduled work) in the range, at most 92 days, on the worksites in the user's scope (DEC-57). Columns: Job Number, Job Name, Sub Item Code, Work Date, Tally ID, Worker Name, Assigned Hours, Source. 400 for a longer range (19 Nov meeting item 6) |
 | POST | /operational-planner/assignments/import?dry_run= | A E S, scope | Upload the same layout (raw body or multipart). Adds rows that don't exist yet as DIRECT shifts; never changes or removes existing ones. Each row is validated like a planner edit; errors skip the row, warnings are reported. `dry_run=true` (the default) writes nothing. Response: `dry_run`, `created`, `would_create`, `existing`, `errors`, `rows[]` (`row`, `status` CREATED/WOULD_CREATE/EXISTS/ERROR, `message`, `warnings`). At most 5,000 rows |
-| GET | /leave-requests/cover-availability?from_date=&to_date=&exclude_leave_id= | any signed-in role | `{unavailable: {employee_id: reason}}`: workers who can't cover these dates. ON_LEAVE (approved or requested leave overlapping), ALREADY_COVERING (cover on another open overlapping leave), ASSIGNED (a PERMANENT job on a date in the range, from scheduled work or a template). The leave screens leave them out of the cover dropdowns (19 Nov meeting item 5) |
+| GET | /leave-requests/cover-availability?from_date=&to_date=&exclude_leave_id= | any signed-in role | `{unavailable: {employee_id: reason}}`: workers who can't cover these dates. ON_LEAVE (approved or requested leave overlapping), ALREADY_COVERING (cover on another open overlapping leave), ASSIGNED (a PERMANENT job on a date in the range, from scheduled work or a template). The leave screens leave them out of the cover dropdowns (19 Nov meeting item 5). Only workers the caller can see (their directory scope, DEC-57) are listed (v1.57.0) |
 
 ### Events, attendance, approvals
 | Method | Path | Roles | Purpose |
@@ -212,7 +212,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | GET | /exports/{id} | requester | export job status, progress, and download URL |
 | GET | /exports/{id}/download | requester | download exported report file |
 | GET | /dashboard/summary | any | role-aware statistics: today's attendance, active/offline workers, pending visits (`pending_visits_count`, open; `pending_visits_escalated_count`, open and at least `pending_visit_escalation_days` past due), late arrivals, overtime hours today (site-day rule for today); alerts, documents and pending approvals follow the crew chain; `unassigned_worksites_count` (Admin only, else null); `payroll_draft_reminders: [{country, period_start, period_end}]` (Admin only, else null): the countries whose previous-month payroll draft doesn't exist yet; the Dashboard shows a banner from the 1st of the month until it does (drafts are manual, owner 2 Dec 2026, audit H6) |
-| GET | /live/positions | A E S V scope | last known verified position per worker with age, `live_state`, tracking state, site; filters `supervisor_id, group_id, state`; `time_zone` (site-local zone for showing exact times, v1.42.0) |
+| GET | /live/positions | A E S V scope | last known verified position per worker with age, `live_state`, tracking state, site; filters `supervisor_id, group_id, state`; `time_zone` (the default country's zone, v1.42.0); each item also has its worker's own `time_zone` (v1.57.0). "Today" is each worker's country's site day (audit 2026-12-09 L2). `/live/trail/{employee_id}` and `/live/trail/{employee_id}/days` use the worker's country's day too |
 | GET | /live/boundaries | A E S V scope | the Live Map's polygons (v1.42.0): active worksites and accommodations that have a boundary, as GeoJSON (`[lng, lat]`). Admin: all. Others: the worksites in their scope, plus the worksites where their people are scheduled today and those people's accommodations |
 | POST | /live/stream-ticket | A E S V | returns a one-time, short-lived ticket (30 s) for the stream |
 | GET | /live/stream?ticket= | A E S V scope | Server-Sent Events: `position` and `state` updates for the user's scope; heartbeat every 20 s; client falls back to polling `/live/positions` every 30 s |
@@ -320,7 +320,7 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | GET | `/api/v1/scheduled-jobs` | A | list scheduled jobs |
 | POST | `/api/v1/scheduled-jobs/run-due` | A | run due jobs now |
 | POST | `/api/v1/base-planner/templates` | A E S | save base template |
-| GET | `/api/v1/base-planner/templates/{job_item_id}` | any signed-in | get base template |
+| GET | `/api/v1/base-planner/templates/{job_item_id}` | any signed-in | get base template; 404 `JOB_ITEM_NOT_FOUND` outside the caller's worksites (v1.57.0) |
 | GET | `/api/v1/base-planner/worksites` | any signed-in | get base planner worksites |
 | GET | `/api/v1/boundaries/export` | A E | export boundaries |
 | POST | `/api/v1/boundaries/import` | A | import boundaries |
@@ -490,7 +490,8 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | DELETE | `/api/v1/scheduled-work/{id}` | A E S | cancel scheduled work |
 | PATCH | `/api/v1/scheduled-work/{id}` | A E S | update scheduled work |
 | GET | `/api/v1/settings` | any signed-in | list resolved settings |
-| POST | `/api/v1/settings/reset-database` | A | reset database |
+| GET | `/api/v1/settings/reset-database` | A | reset database status: `{allowed, environment}`; `allowed` is false in production (DEC-81) |
+| POST | `/api/v1/settings/reset-database` | A | reset database; 403 `RESET_DISABLED` in production (DEC-81) |
 | GET | `/api/v1/settings/staff-grades` | any signed-in | list staff grades |
 | PUT | `/api/v1/settings/{key}` | A | update setting |
 | GET | `/api/v1/settings/{key}/history` | any signed-in | get setting history |

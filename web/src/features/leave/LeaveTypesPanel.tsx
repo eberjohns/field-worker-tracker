@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { History, Info } from "lucide-react";
 
-import { problemFromBody, useToast } from "../../ui";
+import { problemFromBody, useToast, dates } from "../../ui";
 import {
   DEFAULT_PAID_LEAVE_TYPES,
   LEAVE_TYPES,
@@ -54,7 +54,7 @@ export const LeaveTypesPanel: React.FC<Props> = ({ setting, countryFilter, asOfD
         body: JSON.stringify({
           value: withLeavePaid(paid, code, isPaid),
           country,
-          effective_from: asOfDate || new Date().toISOString().split("T")[0],
+          effective_from: asOfDate || dates.todayIso(),
           unit: "list",
         }),
       });

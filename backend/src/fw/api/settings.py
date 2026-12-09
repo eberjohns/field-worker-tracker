@@ -184,8 +184,8 @@ async def update_setting(
         raise AppError(
             code="SETTING_RETIRED",
             message=(
-                "The company default password is no longer used: every new account and every "
-                "reset gets its own temporary password."
+                "The company default password is no longer a company setting: the Admin sets it "
+                "in Settings > Passwords, where only its hash is kept (DEC-74)."
             ),
             status_code=422,
         )
@@ -451,13 +451,39 @@ class ResetDatabaseRequest(BaseModel):
     admin_password: str
 
 
+class ResetDatabaseStatus(BaseModel):
+    allowed: bool
+    environment: str
+
+
+@router.get("/settings/reset-database", response_model=ResetDatabaseStatus)
+async def reset_database_status(
+    current_user: User = Depends(require_role("ADMIN")),
+) -> ResetDatabaseStatus:
+    """Whether Clear Database is offered here: never in production (owner, 9 Dec 2026, O8)."""
+    env = get_settings().APP_ENV
+    return ResetDatabaseStatus(allowed=env != "production", environment=env)
+
+
 @router.post("/settings/reset-database", response_model=dict[str, str])
 async def reset_database(
     payload: ResetDatabaseRequest,
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
-    """Reset database to clean bootstrap state. Retains only ADMIN001 and company settings."""
+    """Reset database to clean bootstrap state. Retains only ADMIN001 and company settings.
+
+    Refused in production (owner, 9 Dec 2026, O8; audit 2026-12-09 M3): 403 ``RESET_DISABLED``.
+    Local and staging keep it. Production data comes back only from a backup (runbook 11)."""
+    if get_settings().APP_ENV == "production":
+        raise AppError(
+            code="RESET_DISABLED",
+            message=(
+                "Clear Database is disabled in production. To start over, restore a backup "
+                "(runbook 11)."
+            ),
+            status_code=403,
+        )
     if payload.confirmation_text.strip() != "RESET":
         raise AppError(
             code="VALIDATION_ERROR",

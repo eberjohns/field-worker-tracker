@@ -42,7 +42,7 @@ import { GroupZoneSelect } from "../components/org/GroupZoneSelect";
 import type { OrgUnit } from "../features/org/groupZoneUtils";
 import { fmtHours, fmtMoney } from "../features/budget/budgetFormat";
 import type { WorksiteBudgetTotals } from "../features/budget/budgetFormat";
-import { ApiError, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, useDialogs, useToast } from "../ui";
+import { ApiError, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, useDialogs, useToast, dates } from "../ui";
 import { TimeRulesSection } from "../features/timeRules/TimeRulesSection";
 
 interface WorksiteDetail {
@@ -133,7 +133,7 @@ export const WorksiteDetail: React.FC = () => {
     label: string;
   } | null>(null);
   const [lifecycleEffectiveDate, setLifecycleEffectiveDate] = useState(() =>
-    new Date().toISOString().slice(0, 10)
+    dates.todayIso()
   );
   const [lifecycleReason, setLifecycleReason] = useState("");
   const [lifecycleConfirmText, setLifecycleConfirmText] = useState("");
@@ -152,7 +152,7 @@ export const WorksiteDetail: React.FC = () => {
     label: string
   ) => {
     setLifecycleTarget({ entity, action, id, label });
-    setLifecycleEffectiveDate(new Date().toISOString().slice(0, 10));
+    setLifecycleEffectiveDate(dates.todayIso());
     setLifecycleReason("");
     setLifecycleConfirmText("");
     setLifecyclePassword("");

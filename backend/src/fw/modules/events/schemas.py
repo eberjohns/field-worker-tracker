@@ -114,6 +114,8 @@ class LivePositionItem(BaseModel):
     live_state: str  # ACTIVE | NO_RECENT_SIGNAL | LOCATION_DISABLED | NOT_SCHEDULED
     has_schedule_today: bool = False
     today_assignments: list[dict] = Field(default_factory=list)
+    # The worker's country's IANA zone: exact times on the page use it (audit 2026-12-09 L2).
+    time_zone: str | None = None
 
 
 class LivePositionsResponse(BaseModel):
@@ -124,5 +126,5 @@ class LivePositionsResponse(BaseModel):
     not_scheduled_count: int
     total_count: int
     as_of: datetime
-    # IANA zone of the site day (deployment country): the page shows exact contact times in it.
+    # IANA zone of the default country; each item has its worker's own ``time_zone``.
     time_zone: str = "Asia/Dubai"

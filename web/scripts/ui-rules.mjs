@@ -14,6 +14,10 @@ const BROWSER_DIALOG = /(?<![\w$.])(?:window\.)?(alert|confirm|prompt)\s*\(/;
 const OWN_DEFINITION = /\b(?:function|const|let|var)\s+(?:alert|confirm|prompt)\b/g;
 const NATIVE_DATE_INPUT = /type=(?:"|'|\{\s*["'])(date|datetime-local)["']/;
 const CUSTOM_OVERLAY = /\bfixed\s+inset-0\b/;
+// A date cut from toISOString() is the UTC date: before 04:00 in Dubai it is yesterday
+// (audit 2026-12-09 L3). The dates helpers give the local date.
+const UTC_DATE_STRING =
+  /toISOString\(\)\s*\.\s*(?:split\(\s*["']T["']\s*\)|slice\(\s*0\s*,\s*10\s*\)|substr(?:ing)?\(\s*0\s*,\s*10\s*\))/;
 const IMPORT_FROM = /(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"']+)["']/g;
 
 export const RULES = {
@@ -21,6 +25,8 @@ export const RULES = {
   "no-native-date-input": 'Use DatePicker or DateRangePicker from src/ui, not <input type="date">.',
   "no-custom-overlay": "Use Modal (or ConfirmDialog) from src/ui, not a hand-made `fixed inset-0` overlay.",
   "no-wrapped-library-import": "This library is wrapped by src/ui; import the ui component instead.",
+  "no-utc-date-string":
+    "toISOString() gives the UTC date (yesterday before 04:00 in Dubai): use dates.todayIso(), dates.localIsoDate(d), dates.addDays() or dates.mondayOf() from src/ui.",
 };
 
 /** Files the rules look at: app source, not the ui layer itself (except for imports) or tests. */
@@ -48,6 +54,7 @@ export function findViolations(path, source) {
       if (BROWSER_DIALOG.test(text.replace(OWN_DEFINITION, ""))) add("no-browser-dialogs");
       if (NATIVE_DATE_INPUT.test(text)) add("no-native-date-input");
       if (CUSTOM_OVERLAY.test(text)) add("no-custom-overlay");
+      if (UTC_DATE_STRING.test(text)) add("no-utc-date-string");
     }
     for (const match of text.matchAll(IMPORT_FROM)) {
       const lib = WRAPPED_LIBRARIES.find((l) => match[1] === l.name);

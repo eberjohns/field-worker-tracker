@@ -420,3 +420,40 @@ async def test_worksite_supervisors_import_is_validated_and_idempotent(ctx) -> N
             .all()
         )
     assert n == 1
+
+
+async def test_template_validation_and_cover_availability_are_scoped(ctx) -> None:
+    """Audit 2026-12-09 L1: three reads followed no scope. A job item outside the user's
+    worksites is a 404 (template, validation); cover availability lists only workers the user can
+    see (the Employees list's rule)."""
+    client, s = ctx
+    today = site_today("AE")
+    async with async_session_factory() as session:
+        wx, _ = await _person(session, "WORKER", "WX")
+        session.add(
+            ScheduledWork(
+                work_date=today,
+                employee_id=wx.id,
+                job_item_id=s.item_u.id,
+                worksite_id=s.site_u.id,
+                assigned_hours=Decimal("8.00"),
+                status="ACTIVE",
+            )
+        )
+        await session.commit()
+
+    for url in (
+        f"/api/v1/base-planner/templates/{s.item_u.id}",
+        f"/api/v1/job-items/{s.item_u.id}/validation",
+    ):
+        assert (await client.get(url, headers=_h(s.sup_a_token))).status_code == 404, url
+        assert (await client.get(url, headers=_h(s.admin_token))).status_code == 200, url
+
+    params = {"from_date": str(today), "to_date": str(today)}
+    url = "/api/v1/leave-requests/cover-availability"
+    admin_view = (await client.get(url, params=params, headers=_h(s.admin_token))).json()
+    sup_view = (await client.get(url, params=params, headers=_h(s.sup_a_token))).json()
+    assert admin_view["unavailable"].get(str(wx.id)) == "ASSIGNED"
+    assert str(wx.id) not in sup_view["unavailable"]
+    # Sup A's own crew (WA, on Site B) and the worker on Site A (WB) are still listed.
+    assert {str(s.wa.id), str(s.wb.id)} <= set(sup_view["unavailable"])

@@ -65,7 +65,7 @@ from fw.modules.payroll.schemas import (
 )
 from fw.modules.settings import country_time_rules, load_default_times, time_rule_definitions
 from fw.modules.settings.service import SettingsService
-from fw.rules.countries import COUNTRY_CODES, currency_for
+from fw.rules.countries import COUNTRY_CODES, country_or_default, currency_for
 from fw.rules.grades import (
     InvalidGradeCodeError,
     base_grade_code,
@@ -91,9 +91,11 @@ from fw.rules.payroll import (
     calculate_salary_difference,
     calculate_salary_portion,
     calculate_total_staff_cost,
+    capped_unpaid_leave_hours,
     compute_next_payroll_month_start,
     deductible_shortfall_minutes,
     is_calendar_month,
+    leave_working_days,
     round_money,
     supervision_weights,
 )
@@ -1331,6 +1333,10 @@ class PayrollService:
         scheduled_items = await PayrollRepository.get_scheduled_work_for_period(
             session, payload.period_start, payload.period_end, payload.country
         )
+        # Leave counts working days only (DEC-80): the country's public holidays are not.
+        holidays = await PayrollRepository.get_public_holidays(
+            session, payload.period_start, payload.period_end, payload.country
+        )
 
         # Group attendance calculations and leave by employee
         att_by_emp: dict[UUID, list[tuple]] = {}
@@ -1506,18 +1512,31 @@ class PayrollService:
             paid_leave_hours = Decimal("0.0")
             unpaid_leave_hours = Decimal("0.0")
 
+            # Working days only (DEC-80, pending client confirmation, C7): the worker's weekly
+            # off (their own, else the country's) and public holidays are not leave days.
+            weekly_off = (
+                emp.weekly_off_day or country_or_default(emp.country).default_weekly_off_day
+            )
             for lv in emp_leaves:
-                # Count days in period
-                start_d = max(lv.from_date, payload.period_start)
-                end_d = min(lv.to_date, payload.period_end)
-                if end_d >= start_d:
-                    days_count = Decimal(str((end_d - start_d).days + 1))
-                    h = days_count * std_hours
+                days_count = leave_working_days(
+                    lv.from_date,
+                    lv.to_date,
+                    payload.period_start,
+                    payload.period_end,
+                    weekly_off_day=weekly_off,
+                    holidays=holidays,
+                )
+                if days_count:
+                    h = Decimal(days_count) * std_hours
                     # Paid or not by leave type: the `paid_leave_types` setting (DEC-78).
                     if payload.treat_leaves_as_paid or lv.leave_type in paid_leave_types:
                         paid_leave_hours += h
                     else:
                         unpaid_leave_hours += h
+            # Never more than the month's basic for leave (DEC-80): the hours deducted stop at
+            # the divisor (basic / divisor per hour); the snapshot keeps the hours counted.
+            unpaid_leave_hours_counted = unpaid_leave_hours
+            unpaid_leave_hours = capped_unpaid_leave_hours(unpaid_leave_hours, ot_divisor)
 
             if not_tracked:
                 shortfall_hours = Decimal("0.0")
@@ -1592,6 +1611,11 @@ class PayrollService:
                 "ot1_rate": str(ot1_rate),
                 "ot2_rate": str(ot2_rate),
                 "missed_hours": str(missed_unpaid_hours),
+                # DEC-80: leave on working days only; the unpaid hours counted before the cap.
+                "leave_days_basis": "WORKING_DAYS",
+                "weekly_off_day": weekly_off,
+                "unpaid_leave_hours_counted": str(unpaid_leave_hours_counted),
+                "unpaid_leave_capped": unpaid_leave_hours_counted > unpaid_leave_hours,
                 # DEC-75: the shortfall measured on counted days, and the part deducted.
                 "shortfall_minutes_measured": shortfall_minutes_measured,
                 "shortfall_minutes_deducted": shortfall_minutes_deducted,

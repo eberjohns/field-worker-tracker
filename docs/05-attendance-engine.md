@@ -173,7 +173,7 @@ Stored as `review_reasons` (the subset of flags that triggered review) on each c
 Items: events, visits, gaps, accommodation departure/return, inferred segments, each labelled **OBSERVED** or **INFERRED**. The default view collapses repeated PINGs inside a visit into "first ... last (n pings)". Straight lines between GPS points are visualization estimates, not proof of the route. Raw records stay available on demand.
 
 ## 10. Watchdogs
-- **No-activity alert**: Scheduled Work exists today, no accepted event by the day's alarm time (DAY_PLAN: planned accommodation start minus `alarm_lead_minutes`) plus `no_activity_alert_after_minutes` -> alert to the supervisor. Clears on the first event.
+- **No-activity alert**: Scheduled Work exists today, no accepted event by the day's alarm time (DAY_PLAN: planned accommodation start minus `alarm_lead_minutes`) plus `no_activity_alert_after_minutes` -> alert to the supervisor. Clears on the first event. Each country is checked on its own site day and its own setting; only events within that site day count (an old event doesn't); a worker whose day plan isn't `WORKING` (leave, holiday without work) or has no alarm gets none; one alert per worker and day (`details.work_date`), and the day's first event resolves it, from the event listener or the next run (audit 2026-12-09 H2).
 - **Stale device**: `last_seen_at` older than `stale_device_hours` -> `STALE_DEVICE` alert.
 - Both run every 15 minutes in the worker process. There is no sync-lag alert.
 - **Live position**: each enriched event upserts `employee_last_position` and emits a `NOTIFY` so the live map updates (see 13 section 12).

@@ -258,7 +258,7 @@ export const Payroll: React.FC = () => {
   const [targetRevisionInput, setTargetRevisionInput] = useState("");
   const [targetRevisionName, setTargetRevisionName] = useState("");
   const [targetEffectiveDate, setTargetEffectiveDate] = useState(
-    new Date().toISOString().slice(0, 10)
+    dates.todayIso()
   );
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [previewLines, setPreviewLines] = useState<any[]>([]);
@@ -707,7 +707,7 @@ export const Payroll: React.FC = () => {
           code: code,
           name: targetRevisionName.trim() || `Salary Revision ${code}`,
           country: DEFAULT_COUNTRY,
-          effective_from: targetEffectiveDate || new Date().toISOString().slice(0, 10),
+          effective_from: targetEffectiveDate || dates.todayIso(),
           lines: previewLines,
         }),
       });
@@ -1502,7 +1502,6 @@ export const Payroll: React.FC = () => {
                     {c.name} ({c.code})
                   </option>
                 ))}
-                <option value="QA">Qatar (QA)</option>
               </select>
               <DatePicker
                 label="From"

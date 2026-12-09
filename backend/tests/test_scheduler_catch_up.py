@@ -11,9 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fw.core.clock import site_today
 from fw.core.db import async_session_factory, engine
 from fw.main import app
-from fw.modules.identity import AuthService, UserService
+from fw.modules.identity import AuthService
 from fw.modules.tasks import ScheduledJobRun
 from fw.worker import SCHEDULER_LOCK_KEY, WorkerScheduler
+from tests.system_admin import get_or_create_system_admin
 from tests.test_day_close_absent import _employee, _item, _not_on, _plan, _record
 
 
@@ -152,7 +153,7 @@ async def test_admin_sees_job_state_and_run_due_is_refused_while_running(
     db_session: AsyncSession,
 ) -> None:
     await _clear_runs()
-    admin = await UserService.get_or_create_system_admin(db_session)
+    admin = await get_or_create_system_admin(db_session)
     await db_session.commit()
     headers = {"Authorization": f"Bearer {AuthService.create_access_token(admin)}"}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
