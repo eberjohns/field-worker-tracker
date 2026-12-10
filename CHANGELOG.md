@@ -23,7 +23,7 @@ All notable changes. Format: Keep a Changelog. Mobile-contract changes are also 
 - **The worker writes a heartbeat** (`/tmp/fw-worker-heartbeat`, every 30 s). Its container's health check fails when the heartbeat is more than 5 minutes old.
 - **Smoke test, `--http-only <URL>`:** the HTTPS checks from any PC.
   - Each security header must appear exactly once, and the CSP must allow Google Maps.
-  - An 11 MB upload must reach the API (`401`, not `413`).
+  - An 11 MB upload must reach the API: `401` without a token, or the API's own `413 FILE_TOO_LARGE` (v1.62.0); a proxy's `413` fails.
   - It warns when the `Server` header shows a version.
   - It uses the rootless Docker socket by itself.
 - **The phone app's base URL:** `https://fieldtracker.italianplanters.com/api` (`docs/mobile/note-2026-12-10-api-base-url.md`). No contract change.

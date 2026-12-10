@@ -121,10 +121,13 @@ n=$(grep -ci '^x-content-type-options:' "$headers")
 # Uploads: an 11 MB body must reach the API (401 without a token), not stop at a proxy with 413.
 if [ "${SMOKE_SKIP_UPLOAD:-0}" != 1 ]; then
   head -c $((11 * 1024 * 1024)) /dev/zero > "$body"
-  up_code=$("${CURL[@]}" --max-time 120 -o /dev/null -w '%{http_code}' -X POST \
+  up_code=$("${CURL[@]}" --max-time 120 -o "$headers" -w '%{http_code}' -X POST \
     -H 'Content-Type: application/octet-stream' --data-binary "@$body" "$BASE/api/v1/imports")
+  # The API's own limit (UPLOAD_MAX_MB, 10 MB) answers 413 FILE_TOO_LARGE: the body got there.
+  [ "$up_code" = 413 ] && grep -q FILE_TOO_LARGE "$headers" && up_code=api413
   case "$up_code" in
     401) pass "uploads: an 11 MB body reaches the API (no proxy limit below 12 MB)" ;;
+    api413) pass "uploads: an 11 MB body reaches the API (refused by its own 10 MB limit)" ;;
     413) fail "uploads: an 11 MB body is refused with 413 (client_max_body_size 12m, runbook 11 §8)" ;;
     *) warn "uploads: an 11 MB body -> HTTP $up_code (expected 401)" ;;
   esac
