@@ -1,4 +1,4 @@
-# /etc/fail2ban/jail.local (runbook 11, step 1.6): ban an address for an hour after 5 failed
+# /etc/fail2ban/jail.local (runbook 12, step 1.6): ban an address for an hour after 5 failed
 # SSH logins within 10 minutes.
 [DEFAULT]
 bantime = 1h

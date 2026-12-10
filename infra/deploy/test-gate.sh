@@ -12,6 +12,9 @@ for stack in staging production; do
   printf '#!/usr/bin/env bash\necho "%s $*"\n' "$stack" > "$tmp/$stack/infra/deploy/deploy.sh"
 done
 export FWT_STAGING_DIR="$tmp/staging" FWT_PRODUCTION_DIR="$tmp/production"
+# The deploy runs as this user (on the server: fielddev), so no sudo here.
+FWT_RUN_AS=$(id -un)
+export FWT_RUN_AS
 
 failures=0
 sha=0123456789abcdef0123456789abcdef01234567

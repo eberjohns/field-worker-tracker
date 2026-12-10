@@ -13,6 +13,7 @@ import json
 import sys
 from collections.abc import Callable, Coroutine
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import structlog
@@ -43,6 +44,11 @@ WATCHDOG_EVERY = timedelta(minutes=15)
 # A day-based job never catches up more than this many site days in one pass.
 MAX_CATCH_UP_DAYS = 31
 DAILY_JOBS = ("roster_materialise", "document_expiry", "retention_purge", "yearly_archive")
+# Touched every HEARTBEAT_EVERY seconds while the event loop runs: the container's health check
+# (docker-compose.vps.yml) reads its age. Independent of the jobs, so a long job doesn't
+# make the worker look dead; a stuck loop does.
+HEARTBEAT_FILE = Path("/tmp/fw-worker-heartbeat")
+HEARTBEAT_EVERY = 30.0
 
 
 def job_names_by_country() -> list[str]:
@@ -406,9 +412,30 @@ class WorkerScheduler:
         """
         await self.run_due_jobs()
 
+    async def _heartbeat(self) -> None:
+        """Touch HEARTBEAT_FILE until the worker stops (never fails the worker)."""
+        while not self._stop_event.is_set():
+            try:
+                await asyncio.to_thread(HEARTBEAT_FILE.touch)
+            except OSError as exc:
+                logger.warning("worker_heartbeat_failed", error=str(exc))
+            try:
+                await asyncio.wait_for(self._stop_event.wait(), timeout=HEARTBEAT_EVERY)
+            except TimeoutError:
+                pass
+
     async def start(self) -> None:
         """Run the scheduler loop: one pass at once (the catch-up), then one every 60 s."""
         logger.info("worker_scheduler_started")
+        heartbeat = asyncio.create_task(self._heartbeat())
+        try:
+            await self._loop()
+        finally:
+            self._stop_event.set()
+            heartbeat.cancel()
+        logger.info("worker_scheduler_stopped")
+
+    async def _loop(self) -> None:
         while not self._stop_event.is_set():
             try:
                 await self.tick()
@@ -420,7 +447,6 @@ class WorkerScheduler:
                 await asyncio.wait_for(self._stop_event.wait(), timeout=60.0)
             except TimeoutError:
                 pass
-        logger.info("worker_scheduler_stopped")
 
     def stop(self) -> None:
         self._stop_event.set()

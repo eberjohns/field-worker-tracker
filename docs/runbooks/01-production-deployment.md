@@ -1,6 +1,6 @@
 # Runbook 01 - Production Deployment (UAE Stack)
 
-> **The client's server is a VPS: follow [runbook 11](11-vps-deployment.md)** for its setup, deploys, updates, backups and restores, and run `infra/smoke-test.sh` after each deploy. This runbook keeps the general production rules (secrets, TLS, monitoring) and the managed-cloud plan of ADR-009.
+> **The client's server: follow [runbook 11](11-vps-deployment.md)** for its setup, deploys, updates, backups and restores, and run `infra/smoke-test.sh` after each deploy. This runbook keeps the general production rules (secrets, TLS, monitoring) and the managed-cloud plan of ADR-009.
 
 ## 1. Overview and Architecture
 This runbook defines the operational procedure for deploying and updating Field Worker Tracker (FWT) in the primary production environment (UAE Stack) per **ADR-009** and **docs/14-nonfunctional.md**. The Render deployment used today is described by `render.yaml`; see **runbook 09**.
@@ -35,7 +35,7 @@ All production secrets must be retrieved from **Azure Key Vault** at startup or 
 python -c "import secrets; print(secrets.token_urlsafe(48))"   # 64 characters
 ```
 
-`docker-compose.prod.yml` also refuses to start the containers when either variable is unset. Changing `JWT_SECRET` signs everyone out (tokens are re-issued at the next sign-in); it doesn't touch any data.
+`docker-compose.vps.yml` (and `docker-compose.prod.yml`) also refuse to start the containers when either variable is unset. Changing `JWT_SECRET` signs everyone out (tokens are re-issued at the next sign-in); it doesn't touch any data.
 
 ---
 
@@ -94,4 +94,4 @@ If the post-deployment smoke test fails or error rate spikes above 0.5%:
 
 ## 6. Reverse proxy
 
-The client's server (a VPS) uses the shared edge proxy in `infra/edge` (Caddy: HTTPS, security headers, CSP) in front of the web container. Its nginx serves the app and passes `/api` and `/health` to the API (`web/nginx.conf`: no buffering for the live stream, 12 MB uploads, the app shell's fallback). The earlier Caddy-or-nginx choice in `docker-compose.prod.yml` is gone: **runbook 11** is the procedure.
+On the client's server, the host's own nginx (shared with other sites) terminates TLS with Certbot and adds the security headers and CSP in front of the web container (`infra/host-nginx/fieldtracker.conf`, runbook 11 §8). The web container's nginx serves the app and passes `/api` and `/health` to the API (`web/nginx.conf`: no buffering for the live stream, 12 MB uploads, the app shell's fallback). A server of our own would use the Caddy edge proxy in `infra/edge` instead (runbook 12).

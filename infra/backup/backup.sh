@@ -5,7 +5,7 @@
 # when set. Writes /backups/status.json for the smoke test.
 #
 #   backup.sh                      the daily backup (cron)
-#   backup.sh predeploy <label>    a backup just before a production deploy (runbook 11 §17):
+#   backup.sh predeploy <label>    a backup just before a deploy (runbook 11 §5.1):
 #                                  in /backups/predeploy, named after the release it precedes,
 #                                  BACKUP_KEEP_PREDEPLOY kept (default 5); the daily ones are
 #                                  not touched

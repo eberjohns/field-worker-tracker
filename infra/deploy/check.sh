@@ -5,7 +5,11 @@
 #      against a stand-in GitHub and a fake docker (test-deploy.sh);
 #   3. docker-compose.prod.yml with each env example: production keeps its names (fwt), staging
 #      gets its own (fwt-staging), nothing is shared but the edge network;
-#   4. the edge proxy's Caddyfile: both sites load, each to its own web container.
+#   4. the edge proxy's Caddyfile: both sites load, each to its own web container;
+#   5. docker-compose.vps.yml (the client's server) with .env.vps.example: the server's names,
+#      ports and existing volumes, migrations before the API, a health check on every service;
+#   6. infra/host-nginx/fieldtracker.conf passes `nginx -t` (with stand-in Certbot files) and
+#      keeps its limits and headers; web/nginx.conf passes too.
 # Run from anywhere: bash infra/deploy/check.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -103,4 +107,82 @@ else
   cat "$tmp/caddy.err" >&2
   exit 1
 fi
+
+echo "5. Compose: the client's server (docker-compose.vps.yml)"
+sed -E 's/^([A-Z_]+)=$/\1=check-0123456789abcdef0123456789abcdef/' .env.vps.example > "$tmp/vps.env"
+docker compose -f docker-compose.vps.yml --env-file "$(native "$tmp/vps.env")" config \
+  --format json > "$tmp/vps.json"
+"$PYTHON" - "$(native "$tmp/vps.json")" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1]))
+s = c["services"]
+problems = []
+def need(ok, what):
+    if not ok:
+        problems.append(what)
+need(c["name"] == "field-worker-tracker", f"project {c['name']}")
+need(set(s) == {"db", "migrator", "api", "worker", "web", "backup"}, f"services {sorted(s)}")
+def ports(svc):
+    return [(p.get("host_ip"), str(p.get("published")), p.get("target")) for p in s[svc].get("ports", [])]
+need(ports("api") == [("127.0.0.1", "18101", 8000)], f"api ports {ports('api')}")
+need(ports("web") == [("127.0.0.1", "18100", 80)], f"web ports {ports('web')}")
+for svc in ("db", "migrator", "worker", "backup"):
+    need(not s[svc].get("ports"), f"{svc} publishes a port")
+vols = {k: (v.get("name"), v.get("external")) for k, v in c["volumes"].items()}
+need(vols == {"db": ("fieldtracker_dev_db", True), "storage": ("fieldtracker_dev_storage", True)},
+     f"volumes {vols}")
+for svc in ("api", "worker"):
+    dep = s[svc]["depends_on"].get("migrator", {}).get("condition")
+    need(dep == "service_completed_successfully", f"{svc} doesn't wait for the migrator")
+    need(s[svc]["environment"]["RUN_SCHEDULER_IN_API"] == "false", f"{svc} RUN_SCHEDULER_IN_API")
+    need(s[svc]["environment"]["APP_ENV"] == "staging", f"{svc} APP_ENV")
+need("alembic upgrade head" in " ".join(s["migrator"]["command"]), "migrator command")
+need("grant_app_roles.py" in " ".join(s["migrator"]["command"]), "migrator grants")
+need(s["worker"]["command"] == ["python", "-m", "fw.worker"], "worker command")
+for svc in ("db", "api", "worker", "web", "backup"):
+    need("healthcheck" in s[svc], f"{svc} has no health check")
+backups = [v for v in s["backup"]["volumes"] if v["target"] == "/backups"]
+need(backups and backups[0]["source"].startswith("/opt/landscape-sme/modules/field-tracker/"),
+     f"backup folder {backups}")
+need(s["api"]["environment"]["CORS_ORIGINS"] == '["https://fieldtracker.italianplanters.com"]',
+     "CORS_ORIGINS")
+for svc in s.values():
+    need("deploy" not in svc, "resource limits (rootless Docker may not apply them, runbook 11 §9)")
+if problems:
+    sys.exit("  " + "; ".join(sorted(set(problems))))
+print("  ok    project field-worker-tracker; api 127.0.0.1:18101, web 127.0.0.1:18100; existing volumes")
+print("  ok    migrator before api and worker; the worker runs the timed jobs; health checks on every service")
+PY
+
+echo "6. nginx: the host's site file and the web container"
+# Stand-in Certbot files (a throwaway certificate), made with the PostGIS image's openssl.
+mkdir -p "$tmp/le"
+docker run --rm -v "$(native "$tmp/le"):/out" --entrypoint sh postgis/postgis:16-3.5 -c '
+  live=/out/live/fieldtracker.italianplanters.com; mkdir -p "$live"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=fieldtracker.italianplanters.com \
+    -keyout "$live/privkey.pem" -out "$live/fullchain.pem" 2> /dev/null
+  openssl dhparam -dsaparam -out /out/ssl-dhparams.pem 2048 2> /dev/null
+  printf "ssl_session_cache shared:le_nginx_SSL:10m;\nssl_protocols TLSv1.2 TLSv1.3;\n" \
+    > /out/options-ssl-nginx.conf
+  chmod -R a+rX /out'
+docker run --rm -v "$(native "$tmp/le"):/etc/letsencrypt:ro" \
+  -v "$(native "$PWD/infra/host-nginx/fieldtracker.conf"):/etc/nginx/conf.d/fieldtracker.conf:ro" \
+  nginx:1.27-alpine nginx -t 2>&1 | tail -n 1
+site=infra/host-nginx/fieldtracker.conf
+for needed in "client_max_body_size 12m;" "proxy_buffering off;" "proxy_read_timeout 1h;" \
+              "proxy_pass http://127.0.0.1:18100;" "maps.googleapis.com" "Strict-Transport-Security" \
+              "proxy_hide_header Content-Security-Policy;" "# managed by Certbot"; do
+  grep -qF -- "$needed" "$site" || { echo "  $site: '$needed' missing" >&2; exit 1; }
+done
+# Headers only at server level: an add_header inside a location would drop the others there.
+awk '/^    location /{inloc=1} inloc && /add_header/{bad=1} /^    }/{inloc=0} END{exit bad}' "$site" \
+  || { echo "  $site: add_header inside a location" >&2; exit 1; }
+# The CSP is the edge proxy's, word for word.
+csp() { grep -o "Content-Security-Policy \"[^\"]*\"" "$1" | head -n 1 | cut -d'"' -f2; }
+[ "$(csp "$site")" = "$(csp infra/edge/sites/fwt-app.conf)" ] \
+  || { echo "  $site: the CSP differs from infra/edge/sites/fwt-app.conf" >&2; exit 1; }
+echo "  ok    host site: limits, SSE, one copy of each header, the edge proxy's CSP"
+docker run --rm --add-host api:127.0.0.1 \
+  -v "$(native "$PWD/web/nginx.conf"):/etc/nginx/conf.d/default.conf:ro" \
+  nginx:1.27-alpine nginx -t 2>&1 | tail -n 1
 echo "Deploy files: all checks passed"

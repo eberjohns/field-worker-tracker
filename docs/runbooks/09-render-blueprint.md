@@ -9,13 +9,13 @@ The current Render deployment (owner, 25 Nov 2026):
 
 **What Render is for (owner, 10 Dec 2026): staging / demo, demo data only.**
 - Render + Neon is a secondary environment: staging today (it deploys main by itself), a spare demo site later.
-- **Production is the client's VPS** (runbook 11), which also has its own staging stack (runbook 11 §17).
+- **The client's server** (runbook 11) runs as staging for now (DEC-84); production waits for a second hostname.
 - **Never import real client data here.** Refresh the demo data as in section 9.
 - `APP_ENV` is `staging`, so Settings › Clear Database stays on. It is off only in production.
 
 `render.yaml` at the repository root describes this setup as a Blueprint. Nothing in the repository calls Render.
 
-**The Blueprint is for new environments** (a fresh staging, or a second deployment). The owner does **not** apply it to the two existing services; those are set by hand (section 2). Production is the client's VPS (runbook 11).
+**The Blueprint is for new environments** (a fresh staging, or a second deployment). The owner does **not** apply it to the two existing services; those are set by hand (section 2). The client's server is set up by runbook 11.
 
 ## 1. What `render.yaml` contains
 - **Static site `field-worker-tracker-1`:**
@@ -128,11 +128,11 @@ The timed jobs normally run in the separate worker process (`python -m fw.worker
   - the alerts if 15 minutes have passed.
 - **While the instance sleeps nothing runs.** Day close for yesterday happens at the first request of the morning, not at midnight. That is fine for attendance (the data is the same), but the no-activity alert can only fire while the instance is awake. A paid plan without sleeping, or an outside uptime ping, avoids this.
 - **Check it:** Settings → System → **Scheduled jobs** shows each job's last success, the last day done and what is due. **Run due jobs now** runs what is due at once (Admin; refused while a pass is running).
-- **Production** (the client's VPS, runbook 11) keeps the separate worker container and leaves `RUN_SCHEDULER_IN_API` false. With `uvicorn --workers 3` each worker process would start a scheduler; the lock keeps them to one at a time, but the worker container is the cleaner setup.
+- **The client's server** (runbook 11) keeps the separate worker container and leaves `RUN_SCHEDULER_IN_API` false. With `uvicorn --workers 3` each worker process would start a scheduler; the lock keeps them to one at a time, but the worker container is the cleaner setup.
 
 ## 9. Refresh the demo data (Neon)
 
-**Demo data only:** the mock people in `tools/demo_data/`. **Never import real client data into Render or Neon.** The client's data lives only on the VPS (runbook 11).
+**Demo data only:** the mock people in `tools/demo_data/`. **Never import real client data into Render or Neon.** The client's data lives only on the client's server (runbook 11).
 
 1. **Clear.** Sign in as the Admin on the Render site, then **Settings → Clear Database**.
    - It is on here (`APP_ENV=staging`); it is off only in production.

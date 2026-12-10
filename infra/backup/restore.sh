@@ -1,5 +1,5 @@
 #!/bin/sh
-# Restore from a backup made by backup.sh (runbook 11 section 9).
+# Restore from a backup made by backup.sh (runbook 11 §5; runbook 12 §13).
 #
 #   restore.sh list                         backups on this server
 #   restore.sh drill [db-backup]            restore into a scratch database, compare row
@@ -89,7 +89,7 @@ case "${1:-}" in
   database)
     [ -n "${2:-}" ] || { echo "usage: restore.sh database <db-backup> [database]" >&2; exit 2; }
     restore_db "$(find_backup "$2")" "${3:-${PGDATABASE:-fw_db}}"
-    echo "restore: database restored; start api and worker again (runbook 11)"
+    echo "restore: database restored; start api and worker again (runbook 11 §5.5)"
     ;;
   files)
     [ -n "${2:-}" ] || { echo "usage: restore.sh files <files-backup>" >&2; exit 2; }

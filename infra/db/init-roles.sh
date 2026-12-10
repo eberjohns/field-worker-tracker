@@ -1,8 +1,9 @@
 #!/bin/sh
-# Runs once, when the database volume is created (docker-entrypoint-initdb.d; runbook 11).
+# Runs once, when the database volume is created (docker-entrypoint-initdb.d; runbook 11 §1).
 # Roles per docs/13-architecture.md section 9, with passwords from the environment:
 #   fw_migrator  owns the schema; runs migrations (not a superuser)
 #   fw_app       the API and worker: read and write data, no schema changes
+#   fw_readonly  reports and checks: read only; only when FWT_DB_READONLY_PASSWORD is set
 # PostGIS is created here by the superuser, so the migrator needs no superuser rights.
 set -eu
 : "${FWT_DB_MIGRATOR_PASSWORD:?}" "${FWT_DB_APP_PASSWORD:?}"
@@ -24,3 +25,15 @@ ALTER DEFAULT PRIVILEGES FOR ROLE fw_migrator IN SCHEMA public
   GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO fw_app;
 SQL
 echo "init-roles: fw_migrator and fw_app created"
+
+if [ -n "${FWT_DB_READONLY_PASSWORD:-}" ]; then
+  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+    -v dbname="$POSTGRES_DB" -v ro_pw="$FWT_DB_READONLY_PASSWORD" <<'SQL'
+CREATE ROLE fw_readonly WITH LOGIN PASSWORD :'ro_pw';
+GRANT CONNECT ON DATABASE :"dbname" TO fw_readonly;
+GRANT USAGE ON SCHEMA public TO fw_readonly;
+ALTER DEFAULT PRIVILEGES FOR ROLE fw_migrator IN SCHEMA public
+  GRANT SELECT ON TABLES TO fw_readonly;
+SQL
+  echo "init-roles: fw_readonly created"
+fi

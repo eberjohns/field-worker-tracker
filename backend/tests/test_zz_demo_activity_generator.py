@@ -36,7 +36,7 @@ def _load_tool() -> ModuleType:
 
 
 def test_remote_staging_guard(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Only a database on this machine, or a staging one named on purpose (runbook 11 §17.5)."""
+    """Only a database on this machine, or a staging one named on purpose (runbook 12 §17.5)."""
     from types import SimpleNamespace
 
     tool = _load_tool()

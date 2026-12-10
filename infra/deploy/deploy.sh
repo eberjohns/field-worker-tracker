@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Deploys one stack on this server (runbook 11 §17). GitHub Actions runs it through the forced
-# command `fwt-deploy-gate`; the operator can run it by hand, as the deploy user:
+# Deploys one stack on this server (runbook 11 §6). GitHub Actions runs it through the forced
+# command `fwt-deploy-gate`; the operator can run it by hand, from the checkout, as the user that
+# runs Docker (on the client's server: sudo -n -u fielddev bash infra/deploy/deploy.sh ...):
 #
 #   bash infra/deploy/deploy.sh deploy staging <commit>       a commit on main (40 hex characters)
 #   bash infra/deploy/deploy.sh deploy production <vX.Y.Z>    a release tag on main
@@ -9,24 +10,35 @@
 # A deploy, in order; it stops at the first problem:
 #   1. one deploy per stack at a time (a lock);
 #   2. checks the target: on main; for production a tag whose version.json has the same version;
-#      never back past a database migration (that is runbook 11 §12 B, by hand);
-#   3. production only: a backup first (backup.sh predeploy <tag>); no backup, no deploy;
+#      never back past a database migration (that is runbook 11 §4, by hand);
+#   3. a backup first (backup.sh predeploy <target>): always for production, and for staging when
+#      its .env says FWT_PREDEPLOY_BACKUP=1 (the client's server does); no backup, no deploy;
 #   4. keeps the running images as :previous, checks the target out (detached HEAD), then
 #      `docker compose up -d --build` (the migrator runs the migrations before the API starts);
 #   5. waits for the api and web health checks, then runs infra/smoke-test.sh;
 #   6. records the result in .deploy/ (git-ignored) and prints a short report.
-# It never rolls back by itself: on a failure it prints the way back (runbook 11 §17.7).
+# It never rolls back by itself: on a failure it prints the way back (runbook 11 §4).
 #
-# Folders: production /srv/fwt, staging /srv/fwt-staging (FWT_PRODUCTION_DIR and FWT_STAGING_DIR
-# override them, for tests). The full output of each deploy is in <folder>/.deploy/logs/.
+# Staging is the client's server for now (DEC-84): the checkout in
+# /opt/landscape-sme/modules/field-tracker/field-worker-tracker, Compose project
+# field-worker-tracker, run as fielddev (rootless Docker). Production (/srv/fwt, project fwt)
+# waits for a second hostname. FWT_STAGING_DIR, FWT_PRODUCTION_DIR and FWT_STAGING_PROJECT
+# override them (tests). The full output of each deploy is in <folder>/.deploy/logs/.
 set -euo pipefail
+
+# Rootless Docker: the user's own socket, when nobody set DOCKER_HOST.
+uid=$(id -u)
+if [ -z "${DOCKER_HOST:-}" ] && [ -S "/run/user/$uid/docker.sock" ]; then
+  export DOCKER_HOST="unix:///run/user/$uid/docker.sock"
+fi
+STAGING_DIR_DEFAULT=/opt/landscape-sme/modules/field-tracker/field-worker-tracker
 
 say() { printf 'deploy: %s\n' "$*"; }
 die() { printf 'deploy: FAILED: %s\n' "$*" >&2; exit 1; }
 
 stack_dir() {
   case "$1" in
-    staging) echo "${FWT_STAGING_DIR:-/srv/fwt-staging}" ;;
+    staging) echo "${FWT_STAGING_DIR:-$STAGING_DIR_DEFAULT}" ;;
     production) echo "${FWT_PRODUCTION_DIR:-/srv/fwt}" ;;
     *) return 1 ;;
   esac
@@ -69,21 +81,26 @@ record() { # record ok|failed
 
 way_back() {
   echo
-  echo "The way back (runbook 11 §17.7). Before this deploy: $PREV_VERSION (commit ${PREV:0:12})."
+  echo "The way back (runbook 11 §4). Before this deploy: $PREV_VERSION (commit ${PREV:0:12})."
   if [ "$STACK" = production ]; then
     echo "  - Run the 'Deploy production' workflow with v$PREV_VERSION (or, here:"
     echo "    bash infra/deploy/deploy.sh deploy production v$PREV_VERSION)."
     if [ "$ADDED" -gt 0 ]; then
       echo "  - This release adds $ADDED database migration(s). If they ran, going back is refused:"
       echo "    restore the backup taken before this deploy (${BACKUP_FILE:-see predeploy/},"
-      echo "    runbook 11 §13.5), then deploy v$PREV_VERSION by hand (runbook 11 §12)."
+      echo "    runbook 11 §5.5), then deploy v$PREV_VERSION by hand (runbook 11 §4)."
     fi
   else
     echo "  - Merge a fix to main (staging deploys it by itself), or here:"
     echo "    bash infra/deploy/deploy.sh deploy staging $PREV"
+    if [ "$ADDED" -gt 0 ]; then
+      echo "  - This deploy adds $ADDED database migration(s): going back to $PREV_VERSION is refused"
+      echo "    once they ran. Restore the backup taken before it (${BACKUP_FILE:-predeploy/},"
+      echo "    runbook 11 §5.5), then deploy $PREV_VERSION by hand (runbook 11 §4)."
+    fi
   fi
   echo "  - The images before this deploy are kept as $PROJECT-backend:previous and"
-  echo "    $PROJECT-web:previous (runbook 11 §12 A)."
+  echo "    $PROJECT-web:previous (runbook 11 §4)."
 }
 
 failed() { # failed <what>; after the checkout
@@ -117,7 +134,7 @@ deploy() {
     staging)
       [[ $TARGET =~ ^[0-9a-f]{40}$ ]] \
         || die "staging takes a full commit id (40 hex characters), not '$TARGET'"
-      PROJECT=fwt-staging ;;
+      PROJECT=${FWT_STAGING_PROJECT:-field-worker-tracker} ;;
     production)
       [[ $TARGET =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
         || die "production takes a release tag vX.Y.Z, not '$TARGET'"
@@ -125,8 +142,8 @@ deploy() {
     *) die "unknown stack '$STACK' (staging or production)" ;;
   esac
   DIR=$(stack_dir "$STACK")
-  cd "$DIR" 2>/dev/null || die "no folder $DIR (runbook 11 §17.2)"
-  [ -f .env ] || die "$DIR/.env is missing (runbook 11 §4 and §17.2)"
+  cd "$DIR" 2>/dev/null || die "no folder $DIR (runbook 11 §1)"
+  [ -f .env ] || die "$DIR/.env is missing (runbook 11 §2.5)"
 
   # The folder must hold the stack it is called for: never staging code in production's folder.
   local name env
@@ -149,7 +166,7 @@ deploy() {
   # 2. The target.
   say "fetching from GitHub"
   git fetch --quiet origin main >> "$LOG" 2>&1 \
-    || die "git fetch failed: the server's read-only GitHub key (runbook 11 §3); log $DIR/$LOG"
+    || die "git fetch failed: can this server reach GitHub? (log $DIR/$LOG)"
   if [ "$STACK" = production ]; then
     # No --force: a tag that was moved on GitHub after this server fetched it is refused.
     git fetch --quiet origin "refs/tags/$TARGET:refs/tags/$TARGET" >> "$LOG" 2>&1 \
@@ -177,21 +194,24 @@ deploy() {
   NEW_VERSION=$(version_at "$COMMIT")
   say "$STACK: $PREV_VERSION (${PREV:0:12}) -> $NEW_VERSION (${COMMIT:0:12})"
   [ "$head" = "$PREV" ] || say "the last deploy, of $(version_at "$head") (${head:0:12}), failed"
-  removed=$( { git diff --name-only --diff-filter=D "$PREV" "$COMMIT" -- backend/alembic/versions
-               git diff --name-only --diff-filter=D "$head" "$COMMIT" -- backend/alembic/versions
+  removed=$( { git diff --name-only --diff-filter=D "$PREV" "$COMMIT" -- backend/migrations/versions
+               git diff --name-only --diff-filter=D "$head" "$COMMIT" -- backend/migrations/versions
              } | sort -u | wc -l)
-  ADDED=$(git diff --name-only --diff-filter=A "$PREV" "$COMMIT" -- backend/alembic/versions \
+  ADDED=$(git diff --name-only --diff-filter=A "$PREV" "$COMMIT" -- backend/migrations/versions \
     | wc -l)
   [ "$removed" -eq 0 ] || die "$TARGET is older than the database: it lacks $removed migration(s)
-that already ran. Going back past a migration is done by hand: runbook 11 §12 B (restore the
+that already ran. Going back past a migration is done by hand: runbook 11 §4 (restore the
 backup taken before the deploy). Nothing was changed."
   [ "$ADDED" -eq 0 ] || say "this release adds $ADDED database migration(s); they run first"
 
-  # 3. Production: a backup before anything changes.
-  if [ "$STACK" = production ]; then
+  # 3. A backup before anything changes: production always, staging when its .env asks.
+  if [ "$STACK" = production ] || [ "$(env_value FWT_PREDEPLOY_BACKUP)" = 1 ]; then
     say "backup before the deploy"
     local out rc=0
-    out=$(docker compose exec -T backup backup.sh predeploy "$TARGET" 2>&1) || rc=$?
+    # Named after what it precedes: the tag, or for staging the version and the commit.
+    local label=$TARGET
+    [ "$STACK" = staging ] && label="v$NEW_VERSION-${COMMIT:0:12}"
+    out=$(docker compose exec -T backup backup.sh predeploy "$label" 2>&1) || rc=$?
     printf '%s\n' "$out" >> "$LOG"
     BACKUP_FILE=$(printf '%s\n' "$out" | sed -n 's/^backup: done: \([^ ]*\) .*/\1/p' | tail -n 1)
     [ -n "$BACKUP_FILE" ] \

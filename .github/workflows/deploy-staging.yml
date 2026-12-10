@@ -1,12 +1,13 @@
 name: Deploy staging
 
-# Every merge to main goes to the staging stack on the VPS once CI has passed on that commit
-# (runbook 11 §17): SSH with the deploy key (forced command fwt-deploy-gate), then on the server
-# infra/deploy/deploy.sh fetches the commit, builds, starts and runs the smoke test.
+# Every merge to main goes to staging once CI has passed on that commit (runbook 11 §6): for now
+# the client's server, https://fieldtracker.italianplanters.com (DEC-84). SSH with the deploy key
+# (forced command fwt-deploy-gate, as fielddev), then on the server infra/deploy/deploy.sh takes a
+# backup, fetches the commit, builds, migrates, starts and runs the smoke test.
 # Manual re-run: Actions > Deploy staging > Run workflow (branch main): deploys main's latest
 # commit without waiting for CI.
 #
-# Secrets (runbook 11 §17.4): DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS,
+# Secrets (runbook 11 §6.2): DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS,
 # DEPLOY_PORT (optional). Until DEPLOY_HOST is set the workflow says so and does nothing.
 
 on:
@@ -50,12 +51,12 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: |
           if [ -z "$DEPLOY_HOST" ]; then
-            echo "::notice::Staging is not set up yet (no DEPLOY_HOST secret): nothing deployed. Runbook 11 §17."
+            echo "::notice::Staging is not set up yet (no DEPLOY_HOST secret): nothing deployed. Runbook 11 §6."
             echo "ready=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           for name in DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_USER; do
-            [ -n "${!name}" ] || { echo "::error::Secret $name is missing (runbook 11 §17.4)"; exit 1; }
+            [ -n "${!name}" ] || { echo "::error::Secret $name is missing (runbook 11 §6.2)"; exit 1; }
           done
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
@@ -84,7 +85,7 @@ jobs:
           {
             echo "## Staging deploy: $RESULT"
             echo
-            echo "Commit \`$COMMIT\`. The full log is on the server in /srv/fwt-staging/.deploy/logs/."
+            echo "Commit \`$COMMIT\`. The full log is on the server, in .deploy/logs/ in the checkout folder."
             echo
             echo '```'
             tail -n 60 deploy.log 2> /dev/null || echo "(no output)"

@@ -1,0 +1,232 @@
+# Field Worker Tracker on the client's server (runbook 11): https://fieldtracker.italianplanters.com
+#
+# Rootless Docker, as the user fielddev. The host's own nginx (not Docker) does TLS (Certbot)
+# and proxies everything to 127.0.0.1:18100, the web container (infra/host-nginx/). Other sites
+# share that nginx: nothing here touches them.
+#
+# The project, service, port and volume names are the ones the server ran before this file
+# (docker-compose.dev.yml), so the first `up` replaces those containers in place and keeps the
+# data. On the server, `.env` (from .env.vps.example) sets COMPOSE_FILE and the project name,
+# so the plain commands work from the checkout folder:
+#
+#   sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose up -d --build
+#   sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose ps
+#
+# Order on every start: db healthy -> migrator (alembic upgrade head, then the app roles'
+# grants) exits 0 -> api and worker start. A failed migration leaves the running api alone.
+#
+# No CPU or memory limits: rootless Docker applies them only when systemd delegates the cgroup
+# controllers to fielddev, which this server isn't known to do, and a limit it can't apply stops
+# the container from starting (runbook 11 §9).
+
+name: field-worker-tracker
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-backend-env: &backend-env
+  # staging on this server for now (DEC-84): Clear Database stays on (DEC-81).
+  APP_ENV: ${APP_ENV:-staging}
+  DEPLOYMENT_COUNTRY: ${DEPLOYMENT_COUNTRY:-AE}
+  DATABASE_URL: postgresql+asyncpg://fw_app:${FWT_DB_APP_PASSWORD:?Set FWT_DB_APP_PASSWORD}@db:5432/${FWT_DB_NAME:-fw_db}
+  DATABASE_MIGRATOR_URL: postgresql+asyncpg://fw_migrator:${FWT_DB_MIGRATOR_PASSWORD:?Set FWT_DB_MIGRATOR_PASSWORD}@db:5432/${FWT_DB_NAME:-fw_db}
+  # Staging and production refuse to start with an empty, short or development secret (audit H5).
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (runbook 11 §2.5)}
+  ARCHIVE_ENCRYPTION_KEY: ${ARCHIVE_ENCRYPTION_KEY:?Set ARCHIVE_ENCRYPTION_KEY (runbook 11 §2.5)}
+  ARCHIVE_ENCRYPTION_PREVIOUS_KEYS: ${ARCHIVE_ENCRYPTION_PREVIOUS_KEYS:-[]}
+  CORS_ORIGINS: '["https://${FWT_DOMAIN:?Set FWT_DOMAIN}"]'
+  # The worker runs the timed jobs; the API never does.
+  RUN_SCHEDULER_IN_API: "false"
+  LOCAL_STORAGE_PATH: /app/storage
+  ARCHIVE_STORAGE_PATH: /app/storage/archives
+  DB_POOL_SIZE: "10"
+  DB_MAX_OVERFLOW: "10"
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+x-backend-build: &backend-build
+  context: ./backend
+  dockerfile: Dockerfile
+
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    restart: unless-stopped
+    environment:
+      # Read only when the volume is empty (a new server or a restore): the roles come from
+      # infra/db/init-roles.sh. The existing volume keeps its own users and passwords.
+      POSTGRES_DB: ${FWT_DB_NAME:-fw_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      FWT_DB_MIGRATOR_PASSWORD: ${FWT_DB_MIGRATOR_PASSWORD:?Set FWT_DB_MIGRATOR_PASSWORD}
+      FWT_DB_APP_PASSWORD: ${FWT_DB_APP_PASSWORD:?Set FWT_DB_APP_PASSWORD}
+      FWT_DB_READONLY_PASSWORD: ${FWT_DB_READONLY_PASSWORD:-}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${FWT_DB_SHARED_BUFFERS:-256MB}
+      - -c
+      - effective_cache_size=${FWT_DB_CACHE_SIZE:-1GB}
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - log_min_duration_statement=2000
+    shm_size: 256m
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./infra/db/init-roles.sh:/docker-entrypoint-initdb.d/20-init-roles.sh:ro
+    healthcheck:
+      # Over TCP: during a first start Postgres listens on its socket only, and a socket check
+      # would report healthy before the real server is up.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    logging: *logging
+
+  migrator:
+    build: *backend-build
+    image: field-worker-tracker-backend:current
+    restart: "no"
+    # The migrations, then the app roles' rights on every table (tools/grant_app_roles.py: a
+    # database set up without default privileges would hide new tables from the API).
+    command: ["sh", "-c", "alembic upgrade head && python tools/grant_app_roles.py"]
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  api:
+    build: *backend-build
+    image: field-worker-tracker-backend:current
+    restart: unless-stopped
+    command:
+      - uvicorn
+      - fw.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --workers=${API_WORKERS:-2}
+      - --proxy-headers
+      - --forwarded-allow-ips=*
+      - --timeout-keep-alive=75
+    environment: *backend-env
+    ports:
+      # Host only: for checks on the server (curl 127.0.0.1:18101/health). The site goes
+      # through the web container.
+      - "127.0.0.1:18101:8000"
+    volumes:
+      - storage:/app/storage
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4)"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+    logging: *logging
+
+  worker:
+    build: *backend-build
+    image: field-worker-tracker-backend:current
+    restart: unless-stopped
+    command: ["python", "-m", "fw.worker"]
+    environment: *backend-env
+    volumes:
+      - storage:/app/storage
+    healthcheck:
+      # The worker's heartbeat (fw/worker.py), written every 30 s while its loop is alive.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/fw-worker-heartbeat') > 300)"
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      db:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+    logging: *logging
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+        VITE_GOOGLE_MAPS_MAP_ID: ${VITE_GOOGLE_MAPS_MAP_ID:-}
+    image: field-worker-tracker-web:current
+    restart: unless-stopped
+    ports:
+      # The host's nginx proxies https://fieldtracker.italianplanters.com here.
+      - "127.0.0.1:18100:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: *logging
+
+  backup:
+    build:
+      context: ./infra/backup
+    image: field-worker-tracker-backup:current
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      PGDATABASE: ${FWT_DB_NAME:-fw_db}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE (runbook 11 §2.5)}
+      BACKUP_CRON: ${BACKUP_CRON:-30 2 * * *}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-8}
+      BACKUP_KEEP_PREDEPLOY: ${BACKUP_KEEP_PREDEPLOY:-5}
+      BACKUP_WEEKLY_DAY: ${BACKUP_WEEKLY_DAY:-7}
+      # Optional off-server copy (rclone remote, runbook 11 §5.2); empty = this server only.
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      RCLONE_CONFIG: /config/rclone/rclone.conf
+      TZ: ${FWT_TIMEZONE:-Asia/Dubai}
+    volumes:
+      # A host folder owned by fielddev: the container runs as root, which rootless Docker maps
+      # to fielddev, so the files there belong to fielddev.
+      - ${FWT_BACKUP_DIR:-/opt/landscape-sme/modules/field-tracker/backups}:/backups
+      - storage:/storage
+      - ./infra/backup/rclone:/config/rclone
+    healthcheck:
+      test: ["CMD", "pgrep", "crond"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  # The volumes the server already has. External: Compose never creates or deletes them, so
+  # not even `down -v` can remove the data (runbook 11 §1).
+  db:
+    external: true
+    name: fieldtracker_dev_db
+  storage:
+    external: true
+    name: fieldtracker_dev_storage

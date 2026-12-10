@@ -1,5 +1,5 @@
 # Field Worker Tracker, staging (demo data only): https://{$FWT_STAGING_DOMAIN} -> the
-# fwt-staging stack's web container (runbook 11 §17). Same app and headers as production, and
+# fwt-staging stack's web container (runbook 12 §17). Same app and headers as production, and
 # search engines are asked not to index it.
 {$FWT_STAGING_DOMAIN} {
 	import /etc/caddy/tls/{$EDGE_TLS:acme}.caddy

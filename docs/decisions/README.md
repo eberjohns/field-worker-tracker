@@ -37,8 +37,9 @@ One decision per file, numbered. Use the `write-adr` skill. Status: Proposed, Ac
 | 031 | [Web UI component layer (`web/src/ui`)](031-web-ui-component-layer.md) | Accepted |
 | 032 | [Base Planner templates materialised into scheduled work](032-roster-materialisation.md) | Accepted |
 | 033 | [Google Maps for the web map stack](033-google-maps-web-map-stack.md) | Accepted (Google Maps only) |
+| 034 | [The client's server layout](034-client-server-layout.md) | Accepted (DEC-84: host nginx, rootless Docker, staging for now) |
 
-Every ADR from 001 to 033 is listed above with its status (checked 25 Nov 2026); the next number is 034. Business decisions are in [decision-register.md](decision-register.md) (DEC-01 to DEC-67, with statuses and supersessions).
+Every ADR from 001 to 034 is listed above with its status (checked 10 Dec 2026); the next number is 035. Business decisions are in [decision-register.md](decision-register.md) (DEC-01 to DEC-67, with statuses and supersessions).
 
 ## Template
 ```

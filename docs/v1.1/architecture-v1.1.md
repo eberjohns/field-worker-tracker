@@ -175,7 +175,7 @@ The local store is the only storage adapter; the `FILE_STORAGE_BACKEND` setting 
 ## 10. Country rules and deployment
 
 - **One deployment per country** (ADR-009). `DEPLOYMENT_COUNTRY` is AE or SA. A country pack in `rules/country` provides the time zone, currency and weekend days. Settings, holidays, salary revisions and time rules are stored with their country, and all dates are site-local dates. *(Since 7 Dec 2026, DEC-73: the country list `rules/countries.py`; the packs were deleted.)*
-- **Local development:** `docker compose up -d db` (PostGIS 16) from the repository root. The compose file also defines `api`, `worker` and `web` services. `docker-compose.prod.yml` is the VPS stack (runbook 11): PostGIS, migrator, API with 3 uvicorn workers, a worker container, the web container (nginx, same-origin `/api`) and daily encrypted backups, behind the shared edge proxy (`infra/edge`).
+- **Local development:** `docker compose up -d db` (PostGIS 16) from the repository root. The compose file also defines `api`, `worker` and `web` services. `docker-compose.vps.yml` is the client's server (runbook 11, DEC-84): PostGIS, migrator, API with 2 uvicorn workers, a worker container, the web container (nginx, same-origin `/api`) and daily encrypted backups, behind the host's own nginx. `docker-compose.prod.yml` is the layout for a server of our own behind the edge proxy `infra/edge` (runbook 12).
 - **Render (pilot)**, described by `render.yaml` (a Blueprint for new environments; runbook 09):
 
 | Service | Type | What |

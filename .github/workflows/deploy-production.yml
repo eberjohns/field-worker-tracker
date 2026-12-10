@@ -1,17 +1,21 @@
 name: Deploy production
 
-# Promotes a release to production on the VPS, by hand only (runbook 11 §17.6):
+# Promotes a release to production, by hand only (runbook 11 §6.4):
 # Actions > Deploy production > Run workflow (branch main), version e.g. v1.57.0.
+#
+# NOT SET UP YET (DEC-84): the client's server is staging until a second hostname carries
+# production. Until the repository variable FWT_PRODUCTION_DEPLOYS is "on" (Settings > Secrets and
+# variables > Actions > Variables), this workflow stops at once and tags nothing.
 #
 #   - A new version: the release tag vX.Y.Z is made on the commit STAGING runs now (its last
 #     successful deploy), and only if that commit's version.json says X.Y.Z. What goes to
 #     production is what was checked on staging.
 #   - An existing tag: deployed as it is. This is also the way back to an earlier release; the
-#     server refuses to go back past a database migration (runbook 11 §12 B, by hand).
-# On the server, infra/deploy/deploy.sh takes a backup first (/var/backups/fwt/predeploy), then
+#     server refuses to go back past a database migration (runbook 11 §4, by hand).
+# On the server, infra/deploy/deploy.sh takes a backup first (<backups>/predeploy), then
 # builds, starts and runs the smoke test. It never rolls back by itself.
 #
-# Secrets (runbook 11 §17.4): DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS,
+# Secrets (runbook 11 §6.2): DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS,
 # DEPLOY_PORT (optional). Approval: add required reviewers to the "production" environment.
 
 on:
@@ -30,9 +34,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  not-set-up:
+    name: Production is not set up yet
+    if: vars.FWT_PRODUCTION_DEPLOYS != 'on'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Stop
+        run: |
+          echo "::error::Production deploys are off: the client's server is staging for now (DEC-84, runbook 11 §6.4). Nothing was tagged or deployed."
+          exit 1
+
   deploy:
     name: Deploy a release to production
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.FWT_PRODUCTION_DEPLOYS == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production
@@ -63,7 +77,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: |
           for name in DEPLOY_HOST DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_USER; do
-            [ -n "${!name}" ] || { echo "::error::Secret $name is missing (runbook 11 §17.4)"; exit 1; }
+            [ -n "${!name}" ] || { echo "::error::Secret $name is missing (runbook 11 §6.2)"; exit 1; }
           done
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
@@ -147,8 +161,8 @@ jobs:
             tail -n 80 deploy.log 2> /dev/null || echo "(no deploy output)"
             echo '```'
             echo
-            echo "**Rollback** (runbook 11 §17.7): run this workflow again with the previous release."
+            echo "**Rollback** (runbook 11 §4): run this workflow again with the previous release."
             echo "Going back past a database migration is refused: restore the backup taken before"
-            echo "this deploy (/var/backups/fwt/predeploy, runbook 11 §13.5), then follow §12."
+            echo "this deploy (predeploy/ in the backups folder, runbook 11 §5.5), then follow §4."
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f ~/.ssh/deploy_key
