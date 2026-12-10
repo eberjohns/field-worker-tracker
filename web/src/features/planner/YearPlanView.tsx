@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { StandingAssignmentRead } from "./types";
 import { Calendar, Clock, Plus, CalendarOff } from "lucide-react";
-import { DatePicker, EmptyState, Modal } from "../../ui";
+import { DatePicker, EmptyState, Modal, dates } from "../../ui";
 
 interface YearPlanViewProps {
   standingAssignments: StandingAssignmentRead[];
@@ -18,7 +18,7 @@ export const YearPlanView: React.FC<YearPlanViewProps> = ({
     null
   );
   const [endDateInput, setEndDateInput] = useState<string>(
-    new Date().toISOString().split("T")[0]
+    dates.todayIso()
   );
 
   return (

@@ -13,6 +13,12 @@ async def handle_events_ingested(event: EventsIngested, session: AsyncSession) -
 
     from fw.modules.attendance.pending_visits import PendingVisitsService
     from fw.modules.attendance.service import AttendanceService
+    from fw.modules.attendance.watchdogs import AttendanceWatchdogs
+
+    # The day's first event clears its no-activity alert (doc 05 §10, audit 2026-12-09 H2).
+    await AttendanceWatchdogs.resolve_no_activity(
+        session, event.employee_id, event.affected_work_dates
+    )
 
     for w_date in event.affected_work_dates:
         # 1. Fetch assigned worksite IDs for the worker on this date

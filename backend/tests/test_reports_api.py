@@ -25,6 +25,7 @@ from fw.modules.payroll.models import (
 )
 from fw.modules.reports.models import GeneratedReport
 from fw.modules.reports.registry import MONTH_END_REPORT_KEYS
+from tests.system_admin import get_or_create_system_admin
 
 
 async def _cleanup_test_data(session: AsyncSession, period_start: date | None = None) -> None:
@@ -63,9 +64,7 @@ async def _create_employee_with_user(
     country: str = "AE",
 ) -> tuple[Employee, User, str]:
     if role == "ADMIN":
-        from fw.modules.identity import UserService
-
-        user = await UserService.get_or_create_system_admin(session)
+        user = await get_or_create_system_admin(session)
         await session.commit()
         return None, user, AuthService.create_access_token(user)  # type: ignore[return-value]
 

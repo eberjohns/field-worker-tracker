@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
-import { EmptyState, problemFromBody, problemFromResponse, SkeletonTable } from "../ui";
+import { EmptyState, problemFromBody, problemFromResponse, SkeletonTable, dates } from "../ui";
 import {
   Search,
   RefreshCw,
@@ -130,7 +130,7 @@ export const Documents: React.FC = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `expiring_documents_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `expiring_documents_${dates.todayIso()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

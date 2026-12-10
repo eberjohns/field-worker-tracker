@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { RefreshCw, AlertCircle } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { DatePicker, Modal, problemFromBody } from "../../ui";
+import { DatePicker, Modal, problemFromBody, dates } from "../../ui";
 
 interface RecalculateModalProps {
   open: boolean;
@@ -16,10 +16,10 @@ export const RecalculateModal: React.FC<RecalculateModalProps> = ({
 }) => {
   const { token } = useAuth();
   const [fromDate, setFromDate] = useState<string>(
-    new Date().toISOString().split("T")[0]
+    dates.todayIso()
   );
   const [toDate, setToDate] = useState<string>(
-    new Date().toISOString().split("T")[0]
+    dates.todayIso()
   );
   const [employeeId, setEmployeeId] = useState<string>("");
   const [reason, setReason] = useState<string>("MANUAL_TRIGGER");

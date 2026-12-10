@@ -33,7 +33,7 @@ import { TimeRulesPanel } from "../features/timeRules/TimeRulesPanel";
 import { levelLabel } from "../features/timeRules/timeRules";
 import { addLookupValue, lookupLoaded, useLookup } from "../features/lookups/useLookup";
 import { isBudgetOnly, splitBudgetOnly, valueKey } from "../features/lookups/lookupUtils";
-import { ApiError, DatePicker, EmptyState, HScroll, Modal, problemFromBody, SkeletonText, useDialogs, useToast } from "../ui";
+import { ApiError, DatePicker, EmptyState, HScroll, Modal, problemFromBody, SkeletonText, useDialogs, useToast, dates } from "../ui";
 import { COUNTRY_CODES } from "../features/countries";
 
 interface SettingItem {
@@ -121,7 +121,23 @@ export const Settings: React.FC = () => {
     return (tabs as readonly string[]).includes(t ?? "") ? (t as (typeof tabs)[number]) : "company";
   });
 
-  // Reset database state
+  // Reset database state. Clear Database is never offered in production (owner, 9 Dec 2026, O8):
+  // the server refuses it there (403 RESET_DISABLED), and the tab stays hidden until the server
+  // says it is allowed here.
+  const [resetAllowed, setResetAllowed] = useState(false);
+  useEffect(() => {
+    if (user?.role !== "ADMIN" || !token) return;
+    let alive = true;
+    fetch("/api/v1/settings/reset-database", { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { allowed?: boolean } | null) => {
+        if (alive) setResetAllowed(Boolean(data?.allowed));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [token, user?.role]);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState("");
   const [resetAdminPassword, setResetAdminPassword] = useState("");
@@ -130,7 +146,7 @@ export const Settings: React.FC = () => {
   const [resetting, setResetting] = useState(false);
 
   const [countryFilter, setCountryFilter] = useState<string>("ALL");
-  const [asOfDate, setAsOfDate] = useState<string>(new Date().toISOString().split("T")[0]);
+  const [asOfDate, setAsOfDate] = useState<string>(dates.todayIso());
 
   // Data states
   const [settings, setSettings] = useState<SettingItem[]>([]);
@@ -145,14 +161,14 @@ export const Settings: React.FC = () => {
   const [editSettingModal, setEditSettingModal] = useState<SettingItem | null>(null);
   const [settingNewValue, setSettingNewValue] = useState<string>("");
   const [settingEffectiveFrom, setSettingEffectiveFrom] = useState<string>(
-    new Date().toISOString().split("T")[0]
+    dates.todayIso()
   );
   const [historyKey, setHistoryKey] = useState<string | null>(null);
   const [historyItems, setHistoryItems] = useState<SettingItem[]>([]);
 
   // Check Tool State
   const [checkEmployeeId, setCheckEmployeeId] = useState<string>("");
-  const [checkDate, setCheckDate] = useState<string>(new Date().toISOString().split("T")[0]);
+  const [checkDate, setCheckDate] = useState<string>(dates.todayIso());
   const [resolvedResult, setResolvedResult] = useState<ResolvedSchedule | null>(null);
 
 
@@ -242,7 +258,7 @@ export const Settings: React.FC = () => {
           ? JSON.stringify(item.value)
           : String(item.value)
     );
-    setSettingEffectiveFrom(new Date().toISOString().split("T")[0]);
+    setSettingEffectiveFrom(dates.todayIso());
   };
 
   const handleSaveSetting = async () => {
@@ -423,7 +439,7 @@ export const Settings: React.FC = () => {
         body: JSON.stringify({
           value: nextList,
           country: countryFilter !== "ALL" ? countryFilter : null,
-          effective_from: asOfDate || new Date().toISOString().split("T")[0],
+          effective_from: asOfDate || dates.todayIso(),
           unit: "list",
         }),
       });
@@ -554,7 +570,7 @@ export const Settings: React.FC = () => {
             ? [
                 { id: "system", label: "System", icon: Server },
                 { id: "archive", label: "Archive & Retention", icon: Archive },
-                { id: "database", label: "Clear Database", icon: Database },
+                ...(resetAllowed ? [{ id: "database", label: "Clear Database", icon: Database }] : []),
               ]
             : []),
         ].map((tab) => {
@@ -1086,7 +1102,7 @@ export const Settings: React.FC = () => {
       )}
 
       {/* TAB 8: Clear Database (Admin Only) */}
-      {activeTab === "database" && user?.role === "ADMIN" && (
+      {activeTab === "database" && user?.role === "ADMIN" && resetAllowed && (
         <div className="space-y-6 max-w-4xl">
           <div className="bg-red-50 border border-red-200 rounded-xl p-6 space-y-4">
             <div className="flex items-start gap-3">

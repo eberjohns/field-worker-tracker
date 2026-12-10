@@ -14,13 +14,13 @@ import { AttendanceRecord, AttendanceListResponse } from "../features/attendance
 import { AttendanceTable } from "../features/attendance/AttendanceTable";
 import { AttendanceDetailDrawer } from "../features/attendance/AttendanceDetailDrawer";
 import { RecalculateModal } from "../features/attendance/RecalculateModal";
-import { DatePicker } from "../ui";
+import { DatePicker, dates } from "../ui";
 
 export const Attendance: React.FC = () => {
   const { token, user } = useAuth();
 
   // Date filters: default to last 7 days through today
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = dates.todayIso();
   const lastWeekStr = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000)
     .toISOString()
     .split("T")[0];

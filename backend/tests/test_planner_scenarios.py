@@ -25,6 +25,7 @@ from fw.modules.jobs.models import JobItem, Worksite
 from fw.modules.scheduling.models import ScheduledWork
 from fw.modules.scheduling.schemas import ScheduledWorkCreate
 from fw.modules.scheduling.service import SchedulingService
+from tests.system_admin import get_or_create_system_admin
 
 
 def is_db_available() -> bool:
@@ -171,10 +172,9 @@ async def test_planner_coverage_and_excess_integrity():
         # -------------------------------------------------------------
         # Scenario 2: Assign Thursday First -> Verify Requirement Fulfilled
         # -------------------------------------------------------------
-        from fw.modules.identity import UserService
         from fw.modules.org import Employee
 
-        test_user = await UserService.get_or_create_system_admin(session)
+        test_user = await get_or_create_system_admin(session)
         current_user_id = test_user.id
 
         # A fresh worker of its own: "any active employee" (LIMIT 1, no order) picked whichever

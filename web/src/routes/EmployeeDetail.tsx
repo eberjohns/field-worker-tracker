@@ -30,7 +30,7 @@ import {
   Truck,
 } from "lucide-react";
 import { LookupSelect } from "../components/lookups/LookupSelect";
-import { ApiError, Button, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, Skeleton, SkeletonTable, SkeletonText, useDialogs, useToast } from "../ui";
+import { ApiError, Button, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, Skeleton, SkeletonTable, SkeletonText, useDialogs, useToast, dates } from "../ui";
 import { TimeRulesSection } from "../features/timeRules/TimeRulesSection";
 
 interface AttributeHistoryItem {
@@ -138,7 +138,7 @@ export const EmployeeDetail: React.FC = () => {
   // Batch 3: Deactivate / Reactivate Employee (Admin only)
   const [deactivateModalOpen, setDeactivateModalOpen] = useState(false);
   const [deactivateEffectiveDate, setDeactivateEffectiveDate] = useState(() =>
-    new Date().toISOString().slice(0, 10)
+    dates.todayIso()
   );
   const [deactivateReason, setDeactivateReason] = useState("");
   const [deactivateConfirmText, setDeactivateConfirmText] = useState("");
@@ -339,7 +339,7 @@ export const EmployeeDetail: React.FC = () => {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `dsar_${employee?.tally_id || employeeId}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.download = `dsar_${employee?.tally_id || employeeId}_${dates.todayIso()}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -984,7 +984,7 @@ export const EmployeeDetail: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                setDeactivateEffectiveDate(new Date().toISOString().slice(0, 10));
+                setDeactivateEffectiveDate(dates.todayIso());
                 setDeactivateReason("");
                 setDeactivateConfirmText("");
                 setDeactivatePassword("");

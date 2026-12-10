@@ -135,8 +135,6 @@ export const GeneratedReports: React.FC = () => {
                   {c.name} ({c.code})
                 </option>
               ))}
-              <option value="QA">Qatar (QA)</option>
-              <option value="OM">Oman (OM)</option>
             </select>
           </div>
 

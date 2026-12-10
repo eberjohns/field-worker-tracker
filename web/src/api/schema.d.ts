@@ -1370,11 +1370,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Reset Database Status
+         * @description Whether Clear Database is offered here: never in production (owner, 9 Dec 2026, O8).
+         */
+        get: operations["reset_database_status_api_v1_settings_reset_database_get"];
         put?: never;
         /**
          * Reset Database
          * @description Reset database to clean bootstrap state. Retains only ADMIN001 and company settings.
+         *
+         *     Refused in production (owner, 9 Dec 2026, O8; audit 2026-12-09 M3): 403 ``RESET_DISABLED``.
+         *     Local and staging keep it. Production data comes back only from a backup (runbook 11).
          */
         post: operations["reset_database_api_v1_settings_reset_database_post"];
         delete?: never;
@@ -2746,7 +2753,8 @@ export interface paths {
         };
         /**
          * Get Job Item Validation
-         * @description Get validation calculations for job item validation panel.
+         * @description Get validation calculations for job item validation panel (scoped, DEC-57; audit
+         *     2026-12-09 L1).
          */
         get: operations["get_job_item_validation_api_v1_job_items__job_item_id__validation_get"];
         put?: never;
@@ -3099,7 +3107,8 @@ export interface paths {
         };
         /**
          * Get Base Template
-         * @description Fetch active Base Roster Template for a job item.
+         * @description Fetch active Base Roster Template for a job item: only for a worksite in the user's scope
+         *     (DEC-57; audit 2026-12-09 L1), else 404 as on the worksite.
          */
         get: operations["get_base_template_api_v1_base_planner_templates__job_item_id__get"];
         put?: never;
@@ -7642,6 +7651,8 @@ export interface components {
             today_assignments?: {
                 [key: string]: unknown;
             }[];
+            /** Time Zone */
+            time_zone?: string | null;
         };
         /** LivePositionsResponse */
         LivePositionsResponse: {
@@ -9693,6 +9704,13 @@ export interface components {
             confirmation_text: string;
             /** Admin Password */
             admin_password: string;
+        };
+        /** ResetDatabaseStatus */
+        ResetDatabaseStatus: {
+            /** Allowed */
+            allowed: boolean;
+            /** Environment */
+            environment: string;
         };
         /**
          * ResetPasswordResponse
@@ -14560,6 +14578,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConsentPolicyRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_database_status_api_v1_settings_reset_database_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetDatabaseStatus"];
                 };
             };
             /** @description Validation Error */

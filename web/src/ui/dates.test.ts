@@ -12,6 +12,8 @@ import {
   inRange,
   isValidIso,
   isWithin,
+  localIsoDate,
+  mondayOf,
   monthGrid,
   monthPeriod,
   moveByKey,
@@ -189,5 +191,21 @@ describe("formatSiteDateTime", () => {
     assert.equal(formatSiteDateTime("2026-11-30T20:30:00Z", "Asia/Dubai"), "1 Dec 2026, 00:30 (Asia/Dubai)");
     assert.equal(formatSiteDateTime("2026-11-30T20:30:00Z", "Asia/Riyadh"), "30 Nov 2026, 23:30 (Asia/Riyadh)");
     assert.equal(formatSiteDateTime(null), "");
+  });
+});
+
+describe("local dates (audit 2026-12-09 L3)", () => {
+  it("takes the local calendar date, not the UTC one", () => {
+    // 01:30 local on 10 March: in Dubai (UTC+4) that is still 9 March in UTC.
+    const early = new Date(2031, 2, 10, 1, 30);
+    assert.equal(localIsoDate(early), "2031-03-10");
+    assert.equal(todayIso(early), "2031-03-10");
+  });
+
+  it("finds the Monday of the week", () => {
+    assert.equal(mondayOf("2031-03-10"), "2031-03-10"); // a Monday
+    assert.equal(mondayOf("2031-03-16"), "2031-03-10"); // the Sunday after
+    assert.equal(mondayOf("2031-03-01"), "2031-02-24"); // across a month
+    assert.equal(mondayOf("2031-01-01"), "2030-12-30"); // across a year
   });
 });

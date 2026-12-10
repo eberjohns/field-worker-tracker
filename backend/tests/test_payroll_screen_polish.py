@@ -17,10 +17,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.main import app
-from fw.modules.identity import UserService
 from fw.modules.payroll.breakdown import record_not_tracked
 from fw.modules.payroll.models import EmployeeSalary, JobCostAllocation, PayrollRecord
 from fw.modules.scheduling.models import LeaveRequest
+from tests.system_admin import get_or_create_system_admin
 from tests.test_batch54_budget import _item, _work, _worksite
 from tests.test_payroll_api import _cleanup_period, _create_test_employee, _create_test_user
 
@@ -71,7 +71,7 @@ async def test_draft_not_tracked_missing_salary_and_no_schedule(db_session: Asyn
             _work(no_salary.id, item, date(2026, 6, 5), "8"),
         ]
     )
-    admin = await UserService.get_or_create_system_admin(session)
+    admin = await get_or_create_system_admin(session)
     # Two days of approved unpaid leave for the not-tracked supervisor: still deducted.
     leave = LeaveRequest(
         employee_id=sup.id,

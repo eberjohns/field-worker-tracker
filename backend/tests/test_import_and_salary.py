@@ -27,6 +27,7 @@ from fw.modules.imports import generate_import_template_bytes
 from fw.modules.org.models import Group
 from fw.rules.groups import next_group_code
 from fw.rules.payroll import compute_next_payroll_month_start
+from tests.system_admin import get_or_create_system_admin
 
 
 def is_db_available() -> bool:
@@ -51,10 +52,9 @@ async def admin_client():
         pytest.skip("PostgreSQL not available on localhost:5432")
 
     async with async_session_factory() as session:
-        from fw.modules.identity import UserService
         from fw.modules.org import Employee
 
-        user = await UserService.get_or_create_system_admin(session)
+        user = await get_or_create_system_admin(session)
         res = await session.execute(select(Employee).where(Employee.tally_id == "TEST_EMP_SAL"))
         emp = res.scalar_one_or_none()
         if not emp:

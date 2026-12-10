@@ -6,7 +6,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import get_country_timezone
-from fw.core.config import get_settings
 from fw.core.events import (
     DeviceMismatchAttempted,
     DomainEvent,
@@ -163,7 +162,9 @@ async def handle_device_mismatch(event: DomainEvent, session: AsyncSession) -> N
     assert isinstance(event, DeviceMismatchAttempted)
     if not event.employee_id:
         return
-    tz = get_country_timezone(get_settings().DEPLOYMENT_COUNTRY)
+    # The worker's country's day (one server for every country; audit 2026-12-09 L2).
+    country = await session.scalar(select(Employee.country).where(Employee.id == event.employee_id))
+    tz = get_country_timezone(country)
     local = event.occurred_at.astimezone(tz)
     day_start = local.replace(hour=0, minute=0, second=0, microsecond=0)
     attempt = {

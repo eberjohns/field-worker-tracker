@@ -108,32 +108,35 @@ class WorkerScheduler:
         """Check worker inactivity and stale devices."""
 
         async def _job(session: AsyncSession) -> dict[str, int]:
-            country = get_settings().DEPLOYMENT_COUNTRY
-            today = site_today(country)
-
-            # Read thresholds from settings if available
-            no_act_minutes = await SettingsService.get_setting(
-                session, "no_activity_alert_after_minutes", default=60
-            )
             stale_hours = await SettingsService.get_setting(
                 session, "stale_device_hours", default=24
             )
-
-            try:
-                no_act_min_int = int(no_act_minutes) if no_act_minutes else 60
-            except (ValueError, TypeError):
-                no_act_min_int = 60
-
             try:
                 stale_hrs_int = int(stale_hours) if stale_hours else 24
             except (ValueError, TypeError):
                 stale_hrs_int = 24
 
-            no_act_count = await AttendanceWatchdogs.check_no_activity(
-                session=session,
-                today_date=today,
-                no_activity_alert_after_minutes=no_act_min_int,
-            )
+            # Each country on its own site date and setting (one server for every country,
+            # DEC-74; audit 2026-12-09 H2, L2).
+            no_act_count = 0
+            for country in SITE_COUNTRIES:
+                no_act_minutes = await SettingsService.get_setting(
+                    session,
+                    "no_activity_alert_after_minutes",
+                    country=country,
+                    as_of=site_today(country),
+                    default=60,
+                )
+                try:
+                    no_act_min_int = int(no_act_minutes) if no_act_minutes else 60
+                except (ValueError, TypeError):
+                    no_act_min_int = 60
+                no_act_count += await AttendanceWatchdogs.check_no_activity(
+                    session=session,
+                    today_date=site_today(country),
+                    no_activity_alert_after_minutes=no_act_min_int,
+                    country=country,
+                )
             stale_count = await AttendanceWatchdogs.check_stale_devices(
                 session=session,
                 stale_device_hours=stale_hrs_int,

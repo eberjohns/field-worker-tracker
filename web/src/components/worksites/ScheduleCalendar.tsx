@@ -9,7 +9,7 @@ import React, { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CalendarCheck2, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import { useApi } from "../../api/apiCache";
-import { AlertBanner, Badge, cn, describeError, EmptyState, IconButton, Select, SidePanel, Skeleton, Tooltip } from "../../ui";
+import { AlertBanner, Badge, cn, describeError, EmptyState, IconButton, Select, SidePanel, Skeleton, Tooltip, dates } from "../../ui";
 import {
   STATUS_HELP,
   STATUS_LABEL,
@@ -65,7 +65,7 @@ export interface ScheduleCalendarProps {
 }
 
 export const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ worksiteId, role, initialToday }) => {
-  const today0 = initialToday ?? new Date().toISOString().slice(0, 10);
+  const today0 = initialToday ?? dates.todayIso();
   const [view, setView] = useState<"month" | "week">("month");
   const [month, setMonth] = useState(today0.slice(0, 7));
   const [weekStart, setWeekStart] = useState(mondayOf(today0));

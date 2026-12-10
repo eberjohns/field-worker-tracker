@@ -28,11 +28,12 @@ from sqlalchemy import select
 
 from fw.core.db import async_session_factory, engine
 from fw.main import app
-from fw.modules.identity import AuthService, User, UserService
+from fw.modules.identity import AuthService, User
 from fw.modules.org import Employee, EmployeeReportingLine, OrgService
 from fw.modules.payroll import EmployeeSalary, PayrollRun, PayrollSalaryService
 from fw.modules.scheduling import LeaveRequest
 from fw.rules.attendance.engine import DailyCalculationInputs, compute_daily_attendance
+from tests.system_admin import get_or_create_system_admin
 
 
 def is_db_available() -> bool:
@@ -61,7 +62,7 @@ ADMIN_PW = "AdminBatch4Pass!99"
 
 async def get_admin_client():
     async with async_session_factory() as session:
-        admin_user = await UserService.get_or_create_system_admin(session, password=ADMIN_PW)
+        admin_user = await get_or_create_system_admin(session, password=ADMIN_PW)
         token = AuthService.create_access_token(admin_user)
 
     transport = ASGITransport(app=app)

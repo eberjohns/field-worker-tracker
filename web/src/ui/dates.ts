@@ -75,6 +75,16 @@ export function todayIso(now: Date = new Date()): string {
   return toIso(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
+/** The local calendar date of a Date ("YYYY-MM-DD"), never the UTC one (audit 2026-12-09 L3). */
+export function localIsoDate(d: Date): string {
+  return todayIso(d);
+}
+
+/** The Monday of the ISO week containing ``iso``. */
+export function mondayOf(iso: string): string {
+  return addDays(iso, -weekdayIndex(iso));
+}
+
 export function addDays(iso: string, days: number): string {
   const p = parseIso(iso);
   if (!p) return iso;

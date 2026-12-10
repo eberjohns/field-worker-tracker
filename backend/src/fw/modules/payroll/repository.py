@@ -23,6 +23,7 @@ from fw.modules.payroll.models import (
     SalaryRevisionLine,
 )
 from fw.modules.scheduling.models import LeaveRequest, ScheduledWork
+from fw.modules.settings.models import PublicHoliday
 
 # Ids per IN (...) list in the batched lookups (asyncpg allows 32,767 parameters).
 _ID_CHUNK = 5000
@@ -215,6 +216,25 @@ class PayrollRepository:
             )
         )
         return int(value or 0)
+
+    @staticmethod
+    async def get_public_holidays(
+        session: AsyncSession, period_start: date, period_end: date, country: str
+    ) -> set[date]:
+        """The country's public holiday dates in the period (leave days skip them, DEC-80)."""
+        return set(
+            (
+                await session.execute(
+                    select(PublicHoliday.holiday_date).where(
+                        PublicHoliday.country == country,
+                        PublicHoliday.holiday_date >= period_start,
+                        PublicHoliday.holiday_date <= period_end,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
 
     @staticmethod
     async def list_runs(

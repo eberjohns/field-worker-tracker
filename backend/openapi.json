@@ -5490,12 +5490,60 @@
       }
     },
     "/api/v1/settings/reset-database": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Reset Database Status",
+        "description": "Whether Clear Database is offered here: never in production (owner, 9 Dec 2026, O8).",
+        "operationId": "reset_database_status_api_v1_settings_reset_database_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetDatabaseStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "settings"
         ],
         "summary": "Reset Database",
-        "description": "Reset database to clean bootstrap state. Retains only ADMIN001 and company settings.",
+        "description": "Reset database to clean bootstrap state. Retains only ADMIN001 and company settings.\n\nRefused in production (owner, 9 Dec 2026, O8; audit 2026-12-09 M3): 403 ``RESET_DISABLED``.\nLocal and staging keep it. Production data comes back only from a backup (runbook 11).",
         "operationId": "reset_database_api_v1_settings_reset_database_post",
         "parameters": [
           {
@@ -11063,7 +11111,7 @@
           "jobs"
         ],
         "summary": "Get Job Item Validation",
-        "description": "Get validation calculations for job item validation panel.",
+        "description": "Get validation calculations for job item validation panel (scoped, DEC-57; audit\n2026-12-09 L1).",
         "operationId": "get_job_item_validation_api_v1_job_items__job_item_id__validation_get",
         "parameters": [
           {
@@ -12643,7 +12691,7 @@
           "scheduling"
         ],
         "summary": "Get Base Template",
-        "description": "Fetch active Base Roster Template for a job item.",
+        "description": "Fetch active Base Roster Template for a job item: only for a worksite in the user's scope\n(DEC-57; audit 2026-12-09 L1), else 404 as on the worksite.",
         "operationId": "get_base_template_api_v1_base_planner_templates__job_item_id__get",
         "parameters": [
           {
@@ -26136,6 +26184,17 @@
             },
             "type": "array",
             "title": "Today Assignments"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Zone"
           }
         },
         "type": "object",
@@ -31163,6 +31222,24 @@
           "admin_password"
         ],
         "title": "ResetDatabaseRequest"
+      },
+      "ResetDatabaseStatus": {
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "allowed",
+          "environment"
+        ],
+        "title": "ResetDatabaseStatus"
       },
       "ResetPasswordResponse": {
         "properties": {

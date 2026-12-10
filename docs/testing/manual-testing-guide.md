@@ -179,4 +179,4 @@ Planted scenarios P1–P12 (late arrival, early leave, OT1, OT2 through a reassi
 | 14.4 | Transportation Time report, P11 | The driver's days highlighted (camp to camp) |
 | 14.5 | Audit log (Admin) | Sign-ins, lockouts, imports, approvals, manual times, password resets |
 | 14.6 | Settings → Archive & Retention (Admin) | Archive, retention cleanup and anonymisation each ask for confirmation first; live events are never purged automatically (DEC-38) |
-| 14.7 | Settings → Clear Database (Admin, local) | Asks for confirmation; leaves only `ADMIN001` and the defaults (as `tools/reset_database.py`) |
+| 14.7 | Settings → Clear Database (Admin, local) | Asks for confirmation; leaves only `ADMIN001` and the defaults (as `tools/reset_database.py`). With `APP_ENV=production` the tab isn't shown and the API answers 403 `RESET_DISABLED` (DEC-81) |

@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
 from fw.main import app  # noqa: F401  (registers every model)
-from fw.modules.identity import UserService
 from fw.modules.jobs import JobItem, Worksite
 from fw.modules.org import Employee, Group, Zone
 from fw.modules.scheduling import LeaveRequest, ScheduledWork, SchedulingService
@@ -29,6 +28,7 @@ from fw.modules.settings import PublicHoliday
 from fw.rules.scheduling import INT_TO_WEEKDAY
 from fw.worker import WorkerScheduler
 from tests.ids import unique_job_number
+from tests.system_admin import get_or_create_system_admin
 
 WEEKDAY_NAMES = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
 
@@ -256,7 +256,7 @@ async def test_leave_and_weekly_off_are_skipped(db_session: AsyncSession) -> Non
     item = await _item(db_session)
     off_day = _today() + timedelta(days=4)
     emp = await _employee(db_session, weekly_off=_off_name(off_day))
-    admin = await UserService.get_or_create_system_admin(db_session)
+    admin = await get_or_create_system_admin(db_session)
     leave_from, leave_to = _today() + timedelta(days=1), _today() + timedelta(days=2)
     db_session.add(
         LeaveRequest(

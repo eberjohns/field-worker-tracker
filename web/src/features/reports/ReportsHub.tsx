@@ -19,7 +19,7 @@ import {
   getExportStatus,
   downloadFile,
 } from "./api";
-import { DatePicker, EmptyState, SkeletonText } from "../../ui";
+import { DatePicker, EmptyState, SkeletonText, dates } from "../../ui";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../countries";
 
 export const ReportsHub: React.FC = () => {
@@ -34,8 +34,8 @@ export const ReportsHub: React.FC = () => {
 
   // Report execution state
   const [filterParams, setFilterParams] = useState<ReportFilterParams>({
-    date_from: new Date().toISOString().slice(0, 10),
-    date_to: new Date().toISOString().slice(0, 10),
+    date_from: dates.todayIso(),
+    date_to: dates.todayIso(),
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
     country: DEFAULT_COUNTRY,
@@ -393,8 +393,6 @@ export const ReportsHub: React.FC = () => {
                             {c.name} ({c.code})
                           </option>
                         ))}
-                        <option value="QA">Qatar (QA)</option>
-                        <option value="OM">Oman (OM)</option>
                       </select>
                     </div>
 

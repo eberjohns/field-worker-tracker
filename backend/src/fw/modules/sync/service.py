@@ -136,15 +136,24 @@ class SyncService:
     async def authenticate_mobile_worker(
         session: AsyncSession,
         request: MobileLoginRequest,
-        default_password_max_days: int = 7,
+        default_password_max_days: int | None = None,
     ) -> tuple[User, str, str, Employee, RegisteredDevice]:
         """Authenticate worker by tally ID and password, handling single-device binding.
 
         Wrong passwords count towards the lockout (Batch 7, `identity/lockout.py`); the lock is
         checked before the password. Unknown IDs get the same reply and the same hashing work.
+        ``default_password_max_days``: the company setting, read as the web login reads it, unless
+        given (audit 2026-12-09 M1: the phone used a fixed 7 days).
         """
         now = datetime.now(UTC)
         settings = get_settings()
+        if default_password_max_days is None:
+            default_password_max_days = int(
+                await SettingsService.get_setting(
+                    session, key="default_password_max_days", default=7
+                )
+                or 7
+            )
         policy = LockoutPolicy.from_values(
             await SettingsService.get_setting(session, key=SETTING_MAX_FAILED_ATTEMPTS),
             await SettingsService.get_setting(session, key=SETTING_LOCKOUT_MINUTES),

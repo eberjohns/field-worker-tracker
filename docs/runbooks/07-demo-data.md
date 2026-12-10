@@ -7,7 +7,7 @@ Everyone in the demo is a mock person (`tools/demo_data/`). Never point any of t
 | Step | What | Tool |
 |---|---|---|
 | 1 | Start the local database | `docker compose up -d db` (repo root) |
-| 2 | Reset to the bootstrap state | `tools/reset_database.py` or Settings > Reset database |
+| 2 | Reset to the bootstrap state | `tools/reset_database.py` or Settings > Clear Database (local and staging only: not in production, DEC-81) |
 | 3 | Import the demo workbook | Imports page, `tools/demo_data/FieldWorkerTracker_Demo_Import.xlsx` |
 | 4 | Generate the activity | `tools/seed_demo_activity.py` |
 | 5 | Set passwords for the people you'll sign in as | sign in and change, or Admin reset |

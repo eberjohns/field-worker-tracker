@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { AlertBanner, Button, Modal } from "../../ui";
+import { AlertBanner, Button, Modal, dates } from "../../ui";
 import { formatApiError, buildJobItemPayload } from "./jobItemUtils";
 import {
   WORKING_WEEK,
@@ -99,7 +99,7 @@ export const JobItemModal: React.FC<JobItemModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = dates.todayIso();
     const start = worksiteStartDate ? String(worksiteStartDate).substring(0, 10) : todayStr;
     setDraft(
       initialData ? draftFromItem(initialData, start) : emptyDraft(nextSubItemCode(existingCodes), start),

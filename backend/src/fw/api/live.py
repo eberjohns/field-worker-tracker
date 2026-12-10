@@ -12,10 +12,10 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from geoalchemy2.functions import ST_AsGeoJSON
 from pydantic import BaseModel
-from sqlalchemy import false, func, select
+from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fw.core.clock import get_country_timezone, site_today
+from fw.core.clock import SITE_COUNTRIES, get_country_timezone, site_today
 from fw.core.db import async_session_factory, get_db
 from fw.core.errors import AppError
 from fw.modules.events import (
@@ -36,6 +36,26 @@ from fw.modules.scheduling.models import ScheduledWork
 from fw.modules.scheduling.scope import SITE_WORK_STATUSES
 
 logger = structlog.get_logger(__name__)
+
+
+def _site_days() -> dict[str, date_type]:
+    """Each country's site date now (one server for every country, DEC-74; audit 2026-12-09 L2):
+    they differ for an hour a day (UTC+4 and UTC+3)."""
+    return {c: site_today(c) for c in SITE_COUNTRIES}
+
+
+async def _operations_ids_today(session: AsyncSession, scope: AccessScope) -> set[UUID]:
+    """The DEC-57 site-day rule on today, for each country's today."""
+    ids: set[UUID] = set()
+    for day in sorted(set(_site_days().values())):
+        ids |= await scope.operations_ids_on(session, day) or set()
+    return ids
+
+
+async def _employee_country(session: AsyncSession, employee_id: UUID) -> str | None:
+    """The worker's country (time zones fall back to the default country's when unknown)."""
+    return await session.scalar(select(Employee.country).where(Employee.id == employee_id))
+
 
 router = APIRouter(prefix="/live", tags=["live"])
 
@@ -80,7 +100,7 @@ async def live_position_stream(
         if user and role != "ADMIN":
             # DEC-57 site-day rule for today; the set is fixed for the life of the stream.
             scope = await AccessScope.resolve(session, user)
-            scoped_ids = await scope.operations_ids_on(session, site_today()) or set()
+            scoped_ids = await _operations_ids_today(session, scope)
         elif not user:
             scoped_ids = set()
 
@@ -167,11 +187,11 @@ async def get_live_positions(
     scoped_ids: set[UUID] | None = None
     if current_user.role != "ADMIN":
         scope = await AccessScope.resolve(session, current_user)
-        scoped_ids = await scope.operations_ids_on(session, site_today()) or set()
+        scoped_ids = await _operations_ids_today(session, scope)
 
-    # 3. Determine today's date in site local time zone (Asia/Dubai default)
+    # 3. Today is each worker's country's site date (audit 2026-12-09 L2).
     now = datetime.now(UTC)
-    local_today = site_today()
+    site_days = _site_days()
 
     # 4. Fetch today's scheduled work
     sched_stmt = (
@@ -184,11 +204,17 @@ async def get_live_positions(
             Group.name.label("group_name"),
             Zone.name.label("zone_name"),
         )
+        .join(Employee, ScheduledWork.employee_id == Employee.id)
         .outerjoin(Worksite, ScheduledWork.worksite_id == Worksite.id)
         .outerjoin(Group, Worksite.group_id == Group.id)
         .outerjoin(Zone, Worksite.zone_id == Zone.id)
         .where(
-            ScheduledWork.work_date == local_today,
+            or_(
+                *(
+                    and_(Employee.country == country, ScheduledWork.work_date == day)
+                    for country, day in site_days.items()
+                )
+            ),
             ScheduledWork.status == "ACTIVE",
         )
     )
@@ -213,7 +239,23 @@ async def get_live_positions(
 
     # 4b. Workers planned today only by a Base Planner template (no scheduled work row yet) are
     # scheduled too, as on the phone (19 Nov meeting item 11).
-    slots = await unmaterialised_template_slots(session, local_today)
+    slots = []
+    for day in sorted(set(site_days.values())):
+        day_slots = await unmaterialised_template_slots(session, day)
+        if len(set(site_days.values())) > 1 and day_slots:
+            countries = dict(
+                (
+                    await session.execute(
+                        select(Employee.id, Employee.country).where(
+                            Employee.id.in_({sl.employee_id for sl in day_slots})
+                        )
+                    )
+                ).all()
+            )
+            day_slots = [
+                sl for sl in day_slots if site_days.get(countries.get(sl.employee_id) or "") == day
+            ]
+        slots.extend(day_slots)
     if slots:
         group_ids = {s.group_id for s in slots if s.group_id}
         zone_ids = {s.zone_id for s in slots if s.zone_id}
@@ -263,7 +305,8 @@ async def get_worker_day_trail(
     session: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
     """Retrieve chronological event trail for a worker on a given date (for route drawing)."""
-    target_date = datetime.strptime(date, "%Y-%m-%d").date() if date else site_today()
+    country = await _employee_country(session, employee_id)
+    target_date = datetime.strptime(date, "%Y-%m-%d").date() if date else site_today(country)
 
     # Scope check (site-day rule, DEC-57). An empty scope refuses too.
     if current_user.role != "ADMIN" and current_user.employee_id != employee_id:
@@ -295,8 +338,8 @@ async def get_worker_day_trail(
     )
     events = (await session.execute(stmt)).scalars().all()
 
-    # Filter to events falling on the target local date
-    tz = get_country_timezone()
+    # Filter to events falling on the target local date: the worker's country's day (L2).
+    tz = get_country_timezone(country)
     trail = []
     for ev in events:
         local_ev_date = ev.event_timestamp_utc.astimezone(tz).date()
@@ -416,7 +459,7 @@ async def get_worker_trail_days(
     year, mon = int(month[:4]), int(month[5:])
     first = date_type(year, mon, 1)
     last = date_type(year + (mon == 12), mon % 12 + 1, 1) - timedelta(days=1)
-    tz = get_country_timezone()
+    tz = get_country_timezone(await _employee_country(session, employee_id))
     start_utc = datetime.combine(first, time.min, tzinfo=tz).astimezone(UTC)
     end_utc = datetime.combine(last + timedelta(days=1), time.min, tzinfo=tz).astimezone(UTC)
     local_day = func.date(func.timezone(str(tz), MobileEventLog.event_timestamp_utc))

@@ -19,13 +19,14 @@ from fw.modules.attendance import (
 from fw.modules.attendance.day_close import DayCloseService
 from fw.modules.attendance.schemas import AttendanceDecisionRequest
 from fw.modules.audit.models import AuditLog
-from fw.modules.identity import AuthService, User, UserService, hash_password
+from fw.modules.identity import AuthService, User, hash_password
 from fw.modules.jobs import JobItem, Worksite
 from fw.modules.org import Employee, EmployeeReportingLine, Group, Zone
 from fw.modules.payroll.models import EmployeeSalary
 from fw.modules.scheduling import LeaveRequest, ScheduledWork
 from fw.worker import WorkerScheduler
 from tests.ids import unique_job_number
+from tests.system_admin import get_or_create_system_admin
 from tests.test_payroll_api import _cleanup_period
 
 WEEKDAY_NAMES = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
@@ -151,7 +152,7 @@ async def test_day_close_marks_planned_day_without_events_absent(db_session: Asy
     item = await _item(db_session)
     emp = await _employee(db_session, _not_on(day))
     await _plan(db_session, emp, item, day)
-    admin = await UserService.get_or_create_system_admin(db_session)
+    admin = await get_or_create_system_admin(db_session)
     await db_session.commit()
     pending_before = await AttendanceService.count_attendance_reviews(db_session, admin)
 
@@ -181,7 +182,7 @@ async def test_day_close_exceptions_leave_weekly_off_and_unplanned(
 ) -> None:
     day = _yesterday()
     item = await _item(db_session)
-    admin = await UserService.get_or_create_system_admin(db_session)
+    admin = await get_or_create_system_admin(db_session)
     on_leave = await _employee(db_session, _not_on(day))
     off_today = await _employee(db_session, WEEKDAY_NAMES[day.weekday()])
     unplanned = await _employee(db_session, _not_on(day))
@@ -229,7 +230,7 @@ async def test_manual_times_new_version_audited_and_scoped(db_session: AsyncSess
     await _plan(db_session, emp, item, day)
     await DayCloseService.close_day(db_session, day, "AE")
     await db_session.commit()
-    admin = await UserService.get_or_create_system_admin(db_session)
+    admin = await get_or_create_system_admin(db_session)
     await db_session.commit()
     admin_token = AuthService.create_access_token(admin)
 
@@ -319,7 +320,7 @@ async def test_payroll_deducts_approved_absence_only(db_session: AsyncSession) -
         await _plan(db_session, emp, item, day)
         await DayCloseService.close_day(db_session, day, "AE")
     await db_session.commit()
-    admin = await UserService.get_or_create_system_admin(db_session)
+    admin = await get_or_create_system_admin(db_session)
     await db_session.commit()
     # An approved unpaid leave day on planned work: calculated (as by a recalculation), never
     # flagged "No attendance data", and deducted once, as leave, not again as shortfall.

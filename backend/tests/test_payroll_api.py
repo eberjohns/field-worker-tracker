@@ -36,6 +36,7 @@ from fw.modules.payroll.models import (
     PayrollRecord,
     PayrollRun,
 )
+from tests.system_admin import get_or_create_system_admin
 
 
 async def _cleanup_period(
@@ -106,9 +107,7 @@ async def _create_test_user(
     role: str,
 ) -> tuple[User, str]:
     if role == "ADMIN":
-        from fw.modules.identity import UserService
-
-        user = await UserService.get_or_create_system_admin(session)
+        user = await get_or_create_system_admin(session)
         await session.commit()
         return user, AuthService.create_access_token(user)
     assert employee is not None

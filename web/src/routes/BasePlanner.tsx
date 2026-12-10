@@ -27,7 +27,7 @@ import {
   CandidateRecommendation,
 } from "../features/planner/types";
 import { CountryMismatchNote, countryWarningOf } from "../features/planner/countryMismatch";
-import { EmptyState, ensureOk, Modal, SkeletonTable, Tooltip, useToast } from "../ui";
+import { EmptyState, ensureOk, Modal, SkeletonTable, Tooltip, useToast, dates } from "../ui";
 import { PlannerHeader, UndoRedo, toolbarBox } from "../features/planner/PlannerHeader";
 
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
@@ -445,7 +445,7 @@ export const BasePlanner: React.FC = () => {
         start_date:
           it.template?.start_date ||
           activeSlot.worksite.start_date ||
-          new Date().toISOString().split("T")[0],
+          dates.todayIso(),
         end_date: it.template?.end_date || activeSlot.worksite.end_date || null,
         entries: existingEntries.map((e) => ({
           employee_id: e.employee_id,
@@ -458,7 +458,7 @@ export const BasePlanner: React.FC = () => {
       const payload: BaseRosterTemplateCreate = {
         job_item_id: it.job_item_id,
         allocation_mode: "DAY_OF_WEEK",
-        start_date: activeSlot.worksite.start_date || new Date().toISOString().split("T")[0],
+        start_date: activeSlot.worksite.start_date || dates.todayIso(),
         end_date: activeSlot.worksite.end_date || null,
         entries: [...otherEntries, ...newEntries],
       };

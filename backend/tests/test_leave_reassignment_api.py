@@ -24,6 +24,7 @@ from fw.modules.scheduling import (
     ReassignmentRequest,
     ScheduledWork,
 )
+from tests.system_admin import get_or_create_system_admin
 
 
 def is_db_available() -> bool:
@@ -51,9 +52,8 @@ async def get_test_data():
     """Seed test hierarchy, worksite, job item, and base template."""
     async with async_session_factory() as session:
         # Single standalone system ADMIN001
-        from fw.modules.identity import UserService
 
-        admin = await UserService.get_or_create_system_admin(session)
+        admin = await get_or_create_system_admin(session)
 
         # Engineer 1 (ENG_P6_1)
         eng1_emp = (

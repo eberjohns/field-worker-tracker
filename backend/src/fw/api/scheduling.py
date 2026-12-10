@@ -10,8 +10,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.db import get_db
+from fw.core.errors import AppError
 from fw.modules.identity import User, get_current_user, require_role
+from fw.modules.jobs.models import JobItem
 from fw.modules.scheduling import (
+    AccessScope,
     ApprovalsCounts,
     ApprovalsInboxResponse,
     BasePlannerResponse,
@@ -299,7 +302,13 @@ async def get_base_template(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> BaseRosterTemplateRead | None:
-    """Fetch active Base Roster Template for a job item."""
+    """Fetch active Base Roster Template for a job item: only for a worksite in the user's scope
+    (DEC-57; audit 2026-12-09 L1), else 404 as on the worksite."""
+    item = await session.get(JobItem, job_item_id)
+    if item is None or not (await AccessScope.resolve(session, current_user)).can_view_worksite(
+        item.worksite_id
+    ):
+        raise AppError(code="JOB_ITEM_NOT_FOUND", message="Job item not found.", status_code=404)
     service = SchedulingService(session)
     return await service.get_base_template(job_item_id)
 
@@ -430,6 +439,10 @@ async def get_cover_availability(
         raise HTTPException(status_code=400, detail="The range can be at most 366 days.")
     service = SchedulingService(session)
     unavailable = await service.get_cover_unavailable(from_date, to_date, exclude_leave_id)
+    # Only workers the user can see (DEC-57; audit 2026-12-09 L1): the Employees list's rule.
+    visible = await (await AccessScope.resolve(session, current_user)).directory_ids(session)
+    if visible is not None:
+        unavailable = {k: v for k, v in unavailable.items() if k in visible}
     return {"unavailable": {str(k): v for k, v in unavailable.items()}}
 
 

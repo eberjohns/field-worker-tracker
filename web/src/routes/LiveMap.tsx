@@ -27,6 +27,8 @@ interface TodayAssignment {
 
 interface LiveWorker {
   employee_id: string;
+  /** The worker's country's IANA zone (audit 2026-12-09 L2); else the page's default. */
+  time_zone?: string | null;
   tally_id: string;
   name: string;
   role: string;
@@ -94,7 +96,7 @@ export const LiveMap: React.FC = () => {
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
   const [trailPoints, setTrailPoints] = useState<TrailPoint[]>([]);
   const [loadingTrail, setLoadingTrail] = useState(false);
-  const [trailDate, setTrailDate] = useState<string>(new Date().toISOString().split("T")[0]);
+  const [trailDate, setTrailDate] = useState<string>(dates.todayIso());
   const [isReplaying, setIsReplaying] = useState(false);
   const [replayIndex, setReplayIndex] = useState(0);
   const [replaySpeed, setReplaySpeed] = useState<number>(5);
@@ -374,7 +376,7 @@ export const LiveMap: React.FC = () => {
         title: (props) => {
           const w = workers.find((x) => x.employee_id === props.employee_id);
           if (!w) return String(props.name ?? "");
-          const exact = dates.formatSiteDateTime(w.last_contact_at, timeZone);
+          const exact = dates.formatSiteDateTime(w.last_contact_at, w.time_zone || timeZone);
           return `${w.name} (${w.tally_id}) · last contact ${dates.formatRelativeAge(w.contact_age_seconds)}${exact ? ` · ${exact}` : ""}`;
         },
         onClick: (props) => {
@@ -690,11 +692,11 @@ export const LiveMap: React.FC = () => {
                       {/* Two Ages: Fix Age and Contact Age */}
                       <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2">
                         <span>
-                          GPS: <Age seconds={worker.age_seconds} at={worker.event_timestamp_utc} timeZone={timeZone} />
+                          GPS: <Age seconds={worker.age_seconds} at={worker.event_timestamp_utc} timeZone={worker.time_zone || timeZone} />
                         </span>
                         <span>•</span>
                         <span>
-                          Contact: <Age seconds={worker.contact_age_seconds} at={worker.last_contact_at} timeZone={timeZone} />
+                          Contact: <Age seconds={worker.contact_age_seconds} at={worker.last_contact_at} timeZone={worker.time_zone || timeZone} />
                         </span>
                       </div>
 
@@ -736,7 +738,7 @@ export const LiveMap: React.FC = () => {
                     className="font-semibold text-slate-800"
                     seconds={selectedWorker.age_seconds}
                     at={selectedWorker.event_timestamp_utc}
-                    timeZone={timeZone}
+                    timeZone={selectedWorker.time_zone || timeZone}
                   />
                 </div>
                 <div>
@@ -745,7 +747,7 @@ export const LiveMap: React.FC = () => {
                     className="font-semibold text-slate-800"
                     seconds={selectedWorker.contact_age_seconds}
                     at={selectedWorker.last_contact_at}
-                    timeZone={timeZone}
+                    timeZone={selectedWorker.time_zone || timeZone}
                   />
                 </div>
                 <div className="col-span-2 pt-1 border-t border-slate-200/60 flex items-center justify-between">

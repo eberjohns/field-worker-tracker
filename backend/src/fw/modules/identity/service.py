@@ -297,41 +297,6 @@ class UserService:
         return result.scalar_one_or_none()
 
     @staticmethod
-    async def get_or_create_system_admin(
-        session: AsyncSession,
-        password: str | None = None,
-    ) -> User:
-        """Return the single standalone system ADMIN001 user, creating it if absent."""
-        admin = (
-            await session.execute(select(User).where(User.role == "ADMIN"))
-        ).scalar_one_or_none()
-        now = datetime.now(UTC)
-        if admin is None:
-            admin = User(
-                employee_id=None,
-                username="ADMIN001",
-                credential_hash=hash_password(password or "ChangeMe123!"),
-                role="ADMIN",
-                is_active=True,
-                must_change_password=False,
-                password_changed_at=now,
-            )
-            session.add(admin)
-            await session.flush()
-            return admin
-
-        if password is not None:
-            admin.credential_hash = hash_password(password)
-            admin.password_changed_at = now
-        admin.is_active = True
-        admin.must_change_password = False
-        admin.locked_until = None
-        admin.failed_attempts = 0
-        admin.last_failed_login_at = None
-        await session.flush()
-        return admin
-
-    @staticmethod
     async def update_user(
         session: AsyncSession,
         user_id: UUID,
