@@ -9,8 +9,8 @@
 #   restore.sh files <files-backup>         unpack uploaded files into an EMPTY /storage
 #   restore.sh fetch <file>                 copy a backup from BACKUP_REMOTE to /backups/remote
 #
-# A backup name may be a path or a file name in /backups/daily, /backups/weekly or
-# /backups/remote.
+# A backup name may be a path or a file name in /backups/daily, /backups/weekly,
+# /backups/predeploy (taken before each production deploy) or /backups/remote.
 set -eu
 set -o pipefail
 [ -f /run/backup.env ] && . /run/backup.env
@@ -22,7 +22,8 @@ printf %s "$BACKUP_PASSPHRASE" > "$PASSFILE"
 decrypt() { gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$PASSFILE" -d "$1"; }
 
 find_backup() {
-  for p in "$1" /backups/daily/"$1" /backups/weekly/"$1" /backups/remote/"$1"; do
+  for p in "$1" /backups/daily/"$1" /backups/weekly/"$1" /backups/predeploy/"$1" \
+           /backups/remote/"$1"; do
     [ -f "$p" ] && { echo "$p"; return; }
   done
   echo "restore: no backup named $1" >&2; exit 1
@@ -68,7 +69,7 @@ counts() { # counts <database>: rows in the main tables
 
 case "${1:-}" in
   list)
-    ls -lh /backups/daily /backups/weekly 2>/dev/null
+    ls -lh /backups/daily /backups/weekly /backups/predeploy 2>/dev/null
     [ -d /backups/remote ] && ls -lh /backups/remote
     [ -f /backups/status.json ] && { echo; echo "status:"; cat /backups/status.json; }
     ;;
@@ -105,7 +106,8 @@ case "${1:-}" in
     [ -n "${BACKUP_REMOTE:-}" ] || { echo "restore: BACKUP_REMOTE is not set" >&2; exit 1; }
     mkdir -p /backups/remote
     rclone copy "$BACKUP_REMOTE/daily/$2" /backups/remote/ 2>/dev/null \
-      || rclone copy "$BACKUP_REMOTE/weekly/$2" /backups/remote/
+      || rclone copy "$BACKUP_REMOTE/weekly/$2" /backups/remote/ 2>/dev/null \
+      || rclone copy "$BACKUP_REMOTE/predeploy/$2" /backups/remote/
     ls -l "/backups/remote/$2"
     ;;
   *)

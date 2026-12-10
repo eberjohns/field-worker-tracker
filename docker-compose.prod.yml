@@ -1,15 +1,19 @@
-# Field Worker Tracker: production stack for the client's VPS (runbook 11).
+# Field Worker Tracker: the stack for the client's VPS (runbook 11), used twice on one server:
+#   production  /srv/fwt          .env from .env.production.example  COMPOSE_PROJECT_NAME=fwt
+#   staging     /srv/fwt-staging  .env from .env.staging.example     COMPOSE_PROJECT_NAME=fwt-staging
+# Every name below (images, the internal network, the edge alias) comes from the project name, so
+# the two stacks never share a container, network, volume or image. The defaults are production's.
 #
-# On the server, `.env` (from .env.production.example) sets COMPOSE_FILE to this file, so the
-# plain commands work from the repository folder:
+# On the server, `.env` sets COMPOSE_FILE to this file and the project name, so the plain
+# commands work from the repository folder:
 #   docker compose up -d --build      first deploy and every update (migrations run first)
 #   docker compose ps                 state and health
 #   docker compose logs -f api        logs
 #
 # No service publishes a host port. The shared edge proxy (infra/edge) reaches the web
 # container over the external Docker network "edge"; everything else stays on this stack's
-# own network. Sized for a 6 vCPU / 12 GB server shared with other modules: the limits below
-# add up to about 7 GB and leave the rest for them.
+# own network. Sized for a 6 vCPU / 12 GB server shared with other modules: production's limits
+# add up to about 7 GB; staging's .env sets smaller ones (about 2.5 GB, runbook 11 §17).
 
 name: fwt
 
@@ -20,7 +24,8 @@ x-logging: &logging
     max-file: "5"
 
 x-backend-env: &backend-env
-  APP_ENV: production
+  # production or staging (the staging stack: Clear Database stays on, demo data only).
+  APP_ENV: ${APP_ENV:-production}
   DEPLOYMENT_COUNTRY: ${DEPLOYMENT_COUNTRY:-AE}
   DATABASE_URL: postgresql+asyncpg://fw_app:${FWT_DB_APP_PASSWORD:?Set FWT_DB_APP_PASSWORD}@db:5432/fw_db
   DATABASE_MIGRATOR_URL: postgresql+asyncpg://fw_migrator:${FWT_DB_MIGRATOR_PASSWORD:?Set FWT_DB_MIGRATOR_PASSWORD}@db:5432/fw_db
@@ -56,9 +61,9 @@ services:
       - -c
       - max_connections=150
       - -c
-      - shared_buffers=768MB
+      - shared_buffers=${FWT_DB_SHARED_BUFFERS:-768MB}
       - -c
-      - effective_cache_size=2GB
+      - effective_cache_size=${FWT_DB_CACHE_SIZE:-2GB}
       - -c
       - work_mem=16MB
       - -c
@@ -81,14 +86,14 @@ services:
       resources:
         limits:
           cpus: "2.0"
-          memory: 3G
+          memory: ${FWT_DB_MEMORY:-3G}
         reservations:
-          memory: 1G
+          memory: ${FWT_DB_MEMORY_RESERVED:-1G}
     logging: *logging
 
   migrator:
     build: *backend-build
-    image: fwt-backend:current
+    image: ${COMPOSE_PROJECT_NAME:-fwt}-backend:current
     restart: "no"
     command: ["alembic", "upgrade", "head"]
     environment: *backend-env
@@ -104,7 +109,7 @@ services:
 
   api:
     build: *backend-build
-    image: fwt-backend:current
+    image: ${COMPOSE_PROJECT_NAME:-fwt}-backend:current
     restart: unless-stopped
     # Worker processes, not replicas: one container, API_WORKERS uvicorn processes.
     command:
@@ -138,14 +143,14 @@ services:
       resources:
         limits:
           cpus: "2.0"
-          memory: 2G
+          memory: ${FWT_API_MEMORY:-2G}
         reservations:
           memory: 512M
     logging: *logging
 
   worker:
     build: *backend-build
-    image: fwt-backend:current
+    image: ${COMPOSE_PROJECT_NAME:-fwt}-backend:current
     restart: unless-stopped
     command: ["python", "-m", "fw.worker"]
     environment: *backend-env
@@ -160,7 +165,7 @@ services:
       resources:
         limits:
           cpus: "1.0"
-          memory: 1G
+          memory: ${FWT_WORKER_MEMORY:-1G}
     logging: *logging
 
   web:
@@ -170,13 +175,15 @@ services:
       args:
         VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
         VITE_GOOGLE_MAPS_MAP_ID: ${VITE_GOOGLE_MAPS_MAP_ID:-}
-    image: fwt-web:current
+    image: ${COMPOSE_PROJECT_NAME:-fwt}-web:current
     restart: unless-stopped
     networks:
       default:
       edge:
         aliases:
-          - fwt-web # the name infra/edge/sites/fwt.caddy sends traffic to
+          # The name the edge proxy sends traffic to: fwt-web (sites/fwt.caddy) or
+          # fwt-staging-web (sites/fwt-staging.caddy).
+          - ${COMPOSE_PROJECT_NAME:-fwt}-web
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
       interval: 30s
@@ -192,7 +199,7 @@ services:
   backup:
     build:
       context: ./infra/backup
-    image: fwt-backup:current
+    image: ${COMPOSE_PROJECT_NAME:-fwt}-backup:current
     restart: unless-stopped
     environment:
       PGHOST: db
@@ -204,6 +211,7 @@ services:
       BACKUP_CRON: ${BACKUP_CRON:-30 2 * * *}
       BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
       BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-8}
+      BACKUP_KEEP_PREDEPLOY: ${BACKUP_KEEP_PREDEPLOY:-5}
       BACKUP_WEEKLY_DAY: ${BACKUP_WEEKLY_DAY:-7}
       BACKUP_REMOTE: ${BACKUP_REMOTE:-}
       RCLONE_CONFIG: /config/rclone/rclone.conf
@@ -229,7 +237,7 @@ services:
 
 networks:
   default:
-    name: fwt_internal
+    name: ${COMPOSE_PROJECT_NAME:-fwt}_internal
   edge:
     external: true
 

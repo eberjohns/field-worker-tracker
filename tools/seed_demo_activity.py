@@ -26,7 +26,10 @@ Usage (from the repo root)::
     uv run --directory backend python ../tools/seed_demo_activity.py
         [--from 2026-10-01] [--to YYYY-MM-DD] [--seed 42] [--dry-run] [--reset-generated]
 
-Refused when ``APP_ENV`` is production or the database is not on this machine.
+Refused when ``APP_ENV`` is production or the database is not on this machine. A staging
+database elsewhere (the VPS staging stack, Render's Neon database) is allowed only on purpose:
+``APP_ENV=staging`` and ``--remote-staging <the database's host>`` (runbook 11 §17.5, runbook 09).
+Demo data only: never run it on a database with real people in it.
 """
 
 from __future__ import annotations
@@ -161,6 +164,7 @@ class Options:
     plan_ahead_days: int = PLAN_AHEAD_DAYS
     payroll: bool = True
     quiet: bool = False
+    remote_staging: str | None = None
 
 
 @dataclass
@@ -212,15 +216,29 @@ def app_error_text(exc: AppError) -> str:
 # --------------------------------------------------------------------------------------------
 
 
-def target_problems() -> list[str]:
-    """Why this database is refused (empty when it is fine)."""
+def target_problems(remote_staging: str | None = None) -> list[str]:
+    """Why this database is refused (empty when it is fine).
+
+    A database on this machine is fine unless APP_ENV is production. One elsewhere is allowed
+    only for a staging stack, named on purpose: APP_ENV=staging and ``--remote-staging`` with the
+    database's own host (the staging stack's ``db``, or Neon's host for Render)."""
     settings = get_settings()
     out: list[str] = []
-    if (settings.APP_ENV or "").lower() == "production":
+    env = (settings.APP_ENV or "").lower()
+    if env == "production":
         out.append("APP_ENV is production")
     host = make_url(settings.DATABASE_URL).host or "localhost"
-    if host not in LOCAL_HOSTS:
-        out.append(f"the database is on {host!r}; only a database on this machine is allowed")
+    if host in LOCAL_HOSTS:
+        return out
+    if remote_staging is None:
+        out.append(
+            f"the database is on {host!r}; only a database on this machine is allowed "
+            f"(a staging database: APP_ENV=staging and --remote-staging {host})"
+        )
+    elif remote_staging != host:
+        out.append(f"--remote-staging names {remote_staging!r}, but the database is on {host!r}")
+    elif env != "staging":
+        out.append(f"--remote-staging needs APP_ENV=staging (it is {env or 'not set'})")
     return out
 
 
@@ -1255,7 +1273,7 @@ def log(opts: Options, msg: str) -> None:
 
 async def run(opts: Options) -> Summary:
     """Generate the demo activity. Puts the app clock back as it was when done."""
-    refused = target_problems()
+    refused = target_problems(opts.remote_staging)
     if refused:
         raise GeneratorError("Refused: " + "; ".join(refused))
     if opts.date_to < opts.date_from:
@@ -1708,8 +1726,7 @@ async def reset_generated(
                         if reassign_ids
                         else false(),
                         # Follow-ups the generator's reschedule made (owner, 7 Dec 2026).
-                        (ScheduledWork.source == "FOLLOW_UP")
-                        & (ScheduledWork.work_date >= since),
+                        (ScheduledWork.source == "FOLLOW_UP") & (ScheduledWork.work_date >= since),
                     ),
                 )
             )
@@ -1947,6 +1964,12 @@ def parse_args(argv: Iterable[str] | None = None) -> Options:
         "--plan-ahead-days", type=int, default=PLAN_AHEAD_DAYS, help="shifts after --to (30)"
     )
     p.add_argument("--no-payroll", action="store_true", help="skip the October payroll draft")
+    p.add_argument(
+        "--remote-staging",
+        metavar="HOST",
+        default=None,
+        help="allow a staging database on HOST (needs APP_ENV=staging; demo data only)",
+    )
     a = p.parse_args(list(argv) if argv is not None else None)
     date_to = a.date_to or (site_today(COUNTRY) - timedelta(days=1))
     if date_to >= site_today(COUNTRY):
@@ -1959,6 +1982,7 @@ def parse_args(argv: Iterable[str] | None = None) -> Options:
         reset_generated=a.reset_generated,
         plan_ahead_days=a.plan_ahead_days,
         payroll=not a.no_payroll,
+        remote_staging=a.remote_staging,
     )
 
 

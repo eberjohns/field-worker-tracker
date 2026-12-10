@@ -1,0 +1,154 @@
+name: Deploy production
+
+# Promotes a release to production on the VPS, by hand only (runbook 11 §17.6):
+# Actions > Deploy production > Run workflow (branch main), version e.g. v1.57.0.
+#
+#   - A new version: the release tag vX.Y.Z is made on the commit STAGING runs now (its last
+#     successful deploy), and only if that commit's version.json says X.Y.Z. What goes to
+#     production is what was checked on staging.
+#   - An existing tag: deployed as it is. This is also the way back to an earlier release; the
+#     server refuses to go back past a database migration (runbook 11 §12 B, by hand).
+# On the server, infra/deploy/deploy.sh takes a backup first (/var/backups/fwt/predeploy), then
+# builds, starts and runs the smoke test. It never rolls back by itself.
+#
+# Secrets (runbook 11 §17.4): DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS,
+# DEPLOY_PORT (optional). Approval: add required reviewers to the "production" environment.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to deploy, e.g. v1.57.0 (new: tagged on what staging runs; existing tag: deployed as it is)"
+        required: true
+        type: string
+
+permissions:
+  contents: write # to push the release tag
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy a release to production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production
+    steps:
+      - name: Check the version
+        id: version
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          v="${INPUT#v}"
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$INPUT' is not a version like v1.57.0"
+            exit 1
+          fi
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          echo "number=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0 # all of main's history and its tags
+
+      - name: Set up SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          for name in DEPLOY_HOST DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_USER; do
+            [ -n "${!name}" ] || { echo "::error::Secret $name is missing (runbook 11 §17.4)"; exit 1; }
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Find or make the release tag
+        id: release
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          NUMBER: ${{ steps.version.outputs.number }}
+          ACTOR: ${{ github.actor }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          version_at() { git show "$1:version.json" | jq -r .version; }
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            commit=$(git rev-parse "$TAG^{commit}")
+            echo "Release $TAG exists (commit $commit): deploying it as it is."
+            echo "made=false" >> "$GITHUB_OUTPUT"
+          else
+            status=$(ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+              "$DEPLOY_USER@$DEPLOY_HOST" "status staging")
+            commit=$(printf '%s\n' "$status" | sed -n 's/^last_ok_commit=//p')
+            if [ -z "$commit" ]; then
+              echo "::error::Staging has no successful deploy to promote. Deploy main to staging first."
+              exit 1
+            fi
+            git cat-file -e "$commit^{commit}" 2> /dev/null \
+              || { echo "::error::Staging runs $commit, which is not in this repository"; exit 1; }
+            have=$(version_at "$commit")
+            if [ "$have" != "$NUMBER" ]; then
+              echo "::error::Staging runs $have (commit ${commit:0:12}), not $NUMBER. Promote v$have, or deploy $NUMBER to staging first."
+              exit 1
+            fi
+            git merge-base --is-ancestor "$commit" origin/main \
+              || { echo "::error::Staging's commit is not on main"; exit 1; }
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" "$commit" -m "Release $TAG (promoted from staging by $ACTOR)"
+            git push origin "refs/tags/$TAG"
+            echo "Tagged $TAG on $commit, the commit staging runs."
+            echo "made=true" >> "$GITHUB_OUTPUT"
+          fi
+          git merge-base --is-ancestor "$commit" origin/main \
+            || { echo "::error::$TAG is not on main"; exit 1; }
+          [ "$(version_at "$commit")" = "$NUMBER" ] \
+            || { echo "::error::$TAG points to version $(version_at "$commit")"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy ${{ steps.version.outputs.tag }} (backup first, smoke test after)
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          set -o pipefail
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            -o ServerAliveInterval=30 -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "deploy production $TAG" 2>&1 | tee deploy.log
+
+      - name: Report
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+          TAG: ${{ steps.version.outputs.tag }}
+          COMMIT: ${{ steps.release.outputs.commit }}
+          MADE: ${{ steps.release.outputs.made }}
+        run: |
+          {
+            echo "## Production deploy of ${TAG:-?}: $RESULT"
+            echo
+            [ "$MADE" = true ] && echo "Release tag $TAG made on \`$COMMIT\` (the commit staging ran)."
+            [ "$MADE" = false ] && echo "Existing release $TAG (\`$COMMIT\`)."
+            echo
+            echo '```'
+            tail -n 80 deploy.log 2> /dev/null || echo "(no deploy output)"
+            echo '```'
+            echo
+            echo "**Rollback** (runbook 11 §17.7): run this workflow again with the previous release."
+            echo "Going back past a database migration is refused: restore the backup taken before"
+            echo "this deploy (/var/backups/fwt/predeploy, runbook 11 §13.5), then follow §12."
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f ~/.ssh/deploy_key

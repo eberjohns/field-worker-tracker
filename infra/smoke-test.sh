@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Smoke test after every deploy (runbook 11). Run on the server from the repository folder:
+# Smoke test after every deploy (runbook 11; infra/deploy/deploy.sh runs it too). Run on the
+# server from the stack's folder (/srv/fwt, or /srv/fwt-staging for staging):
 #
 #   ./infra/smoke-test.sh
 #
@@ -15,6 +16,9 @@ cd "$(dirname "$0")/.."
 ENV_FILE=${SMOKE_ENV_FILE:-.env}
 env_value() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -n 1 | cut -d= -f2-; }
 DOMAIN=${FWT_DOMAIN:-$(env_value FWT_DOMAIN)}
+# The environment this stack should report: APP_ENV in .env (staging), else production.
+EXPECT_ENV=${SMOKE_EXPECT_ENV:-$(env_value APP_ENV)}
+EXPECT_ENV=${EXPECT_ENV:-production}
 BASE=${SMOKE_URL:-https://$DOMAIN}
 HTTP_BASE=${SMOKE_HTTP_URL:-http://$DOMAIN}
 CURL=(curl -sS --max-time 15)
@@ -39,8 +43,8 @@ echo "Smoke test: $BASE ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
 health=$("${CURL[@]}" -f "$BASE/health" 2>&1)
 if [ "$(printf %s "$health" | field status)" = ok ]; then
   env=$(printf %s "$health" | field environment)
-  [ "$env" = production ] && pass "health: ok, environment production" \
-    || fail "health: environment is '$env', expected production"
+  [ "$env" = "$EXPECT_ENV" ] && pass "health: ok, environment $EXPECT_ENV" \
+    || fail "health: environment is '$env', expected $EXPECT_ENV"
 else
   fail "health: $health"
 fi
@@ -66,6 +70,10 @@ done
 grep -qi "^content-security-policy:.*maps.googleapis.com" "$headers" \
   && pass "security headers present (CSP allows Google Maps)"
 grep -qi '^server:' "$headers" && warn "a Server header is sent"
+if [ "$EXPECT_ENV" = staging ]; then
+  grep -qi '^x-robots-tag:.*noindex' "$headers" && pass "staging: search engines asked not to index" \
+    || warn "staging: no X-Robots-Tag noindex (infra/edge/sites/fwt-staging.caddy)"
+fi
 api_code=$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$BASE/api/v1/auth/me")
 [ "$api_code" = 401 ] && pass "API on the same origin: /api/v1/auth/me -> 401 without a token" \
   || fail "API on the same origin: /api/v1/auth/me -> $api_code (expected 401)"

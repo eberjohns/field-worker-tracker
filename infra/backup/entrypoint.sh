@@ -8,7 +8,8 @@ set -eu
 umask 077
 {
   for v in PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE BACKUP_PASSPHRASE BACKUP_REMOTE \
-           BACKUP_KEEP_DAILY BACKUP_KEEP_WEEKLY BACKUP_WEEKLY_DAY RCLONE_CONFIG TZ; do
+           BACKUP_KEEP_DAILY BACKUP_KEEP_WEEKLY BACKUP_KEEP_PREDEPLOY BACKUP_WEEKLY_DAY \
+           RCLONE_CONFIG TZ; do
     eval "val=\${$v:-}"
     printf "export %s='%s'\n" "$v" "$(printf %s "$val" | sed "s/'/'\\''/g")"
   done

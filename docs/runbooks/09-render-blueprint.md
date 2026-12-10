@@ -7,9 +7,15 @@ The current Render deployment (owner, 25 Nov 2026):
 | Web dashboard (static site) | `field-worker-tracker-1` | its `onrender.com` URL | static |
 | Backend API (Docker web service) | `field-worker-tracker-2` | `https://field-worker-tracker-2.onrender.com` | **free** |
 
+**What Render is for (owner, 10 Dec 2026): staging / demo, demo data only.**
+- Render + Neon is a secondary environment: staging today (it deploys main by itself), a spare demo site later.
+- **Production is the client's VPS** (runbook 11), which also has its own staging stack (runbook 11 §17).
+- **Never import real client data here.** Refresh the demo data as in section 9.
+- `APP_ENV` is `staging`, so Settings › Clear Database stays on. It is off only in production.
+
 `render.yaml` at the repository root describes this setup as a Blueprint. Nothing in the repository calls Render.
 
-**The Blueprint is for new environments** (a fresh staging, or a second deployment). The owner does **not** apply it to the two existing services; those are set by hand (section 2). Runbook 01 covers the target production stack (Azure UAE).
+**The Blueprint is for new environments** (a fresh staging, or a second deployment). The owner does **not** apply it to the two existing services; those are set by hand (section 2). Production is the client's VPS (runbook 11).
 
 ## 1. What `render.yaml` contains
 - **Static site `field-worker-tracker-1`:**
@@ -44,7 +50,7 @@ Apply these once in the Render dashboard. Nothing here needs the Blueprint.
    - remove the migration part from the Docker Command, or clear it to use the Dockerfile's CMD.
 
    The pre-deploy command is better: if it fails, the old version keeps serving.
-5. **Add `RUN_SCHEDULER_IN_API` = `true`** (Environment). Without it the timed jobs never run on Render (section 8).
+5. **Set `APP_ENV` = `staging`** (Environment): Render is the staging / demo site. **Add `RUN_SCHEDULER_IN_API` = `true`** (Environment). Without it the timed jobs never run on Render (section 8).
 6. **Delete leftover variables**, none of which is read any more: `PUSH_BACKEND`, `FCM_CREDENTIALS`, `EMAIL_BACKEND`, `SMTP_HOST`, `SMTP_PORT`, `MAP_STYLE_STREETS_URL`, `MAP_STYLE_SATELLITE_URL`, `MAP_API_KEY`.
 
 **Static site `field-worker-tracker-1`**
@@ -117,3 +123,35 @@ The timed jobs normally run in the separate worker process (`python -m fw.worker
 - **While the instance sleeps nothing runs.** Day close for yesterday happens at the first request of the morning, not at midnight. That is fine for attendance (the data is the same), but the no-activity alert can only fire while the instance is awake. A paid plan without sleeping, or an outside uptime ping, avoids this.
 - **Check it:** Settings → System → **Scheduled jobs** shows each job's last success, the last day done and what is due. **Run due jobs now** runs what is due at once (Admin; refused while a pass is running).
 - **Production** (the client's VPS, runbook 11) keeps the separate worker container and leaves `RUN_SCHEDULER_IN_API` false. With `uvicorn --workers 3` each worker process would start a scheduler; the lock keeps them to one at a time, but the worker container is the cleaner setup.
+
+## 9. Refresh the demo data (Neon)
+
+**Demo data only:** the mock people in `tools/demo_data/`. **Never import real client data into Render or Neon.** The client's data lives only on the VPS (runbook 11).
+
+1. **Clear.** Sign in as the Admin on the Render site, then **Settings → Clear Database**.
+   - It is on here (`APP_ENV=staging`); it is off only in production.
+   - It leaves `ADMIN001` and the default settings.
+2. **Default password and import.**
+   - Set the company default password: Settings → Passwords.
+   - Imports → upload `tools/demo_data/FieldWorkerTracker_Demo_Import.xlsx`.
+   - Check the preview (0 errors), then commit (runbook 07 §3).
+3. **Pause the timed jobs.** The API runs them itself (section 8). Render → `field-worker-tracker-2` → **Settings → Suspend service**. The generator doesn't need the API: it writes to the database directly.
+4. **Run the activity generator from your PC**, in Git Bash, against Neon.
+   - Use the **app role's** connection string from Neon, written as `postgresql+asyncpg://…?ssl=require`.
+   - Put it in this shell session only, never in a file.
+   - The generator refuses any database that isn't on your PC, unless `APP_ENV=staging` and `--remote-staging <Neon host>` name it on purpose.
+   - The two keys below are throwaway values: the generator needs them only to start, because staging refuses development keys.
+
+   ```bash
+   export APP_ENV=staging
+   export DATABASE_URL='postgresql+asyncpg://<app role>:<password>@<host>.neon.tech/<db>?ssl=require'
+   export JWT_SECRET=$(openssl rand -base64 48) ARCHIVE_ENCRYPTION_KEY=$(openssl rand -base64 48)
+   uv run --directory backend python ../tools/seed_demo_activity.py --remote-staging <host>.neon.tech --dry-run
+   uv run --directory backend python ../tools/seed_demo_activity.py --remote-staging <host>.neon.tech --from 2026-11-25
+   ```
+
+   - Every query crosses the internet, so this is much slower than on a local database. Use a short range (two or three weeks) for a demo.
+   - The options are in runbook 07 §4.
+5. **Resume the service** (Render → Resume). Check that Settings → System → Scheduled jobs shows the jobs running.
+
+After step 5, close the Git Bash window, so the connection string and keys go with it.

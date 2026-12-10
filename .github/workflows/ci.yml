@@ -171,3 +171,14 @@ jobs:
       - name: Production Build
         run: pnpm run build
 
+
+  deploy-files:
+    name: Deploy files
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Script syntax, the SSH gate, both stacks' compose config and the edge proxy (runbook 11 §17).
+      - name: Check the deploy files
+        run: bash infra/deploy/check.sh

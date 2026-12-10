@@ -35,6 +35,29 @@ def _load_tool() -> ModuleType:
     return module
 
 
+def test_remote_staging_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only a database on this machine, or a staging one named on purpose (runbook 11 §17.5)."""
+    from types import SimpleNamespace
+
+    tool = _load_tool()
+
+    def problems(env: str, host: str, remote: str | None = None) -> list[str]:
+        url = f"postgresql+asyncpg://u:p@{host}:5432/fw_db"
+        monkeypatch.setattr(
+            tool, "get_settings", lambda: SimpleNamespace(APP_ENV=env, DATABASE_URL=url)
+        )
+        return tool.target_problems(remote)
+
+    assert problems("local", "localhost") == []
+    assert problems("staging", "db", "db") == []  # the VPS staging stack
+    assert problems("staging", "ep-demo.neon.tech", "ep-demo.neon.tech") == []  # Render's Neon
+    assert "only a database on this machine" in problems("staging", "db")[0]
+    assert "but the database is on 'db'" in problems("staging", "db", "other")[0]
+    assert "needs APP_ENV=staging" in problems("local", "db", "db")[0]
+    assert problems("production", "db", "db")[0] == "APP_ENV is production"
+    assert problems("production", "localhost") == ["APP_ENV is production"]
+
+
 async def _reset_and_import_demo() -> None:
     from fw.api.settings import reset_to_bootstrap_state
     from fw.modules.identity import User

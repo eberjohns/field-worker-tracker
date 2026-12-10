@@ -121,3 +121,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.58.0** | 2026-12-10 | `docs/audit-2026-12-09` | `6bb2942` | New branch 'docs/audit-2026-12-09' |
 | **v1.59.0** | 2026-12-10 | `fix/payroll-period-month` | `287fbb1` | New branch 'fix/payroll-period-month' |
 | **v1.60.0** | 2026-12-10 | `fix/audit-correctness-2026-12-09` | `bfd6c17` | New branch 'fix/audit-correctness-2026-12-09' |
+| **v1.61.0** | 2026-12-10 | `feat/deploy-pipeline` | `d4fd3d6` | New branch 'feat/deploy-pipeline' |

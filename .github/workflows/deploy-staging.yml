@@ -1,0 +1,93 @@
+name: Deploy staging
+
+# Every merge to main goes to the staging stack on the VPS once CI has passed on that commit
+# (runbook 11 §17): SSH with the deploy key (forced command fwt-deploy-gate), then on the server
+# infra/deploy/deploy.sh fetches the commit, builds, starts and runs the smoke test.
+# Manual re-run: Actions > Deploy staging > Run workflow (branch main): deploys main's latest
+# commit without waiting for CI.
+#
+# Secrets (runbook 11 §17.4): DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS,
+# DEPLOY_PORT (optional). Until DEPLOY_HOST is set the workflow says so and does nothing.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy main to staging
+    # Only a push to main in this repository, after CI passed. A fork's pull request from a
+    # branch named "main" also triggers workflow_run: the event and repository checks stop it.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: staging
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Check the deploy secrets
+        id: setup
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          if [ -z "$DEPLOY_HOST" ]; then
+            echo "::notice::Staging is not set up yet (no DEPLOY_HOST secret): nothing deployed. Runbook 11 §17."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for name in DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_USER; do
+            [ -n "${!name}" ] || { echo "::error::Secret $name is missing (runbook 11 §17.4)"; exit 1; }
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy ${{ env.COMMIT }}
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          set -o pipefail
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            -o ServerAliveInterval=30 -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "deploy staging $COMMIT" 2>&1 | tee deploy.log
+
+      - name: Report
+        if: always() && steps.setup.outputs.ready == 'true'
+        env:
+          RESULT: ${{ job.status }}
+        run: |
+          {
+            echo "## Staging deploy: $RESULT"
+            echo
+            echo "Commit \`$COMMIT\`. The full log is on the server in /srv/fwt-staging/.deploy/logs/."
+            echo
+            echo '```'
+            tail -n 60 deploy.log 2> /dev/null || echo "(no output)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f ~/.ssh/deploy_key
