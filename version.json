@@ -1,9 +1,9 @@
 {
-  "version": "1.57.1",
+  "version": "1.58.0",
   "major": 1,
-  "minor": 57,
-  "patch": 1,
-  "last_branch": "chore/demo-engineer-salaries",
-  "last_commit": "59f9c35",
-  "updated_at": "2026-12-09T17:00:42.497947+00:00"
+  "minor": 58,
+  "patch": 0,
+  "last_branch": "docs/audit-2026-12-09",
+  "last_commit": "6bb2942",
+  "updated_at": "2026-12-10T02:18:06.942869+00:00"
 }
