@@ -26,8 +26,8 @@ from fw.rules.payroll.formulas import (
     calculate_provisions,
     calculate_total_staff_cost,
 )
-from fw.rules.payroll.period import is_calendar_month, month_bounds, periods_overlap
 from fw.rules.payroll.leave import capped_unpaid_leave_hours, leave_working_days
+from fw.rules.payroll.period import is_calendar_month, month_bounds, periods_overlap
 from fw.rules.payroll.salary import (
     calculate_salary_difference,
     calculate_salary_portion,
