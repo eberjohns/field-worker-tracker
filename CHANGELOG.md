@@ -1,6 +1,28 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.62.0] - 2026-12-10
+### Fixed (the 1 Dec audit's leftovers: H4, M5, M6, M7)
+- **H4, phones offline past the purge get a full resync.** The daily retention purge now raises `sync_cursor_floor` to the last sync change it deleted, in the same transaction. A phone whose cursor is below it gets `resync_required: true`, as contract §7 always said; before, the floor never moved and such a phone silently missed the deleted changes. The floor is kept by the server: Settings doesn't list it, and `PUT /settings/sync_cursor_floor` is `422 SETTING_INTERNAL`. It never goes down.
+- **M5, upload limits** (`fw/core/uploads.py`) on the master import, the leave and assignment imports and the salary-revision preview:
+  - the body is refused past `UPLOAD_MAX_MB` (10) with `413 FILE_TOO_LARGE`, by `Content-Length` and while reading;
+  - the file must be a workbook by its content (`422 FILE_NOT_A_WORKBOOK`; CSV allowed for the salary preview), without macros (`FILE_HAS_MACROS`) or links to other workbooks (`FILE_HAS_EXTERNAL_LINKS`);
+  - at most 50 sheets (`FILE_TOO_MANY_SHEETS`), 100,000 rows a sheet (`FILE_TOO_MANY_ROWS`), and an unpacked size of 100 MB (`413`, against zip bombs).
+  - The leave import and the salary-revision reader use openpyxl's read-only mode. The largest real client file (6.5 MB, 714 rows) passes.
+- **M6, the Live Map trail** selects the local day's events in SQL (the UTC bounds of the worker's own country's day) instead of loading every event and filtering in Python.
+### Added (M7)
+- **Sign-in limits and reused refresh tokens** (DEC-83, proposed; migration 0040): each login starts a session *family*. It ends after `SESSION_MAX_DAYS_WEB` (30) days on the web and `SESSION_MAX_DAYS_MOBILE` (90) on a phone, however often it is refreshed. A rotated refresh token used again more than 60 s after its rotation revokes the whole family and writes `SESSION_TOKEN_REUSED` to the audit log; within 60 s it is only refused. All refusals stay `401 TOKEN_EXPIRED`. Existing sessions become families of their own; their limit counts from the migration.
+- **`audit_logs` is append-only in the database**: a trigger refuses UPDATE, DELETE and TRUNCATE (also for the table owner). Clear Database and the clean-up tool use the administrative bypass `fwt.bypass_immutability`, like `mobile_event_logs`.
+- **Statement timeout**: every app connection stops a statement after `DB_STATEMENT_TIMEOUT_SECONDS` (30; 0 turns it off). Set when the connection opens, so it works through a pooler (Neon). The yearly archive and the retention purge lift it to 15 minutes for their own transaction.
+- **Security headers on every API response** (`fw/core/security_headers.py`): `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, a strict CSP (`default-src 'none'`; none on `/docs` and `/redoc`) and HSTS over HTTPS. Render has no proxy in front of the API, so this covers it.
+- **Render static site headers** in `render.yaml` (`headers:` on `/*`): the same six headers and CSP as the VPS edge proxy. The existing site is set by hand: runbook 09 §2 step 4.
+- **CI job "Security scans"**: `pip-audit` (pinned 2.10.1) on the locked Python runtime set and `pnpm audit --prod` must be clean; advisories in web development tools are a warning; `gitleaks` (v8.30.1, image pinned by digest) scans the whole git history. The eight harmless findings (made-up test passwords, a truncated example token) are listed by fingerprint in `.gitleaksignore`, so a new finding still fails.
+### Changed
+- **Edge proxy** (`infra/edge/Caddyfile`, `sites/fwt-app.conf`): the security headers and the CSP are deferred, so they replace the API's own copies instead of adding a second one. Copy both files on the server and reload Caddy (runbook 11 §5).
+- Docs: 08 (upload codes, security headers, refresh behaviour, `SETTING_INTERNAL`), 13, 14 (the "not implemented yet (audit)" notes replaced with what is done), runbooks 09 and 11, `.env.example`.
+### Mobile
+- Note [`note-2026-12-10-sessions-and-sync-floor.md`](docs/mobile/note-2026-12-10-sessions-and-sync-floor.md): no contract change (revision stays 1.5.0). A phone sign-in ends after 90 days (`401 TOKEN_EXPIRED`, sign in again); a reused refresh token now revokes the sign-in and `resync_required` can now happen, both as the contract already said.
+
 ## [1.61.0] - 2026-12-10
 ### Added (deploy pipeline, owner, 10 Dec 2026, DEC-82)
 - **Staging and production on the VPS, from one repository.** `docker-compose.prod.yml` now serves both stacks. Production stays `fwt`; staging is `fwt-staging` (`.env.staging.example`, `staging.<domain>`, `APP_ENV=staging`, its own database with demo data only, smaller memory limits). Every name comes from `COMPOSE_PROJECT_NAME`: images, the internal network and the edge alias. Production's rendered configuration is unchanged except one new backup setting.

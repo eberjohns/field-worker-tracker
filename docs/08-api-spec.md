@@ -8,6 +8,8 @@ Base path `/api/v1`. The mobile endpoints are specified separately in `mobile/sy
 - **Pagination**: list endpoints take `limit` and `offset` (defaults and maxima per endpoint; for example the approvals inbox defaults to 50, at most 200). Only the mobile change feed uses a cursor (`next_cursor`, contract `docs/mobile/sync-contract.md`).
 - **Filtering and sorting**: explicit query parameters per endpoint, `sort=field` or `sort=-field`.
 - **Compression** (v1.19.0): responses of 1 KB or more are gzip-compressed for clients that send `Accept-Encoding: gzip`. The live SSE stream (`text/event-stream`), PDF and xlsx files are sent as they are. Clients that don't ask for gzip get plain responses, as before.
+- **Uploads** (audit 2026-12-01 M5; `/imports`, `/leave-requests/import`, `/operational-planner/assignments/import`, `/salary-revisions/preview-file`): at most `UPLOAD_MAX_MB` (10 MB), else `413 FILE_TOO_LARGE`. The file must be an `.xlsx` by its content (CSV also for the salary-revision preview): `422 FILE_NOT_A_WORKBOOK`, `FILE_HAS_MACROS`, `FILE_HAS_EXTERNAL_LINKS`, `FILE_TOO_MANY_SHEETS` (over 50), `FILE_TOO_MANY_ROWS` (over 100,000 in a sheet); a workbook unpacking to more than 10 times the limit is `413 FILE_TOO_LARGE`.
+- **Security headers** (audit M7): every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (not on `/docs` or `/redoc`) and, over HTTPS, `Strict-Transport-Security`. Behind the VPS edge proxy the site's own values replace them.
 - **Optimistic locking**: updates send `version`; a mismatch returns `409 VERSION_CONFLICT`.
 - **Idempotency**: mobile event uploads are idempotent by `event_id` (the contract). Web create endpoints don't take an `Idempotency-Key`.
 - **Errors** (RFC 7807):
@@ -30,7 +32,7 @@ Roles: A = Admin, E = Engineer, S = Superintendent, V = Supervisor. "scope" = li
 |---|---|---|---|
 | POST | /auth/login | A E S V | username (employee ID) + password -> tokens; a worker gets `403 WEB_ACCESS_NOT_ALLOWED` (workers use the phone app) |
 | POST | /auth/change-password | A E S V | change own password (required at first login) |
-| POST | /auth/refresh | cookie | rotate refresh token (refused for workers like login) |
+| POST | /auth/refresh | cookie | rotate refresh token (refused for workers like login). `401 TOKEN_EXPIRED` when the token is expired or revoked, or the sign-in is older than `SESSION_MAX_DAYS_WEB` (30 days); a rotated token used again more than 60 s later also revokes every token of that sign-in (`SESSION_TOKEN_REUSED` in the audit log; audit M7) |
 | POST | /auth/logout | A E S V | revoke session |
 | GET | /auth/me | A E S V | current user, role, scope summary; `must_change_password` tells the web to show the change form |
 
@@ -168,7 +170,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | GET | /salary-revisions/{code} | A | revision detail with grade lines, planned hourly cost and `display_grade_code` (e.g. `G3C-2026`); also `GET /salary-revisions/{code}/export-template` (A) |
 | POST | /salary-revisions/diff | A | side-by-side diff comparing incoming revision lines against base revision |
 | GET | /settings?country=&as_of= | A (write), E (read) | settings resolved for a date (default today). Non-Admins don't get the pay and cost keys (doc 16 §2.1, audit 2026-12-01 H2). The retired `default_password` / `mobile_default_password` are never listed (DEC-72) |
-| PUT | /settings/{key} | A | adds a new effective-dated value `{ value, country?, effective_from }` (never edits in place). `default_password` and `mobile_default_password` are retired: `422 SETTING_RETIRED` (DEC-72). `paid_leave_types` (Admin only to read too) takes a list of leave types, stored upper case in a fixed order; an unknown type is `422 INVALID_SETTING_VALUE` (DEC-78) |
+| PUT | /settings/{key} | A | adds a new effective-dated value `{ value, country?, effective_from }` (never edits in place). `default_password` and `mobile_default_password` are retired: `422 SETTING_RETIRED` (DEC-72). `sync_cursor_floor` is kept by the server (the retention purge raises it, audit H4): not listed by `GET /settings`, and `422 SETTING_INTERNAL` here. `paid_leave_types` (Admin only to read too) takes a list of leave types, stored upper case in a fixed order; an unknown type is `422 INVALID_SETTING_VALUE` (DEC-78) |
 | GET | /settings/{key}/history | any signed-in | all values with their effective ranges; `403` for a non-Admin on a pay key or a retired key; any retired `default_password` value left is shown masked |
 | GET | /settings/staff-grades | any signed-in role | deprecated: the staff type list (managed list plus values in use), used by the budget-only checklist (DEC-60) |
 | POST | /map-usage | any signed-in role | the browser reports one Google Maps use `{ kind: MAP_LOAD|GEOCODE, count: 1..50 }`; adds to this environment's monthly counter; 204 (ADR-033) |

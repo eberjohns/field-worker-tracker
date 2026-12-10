@@ -1,8 +1,9 @@
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, DateTime, Integer
+from sqlalchemy import Boolean, DateTime, Integer, event, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -22,6 +23,29 @@ engine = create_async_engine(
     pool_size=settings.DB_POOL_SIZE,
     max_overflow=settings.DB_MAX_OVERFLOW,
 )
+
+# The longest one statement may run (audit 2026-12-01 M7, doc 14: 30 s for the app role), set
+# on every new connection of this engine (API, worker, tools). A session-level SET, not a
+# startup parameter, so it also works through a connection pooler.
+STATEMENT_TIMEOUT_MS = max(0, settings.DB_STATEMENT_TIMEOUT_SECONDS) * 1000
+LONG_STATEMENT_TIMEOUT = "15min"
+
+
+if STATEMENT_TIMEOUT_MS:
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _set_statement_timeout(dbapi_connection: Any, _record: Any) -> None:
+        dbapi_connection.run_async(
+            lambda conn: conn.execute(f"SET statement_timeout = {STATEMENT_TIMEOUT_MS}")
+        )
+
+
+async def allow_long_statements(session: AsyncSession) -> None:
+    """Lift the statement timeout to 15 minutes for the rest of this transaction: the yearly
+    archive and the retention purge delete in bulk."""
+    if STATEMENT_TIMEOUT_MS:
+        await session.execute(text(f"SET LOCAL statement_timeout = '{LONG_STATEMENT_TIMEOUT}'"))
+
 
 async_session_factory = async_sessionmaker(
     bind=engine,

@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.db import get_db
 from fw.core.errors import AppError
-from fw.modules.audit import AuditService
+from fw.modules.audit import AuditService, user_audit_hook
 from fw.modules.identity import (
     SETTING_LOCKOUT_MINUTES,
     SETTING_MAX_FAILED_ATTEMPTS,
@@ -126,6 +126,7 @@ async def refresh_tokens(
     user, new_access_token, new_raw_refresh = await AuthService.refresh_tokens(
         session=session,
         raw_refresh_token=refresh_token,
+        audit=user_audit_hook(session),
     )
     await _refuse_worker_session(session, user, new_raw_refresh)
 

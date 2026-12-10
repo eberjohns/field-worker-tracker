@@ -237,7 +237,8 @@ docker compose logs -f caddy      # wait for "certificate obtained successfully"
 - Until the tracker stack runs (step 6), the site answers `502`. That is expected.
 - Certificates live in the `edge_caddy_data` volume and renew by themselves.
 - **After an update of this repository**, check whether the tracker's site file changed: `diff -r /srv/fwt/infra/edge /srv/edge -x .env`. The CHANGELOG mentions every change.
-  - To apply a change: copy the changed files (`sites/fwt.caddy`, `sites/fwt-staging.caddy`, `sites/fwt-app.conf`) from `/srv/fwt/infra/edge/` to `/srv/edge/sites/`, then `docker compose -f /srv/edge/docker-compose.yml exec caddy caddy reload --config /etc/caddy/Caddyfile`. A change to the edge `docker-compose.yml` or `.env` needs `docker compose up -d` in `/srv/edge` instead.
+  - To apply a change: copy the changed files (`Caddyfile` to `/srv/edge/`; `sites/fwt.caddy`, `sites/fwt-staging.caddy`, `sites/fwt-app.conf` to `/srv/edge/sites/`) from `/srv/fwt/infra/edge/`, then `docker compose -f /srv/edge/docker-compose.yml exec caddy caddy reload --config /etc/caddy/Caddyfile`. A change to the edge `docker-compose.yml` or `.env` needs `docker compose up -d` in `/srv/edge` instead.
+  - v1.62.0 changed `Caddyfile` and `sites/fwt-app.conf`: the security headers are now applied as the response is written (`defer`), replacing the copies the API sends itself, so each header appears once. Check with `curl -sI https://<FWT_DOMAIN>/health/liveness | grep -ci x-content-type-options` (prints `1`).
 
 ---
 

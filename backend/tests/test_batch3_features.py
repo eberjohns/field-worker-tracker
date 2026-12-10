@@ -12,7 +12,7 @@ from uuid import uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, text
 
 from fw.core.db import async_session_factory, engine
 from fw.main import app
@@ -349,6 +349,7 @@ async def teardown_batch3_context(ctx: dict, extra_emp_ids: list | None = None):
             .scalars()
             .all()
         )
+        await session.execute(text("SET LOCAL fwt.bypass_immutability = 'on'"))  # audit_logs
         if users:
             await session.execute(delete(UserSession).where(UserSession.user_id.in_(users)))
             await session.execute(delete(AuditLog).where(AuditLog.actor_user_id.in_(users)))

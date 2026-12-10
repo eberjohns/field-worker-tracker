@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.db import get_db
 from fw.core.errors import AppError
+from fw.core.uploads import check_workbook, read_upload
 from fw.modules.identity import User, get_current_user, require_role
 from fw.modules.jobs.models import JobItem
 from fw.modules.scheduling import (
@@ -476,7 +477,7 @@ async def import_leaves_excel(
 async def _uploaded_file_bytes(request: Request) -> bytes:
     """The uploaded file from a raw body or the first file part of a multipart form."""
     content_type = request.headers.get("content-type", "")
-    body = await request.body()
+    body = await read_upload(request)  # 413 past the upload limit (audit M5)
     if not body:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -498,6 +499,7 @@ async def _uploaded_file_bytes(request: Request) -> bytes:
                 elif isinstance(raw_payload, str):
                     file_bytes = raw_payload.encode()
                 break
+    check_workbook(file_bytes)  # a plain workbook within the limits (audit M5)
     return file_bytes
 
 

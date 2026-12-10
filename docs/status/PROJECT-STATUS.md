@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 10 Dec 2026, v1.61.0 (`feat/deploy-pipeline`)._
+_Last updated: 10 Dec 2026, v1.62.0 (`fix/audit-leftovers`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -85,8 +85,17 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 4. ~~**Temporary passwords**~~ (#69, merged 2 Dec): per-account one-time passwords replace the company default (DEC-72, contract 1.4.0).
 5. **Countries and accommodations** (PR #70, merged, DEC-73): central country list, country-mismatch warnings, New accommodation. **The owner's review fixes** (`feat/default-password-review-fixes`, this batch, DEC-74): the company default password, one server for every country (L3), wizard and form fixes, Live Map search, pending-visit demo data. Both merged (#71); demo run on `fw_db` done (7 Dec). **Payroll screen polish** (#72, merged). Then the October draft review (`feat/payroll-october-review`, this batch, DEC-75 pending client confirmation, DEC-76 confirmed). Both merged (#72, #73); demo re-run on `fw_db` done (7 Dec). Supervision cost to worksites (#74, merged, DEC-77). **Driver Sched and leave pay by type** (`feat/driver-sched-leave-pay`, this batch, DEC-78 pending client confirmation). Both merged (#74, #75); `fw_db` regenerated and the October and November drafts re-run, not approved (8 Dec; October confirmed by the owner). **Demo workbook: mock engineer salaries** (#76, merged 10 Dec): the owner re-imports the Employee_Salary sheet before the client demo. **Full audit 2026-12-09** (#77, merged 10 Dec, findings only, [`reviews/audit-2026-12-09.md`](../reviews/audit-2026-12-09.md)): 2 High, 4 Medium, 5 Low and three owner questions (O7 leave days, O8 Reset database in production, O9 payroll periods always one calendar month). Proposed fix order: a payroll period PR (H1, L3), then a correctness PR (H2, M1, M4, L1, L2, L4, L5), then M2 and M3 after the answers.
 6. **Audit 2026-12-09** (`reviews/audit-2026-12-09.md`, #77, merged 10 Dec), owner's order: (a) the payroll period, H1 + O9 (#78, merged 10 Dec, DEC-79); (b) **correctness** (#79, merged 10 Dec): H2 no-activity watchdog, M1 phone default-password expiry, M2 unpaid leave on working days with the basic as the cap (O7, DEC-80, C7), M3 Clear Database off in production (O8, DEC-81), M4 unchanged re-imports, L1 scope on three reads, L2 each worker's country's day, L3 local web dates, L4 wording and test-only code, L5 country lists; (c) after the deploy pipeline (item 7): H4 (resync for phones offline past the purge; mobile note first), M5 upload limits, M6 the trail query in SQL, M7 Render security headers and the doc-14 gaps.
-7. **Deploy pipeline** (`feat/deploy-pipeline`, this PR, DEC-82): staging and production stacks on the VPS, GitHub Actions deploys (staging on every merge, production by hand with a release tag), runbook 11 §17; Render labelled staging / demo. Then the leftovers of item 6 (c); **M7 includes Render** (security headers on the static site and API responses: Render stays).
-8. Then the pilot user-guide docs PR (the admin guide there takes doc 19 §4, Passwords).
+7. ~~**Deploy pipeline**~~ (#80, merged 10 Dec, DEC-82): staging and production stacks on the VPS, GitHub Actions deploys (staging on every merge, production by hand with a release tag), runbook 11 §17; Render labelled staging / demo. Then the leftovers of item 6 (c); **M7 includes Render** (security headers on the static site and API responses: Render stays).
+8. **Audit leftovers** (`fix/audit-leftovers`, this PR, v1.62.0, DEC-83 proposed): the 1 Dec audit's H4 (the purge raises `sync_cursor_floor`), M5 (upload limits), M6 (the trail in SQL) and M7 (sign-in limits and reused refresh tokens, `audit_logs` append-only trigger, 30 s statement timeout, security headers on API responses and Render's static site, deferred edge headers, CI "Security scans"). Mobile note, no contract change. Doc 14 has no "not implemented yet (audit)" notes left.
+9. **Vite 5 → 6** (follow-up, found by the new scan): `pnpm audit` lists 9 advisories (1 high) in Vite 5.4.21 and its esbuild, all in the development server, none in what ships (`pnpm audit --prod` is clean). The fixes are only in Vite 6.4.4+, a major upgrade that needs the dependency checks (`.agents/rules/dependencies.md`), so it gets its own PR. CI reports them as a warning until then.
+10. Then the pilot user-guide docs PR (the admin guide there takes doc 19 §4, Passwords).
+
+**Owner checks (audit leftovers):**
+- Confirm the sign-in limits (DEC-83): **30 days on the web, 90 on a phone**, and a reused refresh token ending the sign-in. Changing a number is a server setting (`SESSION_MAX_DAYS_WEB`, `SESSION_MAX_DAYS_MOBILE`), no code.
+- **Render static site:** add the six headers by hand (runbook 09 §2 step 4), check `VITE_API_URL` is not set, then check the Live Map in a private window (no CSP errors in the console).
+- **VPS edge** (when set up): copy `Caddyfile` and `sites/fwt-app.conf` to `/srv/edge` and reload Caddy (runbook 11 §5).
+- Send `docs/mobile/note-2026-12-10-sessions-and-sync-floor.md` to the mobile team.
+- After the deploy, everyone signed in stays signed in; their 30 or 90 days count from the deploy.
 
 **Owner checks (deploy pipeline):** add the GitHub secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (and `DEPLOY_PORT` if SSH isn't on 22) after the server steps in runbook 11 §17.2 and §17.3; optionally Required reviewers on the `production` environment. Set `APP_ENV=staging` on Render (runbook 09 §2).
 

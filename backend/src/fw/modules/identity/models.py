@@ -98,6 +98,17 @@ class UserSession(Base):
         default=lambda: datetime.now(UTC),
         nullable=False,
     )
+    # One sign-in and every token rotated from it (audit M7, migration 0040): a reused rotated
+    # token revokes the whole family, and the family ends at its absolute limit.
+    family_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), default=uuid4, nullable=False, index=True
+    )
+    family_started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+    client: Mapped[str] = mapped_column(String(10), default="web", nullable=False)  # web | mobile
 
 
 class CompanyDefaultPassword(Base):

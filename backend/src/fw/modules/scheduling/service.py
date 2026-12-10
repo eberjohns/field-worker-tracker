@@ -4056,7 +4056,8 @@ class SchedulingService:
                 code="FORBIDDEN", message="Only Admin can import leaves", status_code=403
             )
 
-        wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
+        # Rows are read once: read-only mode streams the sheet (audit M5).
+        wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
         sheet = wb.active
         if sheet is None:
             raise AppError(code="INVALID_FILE", message="Excel sheet is empty", status_code=400)

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
 from fw.core.config import get_settings
+from fw.core.db import allow_long_statements
 from fw.core.errors import AppError
 from fw.modules.archive.crypto import (
     compute_sha256,
@@ -31,6 +32,7 @@ from fw.modules.archive.schemas import (
 )
 from fw.modules.audit import AuditService
 from fw.modules.org import Employee
+from fw.modules.sync import SyncService
 
 logger = structlog.get_logger(__name__)
 
@@ -77,6 +79,7 @@ class ArchiveService:
             )
 
         logger.info("Starting yearly archive", year=year, purge_live=purge_live_events)
+        await allow_long_statements(session)  # a year of events: past the 30 s timeout (M7)
 
         # 1. Query records
         events = await ArchiveRepository.query_year_events(session, year)
@@ -261,7 +264,13 @@ class ArchiveService:
         notif_cutoff = now - timedelta(days=notif_months * 30)
         tickets_cutoff = now - timedelta(days=1)
 
+        # Long deletes: this transaction may run past the app's statement timeout (M7).
+        await allow_long_statements(session)
+        # H4: phones whose cursor points into the purged changes must re-sync, so the floor is
+        # raised in the same transaction as the delete.
+        last_purged_id = await ArchiveRepository.last_sync_change_id_before(session, sync_cutoff)
         sync_purged = await ArchiveRepository.purge_expired_sync_changes(session, sync_cutoff)
+        sync_floor = await SyncService.raise_sync_cursor_floor(session, last_purged_id)
         notif_purged = await ArchiveRepository.purge_expired_alerts(session, notif_cutoff)
         tickets_purged = await ArchiveRepository.purge_expired_stream_tickets(
             session, tickets_cutoff
@@ -275,6 +284,7 @@ class ArchiveService:
                 entity_id="retention",
                 diff={
                     "sync_changes_purged": sync_purged,
+                    "sync_cursor_floor": sync_floor,
                     "notifications_purged": notif_purged,
                     "stream_tickets_purged": tickets_purged,
                     "sync_cutoff": sync_cutoff.isoformat(),

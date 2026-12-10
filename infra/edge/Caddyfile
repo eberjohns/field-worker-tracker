@@ -8,6 +8,9 @@
 # Shared security headers. The Content-Security-Policy is per site (it depends on the app).
 (security_headers) {
 	header {
+		# Applied when the response is written, replacing any copy the API sent (it sets the
+		# same headers for hosts without this proxy, e.g. Render): one value each.
+		defer
 		# HTTPS only for a year. No "preload": that is for a whole domain and hard to undo.
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"

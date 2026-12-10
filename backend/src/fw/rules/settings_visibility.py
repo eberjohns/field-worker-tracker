@@ -16,6 +16,10 @@ RETIRED_SETTING_KEYS: Final[frozenset[str]] = frozenset(
     {"default_password", "mobile_default_password"}
 )
 
+# Kept as setting rows by the server itself, never shown or set in Settings: the sync
+# compaction floor, raised by the retention purge (audit 2026-12-01 H4).
+INTERNAL_SETTING_KEYS: Final[frozenset[str]] = frozenset({"sync_cursor_floor"})
+
 # Never shown in plain text (old audit entries, import rows).
 SECRET_SETTING_KEYS: Final[frozenset[str]] = RETIRED_SETTING_KEYS
 

@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.modules.archive.models import ArchiveRecord
@@ -167,6 +167,14 @@ class ArchiveRepository:
             "visits_purged": visits_count,
             "gaps_purged": gaps_count,
         }
+
+    @staticmethod
+    async def last_sync_change_id_before(session: AsyncSession, cutoff_datetime: datetime) -> int:
+        """The highest sync change id older than the cutoff (0 when none): the purge's floor."""
+        value = await session.scalar(
+            select(func.max(SyncChange.id)).where(SyncChange.created_at < cutoff_datetime)
+        )
+        return int(value or 0)
 
     @staticmethod
     async def purge_expired_sync_changes(session: AsyncSession, cutoff_datetime: datetime) -> int:
