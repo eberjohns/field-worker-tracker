@@ -1,4 +1,4 @@
-# Edge proxy (runbook 11). One file per module in sites/; hostnames come from .env.
+# Edge proxy (runbook 12). One file per module in sites/; hostnames come from .env.
 {
 	email {$ACME_EMAIL}
 	# The admin API stays inside the container (reloads and the healthcheck use it).

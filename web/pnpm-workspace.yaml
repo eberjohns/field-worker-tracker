@@ -1,2 +1,7 @@
+# Packages allowed to run their install scripts (esbuild fetches its binary).
+# allowBuilds is what the pinned pnpm (12.16.1, web/Dockerfile) reads; onlyBuiltDependencies is
+# the older setting the client's server added for its earlier builds. Both name esbuild only.
 allowBuilds:
   esbuild: true
+onlyBuiltDependencies:
+  - esbuild

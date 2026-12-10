@@ -1,5 +1,6 @@
 # Web app: build with Node, serve the static files with nginx, which also passes /api and
-# /health to the API container on the same origin (docker-compose.prod.yml, runbook 11).
+# /health to the API container on the same origin (docker-compose.vps.yml, runbook 11;
+# docker-compose.prod.yml, runbook 12).
 
 FROM node:22-alpine AS builder
 

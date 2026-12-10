@@ -1,21 +1,29 @@
 #!/usr/bin/env bash
-# The only thing the GitHub Actions deploy key may run on this server (runbook 11 §17.3).
+# The only thing the GitHub Actions deploy key may run on this server (runbook 11 §6.1).
 #
-# Install it once, owned by root so that a change in the repository can't widen it:
-#   sudo install -o root -g root -m 755 /srv/fwt-staging/infra/deploy/fwt-deploy-gate /usr/local/bin/
-# and put the key in ~deploy/.ssh/authorized_keys behind it (one line):
+# Install it once, owned by root so that a change in the repository can't widen it (someone
+# with sudo):
+#   sudo install -o root -g root -m 755 \
+#     /opt/landscape-sme/modules/field-tracker/field-worker-tracker/infra/deploy/fwt-deploy-gate \
+#     /usr/local/bin/fwt-deploy-gate
+# and put the key in ~fielddev/.ssh/authorized_keys behind it (one line):
 #   command="/usr/local/bin/fwt-deploy-gate",restrict ssh-ed25519 AAAA... github-actions-deploy
 # `restrict` turns off port, agent and X11 forwarding and the terminal; `command=` runs this
 # script whatever the client asked for, and puts the request in SSH_ORIGINAL_COMMAND.
 #
+# The deploy runs as fielddev (rootless Docker). With the key on fielddev it runs directly. With
+# the key on a separate user instead, that user needs exactly this sudo rule, and the gate uses it:
+#   <user> ALL=(fielddev) NOPASSWD: /usr/bin/bash <checkout>/infra/deploy/deploy.sh *
+#
 # Allowed requests; anything else is refused and logged (journalctl -t fwt-deploy-gate):
 #   deploy staging <40-hex commit>
-#   deploy production v<X.Y.Z>
+#   deploy production v<X.Y.Z>      (production: later, on a second hostname)
 #   status staging|production
 set -euo pipefail
 
-STAGING_DIR=${FWT_STAGING_DIR:-/srv/fwt-staging}
+STAGING_DIR=${FWT_STAGING_DIR:-/opt/landscape-sme/modules/field-tracker/field-worker-tracker}
 PRODUCTION_DIR=${FWT_PRODUCTION_DIR:-/srv/fwt}
+RUN_AS=${FWT_RUN_AS:-fielddev}
 REQUEST=${SSH_ORIGINAL_COMMAND:-}
 
 note() { logger -t fwt-deploy-gate "$1" 2> /dev/null || true; }
@@ -24,6 +32,15 @@ refuse() {
   echo "fwt-deploy-gate: refused. Allowed: 'deploy staging <commit>'," \
     "'deploy production vX.Y.Z', 'status staging|production'." >&2
   exit 2
+}
+run_deploy() { # run_deploy <folder> <deploy.sh args...>: as RUN_AS, from the stack's folder
+  local dir=$1
+  shift
+  cd "$dir" 2> /dev/null || { echo "fwt-deploy-gate: no folder $dir" >&2; exit 1; }
+  if [ "$(id -un)" = "$RUN_AS" ]; then
+    exec bash "$dir/infra/deploy/deploy.sh" "$@"
+  fi
+  exec sudo -n -u "$RUN_AS" /usr/bin/bash "$dir/infra/deploy/deploy.sh" "$@"
 }
 
 # Lower-case words, then one or two plain tokens, single spaces: nothing a shell would expand.
@@ -42,9 +59,9 @@ case "$action" in
       production) [[ ${target:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || refuse ;;
     esac
     note "accepted: $REQUEST"
-    exec bash "$dir/infra/deploy/deploy.sh" deploy "$stack" "$target" ;;
+    run_deploy "$dir" deploy "$stack" "$target" ;;
   status)
     [ -z "${target:-}" ] || refuse
-    exec bash "$dir/infra/deploy/deploy.sh" status "$stack" ;;
+    run_deploy "$dir" status "$stack" ;;
   *) refuse ;;
 esac

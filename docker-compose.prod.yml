@@ -1,4 +1,4 @@
-# Field Worker Tracker: the stack for the client's VPS (runbook 11), used twice on one server:
+# Field Worker Tracker: the stack for the client's VPS (runbook 12), used twice on one server:
 #   production  /srv/fwt          .env from .env.production.example  COMPOSE_PROJECT_NAME=fwt
 #   staging     /srv/fwt-staging  .env from .env.staging.example     COMPOSE_PROJECT_NAME=fwt-staging
 # Every name below (images, the internal network, the edge alias) comes from the project name, so
@@ -13,7 +13,7 @@
 # No service publishes a host port. The shared edge proxy (infra/edge) reaches the web
 # container over the external Docker network "edge"; everything else stays on this stack's
 # own network. Sized for a 6 vCPU / 12 GB server shared with other modules: production's limits
-# add up to about 7 GB; staging's .env sets smaller ones (about 2.5 GB, runbook 11 §17).
+# add up to about 7 GB; staging's .env sets smaller ones (about 2.5 GB, runbook 12 §17).
 
 name: fwt
 
@@ -30,8 +30,8 @@ x-backend-env: &backend-env
   DATABASE_URL: postgresql+asyncpg://fw_app:${FWT_DB_APP_PASSWORD:?Set FWT_DB_APP_PASSWORD}@db:5432/fw_db
   DATABASE_MIGRATOR_URL: postgresql+asyncpg://fw_migrator:${FWT_DB_MIGRATOR_PASSWORD:?Set FWT_DB_MIGRATOR_PASSWORD}@db:5432/fw_db
   # The app refuses to start with an empty, short or development secret (audit H5).
-  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (runbook 11 step 4)}
-  ARCHIVE_ENCRYPTION_KEY: ${ARCHIVE_ENCRYPTION_KEY:?Set ARCHIVE_ENCRYPTION_KEY (runbook 11 step 4)}
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (runbook 12 step 4)}
+  ARCHIVE_ENCRYPTION_KEY: ${ARCHIVE_ENCRYPTION_KEY:?Set ARCHIVE_ENCRYPTION_KEY (runbook 12 step 4)}
   ARCHIVE_ENCRYPTION_PREVIOUS_KEYS: ${ARCHIVE_ENCRYPTION_PREVIOUS_KEYS:-[]}
   CORS_ORIGINS: '["https://${FWT_DOMAIN:?Set FWT_DOMAIN}"]'
   RUN_SCHEDULER_IN_API: "false"
@@ -207,7 +207,7 @@ services:
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       PGDATABASE: fw_db
-      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE (runbook 11 step 4)}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE (runbook 12 step 4)}
       BACKUP_CRON: ${BACKUP_CRON:-30 2 * * *}
       BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
       BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-8}

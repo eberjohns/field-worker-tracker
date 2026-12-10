@@ -28,7 +28,7 @@ Usage (from the repo root)::
 
 Refused when ``APP_ENV`` is production or the database is not on this machine. A staging
 database elsewhere (the VPS staging stack, Render's Neon database) is allowed only on purpose:
-``APP_ENV=staging`` and ``--remote-staging <the database's host>`` (runbook 11 §17.5, runbook 09).
+``APP_ENV=staging`` and ``--remote-staging <the database's host>`` (runbook 12 §17.5, runbook 09).
 Demo data only: never run it on a database with real people in it.
 """
 

@@ -1,399 +1,411 @@
-# Runbook 11: Deploying on the client's VPS
+# Runbook 11: The client's server (fieldtracker.italianplanters.com)
 
-**Server:** Contabo, Ubuntu 24.04, Docker and Compose installed, 6 vCPU / 12 GB / 200 GB, shared with future modules.
-**Who runs it:** the operator, over SSH. Every command below runs on the server unless it says otherwise.
-**What you get:**
+**Site:** `https://fieldtracker.italianplanters.com/`. The phone app's API base URL is `https://fieldtracker.italianplanters.com/api` (`docs/mobile/note-2026-12-10-api-base-url.md`).
+**Who runs it:** the operator, over SSH, as a user who may run commands as `fielddev` (`sudo -n -u fielddev …`). Steps marked **(sudo)** need someone with full sudo: they touch the host's nginx or system files.
+**Environment:** `APP_ENV=staging` for now (DEC-84). Production waits for a second hostname (§6.4).
 
 ```
-Internet ──443/80──► edge proxy (Caddy, /srv/edge)   one per server: HTTPS for every module
-                        │  Docker network "edge"
+Internet ──443/80──► host nginx (not Docker; TLS by Certbot; other sites too: RMCS)
+                        │  this site only: proxy to 127.0.0.1:18100     infra/host-nginx/fieldtracker.conf
                         ▼
-                     fwt-web (nginx)  ── /api, /health ──►  api (uvicorn, 3 workers)
-                     static web app                          worker (timed jobs)
-                                                             db (PostgreSQL 16 + PostGIS)
-                                                             backup (daily, encrypted)
-                     project "fwt", network fwt_internal: no ports on the host
+   rootless Docker, user fielddev, Compose project "field-worker-tracker" (docker-compose.vps.yml)
+     web (nginx)  127.0.0.1:18100 ── /api, /health ──►  api (uvicorn)  127.0.0.1:18101
+     app files                                          worker (timed jobs)
+                                                        migrator (runs once per start: migrations)
+                                                        db (PostgreSQL 16 + PostGIS)
+                                                        backup (daily, encrypted, to a host folder)
 ```
 
-- Web app: `https://<FWT_DOMAIN>/`. API, which is also the phone app's base URL: `https://<FWT_DOMAIN>/api`.
-- **Staging** runs on the same server as a second stack (`/srv/fwt-staging`, `staging.<domain>`, demo data only). GitHub Actions deploys every merge to main there and promotes releases to production: section 17. Render + Neon (runbook 09) is a separate **staging / demo** site, demo data only.
-- Files in the repository:
-  - `docker-compose.prod.yml`, `.env.production.example`, `.env.staging.example`;
-  - `infra/edge/` (the shared proxy), `infra/backup/`, `infra/db/`, `infra/server/`;
-  - `infra/smoke-test.sh`, `infra/deploy/` (the deploy script and the SSH gate);
-  - `.github/workflows/deploy-staging.yml`, `.github/workflows/deploy-production.yml`;
-  - `backend/tools/admin_account.py`.
+Every Docker command below is written in full, as the operator types it:
+
+```bash
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose ps
+```
+
+`fielddev`'s Docker socket is not reachable by other users, so a plain `docker …` shows nothing. Run the Compose commands **from the checkout folder**: Compose reads `.env` there, and `.env` names the file and the project.
 
 ---
 
-## Information we need from the client
+## 1. What runs where
 
-Collect these before starting. Items 1 to 5 block the first deploy.
-
-- [ ] **1. Hostname.** The hostname for the tracker, for example `tracker.<their domain>`, and who manages DNS for the domain. They create an **A record** for it pointing at the server's IPv4 address. If the server has IPv6, they also create an **AAAA record** for its IPv6 address.
-- [ ] **2. Server access.** The server's IP address and the first root login. Contabo sends the root password by email. After step 1 only key logins remain.
-- [ ] **3. Certificate email.** An email address for certificate notices from Let's Encrypt. Use an address someone reads.
-- [ ] **4. Password manager.** Where the secrets are kept (a password manager), and who besides the operator can open it. The backup passphrase and the archive key must survive the loss of the server.
-- [ ] **5. Off-server backups.** Where off-server backups go: the provider (any S3-compatible storage, for example the same provider's Object Storage, Backblaze B2 or Wasabi, or an SFTP server), the bucket or folder, and the access keys. Or a written decision to keep local copies only (not recommended: a lost server loses them too).
-- [ ] **6. Google Maps.** Access to the Google Cloud project that holds the Maps browser key, so it can be restricted to the new hostname (step 8). Or a new key and Map ID for production.
-- [ ] **7. Country and time zone.** `DEPLOYMENT_COUNTRY` (AE or SA) and the time zone for the backup schedule.
-- [ ] **8. Starting data.** Start empty and import the master workbook, or carry over the pilot data from Render? Moving the Render data needs a separate one-off script: ask for it.
-- [ ] **9. The Admin.** The person who receives the Admin account (ADMIN001).
-- [ ] **10. Maintenance.** A maintenance window for updates, and whether automatic security reboots at 04:00 (server time) are acceptable.
-- [ ] **11. Other modules.** Other modules planned on this server: their hostnames and rough size, for section 15.
-- [ ] **12. Mobile app.** When the mobile team will ship a build pointing at `https://<FWT_DOMAIN>/api` (`docs/mobile/note-2026-12-02-production-base-url.md`).
-- [ ] **13. Staging hostname.** A second A record, for example `staging.<their domain>`, for the staging stack (section 17).
-
----
-
-## 1. Server hardening (once)
-
-### 1.1 First login and updates
-
-From your PC:
-
-```bash
-ssh-copy-id root@<server-ip>      # your public key; uses the root password once
-ssh root@<server-ip>
-```
-
-On the server:
-
-```bash
-apt update && apt full-upgrade -y
-timedatectl set-timezone UTC      # the server clock in UTC; the app uses each site's own time
-```
-
-### 1.2 Deploy user
-
-```bash
-adduser --disabled-password --gecos "" deploy
-usermod -aG sudo,docker deploy
-passwd deploy                     # a password for sudo only (it can't be used to log in)
-rsync --archive --chown=deploy:deploy ~/.ssh /home/deploy
-```
-
-Membership of the `docker` group is as powerful as root. Give the deploy account only to people who would also get root.
-
-### 1.3 SSH: keys only, no root login
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/<github-owner>/field-worker-tracker/main/infra/server/sshd-hardening.conf \
-  -o /etc/ssh/sshd_config.d/99-fwt-hardening.conf   # or paste the file's contents
-sshd -t && systemctl restart ssh
-```
-
-**Before closing the root session**, open a second terminal on your PC and check:
-
-- `ssh deploy@<server-ip>` works;
-- `ssh root@<server-ip>` is refused.
-
-From now on, work as `deploy` and use `sudo` where shown.
-
-### 1.4 Firewall: only 22, 80 and 443
-
-```bash
-sudo ufw default deny incoming
-sudo ufw default allow outgoing
-sudo ufw allow OpenSSH
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-sudo ufw allow 443/udp            # HTTP/3
-sudo ufw enable
-sudo ufw status verbose
-```
-
-### 1.5 Stop Docker bypassing the firewall
-
-A port that a container publishes is opened by Docker's own rules and skips ufw. Our stack publishes nothing; only the edge proxy publishes 80 and 443. This step makes sure an accidental `ports:` line in a future module can't open a port to the internet:
-
-```bash
-sudo cp /etc/ufw/after.rules /etc/ufw/after.rules.bak
-cat infra/server/ufw-docker-after.rules | sudo tee -a /etc/ufw/after.rules   # after step 3's clone
-sudo ufw route allow proto tcp from any to any port 80
-sudo ufw route allow proto tcp from any to any port 443
-sudo ufw route allow proto udp from any to any port 443
-sudo ufw reload
-```
-
-This needs the repository (step 3). Come back to it then, before the first deploy.
-
-**Check it after the first deploy (step 6).** From your PC:
-
-- `curl -I https://<FWT_DOMAIN>` works;
-- `nc -zv -w 3 <server-ip> 5432` and `nc -zv -w 3 <server-ip> 8000` time out.
-
-On the server, a test container must not be reachable from outside either:
-
-```bash
-docker run --rm -d --name porttest -p 8081:80 nginx:1.27-alpine
-#   from your PC: curl -m 5 http://<server-ip>:8081  -> must time out
-docker stop porttest
-```
-
-### 1.6 Automatic security updates, fail2ban, Docker logs
-
-```bash
-sudo apt install -y unattended-upgrades fail2ban
-sudo dpkg-reconfigure -plow unattended-upgrades          # answer Yes
-sudo tee /etc/apt/apt.conf.d/52fwt-reboot <<'EOF'
-Unattended-Upgrade::Automatic-Reboot "true";
-Unattended-Upgrade::Automatic-Reboot-Time "04:00";
-EOF
-sudo cp infra/server/fail2ban-jail.local /etc/fail2ban/jail.local   # after step 3
-sudo systemctl enable --now fail2ban && sudo fail2ban-client status sshd
-
-# Log rotation and live-restore for every container on the server (other modules too):
-sudo cp infra/server/docker-daemon.json /etc/docker/daemon.json     # after step 3
-sudo systemctl restart docker
-```
-
-- Every container has `restart: unless-stopped`, so the stack comes back by itself after a reboot.
-- Leave out the reboot file if the client didn't accept automatic reboots (item 10). Then reboot by hand when `/var/run/reboot-required` exists.
-
----
-
-## 2. DNS check
-
-From your PC, both must print the server's IP address:
-
-```bash
-dig +short <FWT_DOMAIN>
-dig +short <FWT_DOMAIN> @1.1.1.1
-```
-
-Wait until they do before step 6. Let's Encrypt checks the hostname from outside, and repeated failures are rate-limited for an hour.
-
----
-
-## 3. Get the code (read-only deploy key)
-
-As `deploy`:
-
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/fwt_deploy -N "" -C "fwt deploy key"
-cat ~/.ssh/fwt_deploy.pub
-```
-
-1. On GitHub, open the repository's **Settings → Deploy keys → Add deploy key**.
-2. Paste the public key. **Leave "Allow write access" unticked.**
-3. Then, on the server:
-
-```bash
-cat >> ~/.ssh/config <<'EOF'
-Host github-fwt
-  HostName github.com
-  User git
-  IdentityFile ~/.ssh/fwt_deploy
-  IdentitiesOnly yes
-EOF
-sudo mkdir -p /srv/fwt && sudo chown deploy:deploy /srv/fwt
-git clone github-fwt:<github-owner>/field-worker-tracker.git /srv/fwt
-cd /srv/fwt && git log --oneline -1
-```
-
-Now finish steps 1.5 and 1.6, which need the files in `infra/server/`.
-
----
-
-## 4. Settings and secrets
-
-```bash
-cd /srv/fwt
-cp .env.production.example .env
-chmod 600 .env
-nano .env
-```
-
-The file explains each value. Generate every secret on the server, one per variable:
-
-| Variable | How |
+| | |
 |---|---|
-| `POSTGRES_PASSWORD`, `FWT_DB_MIGRATOR_PASSWORD`, `FWT_DB_APP_PASSWORD` | `openssl rand -hex 32` (letters and digits only: safe inside the database URL) |
-| `JWT_SECRET` | `openssl rand -base64 48` |
-| `ARCHIVE_ENCRYPTION_KEY` | `openssl rand -base64 48`. Any text of 32+ characters; the app derives the AES-256 key from it with SHA-256 |
-| `BACKUP_PASSPHRASE` | `openssl rand -base64 48` |
+| Checkout | `/opt/landscape-sme/modules/field-tracker/field-worker-tracker`, a git checkout of `main`, owned by `fielddev` |
+| Settings | `.env` in the checkout (from `.env.vps.example`), owned by `fielddev`, `chmod 600`, never committed |
+| Compose | `docker-compose.vps.yml`, project `field-worker-tracker` |
+| Services | `db`, `migrator`, `api`, `worker`, `web`, `backup` |
+| Ports | `web` on `127.0.0.1:18100` (the host nginx's target), `api` on `127.0.0.1:18101` (checks on the server only). Nothing else is published |
+| Volumes | `fieldtracker_dev_db` (database) and `fieldtracker_dev_storage` (uploads, archives). Declared `external`: Compose never creates or deletes them, so even `down -v` keeps the data |
+| Backups | `/opt/landscape-sme/modules/field-tracker/backups` (`FWT_BACKUP_DIR`), owned by `fielddev` |
+| Host nginx site | the file in `/etc/nginx/sites-enabled/` that serves `fieldtracker.italianplanters.com`; suggested content `infra/host-nginx/fieldtracker.conf` (§8) |
 
-- **Copy every secret into the client's password manager now.** Without `BACKUP_PASSPHRASE` no backup can be restored. Without `ARCHIVE_ENCRYPTION_KEY` no archive can be read.
-- The app refuses to start (`APP_ENV=production`) when `JWT_SECRET` or `ARCHIVE_ENCRYPTION_KEY` is empty, shorter than 32 characters or a development value. Compose refuses when any required value is missing and names it.
-- `.env` sets `COMPOSE_FILE=docker-compose.prod.yml`. Inside `/srv/fwt`, a plain `docker compose …` therefore uses the production stack.
+**On every start:**
+1. `db` becomes healthy.
+2. `migrator` runs `alembic upgrade head` as `fw_migrator`. Then `tools/grant_app_roles.py` gives `fw_app` (and `fw_readonly`, if it exists) their rights on every table. It exits 0.
+3. Only then do `api` and `worker` start. A failed migration stops there, and the API is not started on the new version.
+
+`worker` runs the timed jobs (`RUN_SCHEDULER_IN_API=false`). Every service has a health check; the worker's reads a heartbeat it writes every 30 s.
 
 ---
 
-## 5. Edge proxy (once per server)
+## 2. One-time update from the server's first setup (December 2026)
 
-The proxy serves every module on this server, so it runs from its own folder, not from inside this repository. That way an update of one module never moves it.
+Before this, the server ran the teammate's `docker-compose.dev.yml`:
+- the same project, service names, ports and volumes;
+- no migration step;
+- the database at migration `0034`.
+
+This section moves it to `docker-compose.vps.yml` on `main`, keeping the data. Do it in one sitting, in this order. The site is down for a few minutes during §2.6 only.
+
+### 2.1 Read-only checks
 
 ```bash
-docker network create edge
-sudo mkdir -p /srv/edge && sudo chown deploy:deploy /srv/edge
-cp -r /srv/fwt/infra/edge/. /srv/edge/
-cd /srv/edge
-cp .env.example .env && chmod 600 .env && nano .env      # ACME_EMAIL, FWT_DOMAIN, FWT_STAGING_DOMAIN; EDGE_TLS=acme
-docker compose up -d
-docker compose logs -f caddy      # wait for "certificate obtained successfully" for FWT_DOMAIN
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+stat -c '%U:%G %a' .                     # who owns the checkout (used in §2.3 and §2.4)
+git status --short; git log --oneline -1 # the teammate's edits, and the commit the server runs
+getent passwd fielddev                   # the last field must be a real shell (/bin/bash), not nologin
+loginctl show-user fielddev -p Linger    # Linger=yes: fielddev's Docker starts at boot
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock ps -a --format '{{.Names}}  {{.Image}}  {{.Status}}'
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock volume ls --format '{{.Name}}' | grep fieldtracker_dev
 ```
 
-- Until the tracker stack runs (step 6), the site answers `502`. That is expected.
-- Certificates live in the `edge_caddy_data` volume and renew by themselves.
-- **After an update of this repository**, check whether the tracker's site file changed: `diff -r /srv/fwt/infra/edge /srv/edge -x .env`. The CHANGELOG mentions every change.
-  - To apply a change: copy the changed files (`Caddyfile` to `/srv/edge/`; `sites/fwt.caddy`, `sites/fwt-staging.caddy`, `sites/fwt-app.conf` to `/srv/edge/sites/`) from `/srv/fwt/infra/edge/`, then `docker compose -f /srv/edge/docker-compose.yml exec caddy caddy reload --config /etc/caddy/Caddyfile`. A change to the edge `docker-compose.yml` or `.env` needs `docker compose up -d` in `/srv/edge` instead.
-  - v1.62.0 changed `Caddyfile` and `sites/fwt-app.conf`: the security headers are now applied as the response is written (`defer`), replacing the copies the API sends itself, so each header appears once. Check with `curl -sI https://<FWT_DOMAIN>/health/liveness | grep -ci x-content-type-options` (prints `1`).
+**Write down the container names.** §2.6 stops them by name.
 
----
-
-## 6. First deploy
+The database's name and superuser, as the existing volume has them (no passwords are shown):
 
 ```bash
-cd /srv/fwt
-sudo mkdir -p /var/backups/fwt             # FWT_BACKUP_DIR
-docker compose up -d --build               # builds, migrates, starts (5 to 10 minutes the first time)
-docker compose ps                          # db, api, web: healthy; worker, backup: running
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock exec field-worker-tracker-db-1 sh -c 'echo "POSTGRES_USER=$POSTGRES_USER POSTGRES_DB=$POSTGRES_DB"'
 ```
 
-- On an empty database, the database container creates the `fw_migrator` and `fw_app` roles and PostGIS (`infra/db/init-roles.sh`).
-- Then `migrator` runs every migration once and stops (state `exited (0)`). `api` and `worker` start only after it succeeds.
+(If the database container has another name, use the one from the list above here and in §2.2.)
 
-Then run the smoke test (section 10) and finish step 1.5's check.
-
----
-
-## 7. The first Admin
+The migration and who owns the tables:
 
 ```bash
-docker compose exec api python tools/admin_account.py create --generate
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock exec -i field-worker-tracker-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT version_num FROM alembic_version;
+SELECT tableowner, count(*) FROM pg_tables WHERE schemaname = 'public' GROUP BY 1;
+SELECT rolname, rolsuper FROM pg_roles WHERE rolname LIKE 'fw\_%' ORDER BY 1;
+SQL
 ```
 
-- It prints a temporary password **once**. Hand it to the Admin (item 9) through the password manager.
-- At the first sign-in the Admin must choose their own password.
-- Without `--generate`, you type the password twice, hidden. It needs at least 12 characters.
-- The tool refuses when an Admin already exists. The system has one standalone Admin, ADMIN001.
+What you should see:
+- `0034_…` as the migration;
+- the tables owned by `fw_migrator` (`spatial_ref_sys` may belong to the superuser);
+- the roles `fw_app`, `fw_migrator` and `fw_readonly`.
 
----
+**Stop and send us the output** if the tables belong to another role and `fw_migrator` is not a superuser (`rolsuper` = `f`). The migrations run as `fw_migrator`, and they would fail on tables it doesn't own.
 
-## 8. Google Maps key for the new hostname
+### 2.2 A backup, before anything changes
 
-In Google Cloud Console → **APIs & Services → Credentials**, open the browser key (or make a production key, which is better: runbook 08):
-
-1. **Application restrictions → Websites:** add `https://<FWT_DOMAIN>/*`. A production-only key should list nothing else.
-2. **API restrictions:** Maps JavaScript API and Geocoding API only.
-3. In `/srv/fwt/.env`, set `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`, then rebuild the web app (the values are built into it):
-
-   ```bash
-   docker compose up -d --build web
-   ```
-
-4. Check: open **Live Map** in Chrome, press F12 → Console. There must be no `RefererNotAllowedMapError` and no `Content Security Policy` message. The edge proxy's CSP allows Google Maps' scripts, WebAssembly, tiles, fonts and workers. A CSP message names what was blocked; report it, and don't loosen the policy by hand.
-
-The Android key is separate: `docs/mobile/google-maps-key.md`.
-
----
-
-## 9. Import the data
-
-Sign in as the Admin at `https://<FWT_DOMAIN>/`:
-
-1. **Settings:** check the company settings and the time rules. In **Settings › Passwords**, set the **company default password** (DEC-74). Every new and imported account signs in with it and must change it. Keep it in the password manager.
-2. **Imports:** upload the master workbook, read the preview (errors block the commit; warnings don't), then commit. Runbook 05 covers the details. Import the pilot crew, sites and time rules first. An old workbook's `default_password` row is skipped with a warning.
-3. **First sign-in:** tell the supervisors the default password; each person signs in with their Tally ID and the default and chooses their own. It expires after 7 days (`default_password_max_days`) for anyone who hasn't changed it: then **Reset password** on their profile puts them back on the default.
-4. **Settings → System → Scheduled jobs:** the jobs show their last run. **Run due jobs now** runs what is due.
-
-To carry over the pilot data from Render instead (item 8), ask for the one-off migration script. Don't import over it.
-
-**No Clear Database here (DEC-81).** With `APP_ENV=production`, Settings has no Clear Database tab and the API refuses it (403 `RESET_DISABLED`); `tools/reset_database.py` refuses too. To start over, restore a backup (§13.5).
-
----
-
-## 10. Smoke test (after every deploy)
+The new backup service doesn't run yet, so this one is made by hand. The folder must belong to `fielddev`:
 
 ```bash
-cd /srv/fwt && ./infra/smoke-test.sh
+sudo -n -u fielddev mkdir -p /opt/landscape-sme/modules/field-tracker/backups/before-vps-switch
+# If that fails (fielddev may not write in /opt/landscape-sme/modules/field-tracker), (sudo):
+#   sudo install -d -o fielddev -g fielddev -m 700 /opt/landscape-sme/modules/field-tracker/backups
 ```
 
-It checks:
-
-- health and database over HTTPS;
-- the running API version against this checkout's `version.json`;
-- the sign-in page and its security headers (CSP with Google Maps);
-- the API on the same origin, and HTTP → HTTPS;
-- every container's state;
-- the worker's last job run, and the last backup with its off-server copy.
-
-Each line is PASS, WARN or FAIL, and the script exits 1 on any FAIL. Right after a deploy, "still starting" and "no backup yet" are WARN: run it again a minute later, or make a backup now (section 13).
-
----
-
-## 11. Updating to a new version
-
-**Normally the Deploy production workflow does this** (section 17.6): backup, build, migrations, smoke test, and a record in `.deploy/`. On the server the same is `bash infra/deploy/deploy.sh deploy production vX.Y.Z`. The steps below are the manual way, for when the script can't run:
+The database (custom format), copied out of the container:
 
 ```bash
-cd /srv/fwt
-git fetch && git log --oneline HEAD..origin/main         # what is coming
-git diff --stat HEAD origin/main -- backend/migrations   # does it change the database?
-docker compose exec backup backup.sh                     # a backup just before the update
-git rev-parse HEAD > ~/fwt-previous-commit
-docker tag fwt-backend:current fwt-backend:previous
-docker tag fwt-web:current fwt-web:previous
-git pull --ff-only
-docker compose up -d --build        # migrations run first, automatically; then api/worker restart
-./infra/smoke-test.sh
-docker image prune -f               # removes untagged old images; :previous is kept
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock exec field-worker-tracker-db-1 sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --compress=6 -f /tmp/before-vps-switch.dump'
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock cp field-worker-tracker-db-1:/tmp/before-vps-switch.dump /opt/landscape-sme/modules/field-tracker/backups/before-vps-switch/db.dump
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock exec field-worker-tracker-db-1 rm /tmp/before-vps-switch.dump
 ```
 
-- The API is down for a few seconds while its container is replaced.
-- If the migration fails, `docker compose up` stops with an error, and `api` and `worker` are not started on the new version. Read `docker compose logs migrator`, then go to section 12.
-- If the release notes say the edge proxy changed, see section 5.
-
----
-
-## 12. Rollback
-
-With the deploy pipeline, start at section 17.7. This section is the manual way.
-
-**A. The release did not change the database** (section 11 showed no `backend/migrations` change):
+The uploaded files:
 
 ```bash
-cd /srv/fwt
-git checkout "$(cat ~/fwt-previous-commit)"
-docker tag fwt-backend:previous fwt-backend:current
-docker tag fwt-web:previous fwt-web:current
-docker compose up -d --no-build
-./infra/smoke-test.sh
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock run --rm -v fieldtracker_dev_storage:/storage:ro -v /opt/landscape-sme/modules/field-tracker/backups/before-vps-switch:/b postgis/postgis:16-3.5 tar -czf /b/files.tar.gz -C /storage .
 ```
 
-Fix forward later, then return with `git checkout main && git pull --ff-only && docker compose up -d --build`.
+Check that the dump reads back (it lists its contents), then make both copies owner-only:
 
-**B. The release changed the database.** Old code on a newer database may fail. Choose one:
+```bash
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock run --rm -v /opt/landscape-sme/modules/field-tracker/backups/before-vps-switch:/b:ro postgis/postgis:16-3.5 pg_restore --list /b/db.dump | head -5
+sudo -n -u fielddev chmod 600 /opt/landscape-sme/modules/field-tracker/backups/before-vps-switch/*
+```
 
-- **Restore the backup made in section 11** (section 13.5). This is the safe choice when little has been entered since. Anything entered after the backup is lost.
-- **Step the database back** with the developer's guidance. Some migrations only change data and can't be undone exactly:
+These copies are **not encrypted**. Delete them once the first encrypted backup and its drill have passed (§2.8).
+
+### 2.3 Save the teammate's edits on a branch
+
+Run as the checkout's owner (§2.1). First, keep their settings file, which holds the passwords:
+
+```bash
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+[ -f .env ] && cp -a .env /opt/landscape-sme/modules/field-tracker/backups/before-vps-switch/env.old
+git status --short        # their edits, plus untracked infra/init-db.sh and docker-compose.dev.yml
+```
+
+Then commit their edits on a local branch:
+
+```bash
+git switch -c vps-local-before-2026-12
+git add -u
+git add infra/init-db.sh docker-compose.dev.yml
+git status --short        # check: no .env and no other file with passwords is staged
+git commit -m "The server's local changes before docker-compose.vps.yml (runbook 11 §2.3)"
+```
+
+- The branch stays on the server, for reference and for the way back (§2.9). Don't push it if `docker-compose.dev.yml` has passwords written in it.
+- **Send `infra/init-db.sh` to the developer.** It has no secrets. `main` uses `infra/db/init-roles.sh` for a new, empty volume; anything the teammate's file does beyond that gets folded in. The existing volume never runs either script again.
+
+### 2.4 The checkout on `main`, owned by `fielddev`
+
+The running containers don't need the files, so the site stays up. Still as the checkout's owner:
+
+```bash
+git fetch origin
+git switch --detach origin/main
+git log --oneline -1
+```
+
+Then hand the folder to `fielddev`. The deploy script runs as `fielddev`, and it must be able to update the checkout. **(sudo)** Skip this if `fielddev` already owns it:
+
+```bash
+sudo chown -R fielddev:fielddev /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+```
+
+From now on, run git in this folder as `fielddev`, for example `sudo -n -u fielddev git log --oneline -1`.
+
+### 2.5 The settings file
+
+```bash
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev cp .env.vps.example .env
+sudo -n -u fielddev chmod 600 .env
+sudo -n -H -u fielddev nano .env
+```
+
+Fill it from the old settings. They are in `backups/before-vps-switch/env.old`, in the old `docker-compose.dev.yml` on the branch, or in the old containers' settings. To list a container's settings (this shows secrets, so use a private terminal):
+
+```bash
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock inspect field-worker-tracker-api-1 --format '{{range .Config.Env}}{{println .}}{{end}}'
+```
+
+| In `.env` | Where the value comes from |
+|---|---|
+| `FWT_DB_NAME`, `POSTGRES_USER` | §2.1 (`POSTGRES_DB`, `POSTGRES_USER`) |
+| `POSTGRES_PASSWORD` | the old db container's `POSTGRES_PASSWORD` |
+| `FWT_DB_APP_PASSWORD` | the password in the old `DATABASE_URL` (`fw_app:<password>@…`) |
+| `FWT_DB_MIGRATOR_PASSWORD` | the password in the old `DATABASE_MIGRATOR_URL`, or the one `infra/init-db.sh` set for `fw_migrator` |
+| `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY` | the old api container's values. **Reuse them:** a new `JWT_SECRET` signs everyone out, and a new archive key can't open the archives made before |
+| `VITE_GOOGLE_MAPS_API_KEY`, `VITE_GOOGLE_MAPS_MAP_ID` | the old web build's values (§2.8 checks the key's referrers) |
+| `BACKUP_PASSPHRASE` | **new**: `openssl rand -base64 48`. Store it in the password manager: no backup can be restored without it |
+| `FWT_DOMAIN`, `APP_ENV`, `COMPOSE_*`, `FWT_BACKUP_DIR` | keep the example's values |
+
+Check that every required value is set (it prints nothing when all is well):
+
+```bash
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose config --quiet
+```
+
+### 2.6 Build, migrate, start
+
+Build first, while the old site still runs (5 to 10 minutes):
+
+```bash
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose build
+```
+
+Stop the old containers **by the names §2.1 listed**. Do this even when they have the same names as the new ones: two databases must never run on one volume. The site is down from here:
+
+```bash
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock stop <the names from §2.1>
+```
+
+Start the new stack. The `migrator` runs the migrations from `0034` to the latest, then `api` and `worker` start:
+
+```bash
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose up -d
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose ps
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose logs migrator
+```
+
+`compose ps` should show `db`, `api`, `worker` and `web` healthy, `backup` running, and `migrator` `exited (0)`. Its log ends with `grant_app_roles: rights checked for fw_app, fw_readonly`.
+
+- **If the migrator fails,** `api` and `worker` don't start. Read its log and go to §2.9.
+- **If the old containers had other names** (Compose reports orphans, or `ps -a` still lists them stopped), remove them once the site works. This never removes a volume:
 
   ```bash
-  docker compose run --rm migrator alembic downgrade <revision before the update>
+  sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock rm <old names>
   ```
 
-  Then do A.
+### 2.7 The host nginx (sudo)
+
+Someone with sudo applies `infra/host-nginx/fieldtracker.conf` (§8). It adds:
+- the security headers, one copy each, with a CSP that allows Google Maps;
+- 12 MB uploads (today a workbook over 1 MB gets `413`);
+- the live map's stream, unbuffered with a long read timeout;
+- no version in the `Server` header.
+
+1. Find this site's file and keep a copy:
+
+   ```bash
+   grep -l "fieldtracker.italianplanters.com" /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf 2>/dev/null
+   sudo cp -a /etc/nginx/sites-available/<that file> /root/<that file>.before-fwt
+   ```
+
+2. Replace the file's two server blocks for `fieldtracker.italianplanters.com` with the ones in `infra/host-nginx/fieldtracker.conf`.
+   - **Keep the lines marked `# managed by Certbot` exactly as the current file has them.**
+   - Don't touch any other file or site.
+3. Test, and reload only if the test passes:
+
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+**The way back:** copy the saved file back, then run `sudo nginx -t && sudo systemctl reload nginx` again.
+
+### 2.8 Check it
+
+```bash
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev ./infra/smoke-test.sh
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec api sh -c 'test -w /app/storage && echo storage writable'
+```
+
+The smoke test must end with `Smoke test passed.`. Two of its lines are WARN until the first backup: "no backup yet" and "no off-server copy". From a PC, `./infra/smoke-test.sh --http-only https://fieldtracker.italianplanters.com` runs the HTTPS checks.
+
+Then:
+
+1. **The first encrypted backup, and a restore drill:**
+
+   ```bash
+   sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec backup backup.sh
+   sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec backup restore.sh drill
+   ```
+
+   When both pass, delete the unencrypted copies from §2.2:
+
+   ```bash
+   sudo -n -u fielddev rm -r /opt/landscape-sme/modules/field-tracker/backups/before-vps-switch
+   ```
+
+   Keep `env.old` in the password manager first if you want it.
+2. **The Google Maps key** (Google Cloud Console → Credentials, the browser key): its website restrictions must include `https://fieldtracker.italianplanters.com/*` (runbook 08). Then open **Live Map** in Chrome and press F12: the Console must show no `RefererNotAllowedMapError` and no `Content Security Policy` errors.
+3. **Sign in as the Admin** and open **Settings → System → Scheduled jobs**: the jobs show recent runs.
+4. **The live map** updates without reloading the page. That is the event stream through both nginx layers.
+
+### 2.9 If it goes wrong
+
+**Before §2.6's `up`:** nothing has changed for the site. Restart the old containers:
+
+```bash
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock start <the names from §2.1>
+```
+
+**After the migrations ran:** the old code expects the database at `0034`. Go back to the old stack with the §2.2 copy. The current database is renamed and kept, not deleted:
+
+```bash
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose down       # the volumes stay (external)
+sudo -n -u fielddev git switch vps-local-before-2026-12
+sudo -n -u fielddev cp /opt/landscape-sme/modules/field-tracker/backups/before-vps-switch/env.old .env   # if §2.3 saved one
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose -f docker-compose.dev.yml up -d db
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock cp /opt/landscape-sme/modules/field-tracker/backups/before-vps-switch/db.dump field-worker-tracker-db-1:/tmp/db.dump
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock exec field-worker-tracker-db-1 sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "ALTER DATABASE \"$POSTGRES_DB\" RENAME TO fw_after_switch" -c "CREATE DATABASE \"$POSTGRES_DB\" TEMPLATE template0" && pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error /tmp/db.dump'
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose -f docker-compose.dev.yml up -d
+```
+
+Then tell us what failed. When the site works again, drop `fw_after_switch`.
 
 ---
 
-## 13. Backups
+## 3. Updating to a new version
 
-### 13.1 What runs
+**Normally automatic.** Once §6 is set up, every merge to `main` deploys here after CI passes (GitHub Actions → Deploy staging). The deploy script:
+1. takes a backup (`predeploy/`);
+2. checks the commit is on `main` and doesn't go back past a migration;
+3. builds and starts; the migrator runs first;
+4. waits for the health checks and runs the smoke test;
+5. records the result in `.deploy/`.
+
+**By hand, with the same script:**
+
+```bash
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev bash infra/deploy/deploy.sh deploy staging <full commit id on main>
+sudo -n -u fielddev bash infra/deploy/deploy.sh status staging
+```
+
+**Without the script** (only if it can't run):
+
+```bash
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev git fetch origin main
+sudo -n -u fielddev git log --oneline HEAD..origin/main                      # what is coming
+sudo -n -u fielddev git diff --stat HEAD origin/main -- backend/migrations   # database changes?
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec backup backup.sh predeploy manual-$(date +%Y%m%d)
+sudo -n -u fielddev git rev-parse HEAD > /tmp/fwt-previous-commit
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock image tag field-worker-tracker-backend:current field-worker-tracker-backend:previous
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock image tag field-worker-tracker-web:current field-worker-tracker-web:previous
+sudo -n -u fielddev git switch --detach origin/main
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose up -d --build
+sudo -n -u fielddev ./infra/smoke-test.sh
+```
+
+- The API is down for a few seconds while its container is replaced, plus the time any migrations take.
+- When the CHANGELOG says `infra/host-nginx/fieldtracker.conf` changed, apply it as in §2.7 (sudo).
+- When it says `infra/deploy/fwt-deploy-gate` changed, install it again (§6.1, sudo).
+
+---
+
+## 4. Rollback
+
+When a deploy fails, the script prints the way back. Nothing is rolled back by itself, so the database is never stepped back without a person deciding.
+
+**A. The release added no migration.** Deploy the previous commit. The deploy summary names it, as does `.deploy/history`:
+
+```bash
+sudo -n -u fielddev bash infra/deploy/deploy.sh deploy staging <previous commit>
+```
+
+Without the script, use the images kept as `:previous`:
+
+```bash
+sudo -n -u fielddev git switch --detach "$(cat /tmp/fwt-previous-commit)"
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock image tag field-worker-tracker-backend:previous field-worker-tracker-backend:current
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock image tag field-worker-tracker-web:previous field-worker-tracker-web:current
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose up -d --no-build
+sudo -n -u fielddev ./infra/smoke-test.sh
+```
+
+**B. The release added migrations that ran.** The script refuses to go back past them ("lacks N migration(s)"). Choose one, with the owner:
+- **Restore the backup taken just before the deploy** (§5.5, the `predeploy/` file the summary names), then do A. Anything entered after that backup is lost.
+- **Fix forward:** merge a fix to `main`. This is often the better choice when the problem is small.
+
+---
+
+## 5. Backups
+
+### 5.1 What runs
 
 The `backup` container runs daily at `BACKUP_CRON` (default 02:30, `FWT_TIMEZONE`). Each run:
-
-1. dumps the database (`pg_dump`, custom format, compressed) and the uploaded files (`storage` volume, tar.gz);
+1. dumps the database (`pg_dump`, custom format) and the uploaded files (`fieldtracker_dev_storage`);
 2. encrypts both with gpg (AES-256, `BACKUP_PASSPHRASE`) and checks that the database copy reads back;
-3. keeps **14 daily** copies in `/var/backups/fwt/daily`, and on Sundays a **weekly** copy (8 kept) in `/var/backups/fwt/weekly`;
-4. mirrors both folders to `BACKUP_REMOTE` with rclone, when it is set (and `predeploy/`, below);
-5. writes `/var/backups/fwt/status.json`, which the smoke test reads. Failures go to `docker compose logs backup`.
+3. keeps **14 daily** copies in `<backups>/daily` and, on Sundays, a **weekly** copy (8 kept) in `<backups>/weekly`;
+4. copies everything to `BACKUP_REMOTE` when it is set (§5.2);
+5. writes `<backups>/status.json`, which the smoke test reads.
 
-Before each production deploy, the deploy script also runs `backup.sh predeploy <release>`: the same backup, into `/var/backups/fwt/predeploy/` with the release in the name (`fwt-db-<time>-before-v1.57.0.dump.gpg`), 5 kept (`BACKUP_KEEP_PREDEPLOY`). The daily copies are not touched. `restore.sh` finds these files by name too.
+`<backups>` is `/opt/landscape-sme/modules/field-tracker/backups`. The container runs as root, which rootless Docker maps to `fielddev`, so the files belong to `fielddev`.
 
-### 13.2 Off-server copies (rclone)
+**Before every deploy**, the script also runs `backup.sh predeploy <label>` (`FWT_PREDEPLOY_BACKUP=1`). It writes to `<backups>/predeploy/`, named after the version and commit, and keeps 5.
 
-1. Write the rclone configuration for the client's storage (item 5) to `/srv/fwt/infra/backup/rclone/rclone.conf`. That file is git-ignored. Example for S3-compatible storage:
+### 5.2 Off-server copies (optional)
+
+A copy on this server alone is lost with the server. To add one:
+
+1. Write the rclone configuration for the storage to `infra/backup/rclone/rclone.conf` in the checkout. That file is git-ignored. Make it owner-only:
+
+   ```bash
+   sudo -n -u fielddev chmod 600 infra/backup/rclone/rclone.conf
+   ```
+
+   Example for S3-compatible storage:
 
    ```ini
    [offsite]
@@ -404,441 +416,281 @@ Before each production deploy, the deploy script also runs `backup.sh predeploy 
    secret_access_key = <secret>
    ```
 
-2. Run `chmod 600 infra/backup/rclone/rclone.conf`.
-3. Set `BACKUP_REMOTE=offsite:<bucket>/fwt` in `.env`.
-4. Run `docker compose up -d backup && docker compose exec backup backup.sh`. The last line must say `remote ok`.
+2. Set `BACKUP_REMOTE=offsite:<bucket>/field-tracker` in `.env`.
+3. Restart the backup service and run a backup. The last line must say `remote ok`:
 
-The copies are encrypted before they leave the server: the storage provider can't read them.
+   ```bash
+   sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose up -d backup
+   sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec backup backup.sh
+   ```
 
-### 13.3 Day-to-day
+The copies are encrypted before they leave the server.
 
-```bash
-docker compose exec backup backup.sh          # a backup now
-docker compose exec backup restore.sh list    # the copies and the last status
-sudo cat /var/backups/fwt/status.json
-```
-
-### 13.4 Restore drill (monthly, and after any backup change)
+### 5.3 Day to day
 
 ```bash
-docker compose exec backup restore.sh drill
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec backup backup.sh          # a backup now
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec backup restore.sh list    # copies and the last status
 ```
 
-- It restores the newest database backup into a scratch database (`fw_restore_drill`), prints its row counts next to the live ones, then drops it.
+### 5.4 Restore drill (monthly, and after any backup change)
+
+```bash
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec backup restore.sh drill
+```
+
+- It restores the newest database copy into a scratch database, prints its row counts next to the live ones, then drops it.
 - The live database is not touched.
-- Write the date and result in the operations log.
-- Also restore one copy from the off-server storage once a quarter: `restore.sh fetch <file>`, then `restore.sh drill <file>`.
+- Write the date and the result in the operations log.
 
-### 13.5 Restoring for real
+### 5.5 Restoring for real
 
-**On the same server** (for example, a bad update or a wrong import). The current database is renamed and kept, never deleted:
-
-```bash
-cd /srv/fwt
-docker compose stop api worker
-docker compose exec backup restore.sh list
-docker compose exec db psql -U postgres -c 'ALTER DATABASE fw_db RENAME TO fw_db_before_restore'
-docker compose exec backup restore.sh database fwt-db-<date>.dump.gpg
-docker compose up -d
-./infra/smoke-test.sh
-```
-
-- Restore only into an empty database: the script refuses one that has tables.
-- When the result is confirmed, remove the old copy: `docker compose exec db psql -U postgres -c 'DROP DATABASE fw_db_before_restore'`.
-
-**On a new server** (the old one is lost):
-
-1. Do steps 1 to 5. Use the **same** `.env` from the password manager.
-2. Start only the database and the backup service:
-
-   ```bash
-   docker compose up -d --build db backup
-   ```
-
-3. Get the backups from the off-server storage:
-
-   ```bash
-   docker compose exec backup restore.sh fetch fwt-db-<date>.dump.gpg
-   docker compose exec backup restore.sh fetch fwt-files-<date>.tar.gz.gpg
-   ```
-
-4. Restore the database and the files:
-
-   ```bash
-   docker compose exec backup restore.sh database fwt-db-<date>.dump.gpg
-   docker compose exec backup restore.sh files fwt-files-<date>.tar.gz.gpg
-   ```
-
-5. Start everything and check it:
-
-   ```bash
-   docker compose up -d --build
-   ./infra/smoke-test.sh
-   ```
-
-Phones keep their bindings, and users keep their passwords: everything is in the database.
-
-**Never run `docker compose down -v`**: `-v` deletes the database and files volumes.
-
----
-
-## 14. Logs and day-to-day checks
+The current database is renamed and kept, not deleted. `restore.sh` restores only into an empty database:
 
 ```bash
-cd /srv/fwt
-docker compose ps
-docker compose logs -f --tail=200 api       # also: worker, web, db, backup, migrator
-docker compose -f /srv/edge/docker-compose.yml logs -f --tail=100 caddy
-docker stats --no-stream                    # CPU and memory per container
-df -h / && docker system df                 # disk
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose stop api worker
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec backup restore.sh list
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec db sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "ALTER DATABASE \"$POSTGRES_DB\" RENAME TO fw_db_before_restore"'
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec backup restore.sh database fwt-db-<date>.dump.gpg
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose up -d
+sudo -n -u fielddev ./infra/smoke-test.sh
 ```
 
-- Logs are rotated at 20 MB × 5 files per container.
-- PostgreSQL logs every query slower than 2 seconds.
-- The app's own **Settings → System** page shows the scheduled jobs and their errors.
+- For a `predeploy/` copy, give its file name; `restore.sh` looks in `daily/`, `weekly/` and `predeploy/`.
+- Uploaded files: `restore.sh files fwt-files-<date>.tar.gz.gpg` unpacks into an empty storage volume only.
+- When the result is confirmed, drop the old copy:
 
-### Emergency: the only Admin is locked out
+  ```bash
+  sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec db sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE fw_db_before_restore"'
+  ```
 
-```bash
-cd /srv/fwt
-docker compose exec api python tools/admin_account.py reset              # type a new password
-docker compose exec api python tools/admin_account.py reset --generate   # or a random one, shown once
-```
-
-The reset does the following:
-
-- sets the password;
-- unlocks and re-activates the account;
-- signs out every session of it;
-- makes the Admin choose a new password at the next sign-in;
-- writes an `ADMIN_EMERGENCY_RESET` audit entry. The entry never contains the password.
-
-### Changing a secret later
-
-| Secret | How |
-|---|---|
-| `JWT_SECRET` | Edit `.env`, then `docker compose up -d`. Everyone signs in again |
-| `ARCHIVE_ENCRYPTION_KEY` | Move the old value into `ARCHIVE_ENCRYPTION_PREVIOUS_KEYS` (JSON list, newest first), set the new one, `docker compose up -d`, then **Verify** the archives (runbook 10). Never just replace it |
-| `BACKUP_PASSPHRASE` | Edit `.env`, then `docker compose up -d backup`. Keep the old passphrase in the password manager for 8 weeks: the older copies still need it |
-| Database passwords | `docker compose exec db psql -U postgres -c "ALTER ROLE fw_app PASSWORD '<new>'"` (`fw_migrator` the same way; `postgres`: `ALTER ROLE postgres …`), update `.env`, then `docker compose up -d` |
+**Never delete the volumes** `fieldtracker_dev_db` or `fieldtracker_dev_storage`. Compose can't, because they are external; `docker volume rm` can.
 
 ---
 
-## 15. Adding another module behind the edge proxy
+## 6. Automatic deploys (GitHub Actions)
 
-Each module is its own Compose project, with its own database and volumes, and publishes **no** ports.
+### 6.1 The gate and the key (once)
 
-1. In the module's compose file, join its web container to the shared network under a unique name:
+GitHub Actions connects as `fielddev` with its own key. The key may run one thing only: the gate. The gate accepts:
+- `deploy staging <commit>`;
+- `deploy production vX.Y.Z` (unused here, §6.4);
+- `status staging|production`.
 
-   ```yaml
-   services:
-     web:
-       networks:
-         default:
-         edge:
-           aliases: [<module>-web]
-   networks:
-     edge:
-       external: true
-   ```
+Anything else is refused and logged (`journalctl -t fwt-deploy-gate`).
 
-2. Point a DNS record for its hostname at the server (section 2).
-3. In `/srv/edge`:
-   - add `<MODULE>_DOMAIN=<hostname>` to `.env`;
-   - add the same name under `environment:` in `docker-compose.yml`;
-   - create `sites/<module>.caddy`:
-
-   ```caddy
-   {$<MODULE>_DOMAIN} {
-   	import /etc/caddy/tls/{$EDGE_TLS:acme}.caddy
-   	import security_headers
-   	header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'"
-   	encode zstd gzip
-   	reverse_proxy <module>-web:80
-   }
-   ```
-
-4. Run `docker compose up -d` in `/srv/edge` (it recreates the proxy with the new variable; certificates are kept).
-5. **Room on the server.** This stack's limits add up to about 7 GB of memory and 7.5 CPUs (`docker compose config | grep -A3 limits`). Most of that is headroom: the stack uses about 1 to 2 GB on a normal day.
-   - Size the new module's limits so that the busy-day total stays under about 10 GB.
-   - If memory gets tight, lower `API_WORKERS` (2 is fine for a pilot).
-
----
-
-## 16. Tested locally before release
-
-The whole stack ran with Docker Desktop:
-
-- the edge proxy with `EDGE_TLS=local` on `fwt.localhost`, ports 8088 and 8443;
-- all six containers, healthy;
-- migrations from empty, with the non-superuser migrator.
-
-What was checked:
-
-- **First Admin:** created with the tool; sign-in and the forced password change worked in Chrome.
-- **Smoke test:** passed.
-- **Live Map stream:** streamed through both proxies.
-- **CSP:** no CSP violations on the Live Map. The Maps key used was restricted to another address, so Google refused it before loading tiles. Check tiles on the real hostname (step 8).
-- **Emergency reset:** reset a locked Admin; the next sign-in forced a new password.
-- **Backups:** a backup, retention (14 kept), the off-server mirror and `fetch`, and the drill.
-- **Restore into an empty database:** the volumes were deleted, then the database and files were restored from the backup. Row counts matched. The password changed before the backup still signed in, and the stored file was back.
-
----
-
-## 17. Staging, automatic deploys and releases
-
-Owner, 10 Dec 2026 (DEC-82). The server runs **two stacks from the same repository**, and GitHub Actions deploys them:
-
-- **Staging:** every merge to `main` goes there by itself, once CI has passed.
-- **Production:** only by hand, with the **Deploy production** workflow and a version.
-
-**Render + Neon** (runbook 09) stays as a separate **staging / demo** site, with demo data only.
-
-```
-                    ┌─► fwt-web          (tracker.<domain>)   project fwt,          /srv/fwt
-edge proxy (Caddy) ─┤
-  /srv/edge         └─► fwt-staging-web  (staging.<domain>)   project fwt-staging,  /srv/fwt-staging
-
-GitHub Actions ──SSH (deploy key, forced command fwt-deploy-gate)──► infra/deploy/deploy.sh
-  merge to main, CI green   → deploy staging <commit>
-  "Deploy production" vX.Y.Z → deploy production vX.Y.Z   (backup first, smoke test after)
-```
-
-### 17.1 The two stacks
-
-| | Production | Staging |
-|---|---|---|
-| Folder | `/srv/fwt` | `/srv/fwt-staging` |
-| `.env` from | `.env.production.example` | `.env.staging.example` |
-| `COMPOSE_PROJECT_NAME` / `APP_ENV` | `fwt` / `production` | `fwt-staging` / `staging` |
-| Hostname (`FWT_DOMAIN`) | `tracker.<domain>` | `staging.<domain>` (`FWT_STAGING_DOMAIN` in the edge `.env`) |
-| Data | the client's | **demo data only**: never import real client data |
-| Clear Database (Settings) | off | on |
-| Deploys | Deploy production workflow, a release tag | every merge to main, automatically |
-| Backups | daily (14 + 8 weekly), off-server, and one before each deploy (`predeploy/`, 5 kept) | daily (3), on the server only |
-| Memory limits | about 7 GB | about 2.5 GB (`FWT_*_MEMORY` in its `.env`) |
-
-- Each stack has its own containers, database volume, files volume, internal network and images, all named after the project.
-- The two stacks share only the edge network. The deploy script refuses a folder whose `.env` names the other stack.
-- **Secrets:** staging has its **own** secrets. Never copy production's `.env`: a leak from staging must not open production.
-- **Space:** both stacks together use about 9.5 GB of the 12 GB. Other modules on this server get the rest.
-
-### 17.2 Set up staging (once)
-
-1. **DNS:** an A record for `staging.<domain>` pointing to this server, as in step 2.
-2. **The code**, as `deploy`. It uses the same read-only GitHub key as step 3:
+1. **Install the gate (sudo).** It is owned by root, so a change in the repository can't widen what the key may do:
 
    ```bash
-   sudo mkdir -p /srv/fwt-staging /var/backups/fwt-staging
-   sudo chown deploy:deploy /srv/fwt-staging
-   git clone github-fwt:<github-owner>/field-worker-tracker.git /srv/fwt-staging
-   cd /srv/fwt-staging
-   cp .env.staging.example .env && chmod 600 .env && nano .env   # new secrets (step 4's table)
+   sudo install -o root -g root -m 755 /opt/landscape-sme/modules/field-tracker/field-worker-tracker/infra/deploy/fwt-deploy-gate /usr/local/bin/fwt-deploy-gate
    ```
 
-3. **The edge proxy:**
-   - Add `FWT_STAGING_DOMAIN=staging.<domain>` to `/srv/edge/.env`.
-   - Copy the site files, then recreate Caddy, because it reads the hostnames at start:
-
-     ```bash
-     cp /srv/fwt-staging/infra/edge/sites/fwt.caddy /srv/fwt-staging/infra/edge/sites/fwt-app.conf /srv/fwt-staging/infra/edge/sites/fwt-staging.caddy /srv/edge/sites/
-     cp /srv/fwt-staging/infra/edge/docker-compose.yml /srv/edge/
-     cd /srv/edge && docker compose up -d
-     docker compose logs -f caddy      # "certificate obtained" for both hostnames
-     ```
-
-   - Production's site keeps exactly the same settings. They now come from `fwt-app.conf`, shared by both sites.
-4. **First start and the Admin**, as steps 6 and 7, in `/srv/fwt-staging`:
+2. **Make the key**, on any PC, with no passphrase (Actions can't type one):
 
    ```bash
-   cd /srv/fwt-staging
-   docker compose up -d --build
-   docker compose exec api python tools/admin_account.py create --generate
-   ./infra/smoke-test.sh          # expects "environment staging"
+   ssh-keygen -t ed25519 -N "" -C "github-actions-deploy" -f gha_deploy
    ```
 
-5. **Google Maps:** add `https://staging.<domain>/*` to the browser key's allowed referrers (runbook 08). Or give staging its own key.
-6. **Demo data:** see §17.5.
-
-**Production on the same server** needs, once, before its first automatic deploy:
-- `COMPOSE_PROJECT_NAME=fwt` and `APP_ENV=production` in `/srv/fwt/.env` (both are in `.env.production.example`);
-- a version of the repository that has `infra/deploy/` (a `git pull` on main, then `docker compose up -d --build`, as in section 11).
-
-The deploy script refuses a folder whose `.env` names the other stack.
-
-### 17.3 The deploy key for GitHub Actions (on the server)
-
-This is a second key, **not** the read-only GitHub key of step 3:
-- **Step 3's key** lets the server read from GitHub.
-- **This key** lets GitHub Actions in, as `deploy`. It can only run the deploy gate, which accepts exactly three requests:
-  - `deploy staging <commit>`;
-  - `deploy production vX.Y.Z`;
-  - `status staging|production`.
-
-1. **Install the gate.** It is owned by root, so a change in the repository can't widen what the key may do:
+3. **Put it on `fielddev`, behind the gate.** Paste the line that `gha_deploy.pub` prints, prefixed with `command="/usr/local/bin/fwt-deploy-gate",restrict `:
 
    ```bash
-   sudo install -o root -g root -m 755 /srv/fwt-staging/infra/deploy/fwt-deploy-gate /usr/local/bin/fwt-deploy-gate
+   sudo -n -H -u fielddev sh -c 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'
+   command="/usr/local/bin/fwt-deploy-gate",restrict ssh-ed25519 AAAA... github-actions-deploy
    ```
 
-   After a release that changes `infra/deploy/fwt-deploy-gate`, install it again (the CHANGELOG says so).
-
-2. **Make the key** (as `deploy`), with no passphrase, because Actions can't type one:
-
-   ```bash
-   ssh-keygen -t ed25519 -N "" -C "github-actions-deploy" -f ~/gha_deploy
-   echo "command=\"/usr/local/bin/fwt-deploy-gate\",restrict $(cat ~/gha_deploy.pub)" >> ~/.ssh/authorized_keys
-   cat ~/gha_deploy            # the private key: paste it into the DEPLOY_SSH_KEY secret (17.4)
-   shred -u ~/gha_deploy ~/gha_deploy.pub
-   ```
-
+   Then press Ctrl-D.
    - `restrict` turns off forwarding and the terminal.
    - `command=` runs the gate whatever the client asks.
-   - The private key now exists only in GitHub's secrets. To replace it, delete its line in `~/.ssh/authorized_keys` and repeat.
+   - Paste the private key `gha_deploy` into the `DEPLOY_SSH_KEY` secret (§6.2), then delete both files from the PC.
+4. **SSH must let `fielddev` in.** Its shell must be a real one (§2.1). If `sshd_config` has `AllowUsers` or `AllowGroups`, add `fielddev` there **(sudo)**, then `sudo sshd -t && sudo systemctl reload ssh`.
 
-3. **The server's host key**, for `DEPLOY_KNOWN_HOSTS`. On your PC:
+   If `fielddev` must not log in over SSH, use a separate user instead:
+   - put the key on that user;
+   - give it exactly this sudo rule. The gate then uses `sudo -n -u fielddev` by itself:
 
-   ```bash
-   ssh-keyscan -t ed25519 <server-ip>
+   ```
+   <user> ALL=(fielddev) NOPASSWD: /usr/bin/bash /opt/landscape-sme/modules/field-tracker/field-worker-tracker/infra/deploy/deploy.sh *
    ```
 
-   Check that the fingerprint matches the server's own. On the server:
+5. **The server's host key**, for `DEPLOY_KNOWN_HOSTS`. On a PC:
+
+   ```bash
+   ssh-keyscan -t ed25519 <server address>
+   ```
+
+   Compare its fingerprint with the one the server shows:
 
    ```bash
    ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
    ```
 
-   On your PC:
+6. **Test from a PC:**
 
    ```bash
-   ssh-keyscan -t ed25519 <server-ip> | ssh-keygen -lf -
+   ssh -i gha_deploy fielddev@<server address> "status staging"   # running_commit=...
+   ssh -i gha_deploy fielddev@<server address> "ls"               # refused by the gate
    ```
 
-   Paste the `ssh-keyscan` line into the secret.
+### 6.2 GitHub: secrets
 
-4. **Test it from your PC.** Save the private key in a file first, or test after step 17.4 with **Run workflow** on Deploy staging.
-
-   ```bash
-   ssh -i <key file> deploy@<server-ip> "status staging"       # prints stack=staging, running_commit=...
-   ssh -i <key file> deploy@<server-ip> "ls"                   # refused by the gate
-   ```
-
-   Requests are logged: `journalctl -t fwt-deploy-gate`.
-
-### 17.4 GitHub: secrets and environments
-
-Repository **Settings → Secrets and variables → Actions → New repository secret**. Never put any of these in the repository.
+Repository **Settings → Secrets and variables → Actions**:
 
 | Secret | Value |
 |---|---|
-| `DEPLOY_HOST` | the server's IP address or hostname |
-| `DEPLOY_USER` | `deploy` |
-| `DEPLOY_SSH_KEY` | the private key from 17.3, step 2 (the whole text, `-----BEGIN` to `END-----`) |
-| `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` line from 17.3, step 3 |
-| `DEPLOY_PORT` | optional: only if SSH is not on port 22 |
+| `DEPLOY_HOST` | the server's address |
+| `DEPLOY_USER` | `fielddev` (or the separate user of §6.1 step 4) |
+| `DEPLOY_SSH_KEY` | the private key from §6.1 (the whole text) |
+| `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` line from §6.1 |
+| `DEPLOY_PORT` | only if SSH is not on port 22 |
 
-- Until `DEPLOY_HOST` is set, Deploy staging only notes that staging isn't set up. It doesn't fail.
-- **Environments** (Settings → Environments): the workflows use `staging` and `production`, which GitHub creates on first use. Add **Required reviewers** to `production`, so that every production deploy waits for an approval click.
-- The repository is public, so its Actions logs are public too:
-  - GitHub hides the secret values in logs.
-  - The deploy output shows versions, the hostname and the smoke test, nothing secret.
-  - The full log stays on the server, in `<folder>/.deploy/logs/`.
-- The Deploy production workflow pushes the release tag with the built-in `GITHUB_TOKEN`. If you add a tag ruleset later, let GitHub Actions create `v*` tags.
+- Until `DEPLOY_HOST` is set, Deploy staging only notes that it isn't set up.
+- **Once it is set, every merge to `main` deploys to this server.**
+- The repository is public, so its Actions logs are public too. They show versions, the hostname and the smoke test, nothing secret. The full log stays on the server, in `.deploy/logs/`.
 
-### 17.5 Demo data on staging
-
-Demo data only (`tools/demo_data/`, mock people). Never import real client data into staging.
-
-1. **Start clean.** Sign in as the Admin on `https://staging.<domain>/`, then go to **Settings → Clear Database**. It stays on in staging and is off only in production.
-2. **Passwords and import.**
-   - Set the company default password (Settings → Passwords).
-   - Import `tools/demo_data/FieldWorkerTracker_Demo_Import.xlsx` on the Imports page (runbook 07 §3).
-3. **The activity generator** runs inside the stack. It uses the API's image, the staging database and this checkout's `tools/`.
-   - It refuses any database that isn't on its own machine, unless `APP_ENV=staging` and `--remote-staging` name it on purpose.
-   - Stop the worker meanwhile, so its timed jobs don't run alongside:
-
-   ```bash
-   cd /srv/fwt-staging
-   docker compose stop worker
-   docker compose run --rm --no-deps -v /srv/fwt-staging:/repo:ro api python /repo/tools/seed_demo_activity.py --remote-staging db --from 2026-10-01
-   docker compose start worker
-   ```
-
-   - `--dry-run` shows the plan first.
-   - `--reset-generated` replays over an earlier run.
-   - The options are in runbook 07 §4.
-
-### 17.6 Releases: what goes to production
-
-**Versions:**
-- Every merge to main carries a version (`version.json`, CHANGELOG).
-- A **release** is a version that went to production. It is marked by the git tag `vX.Y.Z` on main.
-
-**To promote:**
-1. Check staging: Actions → Deploy staging shows its last run, and `https://staging.<domain>/`.
-2. Run **Actions → Deploy production → Run workflow** on branch `main`, with the version staging runs (for example `v1.57.0`).
-3. The workflow:
-   1. makes the tag on **the commit staging runs**, its last successful deploy, and only if that commit's `version.json` says that version. What reaches production is what was checked on staging.
-   2. On the server, the deploy:
-      - takes a backup into `/var/backups/fwt/predeploy/` (`fwt-db-<time>-before-vX.Y.Z.dump.gpg`); no backup, no deploy;
-      - checks the tag out and builds; migrations run before the API starts;
-      - waits for the health checks and runs the smoke test.
-   3. The run's summary shows the result and the smoke test.
-
-**Notes:**
-- A version that already has a tag is deployed as it is. That is also the way back (17.7).
-- The API is down for a few seconds while its container is replaced. For a release with migrations, add the time the migrations take.
-
-### 17.7 Rollback
-
-**If the deploy failed**, production stays on the failed attempt. The summary prints the way back. Nothing is rolled back by itself, so that the database is never stepped back without a person deciding.
-
-**Way back:**
-1. **The release added no database migration** (the summary says when one did):
-   - Run Deploy production again with the previous release, for example `v1.56.0`.
-   - By hand, on the server: `bash infra/deploy/deploy.sh deploy production v1.56.0`.
-2. **The release added migrations that ran:**
-   - The script refuses to go back past them ("lacks N migration(s)").
-   - Restore the backup taken just before the deploy (section 13.5, with the `predeploy/` file named in the summary).
-   - Then follow section 12 A for the previous version's code.
-   - Anything entered after the backup is lost, so decide with the owner.
-
-The images from before the deploy are kept as `fwt-backend:previous` and `fwt-web:previous` (section 12 A).
-
-**Staging:** merge a fix to main, which deploys by itself. Or on the server:
+### 6.3 On the server, by hand
 
 ```bash
-bash infra/deploy/deploy.sh deploy staging <commit>
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev bash infra/deploy/deploy.sh status staging
+sudo -n -u fielddev bash infra/deploy/deploy.sh deploy staging <full commit id on main>
+sudo -n -u fielddev cat .deploy/history     # every deploy: time, target, version, result
 ```
 
-### 17.8 On the server, by hand
+- The script refuses a checkout with local changes. It leaves the checkout on the deployed commit (a detached `HEAD`).
+- Don't use `git pull` here.
+
+### 6.4 Production: later
+
+This server is staging (`APP_ENV=staging`, DEC-84) until a second hostname carries production. Until then:
+- The **Deploy production** workflow stops at once and tags nothing. It runs only when the repository variable `FWT_PRODUCTION_DEPLOYS` is `on`.
+- The production pieces stay in the repository for that day: `docker-compose.prod.yml`, `.env.production.example`, `infra/edge/`, and the release flow in the script and the workflow. The runbook for that layout (Caddy edge proxy, `/srv/fwt`) is this file at v1.61.0, in git history.
+
+**Settings › Clear Database stays on with `APP_ENV=staging`** (DEC-81). Before real client data is kept here, decide with the owner:
+- either move production to its own hostname now;
+- or switch this server to `APP_ENV=production`. Then Clear Database is off, and the deploy script and gate must treat this folder as production.
+
+---
+
+## 7. Day to day
+
+### 7.1 Logs and state
 
 ```bash
-cd /srv/fwt-staging      # or /srv/fwt
-bash infra/deploy/deploy.sh status staging                  # running version, last deploy, last good deploy
-bash infra/deploy/deploy.sh deploy staging <commit on main>
-bash infra/deploy/deploy.sh deploy production v1.57.0       # from /srv/fwt; a backup first
-cat .deploy/history                                         # every deploy: time, target, version, result
-ls -t .deploy/logs | head                                   # full output of each deploy (50 kept)
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose ps
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose logs -f --tail=200 api       # also worker, web, db, backup, migrator
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock stats --no-stream
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock system df
+curl -s http://127.0.0.1:18101/health/ready    # the API directly, on the server
 ```
 
-- The script runs one deploy per stack at a time. It refuses a checkout with local changes.
-- It leaves the checkout on the deployed commit (a detached `HEAD`), not on a branch. To look around, use `git log -1`. Don't use `git pull`.
+- Logs are rotated at 20 MB × 5 files per container.
+- PostgreSQL logs every query slower than 2 seconds.
+- In the app, **Settings → System** shows the scheduled jobs and their errors.
 
-### 17.9 What was tested
+### 7.2 Emergency: the only Admin is locked out
 
-**On a PC** (`bash infra/deploy/check.sh`, also the CI job "Deploy files"):
+```bash
+cd /opt/landscape-sme/modules/field-tracker/field-worker-tracker
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec api python tools/admin_account.py reset              # type a new password
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec api python tools/admin_account.py reset --generate   # or a random one, shown once
+```
+
+The reset:
+- sets the password and unlocks the account;
+- signs out its sessions;
+- makes the Admin choose a new password at the next sign-in;
+- writes an `ADMIN_EMERGENCY_RESET` audit entry, without the password.
+
+### 7.3 Changing a secret
+
+| Secret | How |
+|---|---|
+| `JWT_SECRET` | Edit `.env`, then `compose up -d`. Everyone signs in again |
+| `ARCHIVE_ENCRYPTION_KEY` | Move the old value into `ARCHIVE_ENCRYPTION_PREVIOUS_KEYS` (JSON list, newest first), set the new one, `compose up -d`, then **Verify** the archives (runbook 10). Never just replace it |
+| `BACKUP_PASSPHRASE` | Edit `.env`, then `compose up -d backup`. Keep the old passphrase for 8 weeks: the older copies need it |
+| Database passwords | `compose exec db sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "ALTER ROLE fw_app PASSWORD '"'"'<new>'"'"'"'` (`fw_migrator` the same way), update `.env`, then `compose up -d` |
+
+(`compose …` here means the full `sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose …`, from the checkout folder.)
+
+---
+
+## 8. The host nginx site
+
+`infra/host-nginx/fieldtracker.conf` is the suggested content of this hostname's site file on the host's nginx. The host's nginx also serves other live sites (RMCS). The rules:
+
+- Change only the two server blocks for `fieldtracker.italianplanters.com`. Never change `nginx.conf`, `conf.d/` or another site's file.
+- Keep the `# managed by Certbot` lines as Certbot wrote them. `certbot renew` keeps working as before.
+- **Always run `sudo nginx -t` before `sudo systemctl reload nginx`.** A failed test reloads nothing, and every site keeps running on the old configuration.
+- Keep a copy of the file before each change (§2.7).
+
+**What it does,** all inside this site's server blocks:
+
+| Item | Setting | Why |
+|---|---|---|
+| Upload size | `client_max_body_size 12m` | workbooks of up to 10 MB (nginx's default is 1 MB) |
+| Live map stream (`/api/v1/live/stream`) | `proxy_buffering off`, `proxy_read_timeout 1h`, no gzip | events arrive at once |
+| Other requests | `proxy_read_timeout 300s` | month-end reports and payroll drafts |
+| Security headers | HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and the CSP of `infra/edge` (Google Maps allowed) | the API's own copies are hidden first (`proxy_hide_header`), so each header appears once |
+| Search engines | `X-Robots-Tag: noindex, nofollow` | keeps the sign-in page out of search results |
+| `Server` header | `server_tokens off` | no nginx version shown |
+| Proxy headers | `X-Forwarded-For`, `X-Forwarded-Proto https` | the app sees the real client address (audit log, sign-in limits) and knows the site is HTTPS |
+
+The smoke test checks the result from outside: the headers, one copy each; an 11 MB upload reaching the API; the redirect to HTTPS.
+
+---
+
+## 9. Rootless Docker notes
+
+- **Boot:** `fielddev`'s Docker starts at boot only with lingering on (`loginctl show-user fielddev -p Linger` → `yes`). Then the containers come back by themselves (`restart: unless-stopped`).
+- **Ports:** only ports 1024 and up, bound to `127.0.0.1`. The host's nginx is the only way in from outside.
+- **Client addresses:** rootless Docker's port forwarding hides the client's address from the containers. The host nginx sends it in `X-Forwarded-For`, and the web container trusts that header from private addresses only (`web/nginx.conf`). The published port listens on `127.0.0.1`, so nothing outside the server can fake it.
+- **No CPU or memory limits** in `docker-compose.vps.yml`:
+  - rootless Docker applies them only when systemd delegates the cgroup controllers to `fielddev`;
+  - a limit it can't apply stops the container from starting.
+
+  If limits are wanted later, check `cat /sys/fs/cgroup/user.slice/user-1002.slice/cgroup.controllers` first (it must list `cpu` and `memory`).
+- **File ownership:** a container's root is `fielddev` on the host (the backup files). The app's own user (uid 10001 in the image) maps to one of `fielddev`'s sub-ids. That is why the storage check in §2.8 runs inside the container.
+
+---
+
+## 10. What was tested
+
+**In CI** (`bash infra/deploy/check.sh`, job "Deploy files"):
 - script syntax;
-- the gate (24 requests, allowed and refused);
-- the deploy script against a stand-in GitHub with releases and migrations, and a fake `docker`, covering:
-  - staging and production deploys;
-  - a wrong folder, a wrong tag and a commit not on main;
-  - a failed backup, a failed start and a failed smoke test;
-  - going back past a migration;
-  - local changes;
-- both stacks' Compose configuration (production's names unchanged, nothing shared but the edge network);
-- the edge configuration with Caddy itself (production's site unchanged, staging's to its own container).
+- the gate: allowed and refused requests;
+- the deploy script against a stand-in GitHub, covering:
+  - a staging deploy with a backup first;
+  - a failed backup, which changes nothing;
+  - going back past a migration, which is refused;
+  - production's release checks;
+- `docker-compose.vps.yml` with `.env.vps.example`:
+  - the project, ports and external volumes;
+  - the migrator before `api` and `worker`;
+  - a health check on every service;
+  - no resource limits;
+- `nginx -t` on the host site file (with stand-in Certbot files) and on the web container's file;
+- the host site's limits, the stream location, headers only at server level, and the same CSP as the edge proxy.
 
-The workflows were checked with actionlint, and the scripts with shellcheck.
+**On a PC, the whole stack** (10 Dec 2026):
+- started under another project name, with stand-in volumes named like the server's;
+- the backend image built from its Dockerfile. The web image used the Dockerfile's final stage with the app built on the PC, because the npm registry wasn't reachable from Docker there;
+- a database at `0034` migrated to the latest by the `migrator` on `up`;
+- `fw_app`'s and `fw_readonly`'s rights removed first, and given back by the grants tool;
+- every service healthy;
+- the host site file run as a real nginx in front, on a self-signed certificate;
+- the full smoke test;
+- a daily backup, a labelled pre-deploy backup, and a restore drill.
 
-**Not tested yet:** a real deploy over SSH to the server. Do the first one with **Run workflow** on Deploy staging, then promote that to production once.
+**On the server before the switch** (`--http-only`, 10 Dec 2026):
+- the site and the API answer;
+- `/health` returned the app page, because the old web container didn't pass it to the API;
+- no security headers;
+- an 11 MB upload got `413`;
+- the `Server` header showed the nginx version.
+
+§2 fixes all four.
+
+**Not tested yet:** the switch on the server itself, and a deploy over SSH. Do the first deploy with **Run workflow** on Deploy staging, after §2.

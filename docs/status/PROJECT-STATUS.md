@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 10 Dec 2026, v1.62.0 (`fix/audit-leftovers`)._
+_Last updated: 10 Dec 2026, v1.63.0 (`feat/vps-fieldtracker`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -44,6 +44,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | Managed lists (#63) | Usage counts in the deactivate confirm count active records only; deactivating a budget-only role leaves the budget-only setting unchanged, and the confirm says so (2 Dec) | — |
 | Time rule levels | Employee > Drivers > Worksites > Company season > Company default; no team or outdoor/indoor rules (migrated); mixed day: start from the first site, end from the last, longest break; Admin edits company, season and drivers rules, Engineers and Superintendents worksite and employee rules in scope; no change inside an approved payroll month (2 Dec) | DEC-71 |
 | Environments and releases | VPS: production (`fwt`, `tracker.<domain>`) and staging (`fwt-staging`, `staging.<domain>`, demo data only) from the same repository behind the edge proxy. Every merge to main deploys to staging by itself (GitHub Actions, after CI); production only by hand (Deploy production workflow, a version): tagged `vX.Y.Z` on what staging runs, backup first, smoke test after, rollback documented. Render + Neon stays as a staging / demo site, demo data only; Clear Database stays on there (`APP_ENV=staging`) (10 Dec) | DEC-82 |
+| The client's server | `https://fieldtracker.italianplanters.com`: the host's nginx (Certbot, shared with other sites) in front of rootless Docker as `fielddev`, project `field-worker-tracker` (`docker-compose.vps.yml`), existing volumes kept. **Runs as staging** (`APP_ENV=staging`): every merge to main deploys there. Production promotion waits for a second hostname. Phone base URL `https://fieldtracker.italianplanters.com/api` (10 Dec) | DEC-84 |
 | Timed jobs on Render | `RUN_SCHEDULER_IN_API=true`: the API runs the jobs under an advisory lock and catches up missed days on wake; production keeps the worker container (30 Nov) | — |
 | Out of scope | Transport (DEC-44), email (DEC-62), weekly scorecard (DEC-63), push in v1 (DEC-64), column mapping (DEC-65) | |
 
@@ -70,7 +71,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 | Hardening | Archive and retention tools, anonymisation, audit log, backup/restore drill, performance work (gzip, caching, code splitting) | PR #15, #35, #36, #41; ADR-022 |
 | Web UI | Component layer `web/src/ui`, one date picker, dialogs and toasts, `/dev/ui` gallery; Batch 10 C: success/confirm/error dialogs, type-to-confirm on irreversible actions, 5 s toasts, side panel, empty states and skeletons on every list, status colours from the mockups | PR #38, #40, Batch 10 C; ADR-031 |
 | Demo | Demo import (mock people), activity generator with planted scenarios, simulator routes | PR #26, #37; runbook 07 |
-| Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan, runs the timed jobs itself with catch-up on wake); Blueprint for new environments; Settings → System shows the scheduled jobs | PR #46; runbook 09 |
+| Deployment | Render: static web `field-worker-tracker-1`, backend `field-worker-tracker-2` (free plan, runs the timed jobs itself with catch-up on wake); Blueprint for new environments; Settings → System shows the scheduled jobs. The client's server: `docker-compose.vps.yml` (migrator, worker, backups, health checks), the host nginx site, deploy pipeline as `fielddev`, smoke test | PR #46, #80, this PR; runbooks 09 and 11; DEC-82, DEC-84 |
 | Client documents v1.1 | `docs/v1.1/`: SRS, architecture and database schema, each with "changes since v1.0"; numbered docs 01–07, 12–14 and 17 corrected against the code; Procrastinate removed (`tzdata` pinned) | Docs PR (30 Nov) |
 
 **Open PRs:** the audit PR #65 (`docs/audit-2026-12-01`, findings only, v1.47.0). #61, #63, #64 and #66 are in `main`. From now on every PR branches from the latest `main` and targets `main` (owner, 2 Dec); no stacking.
@@ -85,19 +86,33 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 4. ~~**Temporary passwords**~~ (#69, merged 2 Dec): per-account one-time passwords replace the company default (DEC-72, contract 1.4.0).
 5. **Countries and accommodations** (PR #70, merged, DEC-73): central country list, country-mismatch warnings, New accommodation. **The owner's review fixes** (`feat/default-password-review-fixes`, this batch, DEC-74): the company default password, one server for every country (L3), wizard and form fixes, Live Map search, pending-visit demo data. Both merged (#71); demo run on `fw_db` done (7 Dec). **Payroll screen polish** (#72, merged). Then the October draft review (`feat/payroll-october-review`, this batch, DEC-75 pending client confirmation, DEC-76 confirmed). Both merged (#72, #73); demo re-run on `fw_db` done (7 Dec). Supervision cost to worksites (#74, merged, DEC-77). **Driver Sched and leave pay by type** (`feat/driver-sched-leave-pay`, this batch, DEC-78 pending client confirmation). Both merged (#74, #75); `fw_db` regenerated and the October and November drafts re-run, not approved (8 Dec; October confirmed by the owner). **Demo workbook: mock engineer salaries** (#76, merged 10 Dec): the owner re-imports the Employee_Salary sheet before the client demo. **Full audit 2026-12-09** (#77, merged 10 Dec, findings only, [`reviews/audit-2026-12-09.md`](../reviews/audit-2026-12-09.md)): 2 High, 4 Medium, 5 Low and three owner questions (O7 leave days, O8 Reset database in production, O9 payroll periods always one calendar month). Proposed fix order: a payroll period PR (H1, L3), then a correctness PR (H2, M1, M4, L1, L2, L4, L5), then M2 and M3 after the answers.
 6. **Audit 2026-12-09** (`reviews/audit-2026-12-09.md`, #77, merged 10 Dec), owner's order: (a) the payroll period, H1 + O9 (#78, merged 10 Dec, DEC-79); (b) **correctness** (#79, merged 10 Dec): H2 no-activity watchdog, M1 phone default-password expiry, M2 unpaid leave on working days with the basic as the cap (O7, DEC-80, C7), M3 Clear Database off in production (O8, DEC-81), M4 unchanged re-imports, L1 scope on three reads, L2 each worker's country's day, L3 local web dates, L4 wording and test-only code, L5 country lists; (c) after the deploy pipeline (item 7): H4 (resync for phones offline past the purge; mobile note first), M5 upload limits, M6 the trail query in SQL, M7 Render security headers and the doc-14 gaps.
-7. ~~**Deploy pipeline**~~ (#80, merged 10 Dec, DEC-82): staging and production stacks on the VPS, GitHub Actions deploys (staging on every merge, production by hand with a release tag), runbook 11 §17; Render labelled staging / demo. Then the leftovers of item 6 (c); **M7 includes Render** (security headers on the static site and API responses: Render stays).
-8. **Audit leftovers** (`fix/audit-leftovers`, this PR, v1.62.0, DEC-83 proposed): the 1 Dec audit's H4 (the purge raises `sync_cursor_floor`), M5 (upload limits), M6 (the trail in SQL) and M7 (sign-in limits and reused refresh tokens, `audit_logs` append-only trigger, 30 s statement timeout, security headers on API responses and Render's static site, deferred edge headers, CI "Security scans"). Mobile note, no contract change. Doc 14 has no "not implemented yet (audit)" notes left.
-9. **Vite 5 → 6** (follow-up, found by the new scan): `pnpm audit` lists 9 advisories (1 high) in Vite 5.4.21 and its esbuild, all in the development server, none in what ships (`pnpm audit --prod` is clean). The fixes are only in Vite 6.4.4+, a major upgrade that needs the dependency checks (`.agents/rules/dependencies.md`), so it gets its own PR. CI reports them as a warning until then.
-10. Then the pilot user-guide docs PR (the admin guide there takes doc 19 §4, Passwords).
+7. ~~**Deploy pipeline**~~ (#80, merged 10 Dec, DEC-82): GitHub Actions deploys, the SSH gate, the deploy script, the smoke test.
+8. ~~**Audit leftovers**~~ (#81, merged 10 Dec, v1.62.0, DEC-83 proposed): the 1 Dec audit's H4 (the purge raises `sync_cursor_floor`), M5 (upload limits), M6 (the trail in SQL) and M7 (sign-in limits and reused refresh tokens, `audit_logs` append-only trigger, 30 s statement timeout, security headers on API responses and Render's static site, deferred edge headers, CI "Security scans"). Mobile note, no contract change. Doc 14 has no "not implemented yet (audit)" notes left.
+9. **The client's server** (`feat/vps-fieldtracker`, this PR, v1.63.0, DEC-84): `docker-compose.vps.yml` fitted to the server as it is (host nginx, rootless Docker as `fielddev`, project `field-worker-tracker`, existing volumes), the host nginx site file, runbook 11 rewritten for it (DEC-82's layout kept as runbook 12), deploys as `fielddev` with a backup first, production promotion off until a second hostname, mobile note with the base URL.
+10. **Vite 5 → 6** (follow-up, found by the new scan): `pnpm audit` lists 9 advisories (1 high) in Vite 5.4.21 and its esbuild, all in the development server, none in what ships (`pnpm audit --prod` is clean). The fixes are only in Vite 6.4.4+, a major upgrade that needs the dependency checks (`.agents/rules/dependencies.md`), so it gets its own PR. CI reports them as a warning until then.
+11. Then the pilot user-guide docs PR (the admin guide there takes doc 19 §4, Passwords).
 
 **Owner checks (audit leftovers):**
 - Confirm the sign-in limits (DEC-83): **30 days on the web, 90 on a phone**, and a reused refresh token ending the sign-in. Changing a number is a server setting (`SESSION_MAX_DAYS_WEB`, `SESSION_MAX_DAYS_MOBILE`), no code.
 - **Render static site:** add the six headers by hand (runbook 09 §2 step 4), check `VITE_API_URL` is not set, then check the Live Map in a private window (no CSP errors in the console).
-- **VPS edge** (when set up): copy `Caddyfile` and `sites/fwt-app.conf` to `/srv/edge` and reload Caddy (runbook 11 §5).
+- **Edge proxy:** not used on the client's server (DEC-84): there the host nginx file sets the headers once each (runbook 11 §8). On a server of our own, copy `Caddyfile` and `sites/fwt-app.conf` to `/srv/edge` and reload Caddy (runbook 12 §5).
 - Send `docs/mobile/note-2026-12-10-sessions-and-sync-floor.md` to the mobile team.
 - After the deploy, everyone signed in stays signed in; their 30 or 90 days count from the deploy.
 
-**Owner checks (deploy pipeline):** add the GitHub secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (and `DEPLOY_PORT` if SSH isn't on 22) after the server steps in runbook 11 §17.2 and §17.3; optionally Required reviewers on the `production` environment. Set `APP_ENV=staging` on Render (runbook 09 §2).
+**Owner checks (the client's server, DEC-84; runbook 11):**
+- **The one-time switch** (§2), by someone who can `sudo -n -u fielddev`. Steps:
+  - read-only checks first; stop and send us the output if the tables don't belong to `fw_migrator`;
+  - a backup;
+  - the teammate's edits saved on a local branch;
+  - `main`, `.env` from `.env.vps.example` (reuse `JWT_SECRET` and `ARCHIVE_ENCRYPTION_KEY`; a new `BACKUP_PASSPHRASE` kept in the password manager);
+  - `compose up -d --build`.
+- **The host nginx site** (§2.7, §8), by someone with sudo: apply `infra/host-nginx/fieldtracker.conf` to this hostname only, keeping the Certbot lines, and run `nginx -t` before the reload.
+- **Send us the teammate's `infra/init-db.sh`.** It is not in the repository; `main` uses `infra/db/init-roles.sh` for a new volume.
+- **Clear Database is on** on this server while it runs as staging (DEC-81). Decide before real client data is kept there: production on its own hostname, or this server switched to `APP_ENV=production`.
+- **GitHub secrets for Deploy staging** (§6): `DEPLOY_HOST`, `DEPLOY_USER=fielddev`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (`DEPLOY_PORT` if not 22), after the gate is installed and the key added. Every merge to main then deploys there.
+- **The Maps key** must allow `https://fieldtracker.italianplanters.com/*` (runbook 08).
+- **An off-server backup copy** (`BACKUP_REMOTE`) is optional, and recommended (§5.2).
+- **Render:** set `APP_ENV=staging` there (runbook 09 §2).
 
 **Owner checks:** after this PR deploys, set the company default password in Settings › Passwords: accounts on it (new, imported, reset) can't sign in until it is set. Workers who never signed in on a phone may have **no account** (phones don't create one since #69): Reset password on their profile creates it on the default. Also Render `JWT_SECRET`, `ARCHIVE_ENCRYPTION_KEY` and `APP_ENV` (since #66, staging/production refuse development or short secrets); the read-only boundary centroid query on Render.
 
@@ -138,8 +153,8 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 |---|---|---|
 | Local | `docker compose up -d db` (repo root; container `field-worker-tracker-db-1`), backend on :8000, web on :5173, proxy on :8085 | Databases: `fw_db` (the owner's data, never reset by tools), `fw_test` (tests), `fw_perf`, `fw_demo` (scratch) |
 | Render (**staging / demo, demo data only**) | Static web `field-worker-tracker-1`; backend `https://field-worker-tracker-2.onrender.com` (free plan); managed PostgreSQL | Migrations run in the start command on the free plan (runbook 09). Google key restricted by referrer |
-| Staging (VPS) | `/srv/fwt-staging`, project `fwt-staging`, `https://staging.<domain>/`, demo data only: not set up yet | Every merge to main deploys here (Deploy staging workflow); runbook 11 §17 |
-| Production | The client's VPS (Contabo, Ubuntu 24.04): files ready, not deployed yet. `https://<FWT_DOMAIN>/`, API `…/api` | Runbook 11; smoke test `infra/smoke-test.sh`; emergency Admin reset `docker compose exec api python tools/admin_account.py reset` |
+| The client's server (**staging for now**) | `https://fieldtracker.italianplanters.com/` (API `…/api`); rootless Docker as `fielddev`, `/opt/landscape-sme/modules/field-tracker/field-worker-tracker`, project `field-worker-tracker`, `docker-compose.vps.yml`. Before this PR: the teammate's `docker-compose.dev.yml`, migration 0034 | Runbook 11 (switch: §2); every merge to main deploys here once the GitHub secrets are set; smoke test `infra/smoke-test.sh`; emergency Admin reset in §7.2 |
+| Production | Waits for a second hostname (DEC-84); the Deploy production workflow is off (`FWT_PRODUCTION_DEPLOYS`) | Layout for it: runbook 12 (`docker-compose.prod.yml`, edge proxy) |
 
 ## 6. How to run things
 

@@ -2,6 +2,8 @@
 
 **No contract change.** Endpoints, payloads and errors stay as in `sync-contract.md` 1.3.0. Only the server address changes when the client's own server goes live (runbook 11).
 
+> **Update, 10 Dec 2026:** the hostname is `fieldtracker.italianplanters.com`, so the base URL is `https://fieldtracker.italianplanters.com/api`. That server runs as staging for now. See [`note-2026-12-10-api-base-url.md`](note-2026-12-10-api-base-url.md).
+
 ## The address
 
 | | Value |

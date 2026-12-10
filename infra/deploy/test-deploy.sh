@@ -36,9 +36,9 @@ export PATH="$tmp/bin:$PATH" FAKE_LOG="$tmp/docker.log"
 git init -q "$tmp/work"
 cd "$tmp/work"
 release() { # release <version> <migration>
-  mkdir -p backend/alembic/versions infra
+  mkdir -p backend/migrations/versions infra
   printf '{\n  "version": "%s"\n}\n' "$1" > version.json
-  touch "backend/alembic/versions/$2.py"
+  touch "backend/migrations/versions/$2.py"
   # shellcheck disable=SC2016 # a stand-in smoke test, written as it is
   printf '#!/usr/bin/env bash\n[ -z "${FAKE_SMOKE_FAIL:-}" ] || { echo "  FAIL  health"; exit 1; }\necho "Smoke test passed."\n' > infra/smoke-test.sh
   git add -A && git commit -qm "release $1" && git tag -a "v$1" -m "v$1"
@@ -54,13 +54,14 @@ git checkout -q main
 git clone -q --bare "$tmp/work" "$tmp/origin.git"
 git -C "$tmp/origin.git" push -q "$tmp/origin.git" side 2> /dev/null || true
 
-# --- The server: both stacks start on release 1.0.0 -------------------------------------------
+# --- The server: both stacks start on release 1.0.0. Staging is the client's server (project
+# field-worker-tracker, the default), production a second server later -------------------------
 server() { # server <folder> <.env lines>
   git clone -q "$tmp/origin.git" "$1"
   git -C "$1" checkout -q --detach "$C1"
   printf '%s\n' "$2" > "$1/.env"
 }
-server "$tmp/fwt-staging" $'COMPOSE_PROJECT_NAME=fwt-staging\nAPP_ENV=staging\nFWT_DOMAIN=staging.example.com'
+server "$tmp/fwt-staging" $'COMPOSE_FILE=docker-compose.vps.yml\nCOMPOSE_PROJECT_NAME=field-worker-tracker\nAPP_ENV=staging\nFWT_DOMAIN=staging.example.com'
 server "$tmp/fwt" $'COMPOSE_FILE=docker-compose.prod.yml\nFWT_DOMAIN=tracker.example.com'
 export FWT_STAGING_DIR="$tmp/fwt-staging" FWT_PRODUCTION_DIR="$tmp/fwt"
 
@@ -93,10 +94,24 @@ run ok "OK: staging runs 1.1.0" deploy staging "$C2"
 expect_eq "staging checked out the commit" "$(head_of "$tmp/fwt-staging")" "$C2"
 run ok "last_ok_commit=$C2" status staging
 grep -q "compose exec -T backup" "$FAKE_LOG" && { echo "  FAIL  staging took a backup"; failures=$((failures + 1)); }
-if grep -q "tag fwt-staging-backend:current fwt-staging-backend:previous" "$FAKE_LOG"; then
+if grep -q "tag field-worker-tracker-backend:current field-worker-tracker-backend:previous" "$FAKE_LOG"; then
   echo "  ok    staging kept its images as :previous"
 else
   echo "  FAIL  staging images not kept"; failures=$((failures + 1))
+fi
+
+# Staging with FWT_PREDEPLOY_BACKUP=1 (the client's server): a backup first, named after the
+# version and commit; no backup, no deploy; never back past a migration.
+printf 'FWT_PREDEPLOY_BACKUP=1\n' >> "$tmp/fwt-staging/.env"
+: > "$FAKE_LOG"
+FAKE_BACKUP_FAIL=1 run fail "backup before the deploy failed; nothing was changed" deploy staging "$C2"
+expect_eq "staging: a failed backup changes nothing" "$(head_of "$tmp/fwt-staging")" "$C2"
+run fail "lacks 1 migration(s)" deploy staging "$C1"
+run ok "OK: staging runs 1.1.0" deploy staging "$C2"
+if grep -q "backup.sh predeploy v1.1.0-${C2:0:12}" "$FAKE_LOG"; then
+  echo "  ok    staging took a backup first (FWT_PREDEPLOY_BACKUP=1)"
+else
+  echo "  FAIL  staging took no backup with FWT_PREDEPLOY_BACKUP=1"; failures=$((failures + 1))
 fi
 
 # Production: the folder must be production's.

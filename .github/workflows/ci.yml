@@ -179,7 +179,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Script syntax, the SSH gate, both stacks' compose config and the edge proxy (runbook 11 §17).
+      # Script syntax, the SSH gate, the deploy script, the compose files, the edge proxy and the
+      # host nginx site (runbook 11 §10).
       - name: Check the deploy files
         run: bash infra/deploy/check.sh
 

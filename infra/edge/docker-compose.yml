@@ -1,4 +1,4 @@
-# Edge proxy for the whole server (runbook 11). Caddy owns ports 80 and 443 and sends each
+# Edge proxy for the whole server (runbook 12). Caddy owns ports 80 and 443 and sends each
 # hostname to its module's web container over the shared Docker network "edge". No module
 # publishes ports of its own. Run it from this folder:
 #

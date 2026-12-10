@@ -1,6 +1,54 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.63.0] - 2026-12-10
+### Added (the client's server, owner, 10 Dec 2026, DEC-84, ADR-034)
+- **`docker-compose.vps.yml`, for the server as it is.** `https://fieldtracker.italianplanters.com`: the host's own nginx (Certbot) in front of rootless Docker as `fielddev`.
+  - **Same names as today:** project `field-worker-tracker`; services `db`, `api`, `worker` and `web`; ports `127.0.0.1:18100` (web) and `127.0.0.1:18101` (API).
+  - **Existing volumes reused:** `fieldtracker_dev_db` and `fieldtracker_dev_storage` are declared `external`, so Compose never creates or deletes them.
+  - **New `migrator`:** `alembic upgrade head`, then `tools/grant_app_roles.py`. `api` and `worker` start only after it succeeds.
+  - **Timed jobs** run in `worker` only (`RUN_SCHEDULER_IN_API=false`).
+  - **New `backup` service:** daily encrypted dumps to `/opt/landscape-sme/modules/field-tracker/backups`, files owned by `fielddev`. The off-server copy is optional.
+  - **Health checks** on every service. No CPU or memory limits: rootless Docker can't apply them without cgroup delegation.
+  - **`.env.vps.example`** lists every variable.
+- **`infra/host-nginx/fieldtracker.conf`:** the suggested site file for the host's nginx, applied by someone with sudo. It changes nothing for the other sites. It adds:
+  - 12 MB uploads (today a workbook over 1 MB gets `413`);
+  - the live stream unbuffered, with a 1 h read timeout;
+  - the security headers, one copy each, with the edge proxy's CSP (Google Maps allowed);
+  - `noindex`, and no nginx version in the `Server` header.
+
+  It keeps the Certbot lines and is tested with `nginx -t` before any reload.
+- **`tools/grant_app_roles.py`:** gives `fw_app` (and `fw_readonly`, when it exists) their rights on every table and sequence, and the default privileges for new ones. The server's roles weren't made by `infra/db/init-roles.sh`, so a new migration's tables could otherwise be invisible to the API. Granting again is harmless.
+- **`infra/db/init-roles.sh`** also creates `fw_readonly` when `FWT_DB_READONLY_PASSWORD` is set.
+- **The worker writes a heartbeat** (`/tmp/fw-worker-heartbeat`, every 30 s). Its container's health check fails when the heartbeat is more than 5 minutes old.
+- **Smoke test, `--http-only <URL>`:** the HTTPS checks from any PC.
+  - Each security header must appear exactly once, and the CSP must allow Google Maps.
+  - An 11 MB upload must reach the API: `401` without a token, or the API's own `413 FILE_TOO_LARGE` (v1.62.0); a proxy's `413` fails.
+  - It warns when the `Server` header shows a version.
+  - It uses the rootless Docker socket by itself.
+- **The phone app's base URL:** `https://fieldtracker.italianplanters.com/api` (`docs/mobile/note-2026-12-10-api-base-url.md`). No contract change.
+### Changed
+- **Runbook 11 is rewritten for this server.** Every Docker command uses the `sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock` form. It covers:
+  - the one-time switch from the teammate's `docker-compose.dev.yml`: read-only checks, a backup, their edits saved on a branch, `main`, migrations from `0034`, the host nginx and a way back;
+  - updates, rollback, backups and restore;
+  - automatic deploys, rootless notes, and what was tested.
+
+  DEC-82's two-stack layout behind the Caddy edge proxy is kept as **runbook 12** (not in use). Its files now point there.
+- **Deploys** (DEC-82 adapted):
+  - **Staging is this server.** The gate runs `deploy.sh` as `fielddev`: directly when the key is on `fielddev`, otherwise through one sudo rule.
+  - **A backup first** on staging too, with `FWT_PREDEPLOY_BACKUP=1`, named after the version and commit.
+  - **Deploy production is off** until the repository variable `FWT_PRODUCTION_DEPLOYS` is `on`: it stops before tagging anything.
+- **`web/nginx.conf`:** gzip for text responses, and `/api` without a trailing slash goes to the API too.
+- **`web/pnpm-workspace.yaml`** also lists `onlyBuiltDependencies: [esbuild]`, from the teammate's edits.
+- **The CI job "Deploy files"** (`infra/deploy/check.sh`) now also checks:
+  - `docker-compose.vps.yml` with `.env.vps.example`: names, ports, external volumes, migrator order, health checks, no limits;
+  - the host site with `nginx -t` (stand-in Certbot files), its limits, headers only at server level, and the edge proxy's CSP;
+  - the web container's `nginx -t`.
+
+  There are 24 gate checks and 27 deploy-script checks.
+### Fixed
+- **`deploy.sh` looked for migrations in `backend/alembic/versions`.** They live in `backend/migrations/versions`, so "adds N migrations" and the refusal to go back past a migration never triggered.
+
 ## [1.62.0] - 2026-12-10
 ### Fixed (the 1 Dec audit's leftovers: H4, M5, M6, M7)
 - **H4, phones offline past the purge get a full resync.** The daily retention purge now raises `sync_cursor_floor` to the last sync change it deleted, in the same transaction. A phone whose cursor is below it gets `resync_required: true`, as contract §7 always said; before, the floor never moved and such a phone silently missed the deleted changes. The floor is kept by the server: Settings doesn't list it, and `PUT /settings/sync_cursor_floor` is `422 SETTING_INTERNAL`. It never goes down.

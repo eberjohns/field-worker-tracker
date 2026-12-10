@@ -1,4 +1,4 @@
-# Append to /etc/ufw/after.rules (runbook 11, step 1.5).
+# Append to /etc/ufw/after.rules (runbook 12, step 1.5).
 # Docker writes its own firewall rules for published ports, which skip ufw's input rules. These
 # rules send that traffic through ufw's "route" rules instead: from outside, a container port
 # is reachable only when `ufw route allow` lets it through (we allow 80 and 443 for the edge
