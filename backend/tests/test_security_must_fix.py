@@ -21,7 +21,7 @@ import openpyxl
 import pytest
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from fw.core.clock import site_today
 from fw.core.config import Settings
@@ -542,6 +542,7 @@ async def test_migration_0034_scrubs_stored_default_passwords_once() -> None:
         async with async_session_factory() as session:
             await session.execute(delete(ImportRow).where(ImportRow.id == ids[3]))
             await session.execute(delete(ImportBatch).where(ImportBatch.id == ids[4]))
+            await session.execute(text("SET LOCAL fwt.bypass_immutability = 'on'"))  # audit_logs
             await session.execute(delete(AuditLog).where(AuditLog.id.in_(ids[:3])))
             await session.execute(
                 delete(CompanySettingValue).where(

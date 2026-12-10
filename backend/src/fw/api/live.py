@@ -326,37 +326,36 @@ async def get_worker_day_trail(
         user_agent=user_agent,
     )
 
-    # Query enriched events for this employee with valid coordinates
+    # The located events of the worker's local day (their country's day, L2), selected in SQL
+    # on that day's UTC bounds (audit 2026-12-01 M6; index employee_id, event_timestamp_utc).
+    tz = get_country_timezone(country)
+    start_utc = datetime.combine(target_date, time.min, tzinfo=tz).astimezone(UTC)
+    end_utc = datetime.combine(target_date + timedelta(days=1), time.min, tzinfo=tz).astimezone(UTC)
     stmt = (
         select(MobileEventLog)
         .where(
             MobileEventLog.employee_id == employee_id,
             MobileEventLog.latitude.is_not(None),
             MobileEventLog.longitude.is_not(None),
+            MobileEventLog.event_timestamp_utc >= start_utc,
+            MobileEventLog.event_timestamp_utc < end_utc,
         )
         .order_by(MobileEventLog.event_timestamp_utc.asc())
     )
     events = (await session.execute(stmt)).scalars().all()
-
-    # Filter to events falling on the target local date: the worker's country's day (L2).
-    tz = get_country_timezone(country)
-    trail = []
-    for ev in events:
-        local_ev_date = ev.event_timestamp_utc.astimezone(tz).date()
-        if local_ev_date == target_date:
-            trail.append(
-                {
-                    "event_id": str(ev.event_id),
-                    "event_type": ev.event_type,
-                    "latitude": float(ev.latitude) if ev.latitude is not None else None,
-                    "longitude": float(ev.longitude) if ev.longitude is not None else None,
-                    "accuracy_meters": ev.accuracy_meters,
-                    "event_timestamp_utc": ev.event_timestamp_utc.isoformat(),
-                    "server_verdict": ev.server_verdict,
-                    "server_site_id": str(ev.server_site_id) if ev.server_site_id else None,
-                }
-            )
-    return trail
+    return [
+        {
+            "event_id": str(ev.event_id),
+            "event_type": ev.event_type,
+            "latitude": float(ev.latitude) if ev.latitude is not None else None,
+            "longitude": float(ev.longitude) if ev.longitude is not None else None,
+            "accuracy_meters": ev.accuracy_meters,
+            "event_timestamp_utc": ev.event_timestamp_utc.isoformat(),
+            "server_verdict": ev.server_verdict,
+            "server_site_id": str(ev.server_site_id) if ev.server_site_id else None,
+        }
+        for ev in events
+    ]
 
 
 # --- Boundaries on the live map -------------------------------------------------------------

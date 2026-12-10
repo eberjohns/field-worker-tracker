@@ -23,6 +23,7 @@ from fw.core.errors import (
 )
 from fw.core.logging import setup_logging
 from fw.core.perf import perf_timing_active
+from fw.core.security_headers import SecurityHeadersMiddleware
 from fw.rules.password import PasswordPolicyViolation
 
 
@@ -139,6 +140,10 @@ def create_app() -> FastAPI:
         compresslevel=6,
         exclude_content_types=GZIP_EXCLUDED_CONTENT_TYPES,
     )
+
+    # Security headers on every response (audit 2026-12-01 M7). On the VPS the edge proxy
+    # replaces them with its own; on Render they are the only ones the API responses get.
+    app.add_middleware(SecurityHeadersMiddleware)
 
     # Exception handlers (RFC 7807 problem details)
     app.add_exception_handler(ProblemDetailsException, problem_exception_handler)  # type: ignore

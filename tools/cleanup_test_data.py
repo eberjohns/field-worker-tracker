@@ -6,6 +6,9 @@ from fw.core.db import async_session_factory, engine
 
 async def cleanup():
     async with async_session_factory() as session:
+        # audit_logs is append-only in the database (migration 0040); this local clean-up
+        # re-points test entries, so it lifts the guard for its own transaction.
+        await session.execute(text("SET LOCAL fwt.bypass_immutability = 'on'"))
         # Re-assign foreign key references to ADMIN001 so audit and salary history remains intact
         await session.execute(text("""
             UPDATE employee_salary 

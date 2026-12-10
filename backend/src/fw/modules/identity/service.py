@@ -1,12 +1,12 @@
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.config import get_settings
@@ -38,6 +38,24 @@ def verify_password(password: str, hashed: str) -> bool:
         return hasher.verify(hashed, password)
     except VerifyMismatchError:
         return False
+
+
+# A rotated refresh token presented again within this window is a race (two browser tabs, a
+# retried request): refused, but the session isn't revoked. Later it means the token was copied.
+SESSION_REUSE_GRACE = timedelta(seconds=60)
+
+
+def session_expiry(now: datetime, family_started_at: datetime, client: str) -> datetime:
+    """A refresh token's expiry: REFRESH_TOKEN_DAYS from now, but never past the family's
+    absolute limit (SESSION_MAX_DAYS_WEB or _MOBILE from the sign-in; audit M7)."""
+    settings = get_settings()
+    max_days = (
+        settings.SESSION_MAX_DAYS_MOBILE if client == "mobile" else settings.SESSION_MAX_DAYS_WEB
+    )
+    return min(
+        now + timedelta(days=settings.REFRESH_TOKEN_DAYS),
+        family_started_at + timedelta(days=max_days),
+    )
 
 
 def _hash_token(token: str) -> str:
@@ -145,16 +163,28 @@ class AuthService:
 
         # Generate tokens
         access_token = AuthService.create_access_token(user)
-        raw_refresh_token = secrets.token_urlsafe(32)
-        refresh_session = UserSession(
-            user_id=user.id,
-            token_hash=_hash_token(raw_refresh_token),
-            expires_at=now + timedelta(days=settings.REFRESH_TOKEN_DAYS),
-        )
-        session.add(refresh_session)
-        await session.flush()
-
+        raw_refresh_token = await AuthService.start_session(session, user.id, "web", now)
         return user, access_token, raw_refresh_token
+
+    @staticmethod
+    async def start_session(
+        session: AsyncSession, user_id: UUID, client: str, now: datetime | None = None
+    ) -> str:
+        """A new sign-in: a new session family (audit M7). Returns the raw refresh token."""
+        now = now or datetime.now(UTC)
+        raw_refresh_token = secrets.token_urlsafe(32)
+        session.add(
+            UserSession(
+                user_id=user_id,
+                token_hash=_hash_token(raw_refresh_token),
+                expires_at=session_expiry(now, now, client),
+                family_id=uuid4(),
+                family_started_at=now,
+                client=client,
+            )
+        )
+        await session.flush()
+        return raw_refresh_token
 
     @staticmethod
     def create_access_token(user: User) -> str:
@@ -215,6 +245,7 @@ class AuthService:
     async def refresh_tokens(
         session: AsyncSession,
         raw_refresh_token: str,
+        audit: AuditHook | None = None,
     ) -> tuple[User, str, str]:
         settings = get_settings()
         now = datetime.now(UTC)
@@ -232,28 +263,71 @@ class AuthService:
             raise AppError(code="INVALID_TOKEN", message="Session not found.", status_code=401)
 
         user_session, user = row
-        if user_session.revoked_at is not None or user_session.expires_at < now:
+        if user_session.revoked_at is not None:
+            if now - user_session.revoked_at > SESSION_REUSE_GRACE:
+                # A rotated (or signed-out) token used again: it may have been copied, so the
+                # whole sign-in ends, every token of the family (audit M7). Committed here,
+                # because the error below rolls the request back.
+                await AuthService._revoke_family(session, user_session, user, now, audit)
+                await session.commit()
             raise AppError(
                 code="TOKEN_EXPIRED", message="Session expired or revoked.", status_code=401
+            )
+        max_days = (
+            settings.SESSION_MAX_DAYS_MOBILE
+            if user_session.client == "mobile"
+            else settings.SESSION_MAX_DAYS_WEB
+        )
+        if (
+            user_session.expires_at < now
+            or user_session.family_started_at + timedelta(days=max_days) <= now
+        ):
+            raise AppError(
+                code="TOKEN_EXPIRED",
+                message="Session expired: sign in again.",
+                status_code=401,
             )
 
         if not user.is_active:
             raise AppError(code="ACCOUNT_INACTIVE", message="Account inactive.", status_code=403)
 
-        # Revoke old session and rotate
+        # Revoke old session and rotate, in the same family
         user_session.revoked_at = now
 
         new_raw_token = secrets.token_urlsafe(32)
         new_session = UserSession(
             user_id=user.id,
             token_hash=_hash_token(new_raw_token),
-            expires_at=now + timedelta(days=settings.REFRESH_TOKEN_DAYS),
+            expires_at=session_expiry(now, user_session.family_started_at, user_session.client),
+            family_id=user_session.family_id,
+            family_started_at=user_session.family_started_at,
+            client=user_session.client,
         )
         session.add(new_session)
         await session.flush()
 
         new_access_token = AuthService.create_access_token(user)
         return user, new_access_token, new_raw_token
+
+    @staticmethod
+    async def _revoke_family(
+        session: AsyncSession,
+        reused: UserSession,
+        user: User,
+        now: datetime,
+        audit: AuditHook | None,
+    ) -> None:
+        result = await session.execute(
+            update(UserSession)
+            .where(UserSession.family_id == reused.family_id, UserSession.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        await (audit or no_audit)(
+            user,
+            "SESSION_TOKEN_REUSED",
+            {"client": reused.client, "sessions_revoked": int(getattr(result, "rowcount", 0) or 0)},
+            "A rotated refresh token was used again: the whole sign-in was ended",
+        )
 
     @staticmethod
     async def revoke_session(session: AsyncSession, raw_refresh_token: str) -> None:

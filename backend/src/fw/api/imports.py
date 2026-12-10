@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.db import get_db
+from fw.core.uploads import check_workbook, read_upload
 from fw.modules.identity import User, require_role
 from fw.modules.imports import (
     SHEET_REGISTRY,
@@ -76,7 +77,7 @@ async def upload_workbook(
         selected_sheets = parsed_sheets
 
     content_type = request.headers.get("content-type", "")
-    body = await request.body()
+    body = await read_upload(request)  # 413 past the upload limit (audit M5)
 
     if not body or len(body) == 0:
         raise HTTPException(
@@ -120,6 +121,7 @@ async def upload_workbook(
             detail={"code": "INVALID_FILE_TYPE", "message": "Only .xlsx workbooks are supported."},
         )
 
+    check_workbook(file_bytes)  # a plain workbook within the limits (audit M5)
     preview = await ImportService.parse_and_preview(
         session=session,
         file_bytes=file_bytes,

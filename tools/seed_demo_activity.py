@@ -54,6 +54,8 @@ REPO = Path(__file__).resolve().parents[1]
 BACKEND_SRC = REPO / "backend" / "src"
 if str(BACKEND_SRC) not in sys.path:
     sys.path.insert(0, str(BACKEND_SRC))
+# Bulk seeding runs statements longer than the app's 30 s limit (audit M7): off unless set.
+os.environ.setdefault("DB_STATEMENT_TIMEOUT_SECONDS", "0")
 
 from geoalchemy2.shape import to_shape  # noqa: E402
 from shapely.geometry import LineString, Point  # noqa: E402

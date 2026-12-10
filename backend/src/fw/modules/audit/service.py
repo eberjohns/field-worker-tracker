@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -61,3 +62,24 @@ class AuditService:
         query = query.limit(limit).offset(offset)
         result = await session.execute(query)
         return list(result.scalars().all())
+
+
+def user_audit_hook(
+    session: AsyncSession,
+) -> Callable[[Any, str, dict[str, Any], str], Awaitable[None]]:
+    """An audit hook for the identity module (which can't import this one): the entry is about
+    the user and made by the user, e.g. SESSION_TOKEN_REUSED (audit M7)."""
+
+    async def hook(user: Any, action: str, diff: dict[str, Any], reason: str) -> None:
+        await AuditService.log_action(
+            session=session,
+            action=action,
+            entity_type="user",
+            entity_id=str(user.id),
+            diff=diff,
+            actor_user_id=user.id,
+            actor_role=user.role,
+            reason=reason,
+        )
+
+    return hook

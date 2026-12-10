@@ -22,7 +22,8 @@ The current Render deployment (owner, 25 Nov 2026):
   - build: `npm install -g pnpm@12.16.1 && cd web && pnpm install --frozen-lockfile && pnpm run build`, the same steps as CI;
   - publish directory `web/dist`;
   - two rewrites, `/api/*` → `https://field-worker-tracker-2.onrender.com/api/*`, then `/*` → `/index.html` (section 4);
-  - variables `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`.
+  - variables `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`;
+  - six security headers on `/*` (audit 2026-12-01 M7), the same values as the VPS edge proxy (`infra/edge/sites/fwt-app.conf`): `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`. The API sends its own headers on its responses.
 - **Docker web service `field-worker-tracker-2`:**
   - built from `backend/Dockerfile` with context `backend`, on `plan: free`, with health check `/health/liveness`;
   - start command, with the migration first because the free plan has no pre-deploy command (section 5):
@@ -66,6 +67,11 @@ Apply these once in the Render dashboard. Nothing here needs the Blueprint.
    - delete `VITE_API_URL` if it is set, along with any `VITE_MAP_*` or MapTiler key;
    - then **Manual Deploy → Clear build cache & deploy**.
 3. **Build command and publish directory:** compare them with section 1. They only need to produce `web/dist` with the same steps.
+4. **Settings → Headers** (audit 2026-12-01 M7, v1.62.0). Add six rules, each with **Path** `/*`, copying name and value from the `headers:` list in `render.yaml`:
+   - `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`;
+   - `Content-Security-Policy`, copied exactly (one line). It allows `connect-src 'self'` and Google Maps only, so the site must call the API through the `/api/*` rewrite: **`VITE_API_URL` must not be set** (step 2), or every API call is blocked.
+
+   Save, then open the site in a private window: sign in, open Live Map and a worksite map. In the browser's developer tools, the Console must show no `Content-Security-Policy` errors, and the page response (Network → the document) must list the six headers. If the map stays blank, check the CSP was copied whole.
 
 ## 3. A new environment from the Blueprint
 1. **Edit `render.yaml` on a branch first.** Rename both services, for example `fwt-staging-web` and `fwt-staging-api`, and point the `/api/*` rewrite at the new backend's URL (`https://<new-api-name>.onrender.com/api/*`). If the names still match the existing services, Render would take those services over instead of creating new ones.

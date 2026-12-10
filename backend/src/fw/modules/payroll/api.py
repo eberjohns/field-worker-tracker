@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.db import get_db
 from fw.core.errors import AppError
+from fw.core.uploads import check_workbook, read_upload
 from fw.modules.identity import User, get_current_user, get_current_user_any_role, require_role
 from fw.modules.lookups import LookupService
 from fw.modules.payroll.schemas import (
@@ -342,7 +343,7 @@ async def preview_salary_revision_file(
 ) -> SalaryRevisionImportDiffResponse:
     """Upload Excel (.xlsx/.xls) or CSV template to parse and calculate side-by-side diff against base revision."""
     content_type = request.headers.get("content-type", "")
-    body = await request.body()
+    body = await read_upload(request)  # 413 past the upload limit (audit M5)
     if not body:
         raise AppError(code="EMPTY_FILE", message="Uploaded file is empty", status_code=400)
 
@@ -376,6 +377,7 @@ async def preview_salary_revision_file(
 
     if not file_bytes:
         raise AppError(code="EMPTY_FILE", message="No valid file found in upload", status_code=400)
+    check_workbook(file_bytes, allow_csv=True)  # audit M5; this preview also takes CSV
 
     return await PayrollService.preview_salary_revision_file(
         session=session,

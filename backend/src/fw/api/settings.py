@@ -42,6 +42,7 @@ from fw.modules.settings import (
 from fw.rules.lookups import STAFF_GRADE_DESCRIPTION
 from fw.rules.scheduling.leave import normalize_paid_leave_types
 from fw.rules.settings_visibility import (
+    INTERNAL_SETTING_KEYS,
     RETIRED_SETTING_KEYS,
     SECRET_SETTING_KEYS,
     can_read_setting,
@@ -94,6 +95,7 @@ async def list_resolved_settings(
         _shown(s)
         for s in settings
         if s.setting_key not in RETIRED_SETTING_KEYS
+        and s.setting_key not in INTERNAL_SETTING_KEYS
         and can_read_setting(s.setting_key, current_user.role)
     ]
 
@@ -187,6 +189,12 @@ async def update_setting(
                 "The company default password is no longer a company setting: the Admin sets it "
                 "in Settings > Passwords, where only its hash is kept (DEC-74)."
             ),
+            status_code=422,
+        )
+    if key in INTERNAL_SETTING_KEYS:
+        raise AppError(
+            code="SETTING_INTERNAL",
+            message="This value is kept by the server itself and can't be set.",
             status_code=422,
         )
     value = payload.value
@@ -523,9 +531,11 @@ async def reset_to_bootstrap_state(
     Used by ``POST /settings/reset-database`` (after its RESET and password checks) and by
     ``tools/reset_database.py``. The caller commits.
     """
-    # 1. Nullify user reference in audit logs and bypass event immutability for bootstrap reset
-    await session.execute(text("UPDATE audit_logs SET actor_user_id = NULL;"))
+    # 1. Bypass the append-only guards (mobile_event_logs, and audit_logs since migration 0040)
+    # for this transaction, then unlink the audit entries from the users about to be deleted.
+    # The entries themselves are kept.
     await session.execute(text("SET LOCAL fwt.bypass_immutability = 'on';"))
+    await session.execute(text("UPDATE audit_logs SET actor_user_id = NULL;"))
 
     # 2. Clear transactional and master tables in strict foreign-key dependency order
     tables = [

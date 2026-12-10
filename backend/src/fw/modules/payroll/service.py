@@ -2666,7 +2666,8 @@ class PayrollService:
         rows_data: list[dict[str, str | Decimal]] = []
 
         if lower_name.endswith((".xlsx", ".xls")):
-            wb = openpyxl.load_workbook(io.BytesIO(file_content), data_only=True)
+            # Rows are read once: read-only mode streams the sheet (audit M5).
+            wb = openpyxl.load_workbook(io.BytesIO(file_content), read_only=True, data_only=True)
 
             # Smart sheet detection: look for known revision line sheet names first
             ws = None

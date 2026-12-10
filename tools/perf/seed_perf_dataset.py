@@ -33,6 +33,8 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# Bulk seeding runs statements longer than the app's 30 s limit (audit M7): off unless set.
+os.environ.setdefault("DB_STATEMENT_TIMEOUT_SECONDS", "0")
 
 import perf_db  # noqa: E402
 from perf_dataset import (  # noqa: E402

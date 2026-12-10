@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "insecure-dev-secret-key-change-in-production-min-32-bytes"
     ACCESS_TOKEN_MINUTES: int = 60
     REFRESH_TOKEN_DAYS: int = 30
+    # Absolute session limit (audit M7, doc 14): a sign-in lasts at most this long, however often
+    # it is refreshed; then the person signs in again. Phones get longer: workers sign in on
+    # their own bound device.
+    SESSION_MAX_DAYS_WEB: int = 30
+    SESSION_MAX_DAYS_MOBILE: int = 90
     CORS_ORIGINS: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:3000",
@@ -74,6 +79,12 @@ class Settings(BaseSettings):
     # pool). The VPS stack sets smaller pools so every process fits under max_connections.
     DB_POOL_SIZE: int = 20
     DB_MAX_OVERFLOW: int = 20
+    # The longest one SQL statement of the app may run (audit M7, doc 14); 0 turns it off.
+    # The yearly archive and the retention purge raise it for their own transaction.
+    DB_STATEMENT_TIMEOUT_SECONDS: int = 30
+
+    # Uploaded workbooks (audit M5, doc 14): the request body, and what the .xlsx unpacks to.
+    UPLOAD_MAX_MB: int = 10
 
     # Speed measuring (Batch 9): Server-Timing header and a request_timing log line per request.
     # Dev and staging only; ignored when APP_ENV is production (fw/core/perf.py).

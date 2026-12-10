@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fw.core.config import get_settings
 from fw.core.db import get_db
 from fw.core.errors import AppError
+from fw.modules.audit import user_audit_hook
 from fw.modules.events import EventBatchRequest, EventBatchResponse, EventsService
 from fw.modules.identity import AuthService, User, UserService
 from fw.modules.org import Employee, RegisteredDevice
@@ -193,6 +194,7 @@ async def mobile_refresh(
     _user, access_token, new_refresh_token = await AuthService.refresh_tokens(
         session=session,
         raw_refresh_token=request.refresh_token,
+        audit=user_audit_hook(session),
     )
     return {
         "access_token": access_token,

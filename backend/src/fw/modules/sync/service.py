@@ -1,4 +1,3 @@
-import hashlib
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid5
@@ -10,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.adapters.push import get_push_provider
 from fw.core.clock import get_country_timezone
-from fw.core.config import get_settings
 from fw.core.errors import AppError
 from fw.core.events import DeviceMismatchAttempted, WorkerConsentWithdrawn, event_bus
 from fw.modules.audit import AuditService
@@ -21,7 +19,6 @@ from fw.modules.identity import (
     LockoutPolicy,
     LoginGuard,
     User,
-    UserSession,
     hash_password,
     refuse_company_default,
     spend_password_check,
@@ -70,8 +67,18 @@ from fw.rules.scheduling import INT_TO_WEEKDAY
 logger = structlog.get_logger(__name__)
 
 
-def _hash_token(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+# The compaction floor (audit 2026-12-01 H4): an internal value kept as a company setting row,
+# never shown in Settings (fw.rules.settings_visibility.INTERNAL_SETTING_KEYS).
+SYNC_CURSOR_FLOOR_KEY = "sync_cursor_floor"
+
+
+def _floor_value(value: object) -> int:
+    if isinstance(value, dict) and "value" in value:
+        try:
+            return int(value["value"])
+        except (ValueError, TypeError):
+            return 0
+    return 0
 
 
 def _subtract_minutes_from_time_str(time_str: str, minutes_to_subtract: int) -> str:
@@ -119,18 +126,45 @@ class SyncService:
         return int(cursor_res.scalar() or 0)
 
     @staticmethod
+    async def raise_sync_cursor_floor(session: AsyncSession, floor: int) -> int:
+        """Raise the compaction floor to ``floor`` (never lower it) and return the floor now in
+        force. The retention purge calls it with the highest change id it deletes, in the same
+        transaction (audit 2026-12-01 H4): a phone whose cursor is below it missed purged
+        changes and gets ``resync_required`` (sync contract §8)."""
+        rows = list(
+            (
+                await session.execute(
+                    select(CompanySettingValue).where(
+                        CompanySettingValue.setting_key == SYNC_CURSOR_FLOOR_KEY
+                    )
+                )
+            ).scalars()
+        )
+        current = max((_floor_value(r.value) for r in rows), default=0)
+        if floor <= current:
+            return current
+        if rows:
+            for row in rows:
+                row.value = {"value": floor}
+        else:
+            session.add(
+                CompanySettingValue(
+                    setting_key=SYNC_CURSOR_FLOOR_KEY,
+                    country=None,
+                    value={"value": floor},
+                    effective_from=date(2000, 1, 1),
+                )
+            )
+        await session.flush()
+        return floor
+
+    @staticmethod
     async def get_sync_cursor_floor(session: AsyncSession) -> int:
         query = select(CompanySettingValue).where(
-            CompanySettingValue.setting_key == "sync_cursor_floor"
+            CompanySettingValue.setting_key == SYNC_CURSOR_FLOOR_KEY
         )
         res = await session.execute(query)
-        setting = res.scalar_one_or_none()
-        if setting and isinstance(setting.value, dict) and "value" in setting.value:
-            try:
-                return int(setting.value["value"])
-            except (ValueError, TypeError):
-                return 0
-        return 0
+        return max((_floor_value(r.value) for r in res.scalars()), default=0)
 
     @staticmethod
     async def authenticate_mobile_worker(
@@ -146,7 +180,6 @@ class SyncService:
         given (audit 2026-12-09 M1: the phone used a fixed 7 days).
         """
         now = datetime.now(UTC)
-        settings = get_settings()
         if default_password_max_days is None:
             default_password_max_days = int(
                 await SettingsService.get_setting(
@@ -299,16 +332,7 @@ class SyncService:
         # Generate tokens
 
         access_token = AuthService.create_access_token(user)
-        import secrets
-
-        raw_refresh_token = secrets.token_urlsafe(32)
-        refresh_session = UserSession(
-            user_id=user.id,
-            token_hash=_hash_token(raw_refresh_token),
-            expires_at=now + timedelta(days=settings.REFRESH_TOKEN_DAYS),
-        )
-        session.add(refresh_session)
-        await session.flush()
+        raw_refresh_token = await AuthService.start_session(session, user.id, "mobile", now)
 
         return user, access_token, raw_refresh_token, employee, active_device
 
