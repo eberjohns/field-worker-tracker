@@ -16,10 +16,12 @@ Internet ──443/80──► edge proxy (Caddy, /srv/edge)   one per server: H
 ```
 
 - Web app: `https://<FWT_DOMAIN>/`. API, which is also the phone app's base URL: `https://<FWT_DOMAIN>/api`.
+- **Staging** runs on the same server as a second stack (`/srv/fwt-staging`, `staging.<domain>`, demo data only). GitHub Actions deploys every merge to main there and promotes releases to production: section 17. Render + Neon (runbook 09) is a separate **staging / demo** site, demo data only.
 - Files in the repository:
-  - `docker-compose.prod.yml`, `.env.production.example`;
+  - `docker-compose.prod.yml`, `.env.production.example`, `.env.staging.example`;
   - `infra/edge/` (the shared proxy), `infra/backup/`, `infra/db/`, `infra/server/`;
-  - `infra/smoke-test.sh`;
+  - `infra/smoke-test.sh`, `infra/deploy/` (the deploy script and the SSH gate);
+  - `.github/workflows/deploy-staging.yml`, `.github/workflows/deploy-production.yml`;
   - `backend/tools/admin_account.py`.
 
 ---
@@ -40,6 +42,7 @@ Collect these before starting. Items 1 to 5 block the first deploy.
 - [ ] **10. Maintenance.** A maintenance window for updates, and whether automatic security reboots at 04:00 (server time) are acceptable.
 - [ ] **11. Other modules.** Other modules planned on this server: their hostnames and rough size, for section 15.
 - [ ] **12. Mobile app.** When the mobile team will ship a build pointing at `https://<FWT_DOMAIN>/api` (`docs/mobile/note-2026-12-02-production-base-url.md`).
+- [ ] **13. Staging hostname.** A second A record, for example `staging.<their domain>`, for the staging stack (section 17).
 
 ---
 
@@ -226,7 +229,7 @@ docker network create edge
 sudo mkdir -p /srv/edge && sudo chown deploy:deploy /srv/edge
 cp -r /srv/fwt/infra/edge/. /srv/edge/
 cd /srv/edge
-cp .env.example .env && chmod 600 .env && nano .env      # ACME_EMAIL, FWT_DOMAIN; EDGE_TLS=acme
+cp .env.example .env && chmod 600 .env && nano .env      # ACME_EMAIL, FWT_DOMAIN, FWT_STAGING_DOMAIN; EDGE_TLS=acme
 docker compose up -d
 docker compose logs -f caddy      # wait for "certificate obtained successfully" for FWT_DOMAIN
 ```
@@ -234,7 +237,7 @@ docker compose logs -f caddy      # wait for "certificate obtained successfully"
 - Until the tracker stack runs (step 6), the site answers `502`. That is expected.
 - Certificates live in the `edge_caddy_data` volume and renew by themselves.
 - **After an update of this repository**, check whether the tracker's site file changed: `diff -r /srv/fwt/infra/edge /srv/edge -x .env`. The CHANGELOG mentions every change.
-  - To apply a change: `cp /srv/fwt/infra/edge/sites/fwt.caddy /srv/edge/sites/`, then `docker compose -f /srv/edge/docker-compose.yml exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+  - To apply a change: copy the changed files (`sites/fwt.caddy`, `sites/fwt-staging.caddy`, `sites/fwt-app.conf`) from `/srv/fwt/infra/edge/` to `/srv/edge/sites/`, then `docker compose -f /srv/edge/docker-compose.yml exec caddy caddy reload --config /etc/caddy/Caddyfile`. A change to the edge `docker-compose.yml` or `.env` needs `docker compose up -d` in `/srv/edge` instead.
 
 ---
 
@@ -321,6 +324,8 @@ Each line is PASS, WARN or FAIL, and the script exits 1 on any FAIL. Right after
 
 ## 11. Updating to a new version
 
+**Normally the Deploy production workflow does this** (section 17.6): backup, build, migrations, smoke test, and a record in `.deploy/`. On the server the same is `bash infra/deploy/deploy.sh deploy production vX.Y.Z`. The steps below are the manual way, for when the script can't run:
+
 ```bash
 cd /srv/fwt
 git fetch && git log --oneline HEAD..origin/main         # what is coming
@@ -342,6 +347,8 @@ docker image prune -f               # removes untagged old images; :previous is 
 ---
 
 ## 12. Rollback
+
+With the deploy pipeline, start at section 17.7. This section is the manual way.
 
 **A. The release did not change the database** (section 11 showed no `backend/migrations` change):
 
@@ -378,8 +385,10 @@ The `backup` container runs daily at `BACKUP_CRON` (default 02:30, `FWT_TIMEZONE
 1. dumps the database (`pg_dump`, custom format, compressed) and the uploaded files (`storage` volume, tar.gz);
 2. encrypts both with gpg (AES-256, `BACKUP_PASSPHRASE`) and checks that the database copy reads back;
 3. keeps **14 daily** copies in `/var/backups/fwt/daily`, and on Sundays a **weekly** copy (8 kept) in `/var/backups/fwt/weekly`;
-4. mirrors both folders to `BACKUP_REMOTE` with rclone, when it is set;
+4. mirrors both folders to `BACKUP_REMOTE` with rclone, when it is set (and `predeploy/`, below);
 5. writes `/var/backups/fwt/status.json`, which the smoke test reads. Failures go to `docker compose logs backup`.
+
+Before each production deploy, the deploy script also runs `backup.sh predeploy <release>`: the same backup, into `/var/backups/fwt/predeploy/` with the release in the name (`fwt-db-<time>-before-v1.57.0.dump.gpg`), 5 kept (`BACKUP_KEEP_PREDEPLOY`). The daily copies are not touched. `restore.sh` finds these files by name too.
 
 ### 13.2 Off-server copies (rclone)
 
@@ -572,3 +581,263 @@ What was checked:
 - **Emergency reset:** reset a locked Admin; the next sign-in forced a new password.
 - **Backups:** a backup, retention (14 kept), the off-server mirror and `fetch`, and the drill.
 - **Restore into an empty database:** the volumes were deleted, then the database and files were restored from the backup. Row counts matched. The password changed before the backup still signed in, and the stored file was back.
+
+---
+
+## 17. Staging, automatic deploys and releases
+
+Owner, 10 Dec 2026 (DEC-82). The server runs **two stacks from the same repository**, and GitHub Actions deploys them:
+
+- **Staging:** every merge to `main` goes there by itself, once CI has passed.
+- **Production:** only by hand, with the **Deploy production** workflow and a version.
+
+**Render + Neon** (runbook 09) stays as a separate **staging / demo** site, with demo data only.
+
+```
+                    ┌─► fwt-web          (tracker.<domain>)   project fwt,          /srv/fwt
+edge proxy (Caddy) ─┤
+  /srv/edge         └─► fwt-staging-web  (staging.<domain>)   project fwt-staging,  /srv/fwt-staging
+
+GitHub Actions ──SSH (deploy key, forced command fwt-deploy-gate)──► infra/deploy/deploy.sh
+  merge to main, CI green   → deploy staging <commit>
+  "Deploy production" vX.Y.Z → deploy production vX.Y.Z   (backup first, smoke test after)
+```
+
+### 17.1 The two stacks
+
+| | Production | Staging |
+|---|---|---|
+| Folder | `/srv/fwt` | `/srv/fwt-staging` |
+| `.env` from | `.env.production.example` | `.env.staging.example` |
+| `COMPOSE_PROJECT_NAME` / `APP_ENV` | `fwt` / `production` | `fwt-staging` / `staging` |
+| Hostname (`FWT_DOMAIN`) | `tracker.<domain>` | `staging.<domain>` (`FWT_STAGING_DOMAIN` in the edge `.env`) |
+| Data | the client's | **demo data only**: never import real client data |
+| Clear Database (Settings) | off | on |
+| Deploys | Deploy production workflow, a release tag | every merge to main, automatically |
+| Backups | daily (14 + 8 weekly), off-server, and one before each deploy (`predeploy/`, 5 kept) | daily (3), on the server only |
+| Memory limits | about 7 GB | about 2.5 GB (`FWT_*_MEMORY` in its `.env`) |
+
+- Each stack has its own containers, database volume, files volume, internal network and images, all named after the project.
+- The two stacks share only the edge network. The deploy script refuses a folder whose `.env` names the other stack.
+- **Secrets:** staging has its **own** secrets. Never copy production's `.env`: a leak from staging must not open production.
+- **Space:** both stacks together use about 9.5 GB of the 12 GB. Other modules on this server get the rest.
+
+### 17.2 Set up staging (once)
+
+1. **DNS:** an A record for `staging.<domain>` pointing to this server, as in step 2.
+2. **The code**, as `deploy`. It uses the same read-only GitHub key as step 3:
+
+   ```bash
+   sudo mkdir -p /srv/fwt-staging /var/backups/fwt-staging
+   sudo chown deploy:deploy /srv/fwt-staging
+   git clone github-fwt:<github-owner>/field-worker-tracker.git /srv/fwt-staging
+   cd /srv/fwt-staging
+   cp .env.staging.example .env && chmod 600 .env && nano .env   # new secrets (step 4's table)
+   ```
+
+3. **The edge proxy:**
+   - Add `FWT_STAGING_DOMAIN=staging.<domain>` to `/srv/edge/.env`.
+   - Copy the site files, then recreate Caddy, because it reads the hostnames at start:
+
+     ```bash
+     cp /srv/fwt-staging/infra/edge/sites/fwt.caddy /srv/fwt-staging/infra/edge/sites/fwt-app.conf /srv/fwt-staging/infra/edge/sites/fwt-staging.caddy /srv/edge/sites/
+     cp /srv/fwt-staging/infra/edge/docker-compose.yml /srv/edge/
+     cd /srv/edge && docker compose up -d
+     docker compose logs -f caddy      # "certificate obtained" for both hostnames
+     ```
+
+   - Production's site keeps exactly the same settings. They now come from `fwt-app.conf`, shared by both sites.
+4. **First start and the Admin**, as steps 6 and 7, in `/srv/fwt-staging`:
+
+   ```bash
+   cd /srv/fwt-staging
+   docker compose up -d --build
+   docker compose exec api python tools/admin_account.py create --generate
+   ./infra/smoke-test.sh          # expects "environment staging"
+   ```
+
+5. **Google Maps:** add `https://staging.<domain>/*` to the browser key's allowed referrers (runbook 08). Or give staging its own key.
+6. **Demo data:** see §17.5.
+
+**Production on the same server** needs, once, before its first automatic deploy:
+- `COMPOSE_PROJECT_NAME=fwt` and `APP_ENV=production` in `/srv/fwt/.env` (both are in `.env.production.example`);
+- a version of the repository that has `infra/deploy/` (a `git pull` on main, then `docker compose up -d --build`, as in section 11).
+
+The deploy script refuses a folder whose `.env` names the other stack.
+
+### 17.3 The deploy key for GitHub Actions (on the server)
+
+This is a second key, **not** the read-only GitHub key of step 3:
+- **Step 3's key** lets the server read from GitHub.
+- **This key** lets GitHub Actions in, as `deploy`. It can only run the deploy gate, which accepts exactly three requests:
+  - `deploy staging <commit>`;
+  - `deploy production vX.Y.Z`;
+  - `status staging|production`.
+
+1. **Install the gate.** It is owned by root, so a change in the repository can't widen what the key may do:
+
+   ```bash
+   sudo install -o root -g root -m 755 /srv/fwt-staging/infra/deploy/fwt-deploy-gate /usr/local/bin/fwt-deploy-gate
+   ```
+
+   After a release that changes `infra/deploy/fwt-deploy-gate`, install it again (the CHANGELOG says so).
+
+2. **Make the key** (as `deploy`), with no passphrase, because Actions can't type one:
+
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C "github-actions-deploy" -f ~/gha_deploy
+   echo "command=\"/usr/local/bin/fwt-deploy-gate\",restrict $(cat ~/gha_deploy.pub)" >> ~/.ssh/authorized_keys
+   cat ~/gha_deploy            # the private key: paste it into the DEPLOY_SSH_KEY secret (17.4)
+   shred -u ~/gha_deploy ~/gha_deploy.pub
+   ```
+
+   - `restrict` turns off forwarding and the terminal.
+   - `command=` runs the gate whatever the client asks.
+   - The private key now exists only in GitHub's secrets. To replace it, delete its line in `~/.ssh/authorized_keys` and repeat.
+
+3. **The server's host key**, for `DEPLOY_KNOWN_HOSTS`. On your PC:
+
+   ```bash
+   ssh-keyscan -t ed25519 <server-ip>
+   ```
+
+   Check that the fingerprint matches the server's own. On the server:
+
+   ```bash
+   ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+   ```
+
+   On your PC:
+
+   ```bash
+   ssh-keyscan -t ed25519 <server-ip> | ssh-keygen -lf -
+   ```
+
+   Paste the `ssh-keyscan` line into the secret.
+
+4. **Test it from your PC.** Save the private key in a file first, or test after step 17.4 with **Run workflow** on Deploy staging.
+
+   ```bash
+   ssh -i <key file> deploy@<server-ip> "status staging"       # prints stack=staging, running_commit=...
+   ssh -i <key file> deploy@<server-ip> "ls"                   # refused by the gate
+   ```
+
+   Requests are logged: `journalctl -t fwt-deploy-gate`.
+
+### 17.4 GitHub: secrets and environments
+
+Repository **Settings → Secrets and variables → Actions → New repository secret**. Never put any of these in the repository.
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_HOST` | the server's IP address or hostname |
+| `DEPLOY_USER` | `deploy` |
+| `DEPLOY_SSH_KEY` | the private key from 17.3, step 2 (the whole text, `-----BEGIN` to `END-----`) |
+| `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` line from 17.3, step 3 |
+| `DEPLOY_PORT` | optional: only if SSH is not on port 22 |
+
+- Until `DEPLOY_HOST` is set, Deploy staging only notes that staging isn't set up. It doesn't fail.
+- **Environments** (Settings → Environments): the workflows use `staging` and `production`, which GitHub creates on first use. Add **Required reviewers** to `production`, so that every production deploy waits for an approval click.
+- The repository is public, so its Actions logs are public too:
+  - GitHub hides the secret values in logs.
+  - The deploy output shows versions, the hostname and the smoke test, nothing secret.
+  - The full log stays on the server, in `<folder>/.deploy/logs/`.
+- The Deploy production workflow pushes the release tag with the built-in `GITHUB_TOKEN`. If you add a tag ruleset later, let GitHub Actions create `v*` tags.
+
+### 17.5 Demo data on staging
+
+Demo data only (`tools/demo_data/`, mock people). Never import real client data into staging.
+
+1. **Start clean.** Sign in as the Admin on `https://staging.<domain>/`, then go to **Settings → Clear Database**. It stays on in staging and is off only in production.
+2. **Passwords and import.**
+   - Set the company default password (Settings → Passwords).
+   - Import `tools/demo_data/FieldWorkerTracker_Demo_Import.xlsx` on the Imports page (runbook 07 §3).
+3. **The activity generator** runs inside the stack. It uses the API's image, the staging database and this checkout's `tools/`.
+   - It refuses any database that isn't on its own machine, unless `APP_ENV=staging` and `--remote-staging` name it on purpose.
+   - Stop the worker meanwhile, so its timed jobs don't run alongside:
+
+   ```bash
+   cd /srv/fwt-staging
+   docker compose stop worker
+   docker compose run --rm --no-deps -v /srv/fwt-staging:/repo:ro api python /repo/tools/seed_demo_activity.py --remote-staging db --from 2026-10-01
+   docker compose start worker
+   ```
+
+   - `--dry-run` shows the plan first.
+   - `--reset-generated` replays over an earlier run.
+   - The options are in runbook 07 §4.
+
+### 17.6 Releases: what goes to production
+
+**Versions:**
+- Every merge to main carries a version (`version.json`, CHANGELOG).
+- A **release** is a version that went to production. It is marked by the git tag `vX.Y.Z` on main.
+
+**To promote:**
+1. Check staging: Actions → Deploy staging shows its last run, and `https://staging.<domain>/`.
+2. Run **Actions → Deploy production → Run workflow** on branch `main`, with the version staging runs (for example `v1.57.0`).
+3. The workflow:
+   1. makes the tag on **the commit staging runs**, its last successful deploy, and only if that commit's `version.json` says that version. What reaches production is what was checked on staging.
+   2. On the server, the deploy:
+      - takes a backup into `/var/backups/fwt/predeploy/` (`fwt-db-<time>-before-vX.Y.Z.dump.gpg`); no backup, no deploy;
+      - checks the tag out and builds; migrations run before the API starts;
+      - waits for the health checks and runs the smoke test.
+   3. The run's summary shows the result and the smoke test.
+
+**Notes:**
+- A version that already has a tag is deployed as it is. That is also the way back (17.7).
+- The API is down for a few seconds while its container is replaced. For a release with migrations, add the time the migrations take.
+
+### 17.7 Rollback
+
+**If the deploy failed**, production stays on the failed attempt. The summary prints the way back. Nothing is rolled back by itself, so that the database is never stepped back without a person deciding.
+
+**Way back:**
+1. **The release added no database migration** (the summary says when one did):
+   - Run Deploy production again with the previous release, for example `v1.56.0`.
+   - By hand, on the server: `bash infra/deploy/deploy.sh deploy production v1.56.0`.
+2. **The release added migrations that ran:**
+   - The script refuses to go back past them ("lacks N migration(s)").
+   - Restore the backup taken just before the deploy (section 13.5, with the `predeploy/` file named in the summary).
+   - Then follow section 12 A for the previous version's code.
+   - Anything entered after the backup is lost, so decide with the owner.
+
+The images from before the deploy are kept as `fwt-backend:previous` and `fwt-web:previous` (section 12 A).
+
+**Staging:** merge a fix to main, which deploys by itself. Or on the server:
+
+```bash
+bash infra/deploy/deploy.sh deploy staging <commit>
+```
+
+### 17.8 On the server, by hand
+
+```bash
+cd /srv/fwt-staging      # or /srv/fwt
+bash infra/deploy/deploy.sh status staging                  # running version, last deploy, last good deploy
+bash infra/deploy/deploy.sh deploy staging <commit on main>
+bash infra/deploy/deploy.sh deploy production v1.57.0       # from /srv/fwt; a backup first
+cat .deploy/history                                         # every deploy: time, target, version, result
+ls -t .deploy/logs | head                                   # full output of each deploy (50 kept)
+```
+
+- The script runs one deploy per stack at a time. It refuses a checkout with local changes.
+- It leaves the checkout on the deployed commit (a detached `HEAD`), not on a branch. To look around, use `git log -1`. Don't use `git pull`.
+
+### 17.9 What was tested
+
+**On a PC** (`bash infra/deploy/check.sh`, also the CI job "Deploy files"):
+- script syntax;
+- the gate (24 requests, allowed and refused);
+- the deploy script against a stand-in GitHub with releases and migrations, and a fake `docker`, covering:
+  - staging and production deploys;
+  - a wrong folder, a wrong tag and a commit not on main;
+  - a failed backup, a failed start and a failed smoke test;
+  - going back past a migration;
+  - local changes;
+- both stacks' Compose configuration (production's names unchanged, nothing shared but the edge network);
+- the edge configuration with Caddy itself (production's site unchanged, staging's to its own container).
+
+The workflows were checked with actionlint, and the scripts with shellcheck.
+
+**Not tested yet:** a real deploy over SSH to the server. Do the first one with **Run workflow** on Deploy staging, then promote that to production once.

@@ -1,17 +1,8 @@
-# Field Worker Tracker: https://{$FWT_DOMAIN} -> the fwt stack's web container, which serves
-# the app and passes /api and /health to the API on the same origin.
+# Field Worker Tracker, production: https://{$FWT_DOMAIN} -> the fwt stack's web container,
+# which serves the app and passes /api and /health to the API on the same origin. The site
+# body (CSP, compression, the proxy) is shared with staging: fwt-app.conf.
 {$FWT_DOMAIN} {
 	import /etc/caddy/tls/{$EDGE_TLS:acme}.caddy
 	import security_headers
-
-	# The app and its API on this origin; Google Maps JavaScript API (ADR-033, runbook 08):
-	# its scripts, WebAssembly ('wasm-unsafe-eval', not 'unsafe-eval'), tiles, fonts and web
-	# workers (blob:). No inline scripts.
-	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://maps.googleapis.com https://*.googleapis.com https://*.gstatic.com https://*.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com https://*.googleusercontent.com; connect-src 'self' https://maps.googleapis.com https://*.googleapis.com https://*.gstatic.com https://*.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-
-	# Compress everything except the live map's event stream.
-	@compressible not path /api/v1/live/stream
-	encode @compressible zstd gzip
-
-	reverse_proxy fwt-web:80
+	import /etc/caddy/sites/fwt-app.conf fwt-web
 }

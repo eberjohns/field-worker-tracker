@@ -1,0 +1,9 @@
+# Field Worker Tracker, staging (demo data only): https://{$FWT_STAGING_DOMAIN} -> the
+# fwt-staging stack's web container (runbook 11 §17). Same app and headers as production, and
+# search engines are asked not to index it.
+{$FWT_STAGING_DOMAIN} {
+	import /etc/caddy/tls/{$EDGE_TLS:acme}.caddy
+	import security_headers
+	header X-Robots-Tag "noindex, nofollow"
+	import /etc/caddy/sites/fwt-app.conf fwt-staging-web
+}

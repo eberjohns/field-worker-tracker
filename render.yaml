@@ -53,7 +53,7 @@ services:
     # Dockerfile's CMD):
     # preDeployCommand: uv run alembic upgrade head
     envVars:
-      - key: APP_ENV # production (or staging)
+      - key: APP_ENV # staging: Render is the staging / demo site, demo data only (runbook 09)
         sync: false
       - key: DEPLOYMENT_COUNTRY # AE or SA
         sync: false

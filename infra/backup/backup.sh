@@ -3,21 +3,38 @@
 # (/storage), each encrypted with gpg (AES-256, BACKUP_PASSPHRASE). Keeps BACKUP_KEEP_DAILY
 # daily and BACKUP_KEEP_WEEKLY weekly copies here, and copies them to BACKUP_REMOTE (rclone)
 # when set. Writes /backups/status.json for the smoke test.
+#
+#   backup.sh                      the daily backup (cron)
+#   backup.sh predeploy <label>    a backup just before a production deploy (runbook 11 §17):
+#                                  in /backups/predeploy, named after the release it precedes,
+#                                  BACKUP_KEEP_PREDEPLOY kept (default 5); the daily ones are
+#                                  not touched
 set -eu
 set -o pipefail
 [ -f /run/backup.env ] && . /run/backup.env
 
 : "${BACKUP_PASSPHRASE:?BACKUP_PASSPHRASE is not set}"
+SET=${1:-daily}
+case "$SET" in
+  daily) LABEL= ;;
+  predeploy)
+    LABEL=$(printf %s "${2:-}" | tr -c 'A-Za-z0-9._-' '_')
+    [ -n "$LABEL" ] || { echo "backup: usage: backup.sh predeploy <label>" >&2; exit 2; } ;;
+  *) echo "backup: unknown set '$SET' (daily or predeploy)" >&2; exit 2 ;;
+esac
+KEEP_PREDEPLOY=${BACKUP_KEEP_PREDEPLOY:-5}
 KEEP_DAILY=${BACKUP_KEEP_DAILY:-14}
 KEEP_WEEKLY=${BACKUP_KEEP_WEEKLY:-8}
 WEEKLY_DAY=${BACKUP_WEEKLY_DAY:-7} # 1 = Monday ... 7 = Sunday
 DB=${PGDATABASE:-fw_db}
 OUT=/backups
 STAMP=$(date +%Y-%m-%d_%H%M)
-mkdir -p "$OUT/daily" "$OUT/weekly"
+mkdir -p "$OUT/daily" "$OUT/weekly" "$OUT/predeploy"
+DIR="$OUT/daily"
+[ "$SET" = predeploy ] && DIR="$OUT/predeploy"
 
 PASSFILE=$(mktemp)
-trap 'rm -f "$PASSFILE" "$OUT"/daily/.part-*' EXIT
+trap 'rm -f "$PASSFILE" "$DIR"/.part-*' EXIT
 printf %s "$BACKUP_PASSPHRASE" > "$PASSFILE"
 encrypt() { gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-file "$PASSFILE" \
   --symmetric --cipher-algo AES256 --compress-algo none -o "$1"; }
@@ -26,8 +43,8 @@ status() { # status <state> <message>
   now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   if [ "$1" = ok ]; then
     printf '{"last_success":"%s","database":"%s","database_bytes":%s,"files":"%s","files_bytes":%s,"remote":"%s"}\n' \
-      "$now" "$DB_FILE" "$(wc -c < "$OUT/daily/$DB_FILE")" "$FILES_FILE" \
-      "$(wc -c < "$OUT/daily/$FILES_FILE")" "$2" > "$OUT/status.json"
+      "$now" "$DB_FILE" "$(wc -c < "$DIR/$DB_FILE")" "$FILES_FILE" \
+      "$(wc -c < "$DIR/$FILES_FILE")" "$2" > "$OUT/status.json"
   else
     prev=$(sed -n 's/.*"last_success":"\([^"]*\)".*/\1/p' "$OUT/status.json" 2>/dev/null || true)
     printf '{"last_success":"%s","last_failure":"%s","error":"%s"}\n' "${prev:-}" "$now" "$2" \
@@ -36,21 +53,21 @@ status() { # status <state> <message>
 }
 fail() { echo "backup: FAILED: $1" >&2; status failed "$1"; exit 1; }
 
-echo "backup: $STAMP starting ($DB)"
-DB_FILE="fwt-db-$STAMP.dump.gpg"
-FILES_FILE="fwt-files-$STAMP.tar.gz.gpg"
+echo "backup: $STAMP starting ($DB, $SET${LABEL:+ before $LABEL})"
+DB_FILE="fwt-db-$STAMP${LABEL:+-before-$LABEL}.dump.gpg"
+FILES_FILE="fwt-files-$STAMP${LABEL:+-before-$LABEL}.tar.gz.gpg"
 
-pg_dump --format=custom --compress=6 --dbname="$DB" | encrypt "$OUT/daily/.part-$DB_FILE" \
+pg_dump --format=custom --compress=6 --dbname="$DB" | encrypt "$DIR/.part-$DB_FILE" \
   || fail "pg_dump of $DB"
 # Check the copy can be read back before keeping it.
 gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$PASSFILE" -d \
-  "$OUT/daily/.part-$DB_FILE" | pg_restore --list > /dev/null || fail "database copy unreadable"
-mv "$OUT/daily/.part-$DB_FILE" "$OUT/daily/$DB_FILE"
+  "$DIR/.part-$DB_FILE" | pg_restore --list > /dev/null || fail "database copy unreadable"
+mv "$DIR/.part-$DB_FILE" "$DIR/$DB_FILE"
 
-tar -czf - -C /storage . | encrypt "$OUT/daily/.part-$FILES_FILE" || fail "files archive"
-mv "$OUT/daily/.part-$FILES_FILE" "$OUT/daily/$FILES_FILE"
+tar -czf - -C /storage . | encrypt "$DIR/.part-$FILES_FILE" || fail "files archive"
+mv "$DIR/.part-$FILES_FILE" "$DIR/$FILES_FILE"
 
-if [ "$(date +%u)" = "$WEEKLY_DAY" ]; then
+if [ "$SET" = daily ] && [ "$(date +%u)" = "$WEEKLY_DAY" ]; then
   cp "$OUT/daily/$DB_FILE" "$OUT/daily/$FILES_FILE" "$OUT/weekly/"
 fi
 
@@ -61,14 +78,19 @@ prune() { # prune <dir> <keep>
       | xargs -r rm -f
   done
 }
-prune "$OUT/daily" "$KEEP_DAILY"
-prune "$OUT/weekly" "$KEEP_WEEKLY"
+if [ "$SET" = predeploy ]; then
+  prune "$OUT/predeploy" "$KEEP_PREDEPLOY"
+else
+  prune "$OUT/daily" "$KEEP_DAILY"
+  prune "$OUT/weekly" "$KEEP_WEEKLY"
+fi
 
 REMOTE=skipped
 if [ -n "${BACKUP_REMOTE:-}" ]; then
   # Mirror both folders: the remote keeps the same 14 daily + 8 weekly copies.
   if rclone sync "$OUT/daily" "$BACKUP_REMOTE/daily" --include 'fwt-*.gpg' \
-     && rclone sync "$OUT/weekly" "$BACKUP_REMOTE/weekly" --include 'fwt-*.gpg'; then
+     && rclone sync "$OUT/weekly" "$BACKUP_REMOTE/weekly" --include 'fwt-*.gpg' \
+     && rclone sync "$OUT/predeploy" "$BACKUP_REMOTE/predeploy" --include 'fwt-*.gpg'; then
     REMOTE=ok
   else
     REMOTE=failed
@@ -77,5 +99,5 @@ if [ -n "${BACKUP_REMOTE:-}" ]; then
 fi
 
 status ok "$REMOTE"
-echo "backup: done: $DB_FILE ($(wc -c < "$OUT/daily/$DB_FILE") bytes), $FILES_FILE; remote $REMOTE"
+echo "backup: done: $DB_FILE ($(wc -c < "$DIR/$DB_FILE") bytes), $FILES_FILE; remote $REMOTE"
 [ "$REMOTE" != failed ]

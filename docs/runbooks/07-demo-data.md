@@ -19,7 +19,7 @@ Use the local docker database only: `docker compose up -d db` from the repo root
 
 To keep your own data, point `DATABASE_URL` and `DATABASE_MIGRATOR_URL` at a separate local database (for example `fw_demo`) and run `uv run --directory backend alembic upgrade head` once.
 
-**Both tools refuse** `APP_ENV=production`. The generator also refuses a database that is not on this machine.
+**Both tools refuse** `APP_ENV=production`. The generator also refuses a database that is not on this machine, unless it is a staging database named on purpose: `APP_ENV=staging` and `--remote-staging <its host>`. That is the VPS staging stack (runbook 11 §17.5) or Render's Neon database (runbook 09 §9). Demo data only.
 
 ## 2. Reset
 
@@ -56,6 +56,7 @@ uv run --directory backend python ../tools/seed_demo_activity.py
 | `--reset-generated` | | removes what an earlier run created, then generates again |
 | `--plan-ahead-days` | `30` | Operational Planner shifts after `--to` (the phones' forward roster) |
 | `--no-payroll` | | skips the October payroll draft |
+| `--remote-staging` | | `HOST`: allows a staging database on that host (needs `APP_ENV=staging`); runbook 11 §17.5, runbook 09 §9 |
 
 The full range (1 Oct to 23 Nov: about 1,100 worker-days and 71,000 events) takes about 4 minutes on a laptop. Each day is played and closed in order, and progress is printed per day.
 

@@ -22,6 +22,7 @@ services:
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in infra/edge/.env (certificate notices)}
       FWT_DOMAIN: ${FWT_DOMAIN:?Set FWT_DOMAIN in infra/edge/.env, e.g. tracker.<client domain>}
+      FWT_STAGING_DOMAIN: ${FWT_STAGING_DOMAIN:?Set FWT_STAGING_DOMAIN in infra/edge/.env, e.g. staging.<client domain>}
       EDGE_TLS: ${EDGE_TLS:-acme}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

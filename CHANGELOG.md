@@ -1,6 +1,32 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.61.0] - 2026-12-10
+### Added (deploy pipeline, owner, 10 Dec 2026, DEC-82)
+- **Staging and production on the VPS, from one repository.** `docker-compose.prod.yml` now serves both stacks. Production stays `fwt`; staging is `fwt-staging` (`.env.staging.example`, `staging.<domain>`, `APP_ENV=staging`, its own database with demo data only, smaller memory limits). Every name comes from `COMPOSE_PROJECT_NAME`: images, the internal network and the edge alias. Production's rendered configuration is unchanged except one new backup setting.
+- **Edge proxy:** a staging site (`sites/fwt-staging.caddy`, `FWT_STAGING_DOMAIN`, `X-Robots-Tag: noindex`). Both sites share `sites/fwt-app.conf` (CSP, compression, proxy). Production's adapted Caddy route is identical to before. **On the server:** add `FWT_STAGING_DOMAIN` to `/srv/edge/.env`, copy the three site files and the edge `docker-compose.yml`, then `docker compose up -d` in `/srv/edge` (runbook 11 §17.2).
+- **Deploys by GitHub Actions.**
+  - **Deploy staging** runs on every merge to main once CI has passed.
+  - **Deploy production** runs by hand with a version. It tags `vX.Y.Z` on the commit staging runs, when that commit's `version.json` matches.
+  - Both connect over SSH with a dedicated key that the server limits to `infra/deploy/fwt-deploy-gate`. The gate accepts only `deploy staging <commit>`, `deploy production vX.Y.Z` and `status`.
+  - On the server, `infra/deploy/deploy.sh` does the deploy:
+    - one deploy at a time, checking the target is on main;
+    - for production, a backup first;
+    - build, health checks, the smoke test, and a record in `.deploy/`.
+  - It never rolls back by itself and refuses to go back past a database migration. The way back is documented (runbook 11 §17.7).
+- **Pre-deploy backups:** `backup.sh predeploy <release>` writes to `/var/backups/fwt/predeploy/` (5 kept, `BACKUP_KEEP_PREDEPLOY`) without touching the daily copies; `restore.sh` finds them by name.
+- **Smoke test:** expects the stack's own `APP_ENV` (staging or production) and checks staging's `noindex` header.
+- **Demo data on a staging database:** `tools/seed_demo_activity.py --remote-staging <host>` runs on the VPS staging stack or on Render's Neon database, only with `APP_ENV=staging`; production stays refused.
+- **CI job "Deploy files"** (`infra/deploy/check.sh`) checks:
+  - script syntax;
+  - the SSH gate (24 requests);
+  - the deploy script against a stand-in GitHub and a fake docker (22 checks);
+  - both stacks' Compose configuration;
+  - the edge proxy configuration, with Caddy.
+### Changed
+- **Render + Neon is the staging / demo site, demo data only** (runbook 09; `APP_ENV=staging`, so Clear Database stays on there). Runbook 09 §9: how to refresh the demo data on Neon, and never import real client data there.
+- Runbook 11 §17: the two stacks, the server set-up (folders, the deploy key and the gate), the GitHub secrets, demo data on staging, releases, rollback.
+
 ## [1.60.0] - 2026-12-10
 ### Fixed (audit 2026-12-09: H2, the Mediums, the Lows; owner answers O7 and O8, 9 Dec 2026)
 - **No-activity alerts follow doc 05 §10** (H2). An alert is raised only after the day's alarm time (from the worker's day plan) plus `no_activity_alert_after_minutes`, and only events of that site day count: before, any event ever received kept a worker quiet, and the alert could fire before the alarm. One alert per worker and day; the day's first event resolves it (event listener, or the next run). Workers on leave, or on a holiday without work, get none. Each country is checked on its own site day and with its own setting.

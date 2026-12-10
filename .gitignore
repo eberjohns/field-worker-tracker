@@ -60,6 +60,8 @@ pnpm-debug.log*
 # Environment and secrets
 .env
 .env.local
+# The deploy script's state and logs on the server (infra/deploy/deploy.sh).
+/.deploy/
 .env.*.local
 *.pem
 *.key

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# The only thing the GitHub Actions deploy key may run on this server (runbook 11 §17.3).
+#
+# Install it once, owned by root so that a change in the repository can't widen it:
+#   sudo install -o root -g root -m 755 /srv/fwt-staging/infra/deploy/fwt-deploy-gate /usr/local/bin/
+# and put the key in ~deploy/.ssh/authorized_keys behind it (one line):
+#   command="/usr/local/bin/fwt-deploy-gate",restrict ssh-ed25519 AAAA... github-actions-deploy
+# `restrict` turns off port, agent and X11 forwarding and the terminal; `command=` runs this
+# script whatever the client asked for, and puts the request in SSH_ORIGINAL_COMMAND.
+#
+# Allowed requests; anything else is refused and logged (journalctl -t fwt-deploy-gate):
+#   deploy staging <40-hex commit>
+#   deploy production v<X.Y.Z>
+#   status staging|production
+set -euo pipefail
+
+STAGING_DIR=${FWT_STAGING_DIR:-/srv/fwt-staging}
+PRODUCTION_DIR=${FWT_PRODUCTION_DIR:-/srv/fwt}
+REQUEST=${SSH_ORIGINAL_COMMAND:-}
+
+note() { logger -t fwt-deploy-gate "$1" 2> /dev/null || true; }
+refuse() {
+  note "refused: ${REQUEST:0:200}"
+  echo "fwt-deploy-gate: refused. Allowed: 'deploy staging <commit>'," \
+    "'deploy production vX.Y.Z', 'status staging|production'." >&2
+  exit 2
+}
+
+# Lower-case words, then one or two plain tokens, single spaces: nothing a shell would expand.
+[[ $REQUEST =~ ^[a-z]+(\ [A-Za-z0-9.-]+){1,2}$ ]] || refuse
+read -r action stack target extra <<< "$REQUEST"
+[ -z "${extra:-}" ] || refuse
+case "$stack" in
+  staging) dir=$STAGING_DIR ;;
+  production) dir=$PRODUCTION_DIR ;;
+  *) refuse ;;
+esac
+case "$action" in
+  deploy)
+    case "$stack" in
+      staging) [[ ${target:-} =~ ^[0-9a-f]{40}$ ]] || refuse ;;
+      production) [[ ${target:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || refuse ;;
+    esac
+    note "accepted: $REQUEST"
+    exec bash "$dir/infra/deploy/deploy.sh" deploy "$stack" "$target" ;;
+  status)
+    [ -z "${target:-}" ] || refuse
+    exec bash "$dir/infra/deploy/deploy.sh" status "$stack" ;;
+  *) refuse ;;
+esac
