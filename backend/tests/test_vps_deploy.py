@@ -100,6 +100,19 @@ async def test_grant_tool_gives_the_app_roles_a_table_they_lack(capsys) -> None:
             )
             return {name: bool(ok) for name, ok in rows}
 
+    # CI's database has one superuser and no app roles: make a stand-in fw_app for this test.
+    made_role = False
+    async with engine.begin() as conn:
+        if not await conn.scalar(text("SELECT 1 FROM pg_roles WHERE rolname = 'fw_app'")):
+            can_create = await conn.scalar(
+                text("SELECT rolsuper OR rolcreaterole FROM pg_roles WHERE rolname = current_user")
+            )
+            if not can_create:
+                await engine.dispose()
+                pytest.skip("no fw_app role here, and no right to create one")
+            await conn.execute(text("CREATE ROLE fw_app NOLOGIN"))
+            made_role = True
+
     try:
         async with engine.begin() as conn:
             await conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
@@ -136,4 +149,7 @@ async def test_grant_tool_gives_the_app_roles_a_table_they_lack(capsys) -> None:
     finally:
         async with engine.begin() as conn:
             await conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+            if made_role:  # its grants and default privileges first, then the role
+                await conn.execute(text("DROP OWNED BY fw_app"))
+                await conn.execute(text("DROP ROLE fw_app"))
         await engine.dispose()

@@ -157,14 +157,17 @@ PY
 echo "6. nginx: the host's site file and the web container"
 # Stand-in Certbot files (a throwaway certificate), made with the PostGIS image's openssl.
 mkdir -p "$tmp/le"
-docker run --rm -v "$(native "$tmp/le"):/out" --entrypoint sh postgis/postgis:16-3.5 -c '
+# The container runs as root: it hands the files back to this user, so the cleanup can remove them.
+docker run --rm -e OWNER="$(id -u):$(id -g)" -v "$(native "$tmp/le"):/out" \
+  --entrypoint sh postgis/postgis:16-3.5 -c '
   live=/out/live/fieldtracker.italianplanters.com; mkdir -p "$live"
   openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=fieldtracker.italianplanters.com \
     -keyout "$live/privkey.pem" -out "$live/fullchain.pem" 2> /dev/null
   openssl dhparam -dsaparam -out /out/ssl-dhparams.pem 2048 2> /dev/null
   printf "ssl_session_cache shared:le_nginx_SSL:10m;\nssl_protocols TLSv1.2 TLSv1.3;\n" \
     > /out/options-ssl-nginx.conf
-  chmod -R a+rX /out'
+  chmod -R a+rX /out
+  chown -R "$OWNER" /out 2> /dev/null || true'
 docker run --rm -v "$(native "$tmp/le"):/etc/letsencrypt:ro" \
   -v "$(native "$PWD/infra/host-nginx/fieldtracker.conf"):/etc/nginx/conf.d/fieldtracker.conf:ro" \
   nginx:1.27-alpine nginx -t 2>&1 | tail -n 1
