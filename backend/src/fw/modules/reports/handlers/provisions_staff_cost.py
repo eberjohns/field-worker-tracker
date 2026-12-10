@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from fw.modules.payroll.models import PayrollRecord, PayrollRun
+from fw.modules.payroll.models import RUN_CANCELLED, PayrollRecord, PayrollRun
 from fw.modules.reports.schemas import ReportFilterParams
 from fw.modules.scheduling import AccessScope
 
@@ -19,6 +19,8 @@ async def fetch_provisions_staff_cost(
 ) -> list[dict[str, Any]]:
     """Query employer cost, statutory provisions, and HR overhead."""
     run_stmt = select(PayrollRun).order_by(PayrollRun.period_start.desc(), PayrollRun.run_no.desc())
+    if not filters.payroll_run_id:  # the latest run that counts: never a cancelled one (DEC-79)
+        run_stmt = run_stmt.where(PayrollRun.status != RUN_CANCELLED)
     if filters.payroll_run_id:
         run_stmt = run_stmt.where(PayrollRun.id == filters.payroll_run_id)
     elif filters.year and filters.month:

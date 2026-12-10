@@ -99,6 +99,18 @@ export function daysInMonth(ym: YearMonth): number {
   return utc(ym.year, ym.month + 1, 0).getUTCDate();
 }
 
+/** The first and last day of a calendar month, as ISO dates (a payroll period, DEC-79). */
+export function monthPeriod(ym: YearMonth): { start: string; end: string } {
+  return { start: toIso(ym.year, ym.month, 1), end: toIso(ym.year, ym.month, daysInMonth(ym)) };
+}
+
+/** The calendar month before the one containing ``iso`` (default: the browser's today). */
+export function previousMonth(iso: string = todayIso()): YearMonth {
+  const p = parseIso(iso);
+  const now = p ? { year: p.y, month: p.m } : { year: new Date().getFullYear(), month: new Date().getMonth() + 1 };
+  return addMonths(now, -1);
+}
+
 export function monthOf(iso: string | null | undefined, fallback: YearMonth): YearMonth {
   const p = parseIso(iso);
   return p ? { year: p.y, month: p.m } : fallback;

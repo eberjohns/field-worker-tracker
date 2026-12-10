@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
@@ -31,6 +31,9 @@ from fw.modules.payroll.breakdown import (
     salary_snapshot,
 )
 from fw.modules.payroll.models import (
+    RUN_APPROVED,
+    RUN_CANCELLED,
+    RUN_DRAFT,
     EmployeeSalary,
     JobCostAllocation,
     PayrollRecord,
@@ -90,6 +93,7 @@ from fw.rules.payroll import (
     calculate_total_staff_cost,
     compute_next_payroll_month_start,
     deductible_shortfall_minutes,
+    is_calendar_month,
     round_money,
     supervision_weights,
 )
@@ -238,6 +242,27 @@ _SALARY_AMOUNT_FIELDS = (
     "telephone_allowance",
     "housing_transport_allowance",
 )
+
+
+def _run_read(run: PayrollRun, record_count: int = 0) -> PayrollRunRead:
+    return PayrollRunRead(
+        id=run.id,
+        period_start=run.period_start,
+        period_end=run.period_end,
+        country=run.country,
+        status=run.status,
+        run_no=run.run_no,
+        created_by=run.created_by,
+        created_by_user_id=run.created_by_user_id,
+        approved_by_user_id=run.approved_by_user_id,
+        approved_at=run.approved_at,
+        calculation_version=run.calculation_version,
+        totals_snapshot=run.totals_snapshot,
+        notes=run.notes,
+        record_count=record_count,
+        created_at=run.created_at,
+        updated_at=run.updated_at,
+    )
 
 
 def _salary_snapshot(row: EmployeeSalary) -> dict[str, Any]:
@@ -1099,6 +1124,96 @@ class PayrollService:
     """Service managing month-end payroll runs, approvals, and budget costing."""
 
     @staticmethod
+    async def check_new_run(session: AsyncSession, payload: PayrollRunCreate) -> list[PayrollRun]:
+        """Refuse a run that isn't exactly one calendar month, or that clashes with another run of
+        the country (DEC-79, owner 9 Dec 2026). Returns the month's drafts a re-run replaces.
+
+        - 422 ``PAYROLL_PERIOD_NOT_MONTH``: not the 1st to the month's last day.
+        - 409 ``PAYROLL_ALREADY_APPROVED``: the month is approved.
+        - 409 ``PAYROLL_PERIOD_OVERLAP``: another run (approved, or a draft for a different
+          period) shares days with the month. Cancelled runs don't count.
+        """
+        start, end, country = payload.period_start, payload.period_end, payload.country
+        if not is_calendar_month(start, end):
+            raise AppError(
+                code="PAYROLL_PERIOD_NOT_MONTH",
+                message=(
+                    "A payroll run covers one calendar month, from the 1st to the month's last "
+                    f"day ({start} to {end} is not)."
+                ),
+                status_code=422,
+                extra={"period_start": str(start), "period_end": str(end)},
+            )
+        same_month: list[PayrollRun] = []
+        for run in await PayrollRepository.overlapping_runs(session, start, end, country):
+            same = run.period_start == start and run.period_end == end
+            if run.status == RUN_APPROVED and same:
+                raise AppError(
+                    code="PAYROLL_ALREADY_APPROVED",
+                    message=f"Payroll for {start} to {end} ({country}) is already APPROVED and locked.",
+                    status_code=409,
+                )
+            if same and run.status == RUN_DRAFT:
+                same_month.append(run)
+                continue
+            raise AppError(
+                code="PAYROLL_PERIOD_OVERLAP",
+                message=(
+                    f"Payroll run #{run.run_no} for {run.period_start} to {run.period_end} "
+                    f"({country}, {run.status}) overlaps {start} to {end}."
+                    + (" Cancel that draft first." if run.status == RUN_DRAFT else "")
+                ),
+                status_code=409,
+                extra={"payroll_run_id": str(run.id), "status": run.status},
+            )
+        return same_month
+
+    @staticmethod
+    async def cancel_run(
+        session: AsyncSession,
+        run_id: UUID,
+        user_id: UUID,
+        actor_role: str | None = None,
+        reason: str | None = None,
+    ) -> PayrollRunRead:
+        """Cancel a DRAFT run (DEC-79): it is kept for history, ignored by reports, reminders
+        and the one-run-per-month check, and the month can be generated again. An approved run
+        is final."""
+        run = (
+            await session.execute(
+                select(PayrollRun).where(PayrollRun.id == run_id).with_for_update()
+            )
+        ).scalar_one_or_none()
+        if not run:
+            raise AppError(code="NOT_FOUND", message="Payroll run not found", status_code=404)
+        if run.status == RUN_APPROVED:
+            raise AppError(
+                code="PAYROLL_ALREADY_APPROVED",
+                message="An approved payroll run is final and can't be cancelled.",
+                status_code=409,
+            )
+        if run.status != RUN_CANCELLED:
+            now = datetime.now(UTC)
+            run.status = RUN_CANCELLED
+            run.updated_at = now
+            await AuditService.log_action(
+                session=session,
+                actor_user_id=user_id,
+                actor_role=actor_role,
+                action="PAYROLL_CANCELLED",
+                entity_type="payroll_runs",
+                entity_id=str(run.id),
+                diff={"status": {"old": RUN_DRAFT, "new": RUN_CANCELLED}, "cancelled_at": str(now)},
+                reason=reason
+                or f"Cancelled payroll run #{run.run_no} for {run.period_start} to {run.period_end}",
+            )
+            await session.commit()
+        record_count = await session.scalar(
+            select(func.count(PayrollRecord.id)).where(PayrollRecord.payroll_run_id == run.id)
+        )
+        return _run_read(run, int(record_count or 0))
+
+    @staticmethod
     async def generate_draft_run(
         session: AsyncSession,
         payload: PayrollRunCreate,
@@ -1109,22 +1224,17 @@ class PayrollService:
 
         Picks up approved attendance records, salary structures, leave, and settings.
         """
-        # 1. Check if an approved run already exists
-        existing_run = await PayrollRepository.get_latest_run_for_period(
-            session, payload.period_start, payload.period_end, payload.country
-        )
-        if existing_run and existing_run.status == "APPROVED":
-            raise AppError(
-                code="PAYROLL_ALREADY_APPROVED",
-                message=f"Payroll for {payload.period_start} to {payload.period_end} ({payload.country}) is already APPROVED and locked.",
-                status_code=409,
+        # 1. One calendar month per country (DEC-79): refuse anything else; a re-run replaces
+        # the month's draft and takes the next run number.
+        replaced_drafts = await PayrollService.check_new_run(session, payload)
+        run_no = (
+            await PayrollRepository.max_run_no(
+                session, payload.period_start, payload.period_end, payload.country
             )
-
-        run_no = 1
-        if existing_run and existing_run.status == "DRAFT":
-            run_no = existing_run.run_no + 1
-            # Delete earlier draft records and run to replace with new run_no
-            await PayrollRepository.delete_draft_run(session, existing_run.id)
+            + 1
+        )
+        for draft in replaced_drafts:
+            await PayrollRepository.delete_draft_run(session, draft.id)
 
         # 2. Resolve effective settings for the country as of period_end
 
@@ -1941,13 +2051,43 @@ class PayrollService:
         if not run:
             raise AppError(code="NOT_FOUND", message="Payroll run not found", status_code=404)
 
-        if run.status == "APPROVED":
+        if run.status == RUN_APPROVED:
             raise AppError(
                 code="ALREADY_APPROVED", message="Payroll run is already APPROVED", status_code=400
             )
+        if run.status == RUN_CANCELLED:
+            raise AppError(
+                code="PAYROLL_RUN_CANCELLED",
+                message="This draft was cancelled: generate a new draft for the month.",
+                status_code=409,
+            )
+        # DEC-79: only a whole calendar month, and never over another approved run.
+        if not is_calendar_month(run.period_start, run.period_end):
+            raise AppError(
+                code="PAYROLL_PERIOD_NOT_MONTH",
+                message=(
+                    f"This draft covers {run.period_start} to {run.period_end}, not one calendar "
+                    "month: cancel it and generate the month instead."
+                ),
+                status_code=422,
+            )
+        for other in await PayrollRepository.overlapping_runs(
+            session, run.period_start, run.period_end, run.country
+        ):
+            if other.id != run.id and other.status == RUN_APPROVED:
+                raise AppError(
+                    code="PAYROLL_PERIOD_OVERLAP",
+                    message=(
+                        f"Payroll run #{other.run_no} for {other.period_start} to "
+                        f"{other.period_end} ({run.country}) is already approved and overlaps "
+                        "this one."
+                    ),
+                    status_code=409,
+                    extra={"payroll_run_id": str(other.id)},
+                )
 
         now = datetime.now(UTC)
-        run.status = "APPROVED"
+        run.status = RUN_APPROVED
         run.approved_by_user_id = user_id
         run.approved_at = now
         run.updated_at = now
@@ -2751,37 +2891,41 @@ class PayrollService:
                 existing = await PayrollRepository.get_latest_run_for_period(
                     session, prev_start, prev_end, country
                 )
-                if not existing:
-                    # Generate automatic draft
-                    detail = await PayrollService.generate_draft_run(
-                        session=session,
-                        payload=PayrollRunCreate(
-                            period_start=prev_start,
-                            period_end=prev_end,
-                            country=country,
-                            notes=f"Auto-generated draft {delay} days after month-end",
-                        ),
-                        user_id=None,
-                        actor_role="SYSTEM",
+                if existing:
+                    continue
+                if await PayrollRepository.overlapping_runs(session, prev_start, prev_end, country):
+                    # Another run covers part of the month (DEC-79): the Admin sorts it out.
+                    continue
+                # Generate automatic draft
+                detail = await PayrollService.generate_draft_run(
+                    session=session,
+                    payload=PayrollRunCreate(
+                        period_start=prev_start,
+                        period_end=prev_end,
+                        country=country,
+                        notes=f"Auto-generated draft {delay} days after month-end",
+                    ),
+                    user_id=None,
+                    actor_role="SYSTEM",
+                )
+                generated_runs.append(
+                    PayrollRunRead(
+                        id=detail.id,
+                        period_start=detail.period_start,
+                        period_end=detail.period_end,
+                        country=detail.country,
+                        status=detail.status,
+                        run_no=detail.run_no,
+                        created_by=detail.created_by,
+                        created_by_user_id=detail.created_by_user_id,
+                        approved_by_user_id=detail.approved_by_user_id,
+                        approved_at=detail.approved_at,
+                        calculation_version=detail.calculation_version,
+                        totals_snapshot=detail.totals_snapshot,
+                        notes=detail.notes,
+                        record_count=detail.record_count,
+                        created_at=detail.created_at,
+                        updated_at=detail.updated_at,
                     )
-                    generated_runs.append(
-                        PayrollRunRead(
-                            id=detail.id,
-                            period_start=detail.period_start,
-                            period_end=detail.period_end,
-                            country=detail.country,
-                            status=detail.status,
-                            run_no=detail.run_no,
-                            created_by=detail.created_by,
-                            created_by_user_id=detail.created_by_user_id,
-                            approved_by_user_id=detail.approved_by_user_id,
-                            approved_at=detail.approved_at,
-                            calculation_version=detail.calculation_version,
-                            totals_snapshot=detail.totals_snapshot,
-                            notes=detail.notes,
-                            record_count=detail.record_count,
-                            created_at=detail.created_at,
-                            updated_at=detail.updated_at,
-                        )
-                    )
+                )
         return generated_runs

@@ -1846,6 +1846,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payroll/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Payroll Run
+         * @description Cancel a DRAFT run (DEC-79): kept for history, ignored everywhere else; the month can be
+         *     generated again. 409 for an approved run.
+         */
+        post: operations["cancel_payroll_run_api_v1_payroll_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payroll/records": {
         parameters: {
             query?: never;
@@ -8533,6 +8554,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * PayrollRunCancel
+         * @description Cancel a DRAFT run (DEC-79). The reason goes to the audit log.
+         */
+        PayrollRunCancel: {
+            /** Reason */
+            reason?: string | null;
         };
         /** PayrollRunCreate */
         PayrollRunCreate: {
@@ -15539,6 +15568,43 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRunRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_payroll_run_api_v1_payroll_runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PayrollRunCancel"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

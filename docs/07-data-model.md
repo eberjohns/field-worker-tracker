@@ -71,7 +71,7 @@ erDiagram
 | deployment_type | PERMANENT, REMOTE |
 | pending_visit_status | OPEN, EXPLAINED, RESCHEDULED, CLOSED |
 | live_state | ACTIVE, OFFLINE, NOT_SCHEDULED |
-| payroll_status | DRAFT, APPROVED |
+| payroll_status | DRAFT, APPROVED, CANCELLED (DEC-79) |
 | scope_type (time_rules) | COMPANY, WORKSITES, DRIVERS, EMPLOYEE (TEAM only on inactive history rows, DEC-71) |
 | run_direction | MORNING, EVENING |
 | revision_status | DRAFT, ACTIVE, ARCHIVED |
@@ -382,7 +382,7 @@ _All columns (salary_revisions, schema at migration 0029):_ `id`, `code`, `name`
 _All columns (salary_revision_lines, schema at migration 0029):_ `id`, `revision_id`, `grade_code`, `grade_group_title`, `basic_salary`, `special_allowance`, `fixed_ot_amount`, `bonus`, `visa_provision`, `air_ticket_provision`, `uniform_provision`, `medical_provision`, `accommodation_provision`, `transportation_provision`, `created_at`, `updated_at`, `break_minutes`, `telephone_allowance`, `housing_transport_allowance`.
 
 ### payroll_runs
-`period_start`, `period_end`, `country`, `status` (DRAFT | APPROVED), `run_no` (re-runs of the same period), `created_by` (system or user), `scheduled_for`, `approved_by_user_id`, `approved_at`, `calculation_version`. Only one APPROVED run per (period, country); DRAFT runs are replaced by re-runs (history kept).
+`period_start`, `period_end`, `country`, `status` (DRAFT | APPROVED | CANCELLED), `run_no` (re-runs of the same period; continues after a cancelled run), `created_by` (system or user), `scheduled_for`, `approved_by_user_id`, `approved_at`, `calculation_version`. The period is always one calendar month, and a country has one live run per month: DRAFT runs are replaced by re-runs, a cancelled DRAFT is kept with status CANCELLED and ignored, an APPROVED run is final; no two live runs of a country share a day (DEC-79, checked by the service).
 
 _All columns (payroll_runs, schema at migration 0029):_ `id`, `period_start`, `period_end`, `country`, `status`, `run_no`, `created_by`, `created_by_user_id`, `scheduled_for`, `approved_by_user_id`, `approved_at`, `calculation_version`, `totals_snapshot`, `notes`, `created_at`, `updated_at`.
 

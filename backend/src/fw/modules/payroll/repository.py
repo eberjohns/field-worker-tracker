@@ -15,6 +15,7 @@ from fw.modules.attendance.models import AttendanceCalculation, AttendanceRecord
 from fw.modules.jobs.models import JobItem, JobOccurrence, Worksite, WorksiteSupervisor
 from fw.modules.org.models import Employee, EmployeeReportingLine
 from fw.modules.payroll.models import (
+    RUN_CANCELLED,
     EmployeeSalary,
     PayrollRecord,
     PayrollRun,
@@ -165,12 +166,14 @@ class PayrollRepository:
         period_end: date,
         country: str,
     ) -> PayrollRun | None:
+        """The latest run for exactly this period and country; cancelled runs don't count."""
         stmt = (
             select(PayrollRun)
             .where(
                 PayrollRun.period_start == period_start,
                 PayrollRun.period_end == period_end,
                 PayrollRun.country == country,
+                PayrollRun.status != RUN_CANCELLED,
             )
             .order_by(PayrollRun.run_no.desc(), PayrollRun.created_at.desc())
             .limit(1)
@@ -180,6 +183,38 @@ class PayrollRepository:
         )
         res = await session.execute(stmt)
         return res.scalar_one_or_none()
+
+    @staticmethod
+    async def overlapping_runs(
+        session: AsyncSession, period_start: date, period_end: date, country: str
+    ) -> list[PayrollRun]:
+        """Runs of the country (not cancelled) sharing at least one day with the period,
+        latest first (DEC-79)."""
+        stmt = (
+            select(PayrollRun)
+            .where(
+                PayrollRun.country == country,
+                PayrollRun.status != RUN_CANCELLED,
+                PayrollRun.period_start <= period_end,
+                PayrollRun.period_end >= period_start,
+            )
+            .order_by(PayrollRun.period_start.desc(), PayrollRun.run_no.desc())
+        )
+        return list((await session.execute(stmt)).scalars().all())
+
+    @staticmethod
+    async def max_run_no(
+        session: AsyncSession, period_start: date, period_end: date, country: str
+    ) -> int:
+        """The highest run number used for this period and country, cancelled runs included."""
+        value = await session.scalar(
+            select(func.max(PayrollRun.run_no)).where(
+                PayrollRun.period_start == period_start,
+                PayrollRun.period_end == period_end,
+                PayrollRun.country == country,
+            )
+        )
+        return int(value or 0)
 
     @staticmethod
     async def list_runs(

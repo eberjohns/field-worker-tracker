@@ -202,6 +202,12 @@ class PayrollRunCreate(BaseModel):
     treat_leaves_as_paid: bool = False
 
 
+class PayrollRunCancel(BaseModel):
+    """Cancel a DRAFT run (DEC-79). The reason goes to the audit log."""
+
+    reason: str | None = Field(default=None, max_length=500)
+
+
 class PayrollRecordRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -13,8 +13,10 @@ import {
   isValidIso,
   isWithin,
   monthGrid,
+  monthPeriod,
   moveByKey,
   parseUserDate,
+  previousMonth,
   rangeSelect,
   todayIso,
   weekdayHeaders,
@@ -95,6 +97,17 @@ describe("display and typing", () => {
     assert.equal(isWithin("2026-11-25", "2026-11-01", "2026-11-30"), true);
     assert.equal(isWithin("2026-10-31", "2026-11-01", null), false);
     assert.equal(isWithin("2026-12-01", null, "2026-11-30"), false);
+  });
+});
+
+describe("payroll months (DEC-79)", () => {
+  it("gives a whole calendar month, without the browser's time zone", () => {
+    assert.deepEqual(monthPeriod({ year: 2026, month: 11 }), { start: "2026-11-01", end: "2026-11-30" });
+    assert.deepEqual(monthPeriod({ year: 2028, month: 2 }), { start: "2028-02-01", end: "2028-02-29" });
+  });
+  it("finds the previous month, across a year", () => {
+    assert.deepEqual(previousMonth("2026-12-09"), { year: 2026, month: 11 });
+    assert.deepEqual(previousMonth("2027-01-01"), { year: 2026, month: 12 });
   });
 });
 

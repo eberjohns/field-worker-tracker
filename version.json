@@ -1,9 +1,9 @@
 {
-  "version": "1.58.0",
+  "version": "1.59.0",
   "major": 1,
-  "minor": 58,
+  "minor": 59,
   "patch": 0,
-  "last_branch": "docs/audit-2026-12-09",
-  "last_commit": "6bb2942",
-  "updated_at": "2026-12-10T02:18:06.942869+00:00"
+  "last_branch": "fix/payroll-period-month",
+  "last_commit": "287fbb1",
+  "updated_at": "2026-12-10T02:33:30.903817+00:00"
 }

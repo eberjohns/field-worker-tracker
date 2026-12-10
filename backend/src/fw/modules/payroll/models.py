@@ -192,6 +192,13 @@ class SalaryRevisionLine(Base):
     revision: Mapped["SalaryRevision"] = relationship("SalaryRevision", back_populates="lines")
 
 
+# Payroll run statuses. A DRAFT can be re-run (replaced) or cancelled; an APPROVED run is final;
+# a CANCELLED draft is kept for history and ignored everywhere else (DEC-79).
+RUN_DRAFT = "DRAFT"
+RUN_APPROVED = "APPROVED"
+RUN_CANCELLED = "CANCELLED"
+
+
 class PayrollRun(Base):
     """Monthly payroll run header (DRAFT or APPROVED)."""
 
