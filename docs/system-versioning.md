@@ -118,3 +118,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.56.0** | 2026-12-07 | `feat/driver-sched-leave-pay` | `e8a4cd5` | New branch 'feat/driver-sched-leave-pay' |
 | **v1.57.0** | 2026-12-09 | `chore/demo-engineer-salaries` | `4276029` | New branch 'chore/demo-engineer-salaries' |
 | **v1.57.1** | 2026-12-09 | `chore/demo-engineer-salaries` | `59f9c35` | Commit on 'chore/demo-engineer-salaries' |
+| **v1.58.0** | 2026-12-10 | `docs/audit-2026-12-09` | `6bb2942` | New branch 'docs/audit-2026-12-09' |

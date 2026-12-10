@@ -1,6 +1,21 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.58.0] - 2026-12-09
+### Added
+- **Full audit** `docs/reviews/audit-2026-12-09.md` (findings only, on `main` @ `4276029`). No code change.
+  - **2 High:**
+    - a payroll run can cover the wrong period: the Generate dialog prefills 31 Oct – 29 Nov east of UTC, and the server accepts any period, overlapping ones included;
+    - the no-activity alert never fires for anyone who has ever sent an event.
+  - **4 Medium:**
+    - phone sign-in ignores `default_password_max_days`;
+    - unpaid leave counts calendar days (owner question);
+    - Reset database works in production (owner question);
+    - the master import marks unchanged rows as updated and re-sends boundaries.
+  - **5 Low.**
+  - **Also:** the status of the 1 Dec leftovers, three owner questions and the proposed fix order.
+  - **Checks:** `pnpm audit` and `pip-audit` are clean.
+
 ## [1.57.1] - 2026-12-09
 ### Changed (demo data, owner, 9 Dec 2026)
 - **Demo workbook: mock salaries for engineers 2901 and 2902** (grade G16A, *G16 - Engineer Level*, from revision R2-2026: basic 4,000, special allowance 4,000, 8 h). Every mock person now has a salary structure, so the demo payroll draft has no *missing salary structure* issue and the engineers' cost is allocated by responsibility (DEC-77). Runbook 07 says so, and how to pick the rows up on a database imported earlier: import only the Employee_Salary sheet (2 new rows, 30 unchanged), then re-run the drafts. A full re-import would mark every worksite, job item and accommodation as updated and re-send the boundaries to the phones. The import template is unchanged (no column or setting changed).
