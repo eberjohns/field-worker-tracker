@@ -1427,7 +1427,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "country": None,
                 "effective_from": "2026-01-01",
                 "status": "PROPOSED_DEFAULT",
-                "description": "Minutes after midnight before daily attendance auto-locks",
+                "description": "Minutes day close waits after the country's midnight (0-720)",
             },
             {
                 "setting_key": "occurrence_horizon_months",

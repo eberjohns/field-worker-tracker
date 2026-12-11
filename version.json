@@ -1,9 +1,9 @@
 {
-  "version": "1.68.0",
+  "version": "1.69.0",
   "major": 1,
-  "minor": 68,
+  "minor": 69,
   "patch": 0,
-  "last_branch": "fix/backup-perms-and-rule-restore",
-  "last_commit": "5ae02d6",
-  "updated_at": "2026-12-11T12:20:18.302457+00:00"
+  "last_branch": "fix/day-close-delay",
+  "last_commit": "2443188",
+  "updated_at": "2026-12-11T15:08:39.440454+00:00"
 }

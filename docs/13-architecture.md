@@ -127,8 +127,8 @@ There is no email adapter (no email notifications, DEC-62). Changing provider = 
 |---|---|---|
 | `profile_changes` | first, once per site date (Asia/Dubai for AE, Asia/Riyadh for SA) | apply future-dated grade, staff type and driver changes whose date has come (DEC-68). Attendance recalculation and roster materialisation also apply due changes for their employees first, so the order holds without a worker |
 | `watchdogs` | every 15 min | `NO_ACTIVITY` and `STALE_DEVICE` alerts |
-| `day_close_<country>` | once per site date, for yesterday | attendance for everyone planned, including ABSENT days with no events |
-| `pending_visits_<country>` | once per site date, after day close | open pending visits and reminders |
+| `day_close_<country>` | once per site date, for yesterday, `day_close_delay_minutes` (default 120) after the country's midnight | attendance for everyone planned, including ABSENT days with no events |
+| `pending_visits_<country>` | once per site date, for yesterday, at the country's midnight | open pending visits and reminders (a visit uploaded later closes them) |
 | `roster_materialise` | once per site date | Base Planner templates into scheduled work, `roster_materialise_weeks` ahead (default 4) |
 | `document_expiry` | once per site date | document expiry alerts |
 | `retention_purge` | once per site date | retention settings (ADR-022) |

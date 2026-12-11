@@ -76,7 +76,7 @@ When resolving a setting for a worker, worksite, or process:
 | `geofence_circle_radius_m` | integer | `300` | meters | Global | PROPOSED_DEFAULT | Default geofence radius applied around representative coordinates when a worksite or camp lacks a polygon boundary. |
 | `approach_polling_interval_s` | integer | `60` | seconds | Global | PROPOSED_DEFAULT | GPS capture interval used by worker mobile devices when approaching within 500m of a scheduled geofence. |
 | `confirmation_polling_interval_s` | integer | `300` | seconds | Global | PROPOSED_DEFAULT | Periodic GPS heartbeat interval used by worker mobile devices during confirmed stationary site visits. |
-| `day_close_delay_minutes` | integer | `120` | minutes | Global | PROPOSED_DEFAULT | Delay in minutes after local midnight (02:00 local time) before daily attendance records are auto-locked. |
+| `day_close_delay_minutes` | integer | `120` | minutes | Global (a country may have its own) | PROPOSED_DEFAULT | How long day close waits after each country's midnight before closing the day that ended (planned days with no attendance become ABSENT, pending review; doc 05 §6b-2). The wait lets a phone upload the evening first, for example a night shift running past midnight. Default 120: day close at 02:00 local time. Whole minutes from 0 (at midnight) to 720; anything else is `422 INVALID_SETTING_VALUE`. Nothing is locked: a day is locked only when its payroll month is approved (owner, 11 Dec 2026; before then the value was stored but unused). |
 | `alarm_lead_minutes` | integer | `30` | minutes | Global | PROPOSED_DEFAULT | Minutes before planned camp departure (`accommodation_start`) to schedule the mobile morning wake-up alarm (replaces legacy `day_plan_alarm_lead_minutes`). |
 | `pending_visit_reminder_hours` | integer | `24` | hours | Global | PROPOSED_DEFAULT | Delay before unassigned site visits trigger an automated supervisor review alert. |
 | `pending_visit_escalation_days` | integer | `3` | days | Global | PROPOSED_DEFAULT | Days before an open unresolved pending visit escalates to Engineer/Admin review. **Not seeded:** no row exists until an Admin sets it (Settings or the Company_Settings import sheet); the code uses the default shown. |
@@ -171,7 +171,7 @@ The settings `currency` and `default_weekly_off_day` can still be changed per co
 
 ### 5.4 One server for every country (owner, 7 Dec 2026, DEC-74)
 There is one server for all countries (DEC-54's separate Saudi server is dropped). What used to follow the server's own country (`DEPLOYMENT_COUNTRY`, audit **L3**) now follows each country:
-- **Day close and pending visits** run for every country in the list, each after that country's own midnight (`day_close_AE`, `day_close_SA`, …; Settings › System lists each one).
+- **Day close and pending visits** run for every country in the list, each after that country's own midnight (`day_close_AE`, `day_close_SA`, …; Settings › System lists each one). Day close waits `day_close_delay_minutes` after it (default 120), with the country's own value when it has one.
 - **Accommodation boundaries** (no country of their own) are checked against every country's area: inside any one is fine.
 - The **lockout message** names its time zone ("UAE time") instead of "site time".
 

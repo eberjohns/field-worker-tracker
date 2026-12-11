@@ -121,6 +121,7 @@ Stable codes shown in the preview and error report.
 | CLEAR_ON_REQUIRED | error | `_` used on a required field |
 | SALARY_MISSING | warning | an employee with no salary structure (payroll will flag it) |
 | STANDARD_HOURS_MISSING | info | salary row without standard hours (default 8 used) |
+| INVALID_SETTING_VALUE | error | Company_Settings: `paid_leave_types` with an unknown leave type (DEC-78), or `day_close_delay_minutes` not whole minutes from 0 to 720 |
 
 ## 6. Commit behaviour
 - Upsert by natural key inside one transaction. Fields that are blank in the file **do not overwrite** existing values unless the column is marked "blank clears" in the registry (none in v1).

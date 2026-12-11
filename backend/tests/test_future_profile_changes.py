@@ -383,10 +383,16 @@ async def test_worker_applies_changes_first_at_each_site_midnight(monkeypatch) -
         calls.clear()
         clock.set(datetime(2026, 12, 1, 21, 1, tzinfo=UTC))  # 00:01 Riyadh: SA's new day
         await worker.tick("AE")
-        # One server for every country (DEC-74): SA's own day close and pending visits run at
-        # SA's midnight now (they used to run only for the deployment country, audit L3).
-        assert "run_profile_changes" in calls and "run_day_close" in calls
-        assert calls.index("run_profile_changes") < calls.index("run_day_close")
+        # One server for every country (DEC-74): SA's own jobs run at SA's midnight (they used
+        # to run only for the deployment country, audit L3). Pending visits run now; day close
+        # waits day_close_delay_minutes (120) after that midnight (owner, 11 Dec 2026).
+        assert "run_profile_changes" in calls and "run_pending_visits" in calls
+        assert "run_day_close" not in calls
+
+        calls.clear()
+        clock.set(datetime(2026, 12, 1, 23, 1, tzinfo=UTC))  # 02:01 Riyadh: the wait is over
+        await worker.tick("AE")
+        assert "run_day_close" in calls and "run_profile_changes" not in calls
 
         calls.clear()
         await worker.run_all_once()

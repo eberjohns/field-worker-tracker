@@ -11,7 +11,7 @@ other daily job once.
 import asyncio
 import json
 import sys
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -21,7 +21,13 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fw.core.clock import SITE_COUNTRIES, get_country_timezone, get_system_clock, site_today
+from fw.core.clock import (
+    SITE_COUNTRIES,
+    get_country_timezone,
+    get_system_clock,
+    site_now,
+    site_today,
+)
 from fw.core.config import get_settings
 from fw.core.db import async_session_factory, engine
 from fw.core.logging import setup_logging
@@ -35,6 +41,12 @@ from fw.modules.org import OrgService
 from fw.modules.scheduling.materialise import RosterMaterialiser
 from fw.modules.settings.service import SettingsService
 from fw.modules.tasks import ScheduledJobRun
+from fw.rules.attendance.day_close import (
+    DAY_CLOSE_DELAY_KEY,
+    DEFAULT_DAY_CLOSE_DELAY_MINUTES,
+    day_close_delay_or_default,
+    last_closable_day,
+)
 
 logger = structlog.get_logger("fw.worker")
 
@@ -267,6 +279,24 @@ class WorkerScheduler:
             return {r.job_name: r for r in rows}
 
     @staticmethod
+    async def load_day_close_delays() -> dict[str, int]:
+        """Each country's ``day_close_delay_minutes`` in force today (its own or the global
+        value; the default when it is missing or unusable)."""
+        async with async_session_factory() as session:
+            return {
+                c: day_close_delay_or_default(
+                    await SettingsService.get_setting(
+                        session,
+                        key=DAY_CLOSE_DELAY_KEY,
+                        country=c,
+                        as_of=site_today(c),
+                        default=DEFAULT_DAY_CLOSE_DELAY_MINUTES,
+                    )
+                )
+                for c in SITE_COUNTRIES
+            }
+
+    @staticmethod
     async def _record(
         job_name: str,
         *,
@@ -317,8 +347,17 @@ class WorkerScheduler:
         return [start + timedelta(days=n) for n in range((yesterday - start).days + 1)]
 
     @classmethod
-    def due_jobs(cls, runs: dict[str, ScheduledJobRun], country: str) -> dict[str, list[date]]:
-        """Job name -> the site days still to process ([] for jobs that are not day-based)."""
+    def due_jobs(
+        cls,
+        runs: dict[str, ScheduledJobRun],
+        country: str,
+        day_close_delays: Mapping[str, int] | None = None,
+    ) -> dict[str, list[date]]:
+        """Job name -> the site days still to process ([] for jobs that are not day-based).
+
+        ``day_close_delays``: minutes each country's day close waits after its midnight
+        (``day_close_delay_minutes``; the default for a country not given).
+        """
         due: dict[str, list[date]] = {}
         if any(cls._daily_due(runs.get("profile_changes"), c) for c in SITE_COUNTRIES):
             due["profile_changes"] = []
@@ -333,8 +372,15 @@ class WorkerScheduler:
         # that country's own midnight (was: the deployment country only, audit L3).
         for site_country in SITE_COUNTRIES:
             yesterday = site_today(site_country) - timedelta(days=1)
-            for name in (f"day_close_{site_country}", f"pending_visits_{site_country}"):
-                dates = cls.catch_up_dates(runs.get(name), yesterday)
+            # Day close waits after midnight so a phone can upload the evening first (owner,
+            # 11 Dec 2026): until then the day that just ended stays open.
+            delay = (day_close_delays or {}).get(site_country, DEFAULT_DAY_CLOSE_DELAY_MINUTES)
+            closable = last_closable_day(site_now(site_country), delay)
+            for name, last_day in (
+                (f"day_close_{site_country}", closable),
+                (f"pending_visits_{site_country}", yesterday),
+            ):
+                dates = cls.catch_up_dates(runs.get(name), last_day)
                 if dates:
                     due[name] = dates
         for name in DAILY_JOBS:
@@ -344,7 +390,7 @@ class WorkerScheduler:
 
     async def _run_due(self, only: set[str] | None) -> dict[str, Any]:
         country = get_settings().DEPLOYMENT_COUNTRY
-        due = self.due_jobs(await self.load_runs(), country)
+        due = self.due_jobs(await self.load_runs(), country, await self.load_day_close_delays())
         runners: dict[str, Callable[[], Coroutine[Any, Any, Any]]] = {
             "profile_changes": self.run_profile_changes,
             "watchdogs": self.run_watchdogs,
