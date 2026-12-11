@@ -2,7 +2,8 @@
 # Checks the deploy files without a server (CI job "Deploy files"; also runs on a PC with Docker):
 #   1. shell syntax of the deploy, smoke-test and backup scripts;
 #   2. the SSH gate: what it lets through and what it refuses (test-gate.sh); the deploy script
-#      against a stand-in GitHub and a fake docker (test-deploy.sh);
+#      against a stand-in GitHub and a fake docker (test-deploy.sh); the smoke test's
+#      SMOKE_HOST_NGINX_PENDING setting against a stand-in site (test-smoke.sh);
 #   3. docker-compose.prod.yml with each env example: production keeps its names (fwt), staging
 #      gets its own (fwt-staging), nothing is shared but the edge network;
 #   4. the edge proxy's Caddyfile: both sites load, each to its own web container;
@@ -22,7 +23,7 @@ for PYTHON in python3 python ""; do "$PYTHON" -c "" 2> /dev/null && break; done
 
 echo "1. Script syntax"
 for f in infra/deploy/deploy.sh infra/deploy/fwt-deploy-gate infra/deploy/test-gate.sh \
-         infra/deploy/test-deploy.sh infra/smoke-test.sh; do
+         infra/deploy/test-deploy.sh infra/deploy/test-smoke.sh infra/smoke-test.sh; do
   bash -n "$f"
 done
 for f in infra/backup/backup.sh infra/backup/restore.sh infra/backup/entrypoint.sh; do
@@ -30,9 +31,10 @@ for f in infra/backup/backup.sh infra/backup/restore.sh infra/backup/entrypoint.
 done
 echo "  ok"
 
-echo "2. SSH gate and deploy script"
+echo "2. SSH gate, deploy script and smoke test"
 bash infra/deploy/test-gate.sh
 env -u MSYS_NO_PATHCONV bash infra/deploy/test-deploy.sh # git on Windows needs its paths rewritten
+env -u MSYS_NO_PATHCONV bash infra/deploy/test-smoke.sh # curl -o /dev/null needs the rewriting on Windows
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -141,6 +143,9 @@ need("grant_app_roles.py" in " ".join(s["migrator"]["command"]), "migrator grant
 need(s["worker"]["command"] == ["python", "-m", "fw.worker"], "worker command")
 for svc in ("db", "api", "worker", "web", "backup"):
     need("healthcheck" in s[svc], f"{svc} has no health check")
+for svc in ("api", "worker"):  # storage writable too: a volume owned by another user (11 Dec 2026)
+    need(s[svc].get("healthcheck", {}).get("test") == ["CMD", "python", "-m", "fw.healthcheck", svc],
+         f"{svc} health check is not fw.healthcheck")
 backups = [v for v in s["backup"]["volumes"] if v["target"] == "/backups"]
 need(backups and backups[0]["source"].startswith("/opt/landscape-sme/modules/field-tracker/"),
      f"backup folder {backups}")
@@ -152,6 +157,7 @@ if problems:
     sys.exit("  " + "; ".join(sorted(set(problems))))
 print("  ok    project field-worker-tracker; api 127.0.0.1:18101, web 127.0.0.1:18100; existing volumes")
 print("  ok    migrator before api and worker; the worker runs the timed jobs; health checks on every service")
+print("  ok    api and worker health checks include storage (fw.healthcheck)")
 PY
 
 echo "6. nginx: the host's site file and the web container"

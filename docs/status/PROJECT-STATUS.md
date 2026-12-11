@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 11 Dec 2026, v1.66.0 (`fix/local-time-and-short-day-approval`)._
+_Last updated: 11 Dec 2026, v1.67.0 (`fix/server-setup-checks`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -93,12 +93,26 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 11. ~~**Client feedback, 10 Dec**~~ (#84, merged 11 Dec, v1.65.0; tested on the server's old 1.46.1):
     - the top bar's "Deployment: AE (UAE North)" label is removed (it read like a cloud region; one server serves both countries, DEC-74). The System page shows the countries and their time zones, and the default country from the server, instead of the hard-coded "UAE North";
     - payroll with no scheduled work: the rule is unchanged and now visible. Under Gross Pay: "No scheduled work: monthly salary". The record's breakdown and the `NO_SCHEDULED_WORK` issue (built 7 Dec) state the rule.
-12. **Local time everywhere, and DEC-85** (`fix/local-time-and-short-day-approval`, this PR, v1.66.0):
+12. ~~**Local time everywhere, and DEC-85**~~ (#85, merged 11 Dec, v1.66.0):
     - **Times:** the 10 Dec check found the screens and three exports printing the **UTC** hour (a Dubai 07:04 entry showed 03:04 next to a planned 07:00). Now every time of an employee's day is in their own country's zone, named where countries mix ("Dubai time", "07:04:09 Riyadh"). This covers the Attendance list, the day's detail, timeline, comments and versions, the manual times dialog, the Live Map trail replay, and the daily attendance, employee movement and site visits reports (a new Time Zone column).
     - **Reports:** "All countries" is the default. The money reports (payroll, provisions, job costing) keep one country for their currency; the payroll and provisions reports now use it with a month too (before, any country's run for that month). The page's **Export** buttons work: they sent no request body, so every export was refused (422) since 16 Nov.
     - **DEC-85** (owner, pending client confirmation with C5): a short day's shortfall is deducted only once its review is approved; until then the draft lists it under pending review (`PENDING_SHORTFALL`).
-13. **The server setup over SSH** (the owner sends the access prompt).
+13. **The client's server, first setup over SSH** (owner, 11 Dec: a one-time exception to "local database only"; the owner now runs the server work, the teammate is no longer involved).
+    - **Done:** read-only checks. v1.64.0 runs on `docker-compose.vps.yml`, migrations at 0040, all services healthy, `BACKUP_PASSPHRASE` set. The storage volume belonged to root while the API runs as uid 10001, so uploads and exports failed: it now belongs to 10001:999 and is writable from the api and worker.
+    - **This PR** (`fix/server-setup-checks`, v1.67.0): every backup over 64 KB failed (`backup.sh` read-back check); the api and worker health checks now include storage; `SMOKE_HOST_NGINX_PENDING=1` until §2.7.
+    - **After it merges:**
+      1. Build only the backup image from main and restart the backup container.
+      2. First encrypted backup and restore drill. If both pass, delete `backups/before-vps-switch`.
+      3. Deploy main with `infra/deploy/deploy.sh`, then set `SMOKE_HOST_NGINX_PENDING=1`.
+      4. Prepare the GitHub deploy key and secrets (runbook 11 §6).
+      5. Restore the "local database only" rule.
+    - **Open:**
+      - the host nginx site (§2.7, sudo);
+      - the Google Maps key in the server's `.env`, then a web rebuild;
+      - no off-server backup copy (`BACKUP_REMOTE`);
+      - client confirmations C5, C6, C7.
 14. Then the pilot user-guide docs PR (the admin guide there takes doc 19 §4, Passwords).
+15. **Low priority (owner, 11 Dec):** system times (an import ran, a payroll run was created, audit entries) in the server's default country time with the zone named, instead of the viewing computer's clock. About 40 places on the web.
 
 **Owner checks (local time, DEC-85):**
 - On Attendance, a Saudi employee's times are Riyadh time and a UAE employee's Dubai time; with both in the list, the zone is named under each date.

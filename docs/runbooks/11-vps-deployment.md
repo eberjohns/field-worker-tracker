@@ -270,6 +270,25 @@ sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec api
 
 The smoke test must end with `Smoke test passed.`. Two of its lines are WARN until the first backup: "no backup yet" and "no off-server copy". From a PC, `./infra/smoke-test.sh --http-only https://fieldtracker.italianplanters.com` runs the HTTPS checks.
 
+**Until §2.7 is applied,** the smoke test fails 7 checks: the five security headers, the CSP for Google Maps and 12 MB uploads. The deploy script runs the same test, so every deploy would end "FAILED: the smoke test". To show only those 7 as WARN, add this line to `.env`:
+
+```
+SMOKE_HOST_NGINX_PENDING=1
+```
+
+- Every other check still fails the run.
+- The summary says "Host nginx pending (§2.7)".
+- Once §2.7 is done, the summary reminds you to remove the line.
+
+**If storage is not writable** (no `storage writable` line), the volume belongs to another user, for example root from an older setup. Uploads and exports then fail, and since v1.67.0 the `api` and `worker` health checks report it (`compose ps` shows them unhealthy). Give the volume to the user the containers run as:
+
+```bash
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec -T api id     # uid=10001(fwt) gid=999(fwt)
+sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock run --rm -v fieldtracker_dev_storage:/storage postgis/postgis:16-3.5 chown -R 10001:999 /storage
+```
+
+Use the uid and gid that `id` shows. On the client's server (11 Dec 2026) they were 10001 and 999, and the volume belonged to root.
+
 Then:
 
 1. **The first encrypted backup, and a restore drill:**
@@ -672,7 +691,9 @@ The smoke test checks the result from outside: the headers, one copy each; an 11
   - a health check on every service;
   - no resource limits;
 - `nginx -t` on the host site file (with stand-in Certbot files) and on the web container's file;
-- the host site's limits, the stream location, headers only at server level, and the same CSP as the edge proxy.
+- the host site's limits, the stream location, headers only at server level, and the same CSP as the edge proxy;
+- the `api` and `worker` health checks are `fw.healthcheck` (storage writable, v1.67.0);
+- the smoke test's `SMOKE_HOST_NGINX_PENDING` against a stand-in site (`test-smoke.sh`): without it the 7 host nginx checks fail; with it they are WARN while any other failure still fails; a reminder once they pass.
 
 **On a PC, the whole stack** (10 Dec 2026):
 - started under another project name, with stand-in volumes named like the server's;
@@ -683,6 +704,9 @@ The smoke test checks the result from outside: the headers, one copy each; an 11
 - the host site file run as a real nginx in front, on a self-signed certificate;
 - the full smoke test;
 - a daily backup, a labelled pre-deploy backup, and a restore drill.
+  - That database was small. **Every backup over 64 KB failed** until v1.67.0, which was found on the server.
+  - **Since v1.67.0:** a 1.6 MB copy of the test database, backed up and drilled with the backup image. A truncated copy and a wrong passphrase are refused.
+- the storage health check in the backend image, as uid 10001: on a volume owned by root it fails with the reason; after the `chown` it passes.
 
 **On the server before the switch** (`--http-only`, 10 Dec 2026):
 - the site and the API answer;

@@ -127,3 +127,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.64.0** | 2026-12-11 | `chore/vite-6` | `5ca6678` | New branch 'chore/vite-6' |
 | **v1.65.0** | 2026-12-11 | `fix/client-feedback-dec10` | `b059a05` | New branch 'fix/client-feedback-dec10' |
 | **v1.66.0** | 2026-12-11 | `fix/local-time-and-short-day-approval` | `06ca8bc` | New branch 'fix/local-time-and-short-day-approval' |
+| **v1.67.0** | 2026-12-11 | `fix/server-setup-checks` | `5558dd4` | New branch 'fix/server-setup-checks' |
