@@ -1,9 +1,9 @@
 {
-  "version": "1.70.0",
+  "version": "1.71.0",
   "major": 1,
-  "minor": 70,
+  "minor": 71,
   "patch": 0,
-  "last_branch": "feat/employee-country-edit",
-  "last_commit": "a70f0d8",
-  "updated_at": "2026-12-11T16:00:00+00:00"
+  "last_branch": "feat/country-correction",
+  "last_commit": "78bf5cf",
+  "updated_at": "2026-12-11T16:22:19.524586+00:00"
 }

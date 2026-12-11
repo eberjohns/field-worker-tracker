@@ -553,6 +553,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{employee_id}/country-correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Employee Country Correction
+         * @description Can this worker's country be corrected (DEC-87, Admin only)? Only with no attendance
+         *     days, phone events, approved payroll or move; lists the draft runs to re-run after it.
+         */
+        get: operations["check_employee_country_correction_api_v1_employees__employee_id__country_correction_get"];
+        put?: never;
+        /**
+         * Correct Employee Country
+         * @description Correct a country entered by mistake (DEC-87, Admin only).
+         *
+         *     Not a move: every day, past and future, reads the corrected country, so it is refused (409
+         *     COUNTRY_CORRECTION_NOT_ALLOWED) once anything depends on the current one: attendance days,
+         *     phone events, an approved payroll run, a move done or pending. The salary amounts are read
+         *     in the new currency, so the Admin confirms them (``salary_confirmed``). Draft runs with the
+         *     worker are listed, to be re-run. Audited as CORRECT_EMPLOYEE_COUNTRY.
+         */
+        post: operations["correct_employee_country_api_v1_employees__employee_id__country_correction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{employee_id}/pending-profile-changes": {
         parameters: {
             query?: never;
@@ -6015,6 +6046,70 @@ export interface components {
              */
             created_at: string;
         };
+        /** CorrectionBlockerRead */
+        CorrectionBlockerRead: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "ATTENDANCE_DAYS" | "PHONE_EVENTS" | "PAYROLL_APPROVED" | "COUNTRY_MOVED" | "COUNTRY_MOVE_PENDING";
+            /** Message */
+            message: string;
+        };
+        /** CountryCorrectionCheckResponse */
+        CountryCorrectionCheckResponse: {
+            /** Allowed */
+            allowed: boolean;
+            /** Current Country */
+            current_country: string;
+            /**
+             * Message
+             * @description Why it isn't allowed.
+             */
+            message?: string | null;
+            /** Blockers */
+            blockers: components["schemas"]["CorrectionBlockerRead"][];
+            /** Salary Rows */
+            salary_rows: number;
+            /** Drafts To Rerun */
+            drafts_to_rerun: components["schemas"]["DraftToRerunRead"][];
+        };
+        /**
+         * CountryCorrectionRequest
+         * @description Correct a country entered by mistake (DEC-87): the worker was always in ``country``.
+         */
+        CountryCorrectionRequest: {
+            /**
+             * Country
+             * @description Country code, one of: AE, SA (fw.rules.countries).
+             */
+            country: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Salary Confirmed
+             * @description The Admin checked that the worker's salary amounts are right in the new country's currency. Required when the worker has salary rows.
+             * @default false
+             */
+            salary_confirmed: boolean;
+        };
+        /** CountryCorrectionResponse */
+        CountryCorrectionResponse: {
+            employee: components["schemas"]["EmployeeRead"];
+            /** Previous Country */
+            previous_country: string;
+            /** Country */
+            country: string;
+            /**
+             * Currency
+             * @description The currency the salary amounts are now read in.
+             */
+            currency: string;
+            /** Salary Rows */
+            salary_rows: number;
+            /** Drafts To Rerun */
+            drafts_to_rerun: components["schemas"]["DraftToRerunRead"][];
+        };
         /**
          * CountryMoveRequest
          * @description Move a worker to another country from the 1st of a month, with their salary there.
@@ -6200,6 +6295,36 @@ export interface components {
             is_active: boolean;
             /** Revoked At */
             revoked_at?: string | null;
+        };
+        /**
+         * DraftToRerunRead
+         * @description A draft payroll run to re-run: the worker LEAVES it (old country) or JOINS it (new).
+         */
+        DraftToRerunRead: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Country */
+            country: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /** Run No */
+            run_no: number;
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "LEAVES" | "JOINS";
         };
         /** EmployeeAttributeHistoryRead */
         EmployeeAttributeHistoryRead: {
@@ -7032,6 +7157,8 @@ export interface components {
             summary?: {
                 [key: string]: unknown;
             };
+            /** Country Corrections */
+            country_corrections?: components["schemas"]["ImportCountryCorrection"][];
             /**
              * Accounts On Default Password
              * @default 0
@@ -7042,6 +7169,32 @@ export interface components {
              * @default true
              */
             default_password_set: boolean;
+        };
+        /**
+         * ImportCountryCorrection
+         * @description A worker's country corrected by the import (DEC-87). ``applied`` false: it couldn't be
+         *     (attendance arrived after the preview) and ``message`` says why.
+         */
+        ImportCountryCorrection: {
+            /** Tally Id */
+            tally_id: string;
+            /** Name */
+            name: string;
+            /** Old Country */
+            old_country: string;
+            /** New Country */
+            new_country: string;
+            /**
+             * Currency
+             * @description The currency the salary amounts are now read in.
+             */
+            currency: string;
+            /** Applied */
+            applied: boolean;
+            /** Message */
+            message: string;
+            /** Drafts To Rerun */
+            drafts_to_rerun?: string[];
         };
         /** ImportPreviewResponse */
         ImportPreviewResponse: {
@@ -12834,6 +12987,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CountryMoveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_employee_country_correction_api_v1_employees__employee_id__country_correction_get: {
+        parameters: {
+            query?: {
+                /** @description The corrected country: also lists the drafts the worker joins. */
+                country?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryCorrectionCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_employee_country_api_v1_employees__employee_id__country_correction_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountryCorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryCorrectionResponse"];
                 };
             };
             /** @description Validation Error */

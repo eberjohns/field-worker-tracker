@@ -30,10 +30,12 @@ import {
   Truck,
 } from "lucide-react";
 import { LookupSelect } from "../components/lookups/LookupSelect";
-import { ApiError, Button, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, Skeleton, SkeletonTable, SkeletonText, useDialogs, useToast, dates } from "../ui";
+import { ApiError, Button, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, Skeleton, SkeletonTable, SkeletonText, Tooltip, useDialogs, useToast, dates } from "../ui";
 import { TimeRulesSection } from "../features/timeRules/TimeRulesSection";
 import { countryLabel } from "../features/countries";
+import { CountryCorrectionDialog } from "../features/employees/CountryCorrectionDialog";
 import { CountryMoveDialog } from "../features/employees/CountryMoveDialog";
+import { correctionUnavailableReason, type CountryCorrectionCheck } from "../features/employees/countryCorrection";
 
 interface AttributeHistoryItem {
   id: string;
@@ -119,8 +121,10 @@ export const EmployeeDetail: React.FC = () => {
   const [detailEffective, setDetailEffective] = useState("");
   const [savingDetails, setSavingDetails] = useState(false);
   const [pendingChanges, setPendingChanges] = useState<PendingProfileChangeItem[]>([]);
-  // Move to another country (DEC-86, Admin only).
+  // Move to another country (DEC-86) or correct one entered by mistake (DEC-87), Admin only.
   const [countryMoveOpen, setCountryMoveOpen] = useState(false);
+  const [countryCorrectionOpen, setCountryCorrectionOpen] = useState(false);
+  const [correctionCheck, setCorrectionCheck] = useState<CountryCorrectionCheck | null>(null);
 
   // Attribute history
   const [attributeHistoryModalOpen, setAttributeHistoryModalOpen] = useState(false);
@@ -429,6 +433,11 @@ export const EmployeeDetail: React.FC = () => {
 
         const auditRes = await fetch(`/api/v1/audit-logs?entity_type=employee&entity_id=${employeeId}`, { headers });
         if (auditRes.ok) setAuditLogs(await auditRes.json());
+
+        // The Country row: a pending move, and whether a correction is possible (DEC-86/87).
+        await loadPendingChanges();
+        const corrRes = await fetch(`/api/v1/employees/${employeeId}/country-correction`, { headers });
+        setCorrectionCheck(corrRes.ok ? ((await corrRes.json()) as CountryCorrectionCheck) : null);
 
         const mgrsRes = await fetch(`/api/v1/employees?is_active=true&limit=1000`, { headers });
         if (mgrsRes.ok) {
@@ -1153,6 +1162,13 @@ export const EmployeeDetail: React.FC = () => {
                       Move to another country…
                     </Button>
                   )}
+                  {user?.role === "ADMIN" && !employee.read_only && (
+                    <Tooltip content={correctionUnavailableReason(correctionCheck) ?? "For a country entered by mistake."}>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setCountryCorrectionOpen(true)} disabled={!correctionCheck?.allowed}>
+                        Correct the country…
+                      </Button>
+                    </Tooltip>
+                  )}
                 </div>
                 {pendingChanges
                   .filter((p) => p.attribute_name === "COUNTRY")
@@ -1166,7 +1182,7 @@ export const EmployeeDetail: React.FC = () => {
                   ))}
                 <p className="mt-1 text-[11px] text-slate-500">
                   Decides the time zone, public holidays, time rules, currency and payroll run. A move starts on the 1st of a month; days
-                  before it keep the old country.
+                  before it keep the old country. A country entered by mistake can be corrected only before any attendance or payroll.
                 </p>
               </div>
 
@@ -2483,7 +2499,19 @@ export const EmployeeDetail: React.FC = () => {
           onMoved={() => {
             setCountryMoveOpen(false);
             void fetchData();
-            void loadPendingChanges();
+          }}
+        />
+      )}
+      {employee && user?.role === "ADMIN" && (
+        <CountryCorrectionDialog
+          open={countryCorrectionOpen}
+          employee={employee}
+          salaryRows={salaryHistory?.history ?? []}
+          token={token}
+          onClose={() => setCountryCorrectionOpen(false)}
+          onCorrected={() => {
+            setCountryCorrectionOpen(false);
+            void fetchData();
           }}
         />
       )}

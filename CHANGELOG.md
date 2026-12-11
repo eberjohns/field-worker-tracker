@@ -1,6 +1,25 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.71.0] - 2026-12-11
+### Added
+- **Correct a country entered by mistake** (owner, 11 Dec 2026, DEC-87). A move is for a real transfer; a worker entered with the wrong country is now corrected instead.
+  - The country changes in place, with no dated history, so every day, past and future, reads the corrected country.
+  - Allowed only while nothing depends on the current country: no attendance days, no phone events, no record in an approved payroll run, no move done or pending. Otherwise it is refused (409 `COUNTRY_CORRECTION_NOT_ALLOWED`, naming what blocks it).
+  - **Employee › Profile › Correct the country…** (Admin): the dialog lists the salary rows with their amounts in the new currency and asks to confirm them (*These amounts are in SAR*), lists the draft payroll runs to re-run, and needs a reason. The button is off, with the reason in its tooltip, when a correction isn't possible.
+  - **The import corrects too**, under the same checks, checked again at the commit. The preview marks the row `COUNTRY_CORRECTED`; the commit result lists each correction by Tally ID and name with "Salary now read in SAR, check it" and the drafts to re-run (`country_corrections`).
+  - Audited as `CORRECT_EMPLOYEE_COUNTRY`. `GET` and `POST /api/v1/employees/{id}/country-correction`.
+
+### Changed
+- The import's `COUNTRY_MOVE_NOT_IMPORTED` warning now says what is on record (e.g. "12 attendance days"), and applies only to workers with something on record.
+- The plain-edit refusal (`COUNTRY_MOVE_REQUIRED`) also points to the correction.
+
+### Fixed
+- Employee › Profile loads a pending country move with the page. Before, "Moves to … on …" and the Move button's off state appeared only after the edit dialog had been opened.
+
+### Mobile
+- No contract change. A correction sends the profile and the window's day plans again, as an applied move does (`docs/mobile/note-2026-12-11-country-correction.md`).
+
 ## [1.70.0] - 2026-12-11
 ### Added
 - **Move a worker to another country** (owner, 11 Dec 2026, DEC-86). Employee › Profile now shows the **Country**, and an Admin can use **Move to another country…**.

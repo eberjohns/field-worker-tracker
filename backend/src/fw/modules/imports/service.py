@@ -36,6 +36,7 @@ from fw.modules.imports.models import ImportBatch, ImportRow
 from fw.modules.imports.registry import SHEET_REGISTRY
 from fw.modules.imports.schemas import (
     ImportCommitResponse,
+    ImportCountryCorrection,
     ImportPreviewResponse,
     ImportRollbackResponse,
     ImportRowRead,
@@ -60,6 +61,9 @@ from fw.modules.payroll import (
     PayrollService,
     SalaryRevision,
     SalaryRevisionLine,
+    correct_country,
+    country_correction_blockers,
+    draft_label,
 )
 from fw.modules.payroll.locks import locked_attendance_dates
 from fw.modules.payroll.schemas import EmployeeSalaryCreate
@@ -68,7 +72,7 @@ from fw.modules.scheduling.events import LeaveApprovedEvent
 from fw.modules.scheduling.materialise import RosterMaterialiser
 from fw.modules.settings import CompanySettingValue, PublicHoliday, SettingsService, TimeRule
 from fw.rules.attendance.day_close import DAY_CLOSE_DELAY_KEY, parse_day_close_delay
-from fw.rules.countries import countries_differ, country_mismatch_message
+from fw.rules.countries import countries_differ, country_mismatch_message, currency_for
 from fw.rules.geo_bounds import (
     ANY_COUNTRY_LABEL,
     OUTSIDE_MESSAGE,
@@ -111,7 +115,66 @@ from fw.rules.settings_visibility import (
 from fw.rules.time_rules import DEFAULT_RULE_FIELDS, missing_default_fields
 
 COUNTRY_MOVE_NOT_IMPORTED = "COUNTRY_MOVE_NOT_IMPORTED"
-"""Warning: an existing worker's country in the file differs; it is kept (DEC-86)."""
+"""Warning: an existing worker's country in the file differs and something depends on the
+current one (attendance, payroll, a move), so it is kept: a move is made on the Profile (DEC-86)."""
+COUNTRY_CORRECTED = "COUNTRY_CORRECTED"
+"""Warning: an existing worker's country in the file differs and nothing depends on the current
+one yet, so the commit corrects it (DEC-87). The commit result lists each correction."""
+
+
+async def _import_country_correction(
+    session: AsyncSession,
+    emp: Employee,
+    country: str,
+    batch: ImportBatch,
+    user_id: UUID,
+    actor_role: str,
+) -> dict[str, Any]:
+    """Correct a worker's country from the file (DEC-87), with the same checks and audit entry
+    as the Profile. Checked again here: attendance may have arrived since the preview, and then
+    the country is kept and the result says why."""
+    old = emp.country
+    entry: dict[str, Any] = {
+        "tally_id": emp.tally_id,
+        "name": emp.name,
+        "old_country": old,
+        "new_country": country,
+        "currency": currency_for(country),
+    }
+    try:
+        result = await correct_country(
+            session,
+            emp.id,
+            country,
+            f"Corrected by the import {batch.filename}",
+            user_id,
+            actor_role,
+            salary_confirmed=False,
+            import_batch_id=batch.id,
+        )
+    except AppError as exc:
+        return {
+            **entry,
+            "applied": False,
+            "message": f"Not corrected, the country stays {old}. {exc.detail}",
+            "drafts_to_rerun": [],
+        }
+    return {
+        **entry,
+        "applied": True,
+        "message": (
+            f"Country corrected from {old} to {country}. Salary now read in "
+            f"{result.currency}, check it."
+        ),
+        "drafts_to_rerun": [draft_label(d) for d in result.drafts_to_rerun],
+    }
+
+
+def _country_corrections(summary: dict[str, Any] | None) -> list[ImportCountryCorrection]:
+    return [
+        ImportCountryCorrection.model_validate(c)
+        for c in (summary or {}).get("country_corrections", [])
+    ]
 
 
 def _paid_leave_problem(value: object) -> str | None:
@@ -1096,19 +1159,33 @@ class ImportService:
                             new_v = normalized_dict[field_name]["value"]
                             old_v = getattr(emp, field_name)
                             if field_name == "country" and act == "SET" and new_v != old_v:
-                                # A move is dated and brings the salary in the new currency, so
-                                # it is made on the employee's Profile, not here (DEC-86).
-                                row_codes.append(COUNTRY_MOVE_NOT_IMPORTED)
+                                # Nothing depends on the country yet: a mistake, corrected at
+                                # the commit (DEC-87). Otherwise a move, dated and with the
+                                # salary in the new currency, made on the Profile (DEC-86).
+                                blockers = (await country_correction_blockers(session, [emp.id]))[
+                                    emp.id
+                                ]
+                                if blockers:
+                                    code = COUNTRY_MOVE_NOT_IMPORTED
+                                    message = (
+                                        f"Country stays {old_v}: the worker has "
+                                        f"{', '.join(b.message for b in blockers)}, so move "
+                                        f"them to {new_v} on their Profile (from the 1st of a "
+                                        "month, with the salary in the new currency)."
+                                    )
+                                else:
+                                    code = COUNTRY_CORRECTED
+                                    message = (
+                                        f"Country corrected from {old_v} to {new_v}: the worker "
+                                        "has no attendance or payroll yet, so every day reads "
+                                        f"{new_v}. Salary now read in {currency_for(new_v)}, "
+                                        "check it."
+                                    )
+                                    row_action = "UPDATED"
+                                    row_diff["country"] = {"old": str(old_v), "new": str(new_v)}
+                                row_codes.append(code)
                                 row_messages.append(
-                                    {
-                                        "field": "country",
-                                        "code": COUNTRY_MOVE_NOT_IMPORTED,
-                                        "message": (
-                                            f"Country stays {old_v}: move a worker to "
-                                            f"{new_v} on their Profile (from the 1st of a "
-                                            "month, with the salary in the new currency)."
-                                        ),
-                                    }
+                                    {"field": "country", "code": code, "message": message}
                                 )
                                 if row_status != "ERROR":
                                     row_status = "WARNING"
@@ -2050,6 +2127,7 @@ class ImportService:
                 status=batch.status,
                 committed_at=batch.committed_at or datetime.now(UTC),
                 summary=batch.summary,
+                country_corrections=_country_corrections(batch.summary),
                 accounts_on_default_password=await on_default_count(
                     session, await ImportService.batch_tally_ids(session, batch.id)
                 ),
@@ -2152,6 +2230,8 @@ class ImportService:
         }
         # Employees that may need an account (made after the loop, awaiting a first password).
         account_candidates: list[Employee] = []
+        # Countries corrected (DEC-87), listed in the result so a correction is never silent.
+        country_corrections: list[dict[str, Any]] = []
 
         for r in sheet_to_rows.get("Employees", []):
             if r.action in ("NEW", "UPDATED", "REACTIVATED"):
@@ -2163,7 +2243,8 @@ class ImportService:
                 acc_id = acc_map.get(acc_code) if acc_code else None
 
                 if emp:
-                    # Not "country": an existing worker moves only on their Profile (DEC-86).
+                    # Not "country": an existing worker moves only on their Profile (DEC-86);
+                    # a country entered by mistake is corrected below (DEC-87).
                     for f in (
                         "name",
                         "role",
@@ -2183,6 +2264,13 @@ class ImportService:
                     if acc_id is not None:
                         emp.accommodation_id = acc_id
                     emp.is_active = True
+                    new_country = r.normalized.get("country")
+                    if COUNTRY_CORRECTED in (r.codes or []) and new_country != emp.country:
+                        country_corrections.append(
+                            await _import_country_correction(
+                                session, emp, str(new_country), batch, user_id, actor_role
+                            )
+                        )
                 else:
                     emp = Employee(
                         tally_id=t_id,
@@ -2954,6 +3042,8 @@ class ImportService:
 
         # Update batch status
         commit_now = datetime.now(UTC)
+        if country_corrections:
+            batch.summary = {**(batch.summary or {}), "country_corrections": country_corrections}
         batch.status = "COMMITTED"
         batch.committed_at = commit_now
 
@@ -2976,6 +3066,7 @@ class ImportService:
             status=batch.status,
             committed_at=commit_now,
             summary=batch.summary,
+            country_corrections=_country_corrections(batch.summary),
             default_password_set=await get_default_password(session) is not None,
             accounts_on_default_password=await on_default_count(
                 session,
