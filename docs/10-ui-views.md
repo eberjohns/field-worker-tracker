@@ -84,7 +84,7 @@ Each widget links to the filtered list.
 ### 3.3 Employees
 **List** (`/employees`): the staff type and grade filters list the values employees have, retired ones marked "(retired)" (v1.44.1). grouped by Supervisor (toggle to flat). Columns: Tally ID, name, role, SGD, grade code (Admin/Engineer), supervisor, superintendent, engineer, weekly off, accommodation, active. Bulk-select -> **Bulk update** dialog (accommodation, break minutes, weekly off day).
 **Detail** (`/employees/:id`) tabs:
-1. *Profile* - editable per role; weekly off day editable inline.
+1. *Profile* - editable per role; weekly off day editable inline. **Country** (DEC-86): shown read-only with **Move to another country…** (Admin). The dialog asks for the new country, the month it starts (the 1st: this month only on the 1st, else the next twelve), the salary in the new country's currency (the Salary tab's fields) and a reason. *Move now* when dated today; otherwise *Schedule the move*, and the field shows "Moves to … on …" with **Cancel the move** (which removes its salary row too) until the date. The button is off while a move is pending.
 2. *Hierarchy* - supervisor, superintendent(s) and engineer(s) (several allowed), and team members.
 3. *Schedule* - Mon-Sun **heatmap** (shade = number of assignments per weekday) and this week's ordered assignments.
 4. *Attendance* - recent days with statuses.

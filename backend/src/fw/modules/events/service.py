@@ -17,7 +17,7 @@ from fw.modules.events.schemas import (
     RejectReason,
 )
 from fw.modules.jobs import Worksite
-from fw.modules.org import Employee, EmployeeReportingLine
+from fw.modules.org import CountryTimeline, Employee, EmployeeReportingLine
 from fw.modules.settings import SettingsService
 from fw.rules.countries import time_zone_for
 
@@ -45,6 +45,8 @@ class EventsService:
         emp_res = await session.execute(emp_q)
         country = emp_res.scalar_one_or_none() or "AE"
         tz = get_country_timezone(country)
+        # A late event from before a move belongs to the old country's day (DEC-86).
+        timeline = await CountryTimeline.load(session, [employee_id])
 
         # Find existing event IDs in database for duplicate detection
         incoming_ids = [e.event_id for e in batch.events]
@@ -140,6 +142,9 @@ class EventsService:
 
             # Determine work_date in site local time zone
             local_date = item.event_timestamp_utc.astimezone(tz).date()
+            then = timeline.on(employee_id, country, local_date) or country
+            if then != country:
+                local_date = item.event_timestamp_utc.astimezone(get_country_timezone(then)).date()
             affected_work_dates.add(local_date)
 
             results.append(

@@ -14,14 +14,14 @@ from openpyxl.utils import get_column_letter
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fw.core.clock import site_today
+from fw.core.clock import get_system_clock, site_today
 from fw.core.errors import AppError
 from fw.core.events import PayrollRunApproved, PayrollRunCreated, event_bus
 from fw.core.progress import report_progress, yield_to_loop
 from fw.modules.attendance import approved_attended_minutes, minutes_per_employee_worksite
 from fw.modules.audit import AuditService
 from fw.modules.lookups import LookupService
-from fw.modules.org import Employee
+from fw.modules.org import Employee, country_on, employee_country_on
 from fw.modules.payroll.breakdown import (
     SALARY_COMPONENTS,
     default_currency,
@@ -195,17 +195,18 @@ async def _driver_scheduled_hours(
     salary_break_minutes: int | None,
     rules: list[TimeRuleDefinition],
     defaults_by_day: dict[date, DefaultTimes],
+    country: str,
 ) -> tuple[Decimal, bool]:
     """A driver's scheduled hours (DEC-76, owner 8 Dec 2026): on each day with assigned work, the
     planned camp-to-camp day minus the break, resolved exactly as attendance resolves the day's
     plan; a day without planned accommodation times keeps its site hours. Also says whether any
-    day used the camp-to-camp plan."""
+    day used the camp-to-camp plan. ``country``: the run's (the worker's in that month, DEC-86)."""
     by_day: dict[date, list[Any]] = {}
     for s in emp_sched:
         by_day.setdefault(s.work_date, []).append(s)
     worker = WorkerContext(
         employee_id=emp.id,
-        country=emp.country,
+        country=country,
         is_driver=True,
         has_accommodation=emp.accommodation_id is not None,
     )
@@ -213,7 +214,7 @@ async def _driver_scheduled_hours(
     used_plan = False
     for day, rows in sorted(by_day.items()):
         if day not in defaults_by_day:
-            defaults_by_day[day] = await load_default_times(session, emp.country, as_of=day)
+            defaults_by_day[day] = await load_default_times(session, country, as_of=day)
         ordered = [s.worksite_id for s in sorted(rows, key=lambda x: (x.sequence, x.id))]
         plan = driver_planned_minutes(
             resolve_day_schedule(
@@ -327,6 +328,10 @@ def _reject_crew_break_row(row: EmployeeSalary, verb: str) -> None:
             "change the crew break on the supervisor instead.",
             status_code=422,
         )
+
+
+COUNTRY_MOVE_SALARY_SOURCE = "COUNTRY_MOVE"
+"""``change_source`` of the salary row a country move adds (DEC-86)."""
 
 
 class PayrollSalaryService:
@@ -775,6 +780,90 @@ class PayrollSalaryService:
         )
 
     @staticmethod
+    async def check_country_move(
+        session: AsyncSession, employee_id: UUID, effective_from: date
+    ) -> None:
+        """Refuse a country move (DEC-86) that would mix currencies or touch an approved month.
+
+        Salary amounts have no currency: they are read in the worker's country's. A salary row
+        from the move date on was entered in the old currency, so it must be edited or deleted
+        first (the move brings its own row for that date). An approved payroll run from the move
+        date on can't be re-run, so it would keep the worker in the old country.
+        """
+        later = (
+            (
+                await session.execute(
+                    select(EmployeeSalary.effective_from)
+                    .where(
+                        EmployeeSalary.employee_id == employee_id,
+                        EmployeeSalary.effective_from >= effective_from,
+                    )
+                    .order_by(EmployeeSalary.effective_from)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if later:
+            dates = ", ".join(d.isoformat() for d in later)
+            raise AppError(
+                code="SALARY_AFTER_MOVE",
+                message=(
+                    f"Salary changes from {dates} were entered in the current country's "
+                    "currency. Edit or delete them on the Salary tab first; the move adds the "
+                    "salary in the new currency."
+                ),
+                status_code=409,
+            )
+        approved = await session.scalar(
+            select(PayrollRun.period_start)
+            .join(PayrollRecord, PayrollRecord.payroll_run_id == PayrollRun.id)
+            .where(
+                PayrollRecord.employee_id == employee_id,
+                PayrollRun.status == RUN_APPROVED,
+                PayrollRun.period_end >= effective_from,
+            )
+            .limit(1)
+        )
+        if approved is not None:
+            raise AppError(
+                code="PAYROLL_APPROVED",
+                message=(
+                    f"The payroll of {approved:%B %Y} is approved with this worker in it, so the "
+                    "move must start after it."
+                ),
+                status_code=409,
+            )
+
+    @staticmethod
+    async def remove_country_move_salary(
+        session: AsyncSession,
+        employee_id: UUID,
+        effective_from: date,
+        actor_user_id: UUID | None,
+        actor_role: str,
+    ) -> int:
+        """A cancelled move takes its salary row with it (the amounts are the other currency's)."""
+        rows = (
+            (
+                await session.execute(
+                    select(EmployeeSalary).where(
+                        EmployeeSalary.employee_id == employee_id,
+                        EmployeeSalary.effective_from == effective_from,
+                        EmployeeSalary.change_source == COUNTRY_MOVE_SALARY_SOURCE,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for row in rows:
+            await PayrollSalaryService.delete_future_salary_revision(
+                session, employee_id, row.id, actor_user_id, actor_role
+            )
+        return len(rows)
+
+    @staticmethod
     async def delete_future_salary_revision(
         session: AsyncSession,
         employee_id: UUID,
@@ -992,7 +1081,8 @@ class PayrollSalaryService:
         pay_run_stmt = (
             select(PayrollRun.id)
             .where(
-                PayrollRun.country == worker.country,
+                PayrollRun.country
+                == await country_on(session, worker.id, worker.country, effective_from),
                 PayrollRun.status == "APPROVED",
                 PayrollRun.period_start <= effective_from,
                 PayrollRun.period_end >= effective_from,
@@ -1322,7 +1412,7 @@ class PayrollService:
 
         # 4. Fetch period data
         employees = await PayrollRepository.get_active_employees_for_country(
-            session, payload.country
+            session, payload.country, payload.period_start
         )
         attendance_pairs = await PayrollRepository.get_attendance_calculations_for_period(
             session, payload.period_start, payload.period_end, payload.country
@@ -1436,6 +1526,7 @@ class PayrollService:
                     salary.break_minutes if salary else None,
                     driver_rules,
                     driver_defaults,
+                    payload.country,
                 )
                 if used_plan:
                     scheduled_hours_basis = "DRIVER_PLAN"
@@ -1528,7 +1619,7 @@ class PayrollService:
             # Working days only (DEC-80, pending client confirmation, C7): the worker's weekly
             # off (their own, else the country's) and public holidays are not leave days.
             weekly_off = (
-                emp.weekly_off_day or country_or_default(emp.country).default_weekly_off_day
+                emp.weekly_off_day or country_or_default(payload.country).default_weekly_off_day
             )
             for lv in emp_leaves:
                 days_count = leave_working_days(
@@ -1980,7 +2071,9 @@ class PayrollService:
                 )
 
         # 2. Employees active during period missing salary structure
-        employees = await PayrollRepository.get_active_employees_for_country(session, run.country)
+        employees = await PayrollRepository.get_active_employees_for_country(
+            session, run.country, run.period_start
+        )
         sal_by_emp = await PayrollRepository.get_latest_salaries_for_employees(
             session, [e.id for e in employees], run.period_end
         )
@@ -2222,7 +2315,8 @@ class PayrollService:
         for r in records:
             month_str = r.payroll_run.period_start.strftime("%B %Y")
             period_code = r.payroll_run.period_start.strftime("%Y-%m")
-            currency = currency_for(r.employee.country if r.employee else None)
+            # The run's country: a slip keeps its currency after a move (DEC-86).
+            currency = currency_for(r.payroll_run.country)
             slips.append(
                 WorkerMobilePayrollSlip(
                     payroll_record_id=r.id,
@@ -2899,12 +2993,20 @@ class PayrollService:
         The draft is manual (owner, 2 Dec 2026, audit H6): the Admin dashboard shows a reminder
         from the 1st of each month until the previous month's draft exists.
         """
-        countries = (
+        # Last month's countries too: a country whose last worker moved away on the 1st still
+        # needs last month's run (DEC-86). Site dates differ from UTC by a day at most.
+        last_month = (get_system_clock().now().date().replace(day=1) - timedelta(days=1)).replace(
+            day=1
+        )
+        active = (Employee.is_active.is_(True), Employee.role != "ADMIN")
+        countries = set(
+            (await session.execute(select(Employee.country).where(*active).distinct()))
+            .scalars()
+            .all()
+        ) | set(
             (
                 await session.execute(
-                    select(Employee.country)
-                    .where(Employee.is_active.is_(True), Employee.role != "ADMIN")
-                    .distinct()
+                    select(employee_country_on(last_month)).where(*active).distinct()
                 )
             )
             .scalars()

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.events import (
     AccommodationBoundaryChanged,
+    EmployeeCountryChanged,
     EmployeeProfileChanged,
     HolidayChanged,
     ScheduledWorkChanged,
@@ -29,6 +30,7 @@ from fw.modules.scheduling import (
     ScheduledWork,
 )
 from fw.modules.sync.day_plans import (
+    SYNC_WINDOW_DAYS,
     blueprint_entry_matches,
     in_sync_window,
     resolve_day_plans,
@@ -308,6 +310,19 @@ async def _write_day_plans(
                 payload=plans[(emp.id, d)].model_dump(mode="json"),
                 priority=1 if (d - today).days <= 1 else 0,
             )
+
+
+async def handle_employee_country_changed(
+    event: EmployeeCountryChanged, session: AsyncSession
+) -> None:
+    """A worker moved to another country (DEC-86): re-send every DAY_PLAN of the sync window,
+    resolved with the new country's holidays and time rules (the profile goes with
+    EmployeeProfileChanged)."""
+    if not event.employee_id:
+        return
+    today = datetime.now(UTC).date()
+    days = {today + timedelta(days=i) for i in range(SYNC_WINDOW_DAYS + 1)}
+    await _write_day_plans(session, {event.employee_id: days}, today)
 
 
 async def handle_holiday_changed(event: HolidayChanged, session: AsyncSession) -> None:
@@ -630,4 +645,5 @@ def register_sync_listeners() -> None:
     event_bus.subscribe_sync(WorksiteBoundaryChanged, handle_worksite_boundary_changed)
     event_bus.subscribe_sync(LeaveApprovedEvent, handle_leave_approved)
     event_bus.subscribe_sync(EmployeeProfileChanged, handle_employee_profile_changed)
+    event_bus.subscribe_sync(EmployeeCountryChanged, handle_employee_country_changed)
     event_bus.subscribe_sync(AccommodationBoundaryChanged, handle_accommodation_boundary_changed)

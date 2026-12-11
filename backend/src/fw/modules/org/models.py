@@ -205,12 +205,19 @@ class EmployeeGradeHistory(Base):
 
 
 class EmployeeAttributeHistory(Base):
-    """Immutable audit log of employee profile attribute changes (Grade, Designation, Driver status)."""
+    """Immutable audit log of employee profile attribute changes (Grade, Designation, Driver
+    status, and Country: DEC-86, where the rows are also what dates a worker's country)."""
 
     __tablename__ = "employee_attribute_history"
     __table_args__ = (
         Index("ix_employee_attribute_history_employee", "employee_id"),
         Index("ix_employee_attribute_history_attribute", "attribute_name"),
+        Index(
+            "ix_employee_attribute_history_lookup",
+            "employee_id",
+            "attribute_name",
+            "effective_from",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -238,7 +245,8 @@ class EmployeeAttributeHistory(Base):
 
 
 class PendingProfileChange(Base):
-    """A future-dated profile change (grade code, staff type, driver), applied by the daily job.
+    """A future-dated profile change (grade code, staff type, driver; country: DEC-86), applied by
+    the daily job.
 
     Requested through ``PATCH /employees/{id}/profile-details`` with a future ``effective_from``.
     The daily job applies every PENDING row whose date has come (site time of the employee's
@@ -250,7 +258,7 @@ class PendingProfileChange(Base):
     __tablename__ = "pending_profile_changes"
     __table_args__ = (
         CheckConstraint(
-            "attribute_name IN ('GRADE_CODE', 'STAFF_GRADE_DESCRIPTION', 'IS_DRIVER')",
+            "attribute_name IN ('GRADE_CODE', 'STAFF_GRADE_DESCRIPTION', 'IS_DRIVER', 'COUNTRY')",
             name="ck_pending_profile_changes_attribute",
         ),
         CheckConstraint(

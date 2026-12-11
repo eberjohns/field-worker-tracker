@@ -27,7 +27,7 @@ from fw.modules.attendance.schemas import (
 from fw.modules.events import MobileEventLog
 from fw.modules.identity.models import User
 from fw.modules.jobs.models import Worksite
-from fw.modules.org import OrgService
+from fw.modules.org import OrgService, country_on
 from fw.modules.org.models import Accommodation, Employee
 from fw.modules.scheduling.models import LeaveRequest, ScheduledWork
 from fw.modules.settings import load_default_times, resolve_worker_day
@@ -92,7 +92,10 @@ class AttendanceService:
         if not employee:
             return None
 
-        country = (employee.country or "AE").upper()
+        # The country the worker had on that day: a later move never changes it (DEC-86).
+        country = (
+            await country_on(session, employee.id, employee.country, work_date) or "AE"
+        ).upper()
         tz = get_country_timezone(country)
 
         # 2. Check if payroll is approved for this date (locked)
@@ -580,7 +583,9 @@ class AttendanceService:
                 message="A reason is required for manual attendance times.",
                 status_code=422,
             )
-        country = (employee.country or "AE").upper()
+        country = (
+            await country_on(session, employee.id, employee.country, work_date) or "AE"
+        ).upper()
         if work_date > site_today(country):
             raise AppError(
                 code="FUTURE_DATE",
@@ -787,7 +792,11 @@ class AttendanceService:
         emp_q = select(Employee.name, Employee.country).where(Employee.id == record.employee_id)
         emp_row = (await session.execute(emp_q)).first()
         emp_name = emp_row.name if emp_row else "Unknown"
-        emp_country = emp_row.country if emp_row else None
+        emp_country = (
+            await country_on(session, record.employee_id, emp_row.country, record.work_date)
+            if emp_row
+            else None
+        )
 
         # Load visits and gaps
         v_q = (

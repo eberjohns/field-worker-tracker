@@ -529,6 +529,30 @@ export interface paths {
         patch: operations["update_employee_profile_details_api_v1_employees__employee_id__profile_details_patch"];
         trace?: never;
     };
+    "/api/v1/employees/{employee_id}/country-move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Employee Country
+         * @description Move a worker to another country (DEC-86, Admin only).
+         *
+         *     From the 1st of a month, never in the past, so a payroll month is never split and past
+         *     days keep their country. A move dated today applies now; a later one is a pending change
+         *     (cancel it like the others). The salary in the new currency is saved from the same date.
+         */
+        post: operations["move_employee_country_api_v1_employees__employee_id__country_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{employee_id}/pending-profile-changes": {
         parameters: {
             query?: never;
@@ -538,7 +562,8 @@ export interface paths {
         };
         /**
          * List Pending Profile Changes
-         * @description Future-dated grade code, staff type and driver changes (PENDING; all with include_resolved).
+         * @description Future-dated grade code, staff type, driver and country changes (PENDING; all with
+         *     include_resolved).
          */
         get: operations["list_pending_profile_changes_api_v1_employees__employee_id__pending_profile_changes_get"];
         put?: never;
@@ -561,7 +586,8 @@ export interface paths {
         post?: never;
         /**
          * Cancel Pending Profile Change
-         * @description Cancel a PENDING future-dated profile change (audited).
+         * @description Cancel a PENDING future-dated profile change (audited). A country move takes the salary
+         *     row it added with it (DEC-86).
          */
         delete: operations["cancel_pending_profile_change_api_v1_employees__employee_id__pending_profile_changes__change_id__delete"];
         options?: never;
@@ -5988,6 +6014,89 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * CountryMoveRequest
+         * @description Move a worker to another country from the 1st of a month, with their salary there.
+         */
+        CountryMoveRequest: {
+            /**
+             * Country
+             * @description Country code, one of: AE, SA (fw.rules.countries).
+             */
+            country: string;
+            /**
+             * Effective From
+             * Format: date
+             * @description The 1st of a month: today's month only when today is the 1st.
+             */
+            effective_from: string;
+            /** Reason */
+            reason: string;
+            salary: components["schemas"]["CountryMoveSalary"];
+        };
+        /** CountryMoveResponse */
+        CountryMoveResponse: {
+            employee: components["schemas"]["EmployeeRead"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "APPLIED" | "PENDING";
+            /** Country */
+            country: string;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Pending Change Id */
+            pending_change_id?: string | null;
+            /**
+             * Salary Id
+             * Format: uuid
+             */
+            salary_id: string;
+        };
+        /**
+         * CountryMoveSalary
+         * @description The salary in the new country's currency, from the move date (the Salary tab's fields).
+         */
+        CountryMoveSalary: {
+            /**
+             * Standard Hours
+             * @default 8.0
+             */
+            standard_hours: number | string;
+            /** Basic Salary */
+            basic_salary: number | string;
+            /**
+             * Special Allowance
+             * @default 0.00
+             */
+            special_allowance: number | string;
+            /**
+             * Fixed Ot Amount
+             * @default 0.00
+             */
+            fixed_ot_amount: number | string;
+            /**
+             * Bonus
+             * @default 0.00
+             */
+            bonus: number | string;
+            /**
+             * Telephone Allowance
+             * @default 0.00
+             */
+            telephone_allowance: number | string;
+            /**
+             * Housing Transport Allowance
+             * @default 0.00
+             */
+            housing_transport_allowance: number | string;
+            /** Break Minutes */
+            break_minutes?: number | null;
         };
         /** DashboardSummaryResponse */
         DashboardSummaryResponse: {
@@ -12688,6 +12797,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_employee_country_api_v1_employees__employee_id__country_move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountryMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryMoveResponse"];
                 };
             };
             /** @description Validation Error */

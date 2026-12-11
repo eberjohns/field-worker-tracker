@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.modules.attendance.models import AttendanceRecord
 from fw.modules.attendance.service import AttendanceService
-from fw.modules.org import Employee
+from fw.modules.org import Employee, employee_country_on
 from fw.modules.scheduling import LeaveRequest, ScheduledWork
 from fw.rules.scheduling import INT_TO_WEEKDAY, is_same_weekday
 
@@ -46,7 +46,8 @@ class DayCloseService:
                     .where(
                         ScheduledWork.work_date == target_date,
                         ScheduledWork.status == "ACTIVE",
-                        Employee.country == country,
+                        # The country on that day: a later move doesn't change it.
+                        employee_country_on(target_date) == country,
                         ~has_record,
                     )
                     .distinct()

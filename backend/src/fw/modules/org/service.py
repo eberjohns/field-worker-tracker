@@ -10,11 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import get_system_clock, site_today
 from fw.core.errors import AppError
-from fw.core.events import EmployeeProfileChanged, event_bus
+from fw.core.events import EmployeeCountryChanged, EmployeeProfileChanged, event_bus
 from fw.modules.audit import AuditLog, AuditService
 from fw.modules.identity import User
 from fw.modules.lookups import LookupService
 from fw.modules.org.accounts import create_account_on_default
+from fw.modules.org.country_history import COUNTRY_ATTRIBUTE
 from fw.modules.org.models import (
     Accommodation,
     Employee,
@@ -53,6 +54,7 @@ from fw.modules.org.schemas import (
 )
 from fw.modules.settings import SettingsService
 from fw.rules.codes import next_code
+from fw.rules.countries import get_country
 from fw.rules.groups import (
     DUPLICATE_CODE,
     DUPLICATE_NAME,
@@ -69,6 +71,7 @@ from fw.rules.hierarchy import (
 )
 from fw.rules.imports import normalize_text
 from fw.rules.lookups import GRADE_CODE, STAFF_GRADE_DESCRIPTION, close_names, value_key
+from fw.rules.payroll.salary import compute_next_payroll_month_start
 
 
 class ScopeService:
@@ -443,6 +446,22 @@ class OrgService:
                 status_code=400,
             )
 
+        if (
+            "country" in data.model_fields_set
+            and data.country is not None
+            and data.country != employee.country
+        ):
+            # A move dates the country, so past days and payroll keep the old one (DEC-86).
+            raise AppError(
+                code="COUNTRY_MOVE_REQUIRED",
+                message=(
+                    "A worker's country changes only through a move from the 1st of a month, "
+                    "with their salary in the new currency (Employee › Profile › Move to another "
+                    "country; POST /employees/{id}/country-move)."
+                ),
+                status_code=422,
+            )
+
         diff: dict[str, Any] = {}
         # Apply fields
         for field, value in data.model_dump(
@@ -658,6 +677,11 @@ class OrgService:
                 employee.is_driver = new_drv
                 new_value = str(new_drv)
                 diff["is_driver"] = {"old": old, "new": new_value}
+            elif attribute == COUNTRY_ATTRIBUTE:
+                # The history row below is also what dates the country (country_history).
+                old = employee.country
+                employee.country = value
+                diff["country"] = {"old": old, "new": value}
             else:  # pragma: no cover - guarded by the table's check constraint
                 continue
             session.add(
@@ -908,6 +932,8 @@ class OrgService:
                     change.status = "APPLIED"
                     change.resolved_at = datetime.now(UTC)
                     await session.flush()
+                    if change.attribute_name == COUNTRY_ATTRIBUTE and diff:
+                        await OrgService._publish_country_move(session, employee.id)
                     await AuditService.log_action(
                         session=session,
                         action="APPLY_PROFILE_CHANGE",
@@ -963,8 +989,142 @@ class OrgService:
             if value in (None, employee.staff_grade_description):
                 return {}
             return {"STAFF_GRADE_DESCRIPTION": value}
+        if change.attribute_name == COUNTRY_ATTRIBUTE:
+            target = get_country(change.new_value)
+            if target is None:
+                raise AppError(
+                    code="COUNTRY_UNKNOWN",
+                    message=f"Country {change.new_value} is no longer in the country list.",
+                    status_code=422,
+                )
+            return {} if target.code == employee.country else {COUNTRY_ATTRIBUTE: target.code}
         new_drv = change.new_value == "true"
         return {} if new_drv == employee.is_driver else {"IS_DRIVER": change.new_value}
+
+    # --- Country moves (DEC-86) ---
+    @staticmethod
+    async def move_country(
+        session: AsyncSession,
+        employee_id: UUID,
+        country: str,
+        effective_from: date,
+        reason: str,
+        actor_user_id: UUID,
+        actor_role: str,
+    ) -> tuple[Employee, PendingProfileChange | None]:
+        """Move a worker to another country from the 1st of a month (owner, 11 Dec 2026).
+
+        The 1st of the current month only when today is the 1st, else a later month, so a
+        payroll month (DEC-79) is never split between two countries and nothing in the past
+        changes. Today's move applies now; a later one waits as a PENDING change for the daily
+        job (DEC-68). The salary in the new currency is the caller's part (the API route), in the
+        same transaction. Returns the employee and the pending change (None when applied now).
+        """
+        employee = await OrgService.get_employee(session, employee_id)
+        target = get_country(country)
+        if target is None:  # pragma: no cover - CountryCode validates the request first
+            raise AppError(code="COUNTRY_UNKNOWN", message=f"Unknown country {country}.")
+        if target.code == employee.country:
+            raise AppError(
+                code="COUNTRY_UNCHANGED",
+                message=f"{employee.tally_id} is already in {target.name}.",
+                status_code=422,
+            )
+        today = site_today(employee.country)
+        earliest = today if today.day == 1 else compute_next_payroll_month_start(today)
+        if effective_from.day != 1:
+            raise AppError(
+                code="COUNTRY_MOVE_NOT_MONTH_START",
+                message=(
+                    "A move takes effect on the 1st of a month, so a payroll month is never "
+                    f"split between two countries. The earliest is {earliest.isoformat()}."
+                ),
+                status_code=422,
+            )
+        if effective_from < today:
+            raise AppError(
+                code="COUNTRY_MOVE_IN_PAST",
+                message=(
+                    "A move can't be dated in the past: past days and payroll keep the country "
+                    f"they had. The earliest is {earliest.isoformat()}."
+                ),
+                status_code=422,
+            )
+        pending = [
+            p
+            for p in await OrgService.list_pending_profile_changes(session, employee.id)
+            if p.attribute_name == COUNTRY_ATTRIBUTE
+        ]
+        if pending:
+            p = pending[0]
+            raise AppError(
+                code="COUNTRY_MOVE_PENDING",
+                message=(
+                    f"A move to {p.new_value} from {p.effective_from.isoformat()} is already "
+                    "pending. Cancel it first."
+                ),
+                status_code=409,
+            )
+
+        if effective_from == today:
+            diff = OrgService._apply_profile_values(
+                session,
+                employee,
+                {COUNTRY_ATTRIBUTE: target.code},
+                effective_from,
+                actor_user_id,
+                reason,
+                actor_role,
+            )
+            await session.flush()
+            await AuditService.log_action(
+                session=session,
+                action="MOVE_EMPLOYEE_COUNTRY",
+                entity_type="employee",
+                entity_id=str(employee.id),
+                diff={**diff, "effective_from": effective_from.isoformat()},
+                actor_user_id=actor_user_id,
+                actor_role=actor_role,
+                reason=reason,
+            )
+            await OrgService._publish_country_move(session, employee.id)
+            return employee, None
+
+        change = PendingProfileChange(
+            employee_id=employee.id,
+            attribute_name=COUNTRY_ATTRIBUTE,
+            new_value=target.code,
+            effective_from=effective_from,
+            status="PENDING",
+            reason=reason,
+            requested_by_user_id=actor_user_id,
+            actor_role=actor_role,
+        )
+        session.add(change)
+        await session.flush()
+        await AuditService.log_action(
+            session=session,
+            action="SCHEDULE_PROFILE_CHANGE",
+            entity_type="employee",
+            entity_id=str(employee.id),
+            diff={
+                "country": {
+                    "old": employee.country,
+                    "new": target.code,
+                    "effective_from": effective_from.isoformat(),
+                }
+            },
+            actor_user_id=actor_user_id,
+            actor_role=actor_role,
+            reason=reason,
+        )
+        return employee, change
+
+    @staticmethod
+    async def _publish_country_move(session: AsyncSession, employee_id: UUID) -> None:
+        """Phones get the new profile and day plans (holidays, rules) of the new country."""
+        await event_bus.publish(EmployeeProfileChanged(employee_id=employee_id), session=session)
+        await event_bus.publish(EmployeeCountryChanged(employee_id=employee_id), session=session)
 
     @staticmethod
     async def list_attribute_history(

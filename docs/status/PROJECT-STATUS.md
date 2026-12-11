@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 11 Dec 2026, v1.69.0 (`fix/day-close-delay`)._
+_Last updated: 11 Dec 2026, v1.70.0 (`feat/employee-country-edit`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -124,10 +124,16 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
     - **Email:** the app has no email sending today. It would need an SMTP account (a credential) and new code; it could come later on top.
 16. **Low priority (owner, 11 Dec):** system times (an import ran, a payroll run was created, audit entries) in the server's default country time with the zone named, instead of the viewing computer's clock. About 40 places on the web.
 17. **Owner's two small PRs (11 Dec):**
-    - **(a) Country on the Employee Profile** (PR #88, DEC-86).
-    - **(b) `day_close_delay_minutes`** (`fix/day-close-delay`, this PR): **kept and used.** Day close waits that many minutes after each country's midnight (default 120, so 02:00 local; 0–720). Pending visits stay at midnight.
+    - **(a) Country on the Employee Profile** (`feat/employee-country-edit`, v1.70.0, DEC-86, this PR): Admin moves a worker to another country from the 1st of a month, with the salary in the new currency; past days and past payroll runs keep the old country. Mobile note: `docs/mobile/note-2026-12-11-country-move.md` (no contract change).
+    - **(b) `day_close_delay_minutes`** (#89, merged and deployed, v1.69.0): **kept and used.** Day close waits that many minutes after each country's midnight (default 120, so 02:00 local; 0–720). Pending visits stay at midnight.
 
 **Owner checks (day close wait):** after the deploy, Settings › System › Scheduled jobs shows `day_close_AE` and `day_close_SA` running shortly after 02:00 Dubai and Riyadh time, and the pending visits jobs at midnight. Changing `day_close_delay_minutes` in Settings to 0 brings day close back to midnight; 721 or text is refused.
+
+**Owner checks (country move, DEC-86):**
+- Employee › Profile shows the Country; as Admin, *Move to another country…* offers the 1st of next month (and today on a 1st), the salary fields in the new currency and a reason. Engineers see the country without the button.
+- A move dated next month shows "Moves to … on …" with *Cancel the move*; the Salary tab lists the new salary from that date. Cancelling removes both.
+- After a move, the worker's earlier days on Attendance and in the reports keep the old country's time zone; the old country's payroll draft for an earlier month still includes the worker.
+- Re-importing the Employees sheet with a different country for an existing worker shows a warning and keeps the country.
 
 **Owner checks (local time, DEC-85):**
 - On Attendance, a Saudi employee's times are Riyadh time and a UAE employee's Dubai time; with both in the list, the zone is named under each date.

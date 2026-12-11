@@ -14,6 +14,7 @@ from fw.core.errors import AppError, ProblemDetailsException
 from fw.core.events import (
     AccommodationBoundaryChanged,
     DomainEvent,
+    EmployeeCountryChanged,
     EmployeeProfileChanged,
     EventBus,
     HolidayChanged,
@@ -33,6 +34,7 @@ __all__ = [
     "Base",
     "Clock",
     "DomainEvent",
+    "EmployeeCountryChanged",
     "EmployeeProfileChanged",
     "EventBus",
     "FrozenClock",

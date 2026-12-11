@@ -10,6 +10,7 @@ from fw.core.clock import local_clock, zone_city
 from fw.core.progress import fetch_rows_in_parts, yield_every
 from fw.modules.attendance.models import SiteVisit
 from fw.modules.jobs.models import Worksite
+from fw.modules.org import CountryTimeline, row_country_on
 from fw.modules.org.models import Employee
 from fw.modules.reports.schemas import ReportFilterParams
 from fw.modules.scheduling import AccessScope
@@ -54,10 +55,9 @@ async def fetch_site_visits(
     if filters.date_to:
         conditions.append(SiteVisit.work_date <= filters.date_to)
     if filters.country:
+        # The worker's country on the visit's day: a later move doesn't change it (DEC-86).
         conditions.append(
-            SiteVisit.employee_id.in_(
-                select(Employee.id).where(Employee.country == filters.country)
-            )
+            row_country_on(SiteVisit.employee_id, SiteVisit.work_date) == filters.country
         )
 
     if conditions:
@@ -74,6 +74,7 @@ async def fetch_site_visits(
             )
         )
         emp_map = {e.id: e for e in eres.all()}
+    timeline = await CountryTimeline.load(session, emp_ids)
 
     site_ids = {v.worksite_id for v in visits if v.worksite_id}
     site_map: dict[UUID, Any] = {}
@@ -91,7 +92,7 @@ async def fetch_site_visits(
         emp = emp_map.get(v.employee_id)
         ws = site_map.get(v.worksite_id) if v.worksite_id else None
         # In the employee's own country time (client feedback, 11 Dec 2026).
-        country = emp.country if emp else None
+        country = timeline.on(v.employee_id, emp.country, v.work_date) if emp else None
 
         rows.append(
             {

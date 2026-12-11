@@ -32,6 +32,8 @@ import {
 import { LookupSelect } from "../components/lookups/LookupSelect";
 import { ApiError, Button, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, Skeleton, SkeletonTable, SkeletonText, useDialogs, useToast, dates } from "../ui";
 import { TimeRulesSection } from "../features/timeRules/TimeRulesSection";
+import { countryLabel } from "../features/countries";
+import { CountryMoveDialog } from "../features/employees/CountryMoveDialog";
 
 interface AttributeHistoryItem {
   id: string;
@@ -48,7 +50,7 @@ interface AttributeHistoryItem {
 
 interface PendingProfileChangeItem {
   id: string;
-  attribute_name: "GRADE_CODE" | "STAFF_GRADE_DESCRIPTION" | "IS_DRIVER";
+  attribute_name: "GRADE_CODE" | "STAFF_GRADE_DESCRIPTION" | "IS_DRIVER" | "COUNTRY";
   new_value: string;
   effective_from: string;
   status: string;
@@ -59,10 +61,12 @@ const PENDING_ATTRIBUTE_LABEL: Record<PendingProfileChangeItem["attribute_name"]
   GRADE_CODE: "Grade code",
   STAFF_GRADE_DESCRIPTION: "Staff grade description",
   IS_DRIVER: "Driver",
+  COUNTRY: "Country",
 };
 
 function pendingValueLabel(item: PendingProfileChangeItem): string {
   if (item.attribute_name === "IS_DRIVER") return item.new_value === "true" ? "Yes" : "No";
+  if (item.attribute_name === "COUNTRY") return countryLabel(item.new_value);
   return item.new_value;
 }
 
@@ -115,6 +119,8 @@ export const EmployeeDetail: React.FC = () => {
   const [detailEffective, setDetailEffective] = useState("");
   const [savingDetails, setSavingDetails] = useState(false);
   const [pendingChanges, setPendingChanges] = useState<PendingProfileChangeItem[]>([]);
+  // Move to another country (DEC-86, Admin only).
+  const [countryMoveOpen, setCountryMoveOpen] = useState(false);
 
   // Attribute history
   const [attributeHistoryModalOpen, setAttributeHistoryModalOpen] = useState(false);
@@ -598,7 +604,8 @@ export const EmployeeDetail: React.FC = () => {
 
   const handleCancelPendingChange = async (item: PendingProfileChangeItem) => {
     const label = `${PENDING_ATTRIBUTE_LABEL[item.attribute_name]} → ${pendingValueLabel(item)} from ${item.effective_from}`;
-    if (!(await dialogs.confirm({ title: "Cancel scheduled change?", message: label, confirmLabel: "Cancel change", variant: "destructive" }))) return;
+    const message = item.attribute_name === "COUNTRY" ? `${label}. The salary entered for that date is removed too.` : label;
+    if (!(await dialogs.confirm({ title: "Cancel scheduled change?", message, confirmLabel: "Cancel change", variant: "destructive" }))) return;
     try {
       const res = await fetch(`/api/v1/employees/${employeeId}/pending-profile-changes/${item.id}`, {
         method: "DELETE",
@@ -610,6 +617,8 @@ export const EmployeeDetail: React.FC = () => {
       toast.error(err.message || "Failed to cancel the scheduled change.");
     }
     await loadPendingChanges();
+    // A cancelled country move also removed its salary row (DEC-86).
+    if (item.attribute_name === "COUNTRY") await fetchData();
   };
 
   const handleSaveProfileDetails = async (e: React.FormEvent) => {
@@ -1122,6 +1131,43 @@ export const EmployeeDetail: React.FC = () => {
                   value={employee.name}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-sm text-slate-500"
                 />
+              </div>
+
+              {/* Country (DEC-86): changed only by a dated move, Admin only. */}
+              <div className="col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1">Country</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    disabled
+                    value={countryLabel(employee.country)}
+                    className="min-w-0 flex-1 bg-slate-50 border border-slate-200 rounded-lg p-2 text-sm text-slate-500"
+                  />
+                  {user?.role === "ADMIN" && !employee.read_only && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setCountryMoveOpen(true)}
+                      disabled={pendingChanges.some((p) => p.attribute_name === "COUNTRY")}
+                    >
+                      Move to another country…
+                    </Button>
+                  )}
+                </div>
+                {pendingChanges
+                  .filter((p) => p.attribute_name === "COUNTRY")
+                  .map((p) => (
+                    <p key={p.id} className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-amber-700">
+                      Moves to {countryLabel(p.new_value)} on {p.effective_from}, with the salary entered for that date.
+                      <Button type="button" variant="ghost" size="sm" onClick={() => void handleCancelPendingChange(p)}>
+                        Cancel the move
+                      </Button>
+                    </p>
+                  ))}
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Decides the time zone, public holidays, time rules, currency and payroll run. A move starts on the 1st of a month; days
+                  before it keep the old country.
+                </p>
               </div>
 
               <div>
@@ -2427,6 +2473,19 @@ export const EmployeeDetail: React.FC = () => {
             )}
           </div>
         </Modal>
+      )}
+      {employee && user?.role === "ADMIN" && (
+        <CountryMoveDialog
+          open={countryMoveOpen}
+          employee={employee}
+          token={token}
+          onClose={() => setCountryMoveOpen(false)}
+          onMoved={() => {
+            setCountryMoveOpen(false);
+            void fetchData();
+            void loadPendingChanges();
+          }}
+        />
       )}
     </div>
   );
