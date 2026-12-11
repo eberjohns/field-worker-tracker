@@ -1,6 +1,24 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.70.0] - 2026-12-11
+### Added
+- **Move a worker to another country** (owner, 11 Dec 2026, DEC-86). Employee › Profile now shows the **Country**, and an Admin can use **Move to another country…**.
+  - The move starts on the **1st of a month**. The current month is allowed only on the 1st itself, and never a past month, so a payroll month is never split between two countries.
+  - The same dialog takes the **salary in the new currency**. It is saved as a salary revision from the move date (`change_source` `COUNTRY_MOVE`).
+  - Dated today, the move applies now. A later date waits as a pending change for the daily job; the Profile shows it with *Cancel the move*, which also removes its salary row.
+  - Refused when a salary is already dated on or after the move, when an approved payroll month from that date includes the worker, or while another move is pending.
+  - `POST /api/v1/employees/{id}/country-move`; migration 0041 (`COUNTRY` in pending changes, an index on the attribute history).
+
+### Changed
+- **Past days keep their country** (DEC-86). A move writes a `COUNTRY` row to the attribute history, and every day before the move reads the old country. This covers:
+  - recalculating a past day (holidays, time rules), a phone event that arrives late, and day close;
+  - payroll: which country's run pays a month, the worker's attendance, leave and scheduled work in the draft, and the attendance lock when a month is approved;
+  - attendance times on the web, and the daily attendance, site visits and employee movement reports (country filter and time zone).
+- **A plain employee edit no longer changes the country** (422 `COUNTRY_MOVE_REQUIRED`). The import keeps an existing worker's country: the row gets a `COUNTRY_MOVE_NOT_IMPORTED` warning and the rest of it is imported.
+- **Payslips** show the run's currency, not the worker's current country's.
+- Mobile: no contract change. When a move applies, the phone gets its profile and the window's day plans again (`docs/mobile/note-2026-12-11-country-move.md`).
+
 ## [1.69.0] - 2026-12-11
 ### Changed
 - **Day close waits `day_close_delay_minutes` after each country's midnight** (owner, 11 Dec 2026). The setting was stored and documented but nothing read it.

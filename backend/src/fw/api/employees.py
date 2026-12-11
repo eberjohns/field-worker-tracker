@@ -1,15 +1,19 @@
 import io
 from datetime import UTC, date, datetime
+from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 import xlsxwriter
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.api.password_reset import reset_to_default_response
 from fw.core.clock import site_today
+from fw.core.countries import CountryCode
 from fw.core.db import get_db
 from fw.core.errors import AppError
 from fw.core.events import EmployeeProfileChanged, event_bus
@@ -26,6 +30,7 @@ from fw.modules.identity import (
 )
 from fw.modules.notifications import NotificationService
 from fw.modules.org import (
+    COUNTRY_ATTRIBUTE,
     DeactivateRequest,
     Employee,
     EmployeeAttributeHistoryRead,
@@ -54,11 +59,45 @@ from fw.modules.org import (
     account_for,
     create_account_on_default,
 )
-from fw.modules.payroll import PayrollSalaryService
+from fw.modules.payroll import EmployeeSalaryCreate, PayrollSalaryService
+from fw.modules.payroll.service import COUNTRY_MOVE_SALARY_SOURCE
 from fw.modules.scheduling import AccessScope, SchedulingService
 from fw.modules.sync import MobileConsentWithdrawRequest, SyncService
 
 router = APIRouter(prefix="/employees", tags=["employees"])
+
+
+class CountryMoveSalary(BaseModel):
+    """The salary in the new country's currency, from the move date (the Salary tab's fields)."""
+
+    standard_hours: Decimal = Field(default=Decimal("8.0"), ge=Decimal("1.0"), le=Decimal("24.0"))
+    basic_salary: Decimal = Field(..., ge=Decimal("0.00"))
+    special_allowance: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
+    fixed_ot_amount: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
+    bonus: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
+    telephone_allowance: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
+    housing_transport_allowance: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
+    break_minutes: int | None = None
+
+
+class CountryMoveRequest(BaseModel):
+    """Move a worker to another country from the 1st of a month, with their salary there."""
+
+    country: CountryCode
+    effective_from: date = Field(
+        description="The 1st of a month: today's month only when today is the 1st."
+    )
+    reason: str = Field(min_length=1, max_length=255)
+    salary: CountryMoveSalary
+
+
+class CountryMoveResponse(BaseModel):
+    employee: EmployeeRead
+    status: Literal["APPLIED", "PENDING"]
+    country: str
+    effective_from: date
+    pending_change_id: UUID | None = None
+    salary_id: UUID
 
 
 @router.get("", response_model=list[EmployeeRead])
@@ -740,6 +779,51 @@ async def update_employee_profile_details(
     return EmployeeRead.model_validate(employee)
 
 
+@router.post("/{employee_id}/country-move", response_model=CountryMoveResponse)
+async def move_employee_country(
+    employee_id: UUID,
+    request: CountryMoveRequest,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> CountryMoveResponse:
+    """Move a worker to another country (DEC-86, Admin only).
+
+    From the 1st of a month, never in the past, so a payroll month is never split and past
+    days keep their country. A move dated today applies now; a later one is a pending change
+    (cancel it like the others). The salary in the new currency is saved from the same date.
+    """
+    employee, pending = await OrgService.move_country(
+        session,
+        employee_id,
+        request.country,
+        request.effective_from,
+        request.reason.strip(),
+        current_user.id,
+        current_user.role,
+    )
+    await PayrollSalaryService.check_country_move(session, employee_id, request.effective_from)
+    salary = await PayrollSalaryService.create_or_update_salary(
+        session=session,
+        employee_id=employee_id,
+        data=EmployeeSalaryCreate(
+            **request.salary.model_dump(),
+            effective_from=request.effective_from,
+            change_source=COUNTRY_MOVE_SALARY_SOURCE,
+        ),
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+    )
+    await session.refresh(employee)
+    return CountryMoveResponse(
+        employee=EmployeeRead.model_validate(employee),
+        status="PENDING" if pending else "APPLIED",
+        country=request.country,
+        effective_from=request.effective_from,
+        pending_change_id=pending.id if pending else None,
+        salary_id=salary.id,
+    )
+
+
 @router.get(
     "/{employee_id}/pending-profile-changes",
     response_model=list[PendingProfileChangeRead],
@@ -750,7 +834,8 @@ async def list_pending_profile_changes(
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> list[PendingProfileChangeRead]:
-    """Future-dated grade code, staff type and driver changes (PENDING; all with include_resolved)."""
+    """Future-dated grade code, staff type, driver and country changes (PENDING; all with
+    include_resolved)."""
     await OrgService.get_employee(session, employee_id)
     rows = await OrgService.list_pending_profile_changes(session, employee_id, include_resolved)
     return [PendingProfileChangeRead.model_validate(r) for r in rows]
@@ -766,10 +851,15 @@ async def cancel_pending_profile_change(
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> PendingProfileChangeRead:
-    """Cancel a PENDING future-dated profile change (audited)."""
+    """Cancel a PENDING future-dated profile change (audited). A country move takes the salary
+    row it added with it (DEC-86)."""
     change = await OrgService.cancel_pending_profile_change(
         session, employee_id, change_id, current_user.id, current_user.role
     )
+    if change.attribute_name == COUNTRY_ATTRIBUTE:
+        await PayrollSalaryService.remove_country_move_salary(
+            session, employee_id, change.effective_from, current_user.id, current_user.role
+        )
     return PendingProfileChangeRead.model_validate(change)
 
 

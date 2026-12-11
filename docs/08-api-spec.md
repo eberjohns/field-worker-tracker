@@ -48,12 +48,13 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | GET | /employees | A E S V (scope) | list; filters `role, sgd, grade_code, manager_id` (any relationship)`, country, is_active, q` |
 | POST | /employees | A | create, with the account: the response adds `username`, `temporary_password` and `temporary_password_expires_at`, returned **once** (`no-store`, DEC-72) |
 | GET | /employees/{id} | scope | detail incl. reporting chain |
-| PATCH | /employees/{id} | A (all), E (weekly_off_day, accommodation_id, break_override_minutes) | update with `version` |
+| PATCH | /employees/{id} | A (all), E (weekly_off_day, accommodation_id, break_override_minutes) | update with `version`; a different `country` is refused (422 `COUNTRY_MOVE_REQUIRED`: use the country move below), the same one is accepted |
+| POST | /employees/{id}/country-move | A | move the worker to another country (DEC-86). Body `{country, effective_from, reason, salary: {basic_salary, standard_hours?, special_allowance?, fixed_ot_amount?, bonus?, telephone_allowance?, housing_transport_allowance?, break_minutes?}}`; the salary is in the new country's currency and starts on `effective_from` (`change_source` `COUNTRY_MOVE`). 422 `COUNTRY_UNCHANGED`, `COUNTRY_MOVE_NOT_MONTH_START` (the 1st of a month only; the message names the earliest), `COUNTRY_MOVE_IN_PAST` (judged by the worker's current country's date), unknown country; 409 `COUNTRY_MOVE_PENDING` (one at a time), `SALARY_AFTER_MOVE` (a salary dated on or after the move), `PAYROLL_APPROVED` (an approved run from that date includes the worker). Dated today: applied now (audited `MOVE_EMPLOYEE_COUNTRY`), `status` `APPLIED`; later: a PENDING `COUNTRY` change for the daily job, `status` `PENDING`, `pending_change_id`. Returns `{employee, status, country, effective_from, pending_change_id, salary_id}` |
 | POST | /employees/bulk-update | A, E (scope) | set accommodation / break / weekly off for many; body `{ employee_ids, changes }` |
 | POST | /employees/{id}/grade-change | A | change Grade Code with reason and effective date |
 | PATCH | /employees/{id}/profile-details | A | change `staff_grade_description` (controlled list; locked for Supervisor/Superintendent/Engineer: `STAFF_GRADE_DESCRIPTION_LOCKED`), `grade_code` (base code, `INVALID_GRADE_CODE`) or `is_driver`; `effective_from` today or past applies now; a future date stores PENDING changes that the daily job applies on that date, and the employee is returned unchanged (DEC-68); values are validated at request time either way; history stores `actor_role` |
 | GET | /employees/{id}/pending-profile-changes?include_resolved= | A | future-dated changes of the employee (PENDING by default; with `include_resolved=true` also APPLIED, CANCELLED and FAILED, with `failure_reason`) |
-| DELETE | /employees/{id}/pending-profile-changes/{change_id} | A | cancel a PENDING change (audited `CANCEL_PROFILE_CHANGE`); 409 when it is no longer pending |
+| DELETE | /employees/{id}/pending-profile-changes/{change_id} | A | cancel a PENDING change (audited `CANCEL_PROFILE_CHANGE`); 409 when it is no longer pending. Cancelling a `COUNTRY` change also removes the salary row saved with it (DEC-86) |
 | POST | /employees/{id}/deactivate, /reactivate | A | |
 | DELETE | /employees/{id} | A | only if unreferenced |
 | GET | /employees/hierarchy | scope | tree grouped by supervisor |
@@ -364,6 +365,7 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | POST | `/api/v1/employees/{employee_id}/reporting-lines` | A | add reporting line |
 | DELETE | `/api/v1/employees/{employee_id}/reporting-lines/{line_id}` | A | remove reporting line |
 | POST | `/api/v1/employees/{employee_id}/reset-password` | A | reset employee password |
+| POST | `/api/v1/employees/{employee_id}/country-move` | A | move employee to another country |
 | GET | `/api/v1/employees/{employee_id}/salary` | any signed-in | get employee salary history |
 | POST | `/api/v1/employees/{employee_id}/salary` | A | create or update employee salary |
 | DELETE | `/api/v1/employees/{employee_id}/salary/{salary_id}` | A | delete future salary revision |

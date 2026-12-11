@@ -30,6 +30,7 @@ from fw.modules.attendance.service import AttendanceService
 from fw.modules.events.models import MobileEventLog
 from fw.modules.events.schemas import MobileEventResponse
 from fw.modules.identity import User, get_current_user, require_role
+from fw.modules.org import CountryTimeline
 from fw.modules.org.models import Employee
 from fw.modules.scheduling import AccessScope
 from fw.rules.countries import country_or_default, time_zone_for
@@ -105,7 +106,12 @@ def _to_record_response(
     rec: AttendanceRecord,
     employee: Employee | None,
     supervisor_name: str | None = None,
+    timeline: CountryTimeline | None = None,
 ) -> AttendanceRecordResponse:
+    """``timeline``: the workers' country moves, so a day before a move keeps its country's
+    times (DEC-86); without it, the current country."""
+    current = employee.country if employee else None
+    day_country = timeline.on(rec.employee_id, current, rec.work_date) if timeline else current
     calc_snap = _to_calc_snapshot(rec.current_calculation)
     comments = [
         AttendanceCommentResponse(
@@ -138,8 +144,8 @@ def _to_record_response(
         employee_id=rec.employee_id,
         employee_name=employee.name if employee else "Unknown",
         tally_id=employee.tally_id if employee else "",
-        employee_country=country_or_default(employee.country if employee else None).code,
-        time_zone=time_zone_for(employee.country if employee else None),
+        employee_country=country_or_default(day_country).code,
+        time_zone=time_zone_for(day_country),
         supervisor_name=supervisor_name,
         work_date=rec.work_date,
         business_status=rec.business_status,
@@ -215,7 +221,8 @@ async def list_attendance(
     res = await session.execute(q)
     rows = res.all()
 
-    items = [_to_record_response(rec, emp) for rec, emp in rows]
+    timeline = await CountryTimeline.load(session, [rec.employee_id for rec, _ in rows])
+    items = [_to_record_response(rec, emp, timeline=timeline) for rec, emp in rows]
     for item in items:
         item.read_only = scope.is_read_only(item.employee_id)
     return AttendanceListResponse(items=items, total=total)
@@ -267,7 +274,8 @@ async def get_attendance_detail(
     record, employee = row
     scope = await _require_record_access(session, current_user, record)
 
-    result = _to_record_response(record, employee)
+    timeline = await CountryTimeline.load(session, [record.employee_id])
+    result = _to_record_response(record, employee, timeline=timeline)
     result.read_only = scope.is_read_only(record.employee_id)
     return result
 
@@ -446,7 +454,8 @@ async def set_attendance_manual_times(
         .execution_options(populate_existing=True)
     )
     loaded, employee = (await session.execute(q)).one()
-    result = _to_record_response(loaded, employee)
+    timeline = await CountryTimeline.load(session, [loaded.employee_id])
+    result = _to_record_response(loaded, employee, timeline=timeline)
     result.read_only = scope.is_read_only(loaded.employee_id)
     return result
 

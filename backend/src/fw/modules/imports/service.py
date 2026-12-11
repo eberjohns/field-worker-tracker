@@ -110,6 +110,9 @@ from fw.rules.settings_visibility import (
 )
 from fw.rules.time_rules import DEFAULT_RULE_FIELDS, missing_default_fields
 
+COUNTRY_MOVE_NOT_IMPORTED = "COUNTRY_MOVE_NOT_IMPORTED"
+"""Warning: an existing worker's country in the file differs; it is kept (DEC-86)."""
+
 
 def _paid_leave_problem(value: object) -> str | None:
     """Why an imported ``paid_leave_types`` value can't be used (DEC-78), or None."""
@@ -1092,6 +1095,24 @@ class ImportService:
                             act = normalized_dict[field_name]["action"]
                             new_v = normalized_dict[field_name]["value"]
                             old_v = getattr(emp, field_name)
+                            if field_name == "country" and act == "SET" and new_v != old_v:
+                                # A move is dated and brings the salary in the new currency, so
+                                # it is made on the employee's Profile, not here (DEC-86).
+                                row_codes.append(COUNTRY_MOVE_NOT_IMPORTED)
+                                row_messages.append(
+                                    {
+                                        "field": "country",
+                                        "code": COUNTRY_MOVE_NOT_IMPORTED,
+                                        "message": (
+                                            f"Country stays {old_v}: move a worker to "
+                                            f"{new_v} on their Profile (from the 1st of a "
+                                            "month, with the salary in the new currency)."
+                                        ),
+                                    }
+                                )
+                                if row_status != "ERROR":
+                                    row_status = "WARNING"
+                                continue
                             if act == "CLEAR" and old_v is not None:
                                 row_action = "UPDATED"
                                 row_diff[field_name] = {"old": str(old_v), "new": None}
@@ -2142,12 +2163,12 @@ class ImportService:
                 acc_id = acc_map.get(acc_code) if acc_code else None
 
                 if emp:
+                    # Not "country": an existing worker moves only on their Profile (DEC-86).
                     for f in (
                         "name",
                         "role",
                         "grade_code",
                         "staff_grade_description",
-                        "country",
                         "weekly_off_day",
                         "is_driver",
                         "phone",

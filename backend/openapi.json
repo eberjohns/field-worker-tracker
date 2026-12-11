@@ -1906,13 +1906,83 @@
         }
       }
     },
+    "/api/v1/employees/{employee_id}/country-move": {
+      "post": {
+        "tags": [
+          "employees"
+        ],
+        "summary": "Move Employee Country",
+        "description": "Move a worker to another country (DEC-86, Admin only).\n\nFrom the 1st of a month, never in the past, so a payroll month is never split and past\ndays keep their country. A move dated today applies now; a later one is a pending change\n(cancel it like the others). The salary in the new currency is saved from the same date.",
+        "operationId": "move_employee_country_api_v1_employees__employee_id__country_move_post",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Employee Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountryMoveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountryMoveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/employees/{employee_id}/pending-profile-changes": {
       "get": {
         "tags": [
           "employees"
         ],
         "summary": "List Pending Profile Changes",
-        "description": "Future-dated grade code, staff type and driver changes (PENDING; all with include_resolved).",
+        "description": "Future-dated grade code, staff type, driver and country changes (PENDING; all with\ninclude_resolved).",
         "operationId": "list_pending_profile_changes_api_v1_employees__employee_id__pending_profile_changes_get",
         "parameters": [
           {
@@ -1986,7 +2056,7 @@
           "employees"
         ],
         "summary": "Cancel Pending Profile Change",
-        "description": "Cancel a PENDING future-dated profile change (audited).",
+        "description": "Cancel a PENDING future-dated profile change (audited). A country move takes the salary\nrow it added with it (DEC-86).",
         "operationId": "cancel_pending_profile_change_api_v1_employees__employee_id__pending_profile_changes__change_id__delete",
         "parameters": [
           {
@@ -21698,6 +21768,201 @@
           "created_at"
         ],
         "title": "ConsentPolicyRead"
+      },
+      "CountryMoveRequest": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "description": "Country code, one of: AE, SA (fw.rules.countries)."
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From",
+            "description": "The 1st of a month: today's month only when today is the 1st."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Reason"
+          },
+          "salary": {
+            "$ref": "#/components/schemas/CountryMoveSalary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "effective_from",
+          "reason",
+          "salary"
+        ],
+        "title": "CountryMoveRequest",
+        "description": "Move a worker to another country from the 1st of a month, with their salary there."
+      },
+      "CountryMoveResponse": {
+        "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/EmployeeRead"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "PENDING"
+            ],
+            "title": "Status"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective From"
+          },
+          "pending_change_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Change Id"
+          },
+          "salary_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Salary Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee",
+          "status",
+          "country",
+          "effective_from",
+          "salary_id"
+        ],
+        "title": "CountryMoveResponse"
+      },
+      "CountryMoveSalary": {
+        "properties": {
+          "standard_hours": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 24.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Standard Hours",
+            "default": "8.0"
+          },
+          "basic_salary": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Basic Salary"
+          },
+          "special_allowance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Special Allowance",
+            "default": "0.00"
+          },
+          "fixed_ot_amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Fixed Ot Amount",
+            "default": "0.00"
+          },
+          "bonus": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Bonus",
+            "default": "0.00"
+          },
+          "telephone_allowance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Telephone Allowance",
+            "default": "0.00"
+          },
+          "housing_transport_allowance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Housing Transport Allowance",
+            "default": "0.00"
+          },
+          "break_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Break Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "basic_salary"
+        ],
+        "title": "CountryMoveSalary",
+        "description": "The salary in the new country's currency, from the move date (the Salary tab's fields)."
       },
       "DashboardSummaryResponse": {
         "properties": {

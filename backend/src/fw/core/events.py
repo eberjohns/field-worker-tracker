@@ -70,6 +70,13 @@ class EmployeeProfileChanged(DomainEvent):
 
 
 @dataclass
+class EmployeeCountryChanged(DomainEvent):
+    """A worker moved to another country (DEC-86): their day plans follow the new country."""
+
+    employee_id: UUID | None = None
+
+
+@dataclass
 class WorksiteBoundaryChanged(DomainEvent):
     worksite_id: UUID | None = None
 

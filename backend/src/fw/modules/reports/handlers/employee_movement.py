@@ -11,6 +11,7 @@ from fw.core.clock import local_clock, zone_city
 from fw.core.progress import fetch_rows_in_parts, yield_every
 from fw.modules.attendance.models import SiteVisit, TrackingGap
 from fw.modules.jobs.models import Worksite
+from fw.modules.org import CountryTimeline, row_country_on
 from fw.modules.org.models import Accommodation, Employee
 from fw.modules.reports.schemas import ReportFilterParams
 from fw.modules.scheduling import AccessScope
@@ -48,11 +49,11 @@ async def fetch_employee_movement(
         visit_conds.append(SiteVisit.work_date >= filters.date_from)
     if filters.date_to:
         visit_conds.append(SiteVisit.work_date <= filters.date_to)
-    country_ids = (
-        select(Employee.id).where(Employee.country == filters.country) if filters.country else None
-    )
-    if country_ids is not None:
-        visit_conds.append(SiteVisit.employee_id.in_(country_ids))
+    # The worker's country on each day: a later move doesn't change it (DEC-86).
+    if filters.country:
+        visit_conds.append(
+            row_country_on(SiteVisit.employee_id, SiteVisit.work_date) == filters.country
+        )
 
     if visit_conds:
         visit_stmt = visit_stmt.where(and_(*visit_conds))
@@ -80,8 +81,10 @@ async def fetch_employee_movement(
         gap_conds.append(TrackingGap.work_date >= filters.date_from)
     if filters.date_to:
         gap_conds.append(TrackingGap.work_date <= filters.date_to)
-    if country_ids is not None:
-        gap_conds.append(TrackingGap.employee_id.in_(country_ids))
+    if filters.country:
+        gap_conds.append(
+            row_country_on(TrackingGap.employee_id, TrackingGap.work_date) == filters.country
+        )
 
     if gap_conds:
         gap_stmt = gap_stmt.where(and_(*gap_conds))
@@ -119,9 +122,11 @@ async def fetch_employee_movement(
     day_events: dict[tuple[UUID, date], list[dict[str, Any]]] = {}
 
     # Times in the employee's own country time (client feedback, 11 Dec 2026).
-    def country_of(emp_id: UUID) -> str | None:
+    timeline = await CountryTimeline.load(session, emp_ids)
+
+    def country_of(emp_id: UUID, day: date) -> str | None:
         emp = emp_map.get(emp_id)
-        return emp.country if emp else None
+        return timeline.on(emp_id, emp.country, day) if emp else None
 
     for v_no, v in enumerate(visits):
         await yield_every(v_no)
@@ -145,8 +150,13 @@ async def fetch_employee_movement(
                 "timestamp": v.entry_at,
                 "segment_type": v.place_type,
                 "location_name": place_name,
-                "start_time": local_clock(v.entry_at, country_of(v.employee_id), "%H:%M:%S"),
-                "end_time": local_clock(v.exit_at, country_of(v.employee_id), "%H:%M:%S") or "-",
+                "start_time": local_clock(
+                    v.entry_at, country_of(v.employee_id, v.work_date), "%H:%M:%S"
+                ),
+                "end_time": local_clock(
+                    v.exit_at, country_of(v.employee_id, v.work_date), "%H:%M:%S"
+                )
+                or "-",
                 "duration_minutes": v.duration_minutes,
                 "observation_type": "INFERRED" if v.exit_inferred else "OBSERVED",
                 "unaccounted_minutes": 0,
@@ -162,8 +172,13 @@ async def fetch_employee_movement(
                 "timestamp": g.started_at,
                 "segment_type": "TRACKING_GAP",
                 "location_name": "Location Disabled / Gap",
-                "start_time": local_clock(g.started_at, country_of(g.employee_id), "%H:%M:%S"),
-                "end_time": local_clock(g.ended_at, country_of(g.employee_id), "%H:%M:%S") or "-",
+                "start_time": local_clock(
+                    g.started_at, country_of(g.employee_id, g.work_date), "%H:%M:%S"
+                ),
+                "end_time": local_clock(
+                    g.ended_at, country_of(g.employee_id, g.work_date), "%H:%M:%S"
+                )
+                or "-",
                 "duration_minutes": g.duration_minutes,
                 "observation_type": "OBSERVED",
                 "unaccounted_minutes": g.duration_minutes,
@@ -181,7 +196,7 @@ async def fetch_employee_movement(
                     "worker_id": emp.tally_id if emp else "",
                     "worker_name": emp.name if emp else "",
                     "work_date": w_date,
-                    "time_zone": zone_city(emp.country if emp else None),
+                    "time_zone": zone_city(country_of(emp_id, w_date)),
                     "seq": seq,
                     "segment_type": e["segment_type"],
                     "location_name": e["location_name"],

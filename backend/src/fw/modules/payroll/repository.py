@@ -13,6 +13,7 @@ from sqlalchemy.orm import selectinload
 from fw.core.progress import fetch_rows_in_parts
 from fw.modules.attendance.models import AttendanceCalculation, AttendanceRecord
 from fw.modules.jobs.models import JobItem, JobOccurrence, Worksite, WorksiteSupervisor
+from fw.modules.org import employee_country_on
 from fw.modules.org.models import Employee, EmployeeReportingLine
 from fw.modules.payroll.models import (
     RUN_CANCELLED,
@@ -337,16 +338,19 @@ class PayrollRepository:
 
         Prevents any further daily recalculations from overwriting finalized versions.
         """
-        stmt = (
-            update(AttendanceRecord)
+        in_country = (
+            select(AttendanceRecord.id)
+            .join(Employee, AttendanceRecord.employee_id == Employee.id)
             .where(
                 AttendanceRecord.work_date >= period_start,
                 AttendanceRecord.work_date <= period_end,
-                AttendanceRecord.employee_id.in_(
-                    select(Employee.id).where(Employee.country == country)
-                ),
+                # The country on each day: a later move doesn't take the day along (DEC-86).
+                employee_country_on(AttendanceRecord.work_date) == country,
             )
-            .values(locked=True)
+            .correlate(None)
+        )
+        stmt = (
+            update(AttendanceRecord).where(AttendanceRecord.id.in_(in_country)).values(locked=True)
         )
         res = await session.execute(stmt)
         return int(getattr(res, "rowcount", 0) or 0)
@@ -392,10 +396,16 @@ class PayrollRepository:
     async def get_active_employees_for_country(
         session: AsyncSession,
         country: str,
+        on_date: date,
     ) -> list[Employee]:
+        """Active workers who belonged to ``country`` on ``on_date`` (a run's first day: a move
+        takes effect on the 1st, so the whole month, DEC-86)."""
         stmt = (
             select(Employee)
-            .where(Employee.country == country, Employee.is_active == True)  # noqa: E712
+            .where(
+                employee_country_on(on_date) == country,
+                Employee.is_active == True,  # noqa: E712
+            )
             .order_by(Employee.tally_id.asc())
         )
         res = await session.execute(stmt)
@@ -466,7 +476,7 @@ class PayrollRepository:
             .where(
                 AttendanceRecord.work_date >= period_start,
                 AttendanceRecord.work_date <= period_end,
-                Employee.country == country,
+                employee_country_on(AttendanceRecord.work_date) == country,
             )
         )
         # In parts, so the API keeps answering while 14,000 rows load (Batch 9 step 4).
@@ -484,7 +494,7 @@ class PayrollRepository:
             select(LeaveRequest)
             .join(Employee, LeaveRequest.employee_id == Employee.id)
             .where(
-                Employee.country == country,
+                employee_country_on(period_start) == country,
                 LeaveRequest.status == "APPROVED",
                 LeaveRequest.from_date <= period_end,
                 LeaveRequest.to_date >= period_start,
@@ -504,7 +514,7 @@ class PayrollRepository:
             select(ScheduledWork)
             .join(Employee, ScheduledWork.employee_id == Employee.id)
             .where(
-                Employee.country == country,
+                employee_country_on(ScheduledWork.work_date) == country,
                 ScheduledWork.work_date >= period_start,
                 ScheduledWork.work_date <= period_end,
                 ScheduledWork.status == "ACTIVE",
