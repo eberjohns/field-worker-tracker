@@ -125,11 +125,8 @@ services:
     volumes:
       - storage:/app/storage
     healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4)"
+      # Storage writable (uploads, exports) and /health/ready answers: fw/healthcheck.py.
+      test: ["CMD", "python", "-m", "fw.healthcheck", "api"]
       interval: 15s
       timeout: 5s
       retries: 4
@@ -156,6 +153,14 @@ services:
     environment: *backend-env
     volumes:
       - storage:/app/storage
+    healthcheck:
+      # Storage writable, and the worker's heartbeat (written every 30 s while its loop is
+      # alive) is fresh: fw/healthcheck.py.
+      test: ["CMD", "python", "-m", "fw.healthcheck", "worker"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     depends_on:
       db:
         condition: service_healthy

@@ -1,9 +1,9 @@
 {
-  "version": "1.66.0",
+  "version": "1.67.0",
   "major": 1,
-  "minor": 66,
+  "minor": 67,
   "patch": 0,
-  "last_branch": "fix/local-time-and-short-day-approval",
-  "last_commit": "06ca8bc",
-  "updated_at": "2026-12-11T10:18:45.899540+00:00"
+  "last_branch": "fix/server-setup-checks",
+  "last_commit": "5558dd4",
+  "updated_at": "2026-12-11T11:30:33.961819+00:00"
 }

@@ -15,6 +15,10 @@
 # Settings (environment): SMOKE_URL (default https://$FWT_DOMAIN from .env), SMOKE_INSECURE=1
 # (self-signed certificate, local tests), SMOKE_ENV_FILE (instead of .env), SMOKE_COMPOSE_FILE,
 # SMOKE_EXPECT_ENV (default APP_ENV from .env, else production), SMOKE_SKIP_UPLOAD=1.
+# SMOKE_HOST_NGINX_PENDING=1 (environment or .env): the host's nginx site (runbook 11 §2.7) is not
+# applied yet. Only its 7 checks (the 5 security headers missing, the CSP for Google Maps, the
+# 12 MB upload limit) are then WARN, marked "host nginx pending (§2.7)"; every other check still
+# fails the run. Once those checks pass, the summary asks to remove the setting.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 
@@ -33,6 +37,7 @@ HTTP_BASE=${SMOKE_HTTP_URL:-http://$HOST}
 # The environment this stack should report: APP_ENV in .env (staging), else production. From a
 # PC without the server's .env, the reported one is shown unless SMOKE_EXPECT_ENV says what to want.
 EXPECT_ENV=${SMOKE_EXPECT_ENV:-$(env_value APP_ENV)}
+NGINX_PENDING=${SMOKE_HOST_NGINX_PENDING:-$(env_value SMOKE_HOST_NGINX_PENDING)}
 [ -z "$EXPECT_ENV" ] && [ "$HTTP_ONLY" = 0 ] && EXPECT_ENV=production
 CURL=(curl -sS --max-time 15)
 [ "${SMOKE_INSECURE:-0}" = 1 ] && CURL+=(-k)
@@ -50,6 +55,12 @@ fails=0
 pass() { printf '  PASS  %s\n' "$1"; }
 warn() { printf '  WARN  %s\n' "$1"; }
 fail() { printf '  FAIL  %s\n' "$1"; fails=$((fails + 1)); }
+# One of the host nginx site's checks (runbook 11 §2.7) failed: WARN while it is pending.
+nginx_issues=0
+nginx_fail() {
+  nginx_issues=$((nginx_issues + 1))
+  if [ "$NGINX_PENDING" = 1 ]; then warn "$1 [host nginx pending (§2.7)]"; else fail "$1"; fi
+}
 short() { printf %s "$1" | tr -s '\n\r\t' '   ' | cut -c1-100; } # one line, for a FAIL
 field() { sed -n "s/.*\"$1\":\"\\{0,1\\}\([^\",}]*\).*/\1/p"; } # first JSON value of a key
 age_hours() { # hours since an ISO-8601 UTC time
@@ -99,13 +110,13 @@ missing=0
 for h in strict-transport-security content-security-policy x-content-type-options x-frame-options \
          referrer-policy; do
   n=$(grep -ci "^$h:" "$headers")
-  if [ "$n" = 0 ]; then fail "header missing: $h"; missing=1
+  if [ "$n" = 0 ]; then nginx_fail "header missing: $h"; missing=1
   elif [ "$n" != 1 ]; then fail "header sent $n times: $h"; missing=1; fi
 done
 if grep -qi "^content-security-policy:.*maps.googleapis.com" "$headers"; then
   [ "$missing" = 0 ] && pass "security headers present, one each (CSP allows Google Maps)"
 else
-  fail "the CSP doesn't allow Google Maps (maps.googleapis.com): the maps would stay blank"
+  nginx_fail "the CSP doesn't allow Google Maps (maps.googleapis.com): the maps would stay blank"
 fi
 grep -qiE '^server:.*[0-9]+\.[0-9]+' "$headers" && warn "the Server header names a version (server_tokens off)"
 if [ "$EXPECT_ENV" = staging ]; then
@@ -128,7 +139,7 @@ if [ "${SMOKE_SKIP_UPLOAD:-0}" != 1 ]; then
   case "$up_code" in
     401) pass "uploads: an 11 MB body reaches the API (no proxy limit below 12 MB)" ;;
     api413) pass "uploads: an 11 MB body reaches the API (refused by its own 10 MB limit)" ;;
-    413) fail "uploads: an 11 MB body is refused with 413 (client_max_body_size 12m, runbook 11 §8)" ;;
+    413) nginx_fail "uploads: an 11 MB body is refused with 413 (client_max_body_size 12m, runbook 11 §8)" ;;
     *) warn "uploads: an 11 MB body -> HTTP $up_code (expected 401)" ;;
   esac
 fi
@@ -190,5 +201,12 @@ if [ "$HTTP_ONLY" = 0 ]; then
 fi
 
 echo
+if [ "$NGINX_PENDING" = 1 ]; then
+  if [ "$nginx_issues" -gt 0 ]; then
+    echo "Host nginx pending (§2.7): $nginx_issues check(s) shown as WARN (SMOKE_HOST_NGINX_PENDING=1)."
+  else
+    echo "Reminder: the host nginx checks pass now. Remove SMOKE_HOST_NGINX_PENDING=1 from .env."
+  fi
+fi
 if [ "$fails" -eq 0 ]; then echo "Smoke test passed."; else echo "Smoke test: $fails check(s) failed."; fi
 [ "$fails" -eq 0 ]

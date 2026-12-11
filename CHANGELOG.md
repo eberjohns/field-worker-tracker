@@ -1,6 +1,20 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.67.0] - 2026-12-11
+### Fixed (the client's server, first setup)
+- **Backups never succeeded once the database passed 64 KB.** `backup.sh` checked each copy by piping it into `pg_restore --list`, which reads only the table of contents and stops. gpg then wrote into a closed pipe, and with `pipefail` the check failed: "database copy unreadable". It now reads the whole copy back (`pg_restore --file=/dev/null`), which also proves every table's data decrypts and decompresses. A truncated copy or a wrong passphrase still fails. Local tests had used small databases. On the server, the nightly backup and the deploy script's "backup first" step both failed.
+- **Storage owned by another user went unnoticed.** On the server the storage volume still belonged to root from the older setup, while the API and worker run as uid 10001. Every upload and export failed while both containers reported healthy.
+  - The `api` and `worker` health checks (`python -m fw.healthcheck api|worker`) now also check that the uploads and archives folders are writable, so `compose ps`, the smoke test and the deploy script show it.
+  - The production compose file's worker gets a health check too.
+  - Runbook 11 §2.8 has the fix, a `chown` to the containers' uid and gid.
+
+### Added
+- **`SMOKE_HOST_NGINX_PENDING=1`** (in `.env`, or the environment): until the host nginx site is applied (runbook 11 §2.7, which needs sudo), the smoke test shows its 7 checks as WARN instead of FAIL. These are the security headers, the CSP for Google Maps and 12 MB uploads. Without it, every deploy to the client's server ends "FAILED: the smoke test".
+  - Every other check still fails the run.
+  - Once the nginx checks pass, the summary reminds you to remove the setting.
+  - `infra/deploy/test-smoke.sh` tests it against a stand-in site; `check.sh` runs it.
+
 ## [1.66.0] - 2026-12-11
 ### Fixed (client feedback, 11 Dec 2026)
 - **Times in the employee's own local time everywhere.** The database keeps instants. The screens and three exports printed the UTC hour (a Dubai 07:04 entry showed 03:04, next to a planned 07:00); the Live Map trail and the drawer's comment and version times used the viewing computer's zone.

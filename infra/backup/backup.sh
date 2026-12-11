@@ -59,9 +59,11 @@ FILES_FILE="fwt-files-$STAMP${LABEL:+-before-$LABEL}.tar.gz.gpg"
 
 pg_dump --format=custom --compress=6 --dbname="$DB" | encrypt "$DIR/.part-$DB_FILE" \
   || fail "pg_dump of $DB"
-# Check the copy can be read back before keeping it.
+# Check the copy can be read back before keeping it: decrypt it and turn ALL of it into SQL,
+# thrown away. (`pg_restore --list` read only the table of contents and stopped reading, so gpg
+# hit a closed pipe and, with pipefail, every copy over 64 KB failed: v1.67.0.)
 gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$PASSFILE" -d \
-  "$DIR/.part-$DB_FILE" | pg_restore --list > /dev/null || fail "database copy unreadable"
+  "$DIR/.part-$DB_FILE" | pg_restore --file=/dev/null || fail "database copy unreadable"
 mv "$DIR/.part-$DB_FILE" "$DIR/$DB_FILE"
 
 tar -czf - -C /storage . | encrypt "$DIR/.part-$FILES_FILE" || fail "files archive"
