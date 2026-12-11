@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 11 Dec 2026, v1.67.0 (`fix/server-setup-checks`)._
+_Last updated: 11 Dec 2026, v1.68.0 (`fix/backup-perms-and-rule-restore`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -97,22 +97,32 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
     - **Times:** the 10 Dec check found the screens and three exports printing the **UTC** hour (a Dubai 07:04 entry showed 03:04 next to a planned 07:00). Now every time of an employee's day is in their own country's zone, named where countries mix ("Dubai time", "07:04:09 Riyadh"). This covers the Attendance list, the day's detail, timeline, comments and versions, the manual times dialog, the Live Map trail replay, and the daily attendance, employee movement and site visits reports (a new Time Zone column).
     - **Reports:** "All countries" is the default. The money reports (payroll, provisions, job costing) keep one country for their currency; the payroll and provisions reports now use it with a month too (before, any country's run for that month). The page's **Export** buttons work: they sent no request body, so every export was refused (422) since 16 Nov.
     - **DEC-85** (owner, pending client confirmation with C5): a short day's shortfall is deducted only once its review is approved; until then the draft lists it under pending review (`PENDING_SHORTFALL`).
-13. **The client's server, first setup over SSH** (owner, 11 Dec: a one-time exception to "local database only"; the owner now runs the server work, the teammate is no longer involved).
-    - **Done:** read-only checks. v1.64.0 runs on `docker-compose.vps.yml`, migrations at 0040, all services healthy, `BACKUP_PASSPHRASE` set. The storage volume belonged to root while the API runs as uid 10001, so uploads and exports failed: it now belongs to 10001:999 and is writable from the api and worker.
-    - **This PR** (`fix/server-setup-checks`, v1.67.0): every backup over 64 KB failed (`backup.sh` read-back check); the api and worker health checks now include storage; `SMOKE_HOST_NGINX_PENDING=1` until §2.7.
-    - **After it merges:**
-      1. Build only the backup image from main and restart the backup container.
-      2. First encrypted backup and restore drill. If both pass, delete `backups/before-vps-switch`.
-      3. Deploy main with `infra/deploy/deploy.sh`, then set `SMOKE_HOST_NGINX_PENDING=1`.
-      4. Prepare the GitHub deploy key and secrets (runbook 11 §6).
-      5. Restore the "local database only" rule.
+13. **The client's server, first setup** (owner, 11 Dec: a one-time SSH exception to "local database only", now **ended**; this PR restores the rule in AGENTS.md, CLAUDE.md and `.agents/rules/safety.md`). The owner runs the server work; the teammate is no longer involved.
+    - **Done on 11 Dec:**
+      - **Storage:** the volume belonged to root while the API runs as uid 10001, so uploads and exports failed. It now belongs to 10001:999.
+      - **#86 (v1.67.0):** fixed backups over 64 KB, added storage to the health checks, added `SMOKE_HOST_NGINX_PENDING`.
+      - **Backup and drill:** the backup image was rebuilt from main. The first encrypted backup (`daily/fwt-db-2026-12-11_1540.dump.gpg`, 791,361 bytes, plus the files copy) and the restore drill passed. `backups/before-vps-switch` is deleted.
+      - **Permissions:** the backup folders were 777 and the files 666. They are now 700 and 600; this PR makes `backup.sh` do it itself.
+      - **Deploy:** `SMOKE_HOST_NGINX_PENDING=1` was added to `.env`, then `deploy.sh` deployed main. 1.64.0 became **1.67.0**, with a pre-deploy backup; smoke test passed, `/health` reports 1.67.0, every service healthy.
+      - **Deploy key:** made on the server for `fielddev`. It is forced through a copy of the gate outside the checkout (`/opt/landscape-sme/modules/field-tracker/deploy-gate/`, no sudo; runbook 11 §6.1). Tested on the server: `status staging` answers, anything else is refused.
+    - **The owner, to switch on automatic deploys:**
+      - copy the private key into the `DEPLOY_SSH_KEY` secret straight from the server, then delete it there;
+      - set `DEPLOY_USER` (`fielddev`), `DEPLOY_KNOWN_HOSTS` (the ed25519 line) and `DEPLOY_HOST`.
+      - Setting `DEPLOY_HOST` switches them on: every merge to `main` then deploys there.
+      - Only localhost was tested: the first deploy shows whether GitHub's runners can reach port 22.
     - **Open:**
-      - the host nginx site (§2.7, sudo);
-      - the Google Maps key in the server's `.env`, then a web rebuild;
-      - no off-server backup copy (`BACKUP_REMOTE`);
+      - the host nginx site (§2.7, sudo). Then remove `SMOKE_HOST_NGINX_PENDING=1` from `.env`; the smoke test reminds you.
+      - install the gate as root in `/usr/local/bin` and point the key there (§6.1, sudo);
+      - the Google Maps key in the server's `.env`, then a web rebuild (the next deploy rebuilds it);
       - client confirmations C5, C6, C7.
+    - **Open, for the client: backups are on this server only.** `BACKUP_REMOTE` is empty, so if the server is lost, the data is lost with it. An off-server copy needs storage the client provides, such as an S3-compatible bucket (runbook 11 §5.2).
 14. Then the pilot user-guide docs PR (the admin guide there takes doc 19 §4, Passwords).
-15. **Low priority (owner, 11 Dec):** system times (an import ran, a payroll run was created, audit entries) in the server's default country time with the zone named, instead of the viewing computer's clock. About 40 places on the web.
+15. **Medium priority (owner, 11 Dec): a failed backup must be visible.** Nothing would have told anyone that backups failed.
+    - **Proposal, in the app:** `backup.sh` records each run as a "backup" job in `scheduled_job_runs`. It already connects to the database. Settings › System › Scheduled jobs then shows its last success and failure.
+    - **The alert:** the worker raises an Admin dashboard alert, like the payroll draft reminder, when the last backup failed or nothing has succeeded for 26 h. That also catches a backup container that stopped.
+    - **Already there:** the smoke test and deploys fail on a failed backup.
+    - **Email:** the app has no email sending today. It would need an SMTP account (a credential) and new code; it could come later on top.
+16. **Low priority (owner, 11 Dec):** system times (an import ran, a payroll run was created, audit entries) in the server's default country time with the zone named, instead of the viewing computer's clock. About 40 places on the web.
 
 **Owner checks (local time, DEC-85):**
 - On Attendance, a Saudi employee's times are Riyadh time and a UAE employee's Dubai time; with both in the list, the zone is named under each date.

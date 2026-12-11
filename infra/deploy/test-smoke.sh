@@ -123,3 +123,41 @@ smoke 0
 has "security headers present, one each (CSP allows Google Maps)"
 printf '%s\n' "$out" | grep -q "Host nginx pending\|Reminder" && { echo "test-smoke: summary note without the setting" >&2; exit 1; }
 ok "nginx applied, no setting: passes with no note"
+
+# --- The full run (containers, worker, backups) with a stand-in docker: backup permissions ---
+# The smoke test works from its checkout's root (version.json, .env): a stand-in checkout.
+mkdir -p "$tmp/bin" "$tmp/stack/infra"
+cp infra/smoke-test.sh "$tmp/stack/infra/"
+cat > "$tmp/bin/docker" << 'FAKE'
+#!/usr/bin/env bash
+now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+case "$*" in
+  "compose ps --format {{.Service}} {{.State}} {{.Health}}")
+    printf '%s running healthy\n' api db web worker
+    printf 'backup running healthy\n' ;;
+  "compose ps --format {{.Service}}") printf '%s\n' api backup db web worker ;;
+  "compose exec -T db sh -c "*) echo "$now|0" ;;
+  "compose exec -T backup cat /backups/status.json")
+    echo "{\"last_success\":\"$now\",\"database\":\"x\",\"database_bytes\":1,\"files\":\"y\",\"files_bytes\":1,\"remote\":\"skipped\"}" ;;
+  "compose exec -T backup sh -c "*) [ -z "${FAKE_OPEN:-}" ] || echo "/backups/daily" ;;
+esac
+FAKE
+chmod +x "$tmp/bin/docker"
+printf '{\n  "version": "9.9.9"\n}\n' > "$tmp/stack/version.json"
+printf 'APP_ENV=staging\nSMOKE_HOST_NGINX_PENDING=1\n' > "$tmp/stack/.env"
+start_site applied
+full() { # full <expected exit> <env...>: the whole smoke test, from a stand-in stack folder
+  local want=$1 rc=0
+  shift
+  out=$(cd "$tmp/stack" && env PATH="$tmp/bin:$PATH" DOCKER_HOST=unix:///nonexistent \
+    SMOKE_URL="http://127.0.0.1:$port" SMOKE_HTTP_URL="http://127.0.0.1:$port" "$@" \
+    bash infra/smoke-test.sh 2>&1) || rc=$?
+  [ "$rc" = "$want" ] || { printf '%s\n' "$out" >&2; echo "test-smoke: exit $rc, expected $want" >&2; exit 1; }
+}
+full 0
+has "PASS  backup: copies and folders writable by their owner only"
+ok "full run: owner-only backups pass"
+full 1 FAKE_OPEN=1
+has "FAIL  backup: writable by every user on this server: /backups/daily"
+[ "$(count '  FAIL  ')" = 1 ] || { printf '%s\n' "$out" >&2; echo "test-smoke: expected 1 FAIL" >&2; exit 1; }
+ok "full run: a backup folder writable by everyone fails the run"

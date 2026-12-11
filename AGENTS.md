@@ -19,7 +19,7 @@ Backend (FastAPI + PostgreSQL/PostGIS) and a web dashboard (React) that plan fie
 5. Referenced records are deactivated, never deleted. Imports never delete.
 6. All timestamps UTC; the work date is the site's local date. Money is `Decimal`; durations whole minutes.
 7. Configuration is effective-dated: attendance for a date uses the settings and time rules in force on that date.
-8. Never run anything against a database other than the local docker-compose one. Never commit secrets or client data files.
+8. Never run anything against a database other than the local docker-compose one. The client's server is changed only by the deploy pipeline (GitHub Actions, then `infra/deploy/deploy.sh`): never SSH to it or run commands there. A one-time exception for its first setup ended on 11 Dec 2026. Never commit secrets or client data files.
 9. Mobile contract fields are never renamed or removed without a version bump and the owner's approval.
 
 ## Repository layout

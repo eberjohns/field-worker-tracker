@@ -453,6 +453,13 @@ sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec bac
 sudo -n -u fielddev docker -H unix:///run/user/1002/docker.sock compose exec backup restore.sh list    # copies and the last status
 ```
 
+**Owner-only copies.** The folders are 700 and the files 600, so only `fielddev` can read, replace or delete them. Since v1.68.0 `backup.sh` sets this itself. Before that, a backup run through `compose exec` came out 666 in 777 folders. The smoke test fails when anything there is writable by every user. To fix it by hand:
+
+```bash
+cd /opt/landscape-sme/modules/field-tracker/backups
+sudo -n -u fielddev sh -c 'chmod 600 status.json */*.gpg && chmod 700 daily predeploy weekly'
+```
+
 ### 5.4 Restore drill (monthly, and after any backup change)
 
 ```bash
@@ -506,6 +513,18 @@ Anything else is refused and logged (`journalctl -t fwt-deploy-gate`).
    sudo install -o root -g root -m 755 /opt/landscape-sme/modules/field-tracker/field-worker-tracker/infra/deploy/fwt-deploy-gate /usr/local/bin/fwt-deploy-gate
    ```
 
+   **Without sudo** (the client's server, 11 Dec 2026), use a copy outside the checkout instead. Deploys never update it, so a merged change can't widen the key:
+   - **The copy:** `/opt/landscape-sme/modules/field-tracker/deploy-gate/fwt-deploy-gate`, owned by `fielddev`, mode 500, in a 700 folder.
+   - **The key line points there:** `command="/opt/landscape-sme/modules/field-tracker/deploy-gate/fwt-deploy-gate",restrict ...`.
+   - **Weaker than root:** `fielddev` itself could edit it.
+   - **When someone has sudo:** install it in `/usr/local/bin` as above and change the key line's path.
+   - **When the gate changes in the repository** (the CHANGELOG says so), copy it again. Compare the two files' `sha256sum` first.
+
+   ```bash
+   G=/opt/landscape-sme/modules/field-tracker/deploy-gate
+   sudo -n -u fielddev sh -c "umask 077 && mkdir -p $G && cp infra/deploy/fwt-deploy-gate $G/ && chmod 500 $G/fwt-deploy-gate"
+   ```
+
 2. **Make the key**, on any PC, with no passphrase (Actions can't type one):
 
    ```bash
@@ -538,6 +557,8 @@ Anything else is refused and logged (`journalctl -t fwt-deploy-gate`).
    ```bash
    ssh-keyscan -t ed25519 <server address>
    ```
+
+   On Windows, use Git Bash's `ssh-keyscan`: the Windows one can't agree a key exchange with this server ("unsupported KEX method").
 
    Compare its fingerprint with the one the server shows:
 
