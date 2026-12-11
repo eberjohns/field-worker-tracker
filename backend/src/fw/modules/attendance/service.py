@@ -44,6 +44,7 @@ from fw.rules.attendance import (
     build_visits_for_day,
     compute_daily_attendance,
 )
+from fw.rules.countries import time_zone_for
 from fw.rules.time_rules import (
     DefaultTimes,
     WorkerContext,
@@ -783,9 +784,10 @@ class AttendanceService:
         if not record:
             raise ValueError(f"Attendance record {attendance_id} not found")
 
-        emp_q = select(Employee.name).where(Employee.id == record.employee_id)
-        emp_res = await session.execute(emp_q)
-        emp_name = emp_res.scalar_one_or_none() or "Unknown"
+        emp_q = select(Employee.name, Employee.country).where(Employee.id == record.employee_id)
+        emp_row = (await session.execute(emp_q)).first()
+        emp_name = emp_row.name if emp_row else "Unknown"
+        emp_country = emp_row.country if emp_row else None
 
         # Load visits and gaps
         v_q = (
@@ -952,6 +954,7 @@ class AttendanceService:
             employee_id=record.employee_id,
             employee_name=emp_name,
             work_date=record.work_date,
+            time_zone=time_zone_for(emp_country),
             timeline_items=timeline_items,
         )
 

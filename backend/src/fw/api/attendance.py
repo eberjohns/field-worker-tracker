@@ -32,6 +32,7 @@ from fw.modules.events.schemas import MobileEventResponse
 from fw.modules.identity import User, get_current_user, require_role
 from fw.modules.org.models import Employee
 from fw.modules.scheduling import AccessScope
+from fw.rules.countries import country_or_default, time_zone_for
 
 router = APIRouter(tags=["attendance"])
 
@@ -137,6 +138,8 @@ def _to_record_response(
         employee_id=rec.employee_id,
         employee_name=employee.name if employee else "Unknown",
         tally_id=employee.tally_id if employee else "",
+        employee_country=country_or_default(employee.country if employee else None).code,
+        time_zone=time_zone_for(employee.country if employee else None),
         supervisor_name=supervisor_name,
         work_date=rec.work_date,
         business_status=rec.business_status,

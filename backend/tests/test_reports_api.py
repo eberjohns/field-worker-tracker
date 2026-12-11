@@ -211,11 +211,12 @@ async def test_daily_attendance_query_and_calculations(
         planned_accommodation_return=time(17, 0),
         planned_total_minutes=720,
         planned_worked_minutes=540,
-        accommodation_departure_at=datetime(2026, 11, 3, 5, 20, tzinfo=UTC),
-        first_site_entry_at=datetime(2026, 11, 3, 6, 20, tzinfo=UTC),
+        # Instants (UTC); the report prints them in the employee's Dubai time (UTC+4).
+        accommodation_departure_at=datetime(2026, 11, 3, 1, 20, tzinfo=UTC),
+        first_site_entry_at=datetime(2026, 11, 3, 2, 20, tzinfo=UTC),
         break_minutes_used=30,
-        last_site_exit_at=datetime(2026, 11, 3, 15, 20, tzinfo=UTC),
-        accommodation_return_at=datetime(2026, 11, 3, 16, 50, tzinfo=UTC),
+        last_site_exit_at=datetime(2026, 11, 3, 11, 20, tzinfo=UTC),
+        accommodation_return_at=datetime(2026, 11, 3, 12, 50, tzinfo=UTC),
         shift_span_minutes=690,
         worked_minutes=510,
         variation_minutes=-30,
@@ -243,6 +244,8 @@ async def test_daily_attendance_query_and_calculations(
     row = next(r for r in data["data"] if r["worker_id"] == emp.tally_id)
     assert row["planned_acc_start"] == "05:00"
     assert row["actual_acc_start"] == "05:20"
+    assert row["actual_first_site"] == "06:20"
+    assert row["time_zone"] == "Dubai"
     assert row["var_total_time"] == -30
     assert row["var_worked_time"] == -30
     assert row["status"] == "PRESENT"

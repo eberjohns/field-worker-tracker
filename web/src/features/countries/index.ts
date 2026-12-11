@@ -36,6 +36,11 @@ export function countryOptions(labelStyle: "long" | "code" = "long"): { value: s
   return COUNTRIES.map((c) => ({ value: c.code, label: labelStyle === "code" ? c.code : `${c.name} (${c.code})` }));
 }
 
+/** The country's IANA time zone ("Asia/Riyadh"); the default country's when unknown. */
+export function timeZoneFor(code: string | null | undefined): string {
+  return orDefault(code).timeZone;
+}
+
 /** The country's currency; the default country's when unknown. */
 export function currencyFor(code: string | null | undefined): string {
   return orDefault(code).currency;

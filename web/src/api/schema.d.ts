@@ -5160,6 +5160,10 @@ export interface components {
             employee_name: string;
             /** Tally Id */
             tally_id: string;
+            /** Employee Country */
+            employee_country: string;
+            /** Time Zone */
+            time_zone: string;
             /** Supervisor Name */
             supervisor_name?: string | null;
             /**
@@ -5264,6 +5268,8 @@ export interface components {
              * Format: date
              */
             work_date: string;
+            /** Time Zone */
+            time_zone: string;
             /** Timeline Items */
             timeline_items: components["schemas"]["AttendanceTimelineItem"][];
         };
@@ -8675,6 +8681,11 @@ export interface components {
              * @default 0
              */
             pending_absence_count: number;
+            /**
+             * Pending Shortfall Count
+             * @default 0
+             */
+            pending_shortfall_count: number;
             /** Missing Salary Structure Count */
             missing_salary_structure_count: number;
             /** Missing Standard Hours Count */

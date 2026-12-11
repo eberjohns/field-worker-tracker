@@ -1,6 +1,23 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.66.0] - 2026-12-11
+### Fixed (client feedback, 11 Dec 2026)
+- **Times in the employee's own local time everywhere.** The database keeps instants. The screens and three exports printed the UTC hour (a Dubai 07:04 entry showed 03:04, next to a planned 07:00); the Live Map trail and the drawer's comment and version times used the viewing computer's zone.
+  - **Attendance:** the list, the day's detail, timeline, comments, versions and the manual times dialog now use the employee's country zone. The attendance API sends `employee_country` and `time_zone` with each record, and `time_zone` with the timeline.
+  - **Zone labels where countries mix:** the list names the zone under each date ("Riyadh time"), the drawer names it once, and the Live Map trail replay shows "07:04:09 Riyadh".
+  - **Exports:** the daily attendance, site visits and employee movement reports print each row in its employee's local time, with a new Time Zone column.
+- **Employee movement report:** a tracking gap shows its own start, end and minutes, instead of the time its row was saved. The report, and the site visits report, now honour the country filter.
+- **Payroll and provisions reports:** with a month chosen, they use the chosen country's run (before, any country's run for that month).
+- **Reports page: Export works.** The xlsx, csv and pdf buttons sent the filters in the query string with no request body, so the server refused every export (422) since the page was built (16 Nov). They now send `{ format, params }` as the route expects.
+
+### Changed
+- **Reports: "All countries" is the default**, each row in its employee's own time. The money reports (payroll, provisions, job costing) keep one country, for their currency; with none chosen, the server uses the default country.
+- **DEC-85 (owner, pending client confirmation with C5):** a short day's shortfall beyond the grace is deducted only once that day's review is approved, like absent days and overtime.
+  - Until it is approved, the payroll draft lists the day under pending review (`PENDING_SHORTFALL`, `pending_shortfall_count`) and keeps the minutes in the record (`snapshot.shortfall_minutes_pending`, shown in the breakdown).
+  - A rejected day is not deducted.
+  - **Open drafts:** re-run them after the deploy; their deductions can go down.
+
 ## [1.65.0] - 2026-12-11
 ### Changed (client feedback, 10 Dec 2026)
 - **Top bar:** the "Deployment: AE (UAE North)" label is gone. It read like a cloud region, and one server serves both countries (DEC-74).

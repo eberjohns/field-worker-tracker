@@ -97,6 +97,9 @@ class AttendanceRecordResponse(BaseModel):
     employee_id: UUID
     employee_name: str
     tally_id: str
+    # The employee's country and its IANA time zone: every time of the day is shown in it.
+    employee_country: str
+    time_zone: str
     supervisor_name: str | None = None
     work_date: date
     business_status: str
@@ -132,6 +135,8 @@ class AttendanceTimelineResponse(BaseModel):
     employee_id: UUID
     employee_name: str
     work_date: date
+    # The employee's IANA time zone: the items' times are shown in it (the API sends instants).
+    time_zone: str
     timeline_items: list[AttendanceTimelineItem]
 
 

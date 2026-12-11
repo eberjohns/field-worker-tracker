@@ -11,6 +11,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.adapters.storage import get_file_storage
+from fw.core.config import get_settings
 from fw.core.errors import AppError
 from fw.core.progress import report_progress
 from fw.modules.identity.models import User
@@ -44,6 +45,7 @@ from fw.modules.reports.schemas import (
     GeneratedReportFilterParams,
     GeneratedReportRead,
     ReportDataResponse,
+    ReportDefinition,
     ReportExportResponse,
     ReportFilterParams,
 )
@@ -70,6 +72,18 @@ HANDLERS = {
     "provisions-staff-cost": fetch_provisions_staff_cost,
     "job-costing": fetch_job_costing,
 }
+
+
+def with_report_country(spec: ReportDefinition, filters: ReportFilterParams) -> ReportFilterParams:
+    """The country a report runs for (client feedback, 11 Dec 2026).
+
+    No country means all countries, each row in its employee's own time. A money report
+    (payroll, provisions, job costing) is in one country's currency, so it always has one:
+    the server's default country when none is chosen.
+    """
+    if spec.is_cost_report and not filters.country:
+        return filters.model_copy(update={"country": get_settings().DEPLOYMENT_COUNTRY})
+    return filters
 
 
 class ReportService:
@@ -104,6 +118,7 @@ class ReportService:
         scope = await AccessScope.resolve(session, current_user)
 
         # 3. Handler execution
+        filters = with_report_country(spec, filters)
         all_rows = await handler(session=session, filters=filters, scope=scope)
 
         total_rows = len(all_rows)
@@ -158,7 +173,7 @@ class ReportService:
 
         # Execute export
         try:
-            filter_obj = ReportFilterParams(**params)
+            filter_obj = with_report_country(spec, ReportFilterParams(**params))
             scope = await AccessScope.resolve(session, current_user)
             handler = HANDLERS[report_key]
             rows = await handler(session=session, filters=filter_obj, scope=scope)

@@ -25,6 +25,13 @@ DAILY_ATTENDANCE_COLS = [
     ReportColumn(key="worker_id", label="Worker ID", type="string"),
     ReportColumn(key="worker_name", label="Worker Name", type="string"),
     ReportColumn(key="work_date", label="Date", type="date"),
+    # Each row's times are local to its employee's country (client feedback, 11 Dec 2026).
+    ReportColumn(
+        key="time_zone",
+        label="Time Zone",
+        type="string",
+        description="The times in this row are local time here (the employee's country)",
+    ),
     ReportColumn(key="status", label="Status", type="badge"),
     # Planned 7 cols
     ReportColumn(key="planned_acc_start", label="Pl. Acc Start", type="string"),
@@ -73,6 +80,13 @@ EMPLOYEE_MOVEMENT_COLS = [
     ReportColumn(key="worker_id", label="Worker ID", type="string"),
     ReportColumn(key="worker_name", label="Worker Name", type="string"),
     ReportColumn(key="work_date", label="Date", type="date"),
+    # Each row's times are local to its employee's country (client feedback, 11 Dec 2026).
+    ReportColumn(
+        key="time_zone",
+        label="Time Zone",
+        type="string",
+        description="The times in this row are local time here (the employee's country)",
+    ),
     ReportColumn(key="seq", label="#", type="number"),
     ReportColumn(key="segment_type", label="Segment Type", type="string"),
     ReportColumn(key="location_name", label="Place", type="string"),
@@ -88,6 +102,13 @@ SITE_VISITS_COLS = [
     ReportColumn(key="worker_id", label="Worker ID", type="string"),
     ReportColumn(key="worker_name", label="Worker Name", type="string"),
     ReportColumn(key="work_date", label="Date", type="date"),
+    # Each row's times are local to its employee's country (client feedback, 11 Dec 2026).
+    ReportColumn(
+        key="time_zone",
+        label="Time Zone",
+        type="string",
+        description="The times in this row are local time here (the employee's country)",
+    ),
     ReportColumn(key="worksite_code", label="Worksite Code", type="string"),
     ReportColumn(key="worksite_name", label="Worksite Name", type="string"),
     ReportColumn(key="job_item_name", label="Job Item", type="string"),

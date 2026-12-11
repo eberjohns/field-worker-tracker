@@ -324,7 +324,7 @@ class PayrollRunDetailRead(PayrollRunRead):
 
 
 class PayrollIssueItem(BaseModel):
-    issue_type: str  # UNAPPROVED_OVERTIME, PENDING_ABSENCE, MISSING_SALARY_STRUCTURE, MISSING_STANDARD_HOURS, COST_BY_SCHEDULE, COST_NOT_ALLOCATED, COST_BY_POOL, NO_SCHEDULED_WORK
+    issue_type: str  # UNAPPROVED_OVERTIME, PENDING_ABSENCE, PENDING_SHORTFALL, MISSING_SALARY_STRUCTURE, MISSING_STANDARD_HOURS, COST_BY_SCHEDULE, COST_NOT_ALLOCATED, COST_BY_POOL, NO_SCHEDULED_WORK
     employee_id: UUID
     tally_id: str
     employee_name: str
@@ -337,6 +337,8 @@ class PayrollRunIssuesResponse(BaseModel):
     total_issues: int
     unapproved_overtime_count: int
     pending_absence_count: int = 0
+    # Short days in review: their shortfall is deducted only once approved (DEC-85).
+    pending_shortfall_count: int = 0
     missing_salary_structure_count: int
     missing_standard_hours_count: int
     # Workers whose cost was allocated by scheduled hours (nothing approved attended) or not at all.
