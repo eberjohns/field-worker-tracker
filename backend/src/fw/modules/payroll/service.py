@@ -1463,6 +1463,8 @@ class PayrollService:
             ot2_hours = Decimal("0.0")
             shortfall_minutes_deducted = 0
             shortfall_minutes_measured = 0
+            # Shortfall beyond the grace on days still in review: not deducted yet (DEC-85).
+            shortfall_minutes_pending = 0
             source_calc_ids: list[str] = []
 
             for rec, calc in emp_att:
@@ -1471,35 +1473,46 @@ class PayrollService:
                 worked_m = Decimal(str(calc.worked_minutes or 0))
                 worked_hours += round_money(worked_m / Decimal("60"))
 
+                # A day counts once approved: review_status APPROVED, or a day with nothing to
+                # review (no review reasons) that was not rejected.
+                is_approved = rec.review_status == "APPROVED" or (
+                    not calc.review_reasons and rec.review_status != "REJECTED"
+                )
+
                 # Shortfall minutes (DEC-30). Approved leave days never count here: the leave
                 # lines below already pay or deduct them (counting the leave day's shortfall too
-                # deducted unpaid leave twice and paid leave once). An ABSENT day (planned,
-                # nothing recorded) counts only once its review is APPROVED (owner, 25 Nov 2026);
-                # a pending one is listed in the run issues, a rejected one is not deducted.
-                absent_unapproved = (
-                    calc.business_status == "ABSENT" and rec.review_status != "APPROVED"
-                )
+                # deducted unpaid leave twice and paid leave once).
+                # Deducted only once the day's review is approved, like overtime (DEC-85, owner
+                # 11 Dec 2026, pending client confirmation with C5): an ABSENT day needs an
+                # explicit APPROVED (owner, 25 Nov 2026), and so does a short day, since a
+                # shortfall beyond the grace puts it in review ("Short hours"). Until then the
+                # draft lists it as pending review (PENDING_SHORTFALL, PENDING_ABSENCE) and keeps
+                # the minutes in the snapshot; a rejected day is not deducted.
                 # Of what counts, only the part DEC-75 deducts: nothing inside the day's grace,
                 # whole blocks of `shortfall_rounding_minutes` rounded down.
                 if (
                     calc.shortfall_minutes
                     and calc.shortfall_minutes > 0
-                    and not absent_unapproved
                     and rec.work_date not in approved_leave_dates
                 ):
-                    shortfall_minutes_measured += calc.shortfall_minutes
-                    shortfall_minutes_deducted += deductible_shortfall_minutes(
+                    deductible = deductible_shortfall_minutes(
                         calc.shortfall_minutes,
                         calc.grace_minutes or 0,
                         grace_applies=shortfall_grace_applies,
                         rounding_minutes=shortfall_rounding,
                     )
+                    counts = (
+                        rec.review_status == "APPROVED"
+                        if calc.business_status == "ABSENT"
+                        else is_approved
+                    )
+                    if counts:
+                        shortfall_minutes_measured += calc.shortfall_minutes
+                        shortfall_minutes_deducted += deductible
+                    elif rec.review_status != "REJECTED":
+                        shortfall_minutes_pending += deductible
 
-                # Overtime: ONLY calculate if approved
-                # (review_status == 'APPROVED' or auto-approved when review_reasons is empty)
-                is_approved = rec.review_status == "APPROVED" or (
-                    not calc.review_reasons and rec.review_status != "REJECTED"
-                )
+                # Overtime: ONLY calculate if approved (as above)
                 if is_approved:
                     if calc.ot1_minutes and calc.ot1_minutes > 0:
                         ot1_hours += round_money(Decimal(str(calc.ot1_minutes)) / Decimal("60"))
@@ -1540,6 +1553,7 @@ class PayrollService:
 
             if not_tracked:
                 shortfall_hours = Decimal("0.0")
+                shortfall_minutes_pending = 0
 
             # Missed hours deduction
             missed_unpaid_hours = unpaid_leave_hours + shortfall_hours
@@ -1619,6 +1633,8 @@ class PayrollService:
                 # DEC-75: the shortfall measured on counted days, and the part deducted.
                 "shortfall_minutes_measured": shortfall_minutes_measured,
                 "shortfall_minutes_deducted": shortfall_minutes_deducted,
+                # DEC-85: what would be deducted once the days in review are approved.
+                "shortfall_minutes_pending": shortfall_minutes_pending,
                 "missed_hours_deduction": str(missed_deduction),
                 "not_tracked": not_tracked,
                 "missing_salary_structure": salary is None,
@@ -1898,6 +1914,7 @@ class PayrollService:
         issues: list[PayrollIssueItem] = []
         unapproved_ot_count = 0
         pending_absence_count = 0
+        pending_shortfall_count = 0
         missing_sal_count = 0
         missing_std_count = 0
         no_sched_count = 0
@@ -1923,6 +1940,28 @@ class PayrollService:
                         details=(
                             f"Absent day pending review: {calc.shortfall_minutes or 0}m missed. "
                             "Deducted only once approved."
+                        ),
+                    )
+                )
+            # A short day in review (DEC-85): its shortfall beyond the grace is not deducted
+            # until the day is approved. Absent days are listed above.
+            if (
+                calc.business_status not in ("ABSENT", "ON_LEAVE")
+                and rec.review_status == "PENDING_REVIEW"
+                and (calc.shortfall_minutes or 0) > (calc.grace_minutes or 0)
+            ):
+                pending_shortfall_count += 1
+                emp = await session.get(Employee, rec.employee_id)
+                issues.append(
+                    PayrollIssueItem(
+                        issue_type="PENDING_SHORTFALL",
+                        employee_id=rec.employee_id,
+                        tally_id=emp.tally_id if emp else "",
+                        employee_name=emp.name if emp else "",
+                        work_date=rec.work_date,
+                        details=(
+                            f"Short day pending review: {calc.shortfall_minutes}m short "
+                            f"({calc.grace_minutes or 0}m grace). Deducted only once approved."
                         ),
                     )
                 )
@@ -2060,6 +2099,7 @@ class PayrollService:
             cost_by_pool_count=cost_by_pool,
             unapproved_overtime_count=unapproved_ot_count,
             pending_absence_count=pending_absence_count,
+            pending_shortfall_count=pending_shortfall_count,
             missing_salary_structure_count=missing_sal_count,
             missing_standard_hours_count=missing_std_count,
             no_scheduled_work_count=no_sched_count,

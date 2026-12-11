@@ -1,3 +1,6 @@
+import { DEFAULT_COUNTRY, timeZoneFor } from "../countries";
+import * as dates from "../../ui/dates";
+
 /**
  * Format minutes as HH:MM
  * e.g. 510 -> "08:30", 0 -> "00:00"
@@ -36,16 +39,17 @@ export function formatSignedMinutes(minutes: number | null | undefined): string 
 }
 
 /**
- * Format time string (either "HH:MM:SS" or ISO timestamp) to "HH:MM"
+ * A time of the employee's day as "HH:MM".
+ *
+ * A planned time ("07:00:00") is already local and is shown as it is. An actual time is an
+ * instant (ISO, from the API): it is shown in `timeZone`, the employee's own country zone
+ * (`record.time_zone`), never UTC or the viewing computer's zone (client feedback, 11 Dec 2026).
+ * Without a zone, the default country's is used.
  */
-export function formatTime(timeStr: string | null | undefined): string {
+export function formatTime(timeStr: string | null | undefined, timeZone?: string | null): string {
   if (!timeStr) return "-";
   if (timeStr.includes("T")) {
-    const d = new Date(timeStr);
-    if (isNaN(d.getTime())) return "-";
-    const h = String(d.getUTCHours()).padStart(2, "0");
-    const m = String(d.getUTCMinutes()).padStart(2, "0");
-    return `${h}:${m}`;
+    return dates.formatZonedTime(timeStr, timeZone || timeZoneFor(DEFAULT_COUNTRY)) || "-";
   }
   const parts = timeStr.split(":");
   if (parts.length >= 2) {
@@ -74,3 +78,8 @@ export function formatDate(dateStr: string | null | undefined): string {
   }
 }
 
+/** An instant as "11 Dec 2026, 07:04 Dubai": comments, versions, calculation time. */
+export function formatDateTimeIn(iso: string | null | undefined, timeZone: string): string {
+  const text = dates.formatZonedDateTime(iso, timeZone);
+  return text ? `${text} ${dates.zoneCity(timeZone)}` : "-";
+}

@@ -18,6 +18,8 @@ export interface ReportMetadata {
   category: "operations" | "attendance" | "payroll" | "compliance" | "planning";
   supported_formats: ("xlsx" | "csv" | "pdf")[];
   allowed_roles: string[];
+  /** A money report (payroll, provisions, job costing): one country, for its currency. */
+  is_cost_report?: boolean;
   columns: ReportColumn[];
   filter_schema: Record<string, unknown>;
 }
@@ -119,23 +121,34 @@ export async function fetchReportData(
   return res.json();
 }
 
+/**
+ * The export request: `{ format, params }` in the JSON body, as `POST /reports/{key}/export`
+ * expects. Empty filters are left out ("" country = all countries).
+ * (Before 1.66.0 the web sent them in the query string with no body, and every export got 422.)
+ */
+export function exportRequestBody(
+  filters: ReportFilterParams,
+  format: "xlsx" | "csv" | "pdf"
+): { format: string; params: Record<string, string | number | boolean> } {
+  const params: Record<string, string | number | boolean> = {};
+  Object.entries(filters).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") {
+      params[k] = v as string | number | boolean;
+    }
+  });
+  return { format, params };
+}
+
 export async function triggerExportJob(
   key: string,
   filters: ReportFilterParams,
   format: "xlsx" | "csv" | "pdf",
   token?: string | null
 ): Promise<ReportExportResponse> {
-  const params = new URLSearchParams();
-  params.set("format", format);
-  Object.entries(filters).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== "") {
-      params.set(k, String(v));
-    }
-  });
-
-  const res = await fetch(`/api/v1/reports/${encodeURIComponent(key)}/export?${params.toString()}`, {
+  const res = await fetch(`/api/v1/reports/${encodeURIComponent(key)}/export`, {
     method: "POST",
-    headers: getAuthHeaders(token),
+    headers: { ...getAuthHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify(exportRequestBody(filters, format)),
   });
   await ensureOk(res, `Export request failed for ${key}`);
   return res.json();

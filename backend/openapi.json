@@ -17283,7 +17283,6 @@
                   "type": "null"
                 }
               ],
-              "default": "AE",
               "title": "Country"
             }
           },
@@ -19790,6 +19789,14 @@
             "type": "string",
             "title": "Tally Id"
           },
+          "employee_country": {
+            "type": "string",
+            "title": "Employee Country"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone"
+          },
           "supervisor_name": {
             "anyOf": [
               {
@@ -19859,6 +19866,8 @@
           "employee_id",
           "employee_name",
           "tally_id",
+          "employee_country",
+          "time_zone",
           "work_date",
           "business_status",
           "review_status",
@@ -19994,6 +20003,10 @@
             "format": "date",
             "title": "Work Date"
           },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone"
+          },
           "timeline_items": {
             "items": {
               "$ref": "#/components/schemas/AttendanceTimelineItem"
@@ -20008,6 +20021,7 @@
           "employee_id",
           "employee_name",
           "work_date",
+          "time_zone",
           "timeline_items"
         ],
         "title": "AttendanceTimelineResponse"
@@ -28755,6 +28769,11 @@
           "pending_absence_count": {
             "type": "integer",
             "title": "Pending Absence Count",
+            "default": 0
+          },
+          "pending_shortfall_count": {
+            "type": "integer",
+            "title": "Pending Shortfall Count",
             "default": 0
           },
           "missing_salary_structure_count": {

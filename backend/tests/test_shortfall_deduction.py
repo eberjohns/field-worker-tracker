@@ -1,4 +1,5 @@
-"""How much of a day's shortfall payroll deducts (DEC-75, pending client confirmation)."""
+"""How much of a day's shortfall payroll deducts, and when (DEC-75, DEC-85; both pending client
+confirmation)."""
 
 from datetime import date
 from decimal import Decimal
@@ -45,16 +46,23 @@ def test_deductible_shortfall_minutes(shortfall, grace_applies, rounding, expect
     )
 
 
-async def _day(session: AsyncSession, emp_id, day: date, shortfall: int) -> None:
-    rec = AttendanceRecord(employee_id=emp_id, work_date=day, review_status="APPROVED")
+async def _day(
+    session: AsyncSession,
+    emp_id,
+    day: date,
+    shortfall: int,
+    review_status: str = "APPROVED",
+    review_reasons: list[str] | None = None,
+) -> None:
+    rec = AttendanceRecord(employee_id=emp_id, work_date=day, review_status=review_status)
     session.add(rec)
     await session.flush()
     calc = AttendanceCalculation(
         attendance_record_id=rec.id,
         version_no=1,
         input_hash=uuid4().hex,
-        review_reasons=[],
-        flags=[],
+        review_reasons=review_reasons or [],
+        flags=["SHORTFALL_BEYOND_GRACE"] if review_reasons else [],
         required_minutes=480,
         worked_minutes=480 - shortfall,
         shortfall_minutes=shortfall,
@@ -154,3 +162,80 @@ async def test_draft_deducts_only_shortfall_beyond_grace_in_whole_blocks(
         await session.flush()
         await session.delete(r)
     await session.commit()
+
+
+async def _delete_days(session: AsyncSession, emp_id) -> None:
+    recs = (
+        (
+            await session.execute(
+                select(AttendanceRecord).where(AttendanceRecord.employee_id == emp_id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for r in recs:
+        r.current_calculation_id = None
+    await session.flush()
+    for r in recs:
+        for c in (
+            await session.execute(
+                select(AttendanceCalculation).where(
+                    AttendanceCalculation.attendance_record_id == r.id
+                )
+            )
+        ).scalars():
+            await session.delete(c)
+        await session.flush()
+        await session.delete(r)
+    await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_short_day_is_deducted_only_once_approved(db_session: AsyncSession) -> None:
+    """DEC-85 (owner, 11 Dec 2026): a short day's shortfall beyond the grace waits for approval."""
+    session = db_session
+    await _cleanup_period(session, *NOV)
+    emp = await _create_test_employee(session, f"T_{uuid4().hex[:6]}", "Short Day Worker")
+    session.add(
+        EmployeeSalary(
+            employee_id=emp.id,
+            effective_from=date(2026, 1, 1),
+            standard_hours=Decimal("8.0"),
+            basic_salary=Decimal("2080.00"),
+        )
+    )
+    short = ["Short hours"]
+    # 37 minutes short, in review: 30 would be deducted (DEC-75), but not before approval.
+    await _day(session, emp.id, date(2026, 11, 3), 37, "PENDING_REVIEW", short)
+    # 22 minutes short, approved: 15 deducted now.
+    await _day(session, emp.id, date(2026, 11, 4), 22, "APPROVED", short)
+    # 50 minutes short, rejected: never deducted, not pending.
+    await _day(session, emp.id, date(2026, 11, 5), 50, "REJECTED", short)
+    await session.commit()
+
+    _, token = await _create_test_user(session, None, "ADMIN")
+    headers = {"Authorization": f"Bearer {token}"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.post(
+            "/api/v1/payroll/runs",
+            headers=headers,
+            json={"period_start": str(NOV[0]), "period_end": str(NOV[1]), "country": "AE"},
+        )
+        assert r.status_code == 201, r.text
+        run = r.json()
+        issues = (await c.get(f"/api/v1/payroll/runs/{run['id']}/issues", headers=headers)).json()
+    rec = next(x for x in run["records"] if x["employee_id"] == str(emp.id))
+
+    assert rec["snapshot"]["shortfall_minutes_deducted"] == 15
+    assert rec["snapshot"]["shortfall_minutes_pending"] == 30
+    assert Decimal(rec["shortfall_hours"]) == Decimal("0.25")
+    assert Decimal(rec["missed_hours_deduction"]) == Decimal("2.50")  # 0.25 h at 10 an hour
+    mine = [i for i in issues["issues"] if i["employee_id"] == str(emp.id)]
+    pending = [i for i in mine if i["issue_type"] == "PENDING_SHORTFALL"]
+    assert [i["work_date"] for i in pending] == ["2026-11-03"]
+    assert "Deducted only once approved" in pending[0]["details"]
+    assert issues["pending_shortfall_count"] >= 1
+
+    await _cleanup_period(session, *NOV)
+    await _delete_days(session, emp.id)

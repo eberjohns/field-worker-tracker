@@ -7,6 +7,8 @@ import {
   formatTime,
 } from "./formatters";
 import { AttendanceRecord } from "./types";
+import { dates } from "../../ui";
+import { DEFAULT_COUNTRY, timeZoneFor } from "../countries";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -107,8 +109,19 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
     }
   };
 
+  // Every time is the employee's own country time (client feedback, 11 Dec 2026). When the list
+  // has more than one zone, each row names its zone under the date.
+  const zoneOf = (rec: AttendanceRecord) => rec.time_zone || timeZoneFor(rec.employee_country || DEFAULT_COUNTRY);
+  const zones = Array.from(new Set(records.map(zoneOf)));
+  const mixedZones = zones.length > 1;
+
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="px-3 py-1.5 text-[11px] text-slate-500 border-b border-slate-100">
+        {mixedZones
+          ? "Times are each employee's local time; the zone is under the date."
+          : `Times are ${dates.zoneCity(zones[0])} time.`}
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
@@ -168,6 +181,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
               const hasAcc = calc ? calc.inputs_snapshot?.has_accommodation ?? true : true;
               const varTotal = calc ? calc.shift_span_minutes - calc.planned_total_minutes : 0;
               const varWorked = calc ? calc.variation_minutes : 0;
+              const tz = zoneOf(rec);
 
               return (
                 <tr
@@ -191,6 +205,11 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                   {/* Work Date */}
                   <td className="py-2.5 px-3 border-r border-slate-200 text-slate-700 whitespace-nowrap">
                     {formatDate(rec.work_date)}
+                    {mixedZones && (
+                      <div className="text-[10px] text-slate-400" title={tz}>
+                        {dates.zoneCity(tz)} time
+                      </div>
+                    )}
                   </td>
 
                   {/* Planned */}
@@ -218,19 +237,19 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
 
                   {/* Actual */}
                   <td className="py-2.5 px-2 text-center font-mono text-slate-800">
-                    {hasAcc ? formatTime(calc?.accommodation_departure_at) : "n/a"}
+                    {hasAcc ? formatTime(calc?.accommodation_departure_at, tz) : "n/a"}
                   </td>
                   <td className="py-2.5 px-2 text-center font-mono text-slate-800">
-                    {formatTime(calc?.first_site_entry_at)}
+                    {formatTime(calc?.first_site_entry_at, tz)}
                   </td>
                   <td className="py-2.5 px-2 text-center font-mono text-slate-600">
                     {calc ? `${calc.break_minutes_used}m` : "-"}
                   </td>
                   <td className="py-2.5 px-2 text-center font-mono text-slate-800">
-                    {formatTime(calc?.last_site_exit_at)}
+                    {formatTime(calc?.last_site_exit_at, tz)}
                   </td>
                   <td className="py-2.5 px-2 text-center font-mono text-slate-800">
-                    {hasAcc ? formatTime(calc?.accommodation_return_at) : "n/a"}
+                    {hasAcc ? formatTime(calc?.accommodation_return_at, tz) : "n/a"}
                   </td>
                   <td className="py-2.5 px-2 text-center font-mono font-semibold text-slate-900 bg-slate-50/50">
                     {formatMinutes(calc?.shift_span_minutes)}

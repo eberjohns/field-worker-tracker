@@ -300,6 +300,36 @@ export function formatRelativeAge(seconds: number | null | undefined): string {
   return plural(Math.floor(s / (365 * DAY)), "year");
 }
 
+/** "Dubai" for "Asia/Dubai": the city a local time is named after ("07:04 Dubai"). */
+export function zoneCity(timeZone: string): string {
+  return (timeZone.split("/").pop() || timeZone).replace(/_/g, " ");
+}
+
+function zoned(iso: string | null | undefined, timeZone: string, opts: Intl.DateTimeFormatOptions): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hourCycle: "h23", ...opts }).format(d);
+}
+
+/**
+ * An instant as the wall-clock time in a time zone: "07:04" (or "07:04:09"). The API sends
+ * instants; a time of an employee's day is always shown in their own country's zone, never UTC
+ * or the viewing computer's zone (client feedback, 11 Dec 2026). "" when missing or invalid.
+ */
+export function formatZonedTime(
+  iso: string | null | undefined,
+  timeZone: string,
+  withSeconds = false,
+): string {
+  return zoned(iso, timeZone, { hour: "2-digit", minute: "2-digit", ...(withSeconds ? { second: "2-digit" } : {}) });
+}
+
+/** An instant as date and time in a time zone: "11 Dec 2026, 07:04". */
+export function formatZonedDateTime(iso: string | null | undefined, timeZone: string): string {
+  return zoned(iso, timeZone, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
 /** Exact date and time in the site's time zone, for hover text: "1 Dec 2026, 14:05 (Asia/Dubai)". */
 export function formatSiteDateTime(iso: string | null | undefined, timeZone = "Asia/Dubai"): string {
   if (!iso) return "";

@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fw.core.clock import local_clock, zone_city
 from fw.core.progress import fetch_rows_in_parts, yield_every
 from fw.modules.attendance.models import SiteVisit
 from fw.modules.jobs.models import Worksite
@@ -52,6 +53,12 @@ async def fetch_site_visits(
         conditions.append(SiteVisit.work_date >= filters.date_from)
     if filters.date_to:
         conditions.append(SiteVisit.work_date <= filters.date_to)
+    if filters.country:
+        conditions.append(
+            SiteVisit.employee_id.in_(
+                select(Employee.id).where(Employee.country == filters.country)
+            )
+        )
 
     if conditions:
         stmt = stmt.where(and_(*conditions))
@@ -62,7 +69,9 @@ async def fetch_site_visits(
     emp_map: dict[UUID, Any] = {}
     if emp_ids:
         eres = await session.execute(
-            select(Employee.id, Employee.tally_id, Employee.name).where(Employee.id.in_(emp_ids))
+            select(Employee.id, Employee.tally_id, Employee.name, Employee.country).where(
+                Employee.id.in_(emp_ids)
+            )
         )
         emp_map = {e.id: e for e in eres.all()}
 
@@ -81,18 +90,21 @@ async def fetch_site_visits(
         await yield_every(v_no)
         emp = emp_map.get(v.employee_id)
         ws = site_map.get(v.worksite_id) if v.worksite_id else None
+        # In the employee's own country time (client feedback, 11 Dec 2026).
+        country = emp.country if emp else None
 
         rows.append(
             {
                 "worker_id": emp.tally_id if emp else "",
                 "worker_name": emp.name if emp else "",
                 "work_date": v.work_date,
+                "time_zone": zone_city(country),
                 "worksite_code": ws.job_number if ws else "",
                 "worksite_name": ws.job_name if ws else "Unknown Site",
                 "job_item_name": "Scheduled Task",
                 "scheduled_hours": 8.0,
-                "entry_time": v.entry_at.strftime("%H:%M:%S"),
-                "exit_time": v.exit_at.strftime("%H:%M:%S") if v.exit_at else "-",
+                "entry_time": local_clock(v.entry_at, country, "%H:%M:%S"),
+                "exit_time": local_clock(v.exit_at, country, "%H:%M:%S") or "-",
                 "time_spent_minutes": v.duration_minutes,
                 "exit_tag": "INFERRED" if v.exit_inferred else "OBSERVED",
                 "counted_as_completed": "YES" if v.counts_as_completed else "NO",

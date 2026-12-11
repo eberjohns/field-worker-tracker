@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { Button, Modal, TextArea, TextField, ensureOk, useToast } from "../../ui";
+import { Button, Modal, TextArea, TextField, dates, ensureOk, useToast } from "../../ui";
+import { DEFAULT_COUNTRY, timeZoneFor } from "../countries";
 import { AttendanceRecord } from "./types";
 import { toHhMm, validateManualTimes, type ManualTimesForm } from "./manualTimes";
 
@@ -77,7 +78,9 @@ export const ManualTimesModal: React.FC<ManualTimesModalProps> = ({ open, record
       onClose={onClose}
       dismissible={!saving}
       title="Enter times for the day"
-      description={`${record.employee_name} (${record.tally_id}), ${record.work_date}. Site-local times. Use this when the phone recorded nothing, e.g. a dead phone.`}
+      description={`${record.employee_name} (${record.tally_id}), ${record.work_date}. Times in ${dates.zoneCity(
+        record.time_zone || timeZoneFor(record.employee_country || DEFAULT_COUNTRY),
+      )} time (the employee's country). Use this when the phone recorded nothing, e.g. a dead phone.`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={saving}>

@@ -67,6 +67,20 @@ def get_country_timezone(country: str | None = None) -> ZoneInfo:
     return ZoneInfo(time_zone_for(country))
 
 
+def zone_city(country: str | None = None) -> str:
+    """The city a country's local time is named after: "Dubai" for Asia/Dubai, "Riyadh"."""
+    return time_zone_for(country).rsplit("/", 1)[-1].replace("_", " ")
+
+
+def local_clock(at: datetime | None, country: str | None, fmt: str = "%H:%M") -> str | None:
+    """A stored instant as wall-clock time in the country's zone (None when there is none).
+
+    Stored times are instants (UTC in the database): reports and screens show them in the
+    employee's own country time, never UTC or the viewer's zone (client feedback, 10 Dec 2026).
+    """
+    return at.astimezone(get_country_timezone(country)).strftime(fmt) if at else None
+
+
 def site_now(country: str | None = None) -> datetime:
     """Return current localized datetime in site's timezone."""
     tz = get_country_timezone(country)

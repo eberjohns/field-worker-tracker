@@ -22,7 +22,9 @@ class ReportFilterParams(BaseModel):
     engineer_id: UUID | None = None
     employee_id: UUID | None = None
     sgd: str | None = None
-    country: str | None = "AE"
+    # None = all countries (client feedback, 11 Dec 2026): the default for every report except
+    # the money reports, which need one country for their currency (ReportService fills it).
+    country: str | None = None
     month: int | None = None
     year: int | None = None
     week_start: date | None = None

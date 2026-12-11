@@ -499,6 +499,8 @@ export const LiveMap: React.FC = () => {
   });
 
   const selectedWorker = workers.find((w) => w.employee_id === selectedWorkerId);
+  // The trail's times: the selected worker's own country zone, else the map's.
+  const trailZone = selectedWorker?.time_zone || timeZone;
 
   // Focus map on worker
   const handleSelectWorker = (worker: LiveWorker) => {
@@ -785,12 +787,13 @@ export const LiveMap: React.FC = () => {
                       <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                         <span className="text-blue-600">▶️</span> Journey Replay
                       </span>
-                      <span className="text-[11px] font-mono text-slate-700 font-semibold bg-white px-2 py-0.5 rounded border border-slate-200">
-                        {new Date(trailPoints[replayIndex]?.event_timestamp_utc || "").toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          second: "2-digit",
-                        })}
+                      <span
+                        className="text-[11px] font-mono text-slate-700 font-semibold bg-white px-2 py-0.5 rounded border border-slate-200"
+                        title={trailZone}
+                      >
+                        {/* The worker's own country time, named (client feedback, 11 Dec 2026). */}
+                        {dates.formatZonedTime(trailPoints[replayIndex]?.event_timestamp_utc, trailZone, true)}{" "}
+                        {dates.zoneCity(trailZone)}
                       </span>
                     </div>
 
@@ -808,11 +811,11 @@ export const LiveMap: React.FC = () => {
                         className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
                       />
                       <div className="flex justify-between items-center text-[10px] text-slate-500 font-mono">
-                        <span>{new Date(trailPoints[0].event_timestamp_utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                        <span>{dates.formatZonedTime(trailPoints[0].event_timestamp_utc, trailZone)}</span>
                         <span className="text-blue-700 font-bold bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">
                           Step {replayIndex + 1}/{trailPoints.length} ({trailPoints[replayIndex]?.event_type})
                         </span>
-                        <span>{new Date(trailPoints[trailPoints.length - 1].event_timestamp_utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                        <span>{dates.formatZonedTime(trailPoints[trailPoints.length - 1].event_timestamp_utc, trailZone)}</span>
                       </div>
                     </div>
 

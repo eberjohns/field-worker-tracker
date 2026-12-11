@@ -82,6 +82,9 @@ export interface AttendanceRecord {
   employee_id: string;
   employee_name: string;
   tally_id: string;
+  /** The employee's country and its IANA zone: every time of the day is shown in that zone. */
+  employee_country?: string;
+  time_zone?: string;
   supervisor_name: string | null;
   work_date: string;
   business_status: "PRESENT" | "PARTIAL" | "ABSENT" | "REST" | "ON_LEAVE" | "FREE";

@@ -1,9 +1,9 @@
 {
-  "version": "1.65.0",
+  "version": "1.66.0",
   "major": 1,
-  "minor": 65,
+  "minor": 66,
   "patch": 0,
-  "last_branch": "fix/client-feedback-dec10",
-  "last_commit": "b059a05",
-  "updated_at": "2026-12-11T06:38:05.967870+00:00"
+  "last_branch": "fix/local-time-and-short-day-approval",
+  "last_commit": "06ca8bc",
+  "updated_at": "2026-12-11T10:18:45.899540+00:00"
 }

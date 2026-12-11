@@ -14,10 +14,13 @@ import {
 } from "./types";
 import {
   formatDate,
+  formatDateTimeIn,
   formatMinutes,
   formatSignedMinutes,
   formatTime,
 } from "./formatters";
+import { DEFAULT_COUNTRY, timeZoneFor } from "../countries";
+import { dates } from "../../ui";
 import { useAuth } from "../../context/AuthContext";
 import { ManualTimesModal } from "./ManualTimesModal";
 import { plannedRows, sourceLevel, sourceText } from "./plannedSources";
@@ -41,6 +44,10 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
 
   // Timeline data
   const [timelineItems, setTimelineItems] = useState<TimelineItem[]>([]);
+  // The employee's own country time zone: every time in this drawer is shown in it (client
+  // feedback, 11 Dec 2026); the timeline response names it too.
+  const [timelineZone, setTimelineZone] = useState<string | null>(null);
+  const tz = record?.time_zone || timelineZone || timeZoneFor(record?.employee_country || DEFAULT_COUNTRY);
   const [timelineLoading, setTimelineLoading] = useState(false);
 
   // Version history data
@@ -84,6 +91,7 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
       if (res.ok) {
         const data = await res.json();
         setTimelineItems(data.timeline_items || []);
+        if (typeof data.time_zone === "string") setTimelineZone(data.time_zone);
       }
     } catch (err) {
       console.error("Failed to load timeline", err);
@@ -188,6 +196,9 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
           </div>
           <div className="text-xs text-slate-500 mt-0.5">
             Work Date: <span className="font-medium text-slate-700">{formatDate(record.work_date)}</span>
+            <span className="ml-2" title={tz}>
+              · Times in {dates.zoneCity(tz)} time
+            </span>
           </div>
         </div>
         <button
@@ -416,7 +427,7 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
             <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-500 font-mono text-[11px] space-y-1">
               <div>Version: v{calc?.version_no} (Engine {calc?.engine_version})</div>
               <div className="break-all">Input Hash: {calc?.input_hash}</div>
-              <div>Calculated: {calc?.calculated_at}</div>
+              <div>Calculated: {formatDateTimeIn(calc?.calculated_at, tz)}</div>
               <div>Reason: {calc?.reason}</div>
             </div>
           </div>
@@ -446,8 +457,8 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-slate-900">{title}</span>
                           <span className="font-mono text-slate-500">
-                            {formatTime(startTime)}
-                            {endTime && endTime !== startTime ? ` - ${formatTime(endTime)}` : ""}
+                            {formatTime(startTime, tz)}
+                            {endTime && endTime !== startTime ? ` - ${formatTime(endTime, tz)}` : ""}
                           </span>
                         </div>
                         {place && <p className="text-slate-600 text-xs">{place}</p>}
@@ -501,7 +512,7 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
                       Version {ver.version_no} {ver.id === calc?.id ? "(Current)" : ""}
                     </span>
                     <span className="text-[11px] text-slate-500 font-mono">
-                      {new Date(ver.calculated_at).toLocaleString()}
+                      {formatDateTimeIn(ver.calculated_at, tz)}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-mono">
@@ -595,7 +606,7 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-900">{c.author_name}</span>
                       <span className="text-[10px] text-slate-400 font-mono">
-                        {new Date(c.created_at).toLocaleString()}
+                        {formatDateTimeIn(c.created_at, tz)}
                       </span>
                     </div>
                     <div className="inline-block px-1.5 py-0.5 text-[9px] font-semibold rounded bg-slate-100 text-slate-600 mb-1">

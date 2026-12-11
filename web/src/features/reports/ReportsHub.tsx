@@ -22,6 +22,11 @@ import {
 import { DatePicker, EmptyState, SkeletonText, dates } from "../../ui";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../countries";
 
+/** The filters a report runs with: a money report always names its one country (its currency). */
+function paramsFor(report: ReportMetadata, filters: ReportFilterParams): ReportFilterParams {
+  return report.is_cost_report && !filters.country ? { ...filters, country: DEFAULT_COUNTRY } : filters;
+}
+
 export const ReportsHub: React.FC = () => {
   const { token, user } = useAuth();
   const [reports, setReports] = useState<ReportMetadata[]>([]);
@@ -38,7 +43,8 @@ export const ReportsHub: React.FC = () => {
     date_to: dates.todayIso(),
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
-    country: DEFAULT_COUNTRY,
+    // "" = all countries, each row in its employee's own time (client feedback, 11 Dec 2026).
+    country: "",
   });
   const [reportData, setReportData] = useState<ReportDataResponse | null>(null);
   const [runningReport, setRunningReport] = useState(false);
@@ -75,7 +81,7 @@ export const ReportsHub: React.FC = () => {
     setRunningReport(true);
     setReportError(null);
     try {
-      const data = await fetchReportData(selectedReport.key, filterParams, token);
+      const data = await fetchReportData(selectedReport.key, paramsFor(selectedReport, filterParams), token);
       setReportData(data);
     } catch (err: any) {
       setReportError(err.message || "Failed to generate report data preview");
@@ -91,7 +97,7 @@ export const ReportsHub: React.FC = () => {
     setExportingFormat(format);
     setExportMessage(`Initiating ${format.toUpperCase()} export job...`);
     try {
-      const job = await triggerExportJob(selectedReport.key, filterParams, format, token);
+      const job = await triggerExportJob(selectedReport.key, paramsFor(selectedReport, filterParams), format, token);
       let currentJob = job;
 
       // Poll until COMPLETED or FAILED (or timeout after 60s)
@@ -381,13 +387,20 @@ export const ReportsHub: React.FC = () => {
                     {/* Country */}
                     <div>
                       <label className="block text-xs font-medium text-slate-700 mb-1">Country</label>
+                      {/* A money report is in one country's currency: no "All countries" there; with
+                          none chosen the server uses the default country. */}
                       <select
-                        value={filterParams.country || DEFAULT_COUNTRY}
+                        value={
+                          selectedReport?.is_cost_report
+                            ? filterParams.country || DEFAULT_COUNTRY
+                            : filterParams.country || ""
+                        }
                         onChange={(e) =>
                           setFilterParams((prev) => ({ ...prev, country: e.target.value }))
                         }
                         className="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
+                        {!selectedReport?.is_cost_report && <option value="">All countries</option>}
                         {COUNTRIES.map((c) => (
                           <option key={c.code} value={c.code}>
                             {c.name} ({c.code})

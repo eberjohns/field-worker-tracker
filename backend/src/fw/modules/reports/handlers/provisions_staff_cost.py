@@ -33,7 +33,9 @@ async def fetch_provisions_staff_cost(
         run_stmt = run_stmt.where(
             PayrollRun.period_start == p_start, PayrollRun.period_end == p_end
         )
-    elif filters.country:
+    # One country's run, also when a month is given (was: any country's run for that month).
+    # A money report always has a country: its currency (ReportService fills the default).
+    if not filters.payroll_run_id and filters.country:
         run_stmt = run_stmt.where(PayrollRun.country == filters.country)
 
     run_res = await session.execute(run_stmt)

@@ -110,6 +110,8 @@ interface RunIssuesData {
   status: string;
   unapproved_overtime_count: number;
   pending_absence_count?: number;
+  /** Short days in review: their shortfall is deducted only once approved (DEC-85). */
+  pending_shortfall_count?: number;
   missing_salary_structure_count: number;
   cost_by_schedule_count?: number;
   cost_not_allocated_count?: number;
@@ -119,6 +121,7 @@ interface RunIssuesData {
     issue_type:
       | "UNAPPROVED_OVERTIME"
       | "PENDING_ABSENCE"
+      | "PENDING_SHORTFALL"
       | "MISSING_SALARY_STRUCTURE"
       | "MISSING_STANDARD_HOURS"
       | "COST_BY_SCHEDULE"
@@ -1068,7 +1071,7 @@ export const Payroll: React.FC = () => {
                 </div>
 
                 {/* Issues Notification Panel */}
-                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.cost_by_pool_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0) && (
+                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || (runIssues.pending_shortfall_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.cost_by_pool_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0) && (
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-amber-900 font-bold">
@@ -1076,6 +1079,7 @@ export const Payroll: React.FC = () => {
                         <span>
                           Payroll Draft Issues ({runIssues.unapproved_overtime_count} unapproved overtime,{" "}
                           {runIssues.pending_absence_count ?? 0} absences pending review,{" "}
+                          {(runIssues.pending_shortfall_count ?? 0) > 0 && `${runIssues.pending_shortfall_count} short days pending review, `}
                           {runIssues.missing_salary_structure_count} missing salary structure
                           {(runIssues.cost_by_schedule_count ?? 0) > 0 && `, ${runIssues.cost_by_schedule_count} costed by schedule`}
                           {(runIssues.cost_not_allocated_count ?? 0) > 0 && `, ${runIssues.cost_not_allocated_count} cost not allocated`}
@@ -1095,7 +1099,8 @@ export const Payroll: React.FC = () => {
                     <p className="text-amber-800 leading-relaxed text-3xs">
                       Unapproved overtime is held back and not included in pay until approved in the Attendance Approvals inbox.
                       Approving the draft with pending overtime will exclude those overtime hours from this month's slip.
-                      Absent days are deducted only once approved in the same inbox.
+                      Absent days and short days (shortfall beyond the grace) are deducted only once approved in the
+                      same inbox (DEC-85).
                       Job costs are allocated by approved attended hours; a worker with none approved yet is
                       allocated by scheduled hours until the draft is recalculated.
                       Supervisors, superintendents and engineers with no hours of their own are costed to the
@@ -1754,6 +1759,13 @@ export const Payroll: React.FC = () => {
                     {money(-Number(selectedRecord.missed_hours_deduction || 0) || 0) /* "|| 0": no "-0.00" */}
                   </span>
                 </div>
+                {Number(selectedRecord.snapshot?.shortfall_minutes_pending || 0) > 0 && (
+                  <p className="text-3xs text-rose-800">
+                    Pending review, not deducted:{" "}
+                    {(Number(selectedRecord.snapshot.shortfall_minutes_pending) / 60).toFixed(2)}h of short days.
+                    Deducted only once those days are approved (DEC-85).
+                  </p>
+                )}
                 <div className="flex justify-between border-t border-rose-200/60 pt-1 font-bold text-sm text-indigo-900">
                   <span>Final Net Pay:</span>
                   <span className="font-mono">{money(selectedRecord.net_pay)}</span>
@@ -2307,7 +2319,8 @@ export const Payroll: React.FC = () => {
               <h4 className="font-bold text-indigo-900 text-xs">2. Missed Hours & Leave Deductions</h4>
               <p className="text-3xs text-slate-600">
                 Workers are paid standard monthly salary portions. Missed hours (unpaid leave hours + shortfalls) are deducted
-                proportionately from pay using the formula:
+                proportionately from pay using the formula below. A day's shortfall counts only once that day is approved
+                (DEC-85): beyond the grace, in whole 15-minute blocks (DEC-75).
               </p>
               <div className="font-mono text-3xs bg-white p-2 rounded border border-slate-200">
                 Deduction = Missed Hours × (Basic Salary / 208)
