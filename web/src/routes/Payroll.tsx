@@ -27,6 +27,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { DatePicker, Modal, MonthPicker, TextField, dates, useDialogs, useToast } from "../ui";
 import { monthRunState } from "../features/payroll/runMonth";
+import { hasNoScheduledWork, NO_PLAN_EXPLANATION, NO_PLAN_LINE } from "../features/payroll/noPlan";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../features/countries";
 
 // --- Types ---
@@ -1117,7 +1118,8 @@ export const Payroll: React.FC = () => {
                           .filter((iss) => iss.issue_type === "NO_SCHEDULED_WORK")
                           .map((iss) => iss.tally_id)
                           .join(", ")}
-                        . Check the plan before approving.
+                        . With no planned hours to miss, they are paid the monthly salary (plus approved overtime, less
+                        approved unpaid leave). Check the plan before approving.
                       </p>
                     )}
 
@@ -1221,6 +1223,8 @@ export const Payroll: React.FC = () => {
                         const net = Number(r.net_pay ?? 0);
                         const totalCost = Number(r.final_total_staff_cost ?? 0);
                         const noSalary = r.missing_salary_structure === true;
+                        // No plan this month: the gross is the monthly salary (client feedback, 10 Dec 2026).
+                        const noPlan = hasNoScheduledWork(r);
                         const noSalaryCell = (
                           <span className="text-slate-400" title="Missing salary structure: not counted in the totals">
                             —
@@ -1299,6 +1303,14 @@ export const Payroll: React.FC = () => {
                             </td>
                             <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
                               {noSalary ? noSalaryCell : money(gross)}
+                              {noPlan && (
+                                <span
+                                  className="block font-sans text-3xs font-medium text-slate-500"
+                                  title={NO_PLAN_EXPLANATION}
+                                >
+                                  {NO_PLAN_LINE}
+                                </span>
+                              )}
                             </td>
                             <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">
                               {noSalary ? noSalaryCell : money(net)}
@@ -1729,6 +1741,9 @@ export const Payroll: React.FC = () => {
                   <span>Gross Pay:</span>
                   <span className="font-mono">{money(selectedRecord.gross_pay)}</span>
                 </div>
+                {hasNoScheduledWork(selectedRecord) && (
+                  <p className="text-3xs text-slate-500">{NO_PLAN_EXPLANATION}</p>
+                )}
               </div>
 
               {/* Missed Hours Deductions */}

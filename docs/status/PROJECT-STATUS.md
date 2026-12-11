@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 10 Dec 2026, v1.64.0 (`chore/vite-6`)._
+_Last updated: 11 Dec 2026, v1.65.0 (`fix/client-feedback-dec10`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -89,8 +89,14 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 7. ~~**Deploy pipeline**~~ (#80, merged 10 Dec, DEC-82): GitHub Actions deploys, the SSH gate, the deploy script, the smoke test.
 8. ~~**Audit leftovers**~~ (#81, merged 10 Dec, v1.62.0, DEC-83 proposed): the 1 Dec audit's H4 (the purge raises `sync_cursor_floor`), M5 (upload limits), M6 (the trail in SQL) and M7 (sign-in limits and reused refresh tokens, `audit_logs` append-only trigger, 30 s statement timeout, security headers on API responses and Render's static site, deferred edge headers, CI "Security scans"). Mobile note, no contract change. Doc 14 has no "not implemented yet (audit)" notes left.
 9. ~~**The client's server**~~ (#82, merged 10 Dec, v1.63.0, DEC-84): `docker-compose.vps.yml` fitted to the server as it is (host nginx, rootless Docker as `fielddev`, project `field-worker-tracker`, existing volumes), the host nginx site file, runbook 11 rewritten for it (DEC-82's layout kept as runbook 12), deploys as `fielddev` with a backup first, production promotion off until a second hostname, mobile note with the base URL.
-10. **Vite 5 → 6** (`chore/vite-6`, this PR, v1.64.0, ADR-035): Vite **6.4.6** and `@vitejs/plugin-react` **5.2.0**. `pnpm audit` goes from 9 advisories (1 high, all in the development server) to none. No configuration change was needed, and the build is the same: 70 chunks, main bundle +1 KB gzipped. Node 22 for every web build: `.node-version` added for Render. Vite 8 waits until 6.x stops getting fixes.
-11. Then the pilot user-guide docs PR (the admin guide there takes doc 19 §4, Passwords).
+10. ~~**Vite 5 → 6**~~ (#83, merged 11 Dec, v1.64.0, ADR-035): Vite **6.4.6** and `@vitejs/plugin-react` **5.2.0**. `pnpm audit` goes from 9 advisories (1 high, all in the development server) to none. No configuration change was needed, and the build is the same: 70 chunks, main bundle +1 KB gzipped. Node 22 for every web build: `.node-version` added for Render. Vite 8 waits until 6.x stops getting fixes.
+11. **Client feedback, 10 Dec** (`fix/client-feedback-dec10`, this PR, v1.65.0; tested on the server's old 1.46.1):
+    - the top bar's "Deployment: AE (UAE North)" label is removed (it read like a cloud region; one server serves both countries, DEC-74). The System page shows the countries and their time zones, and the default country from the server, instead of the hard-coded "UAE North";
+    - payroll with no scheduled work: the rule is unchanged and now visible. Under Gross Pay: "No scheduled work: monthly salary". The record's breakdown and the `NO_SCHEDULED_WORK` issue (built 7 Dec) state the rule.
+12. **Times in the employee's local time** (found by the 10 Dec check, next PR): the server stores the right instants and dates (work dates, day close per country), but the Attendance list, the day's detail and timeline, and the daily attendance, employee movement and site visits reports print the **UTC** hour (a Dubai 07:04 entry shows 03:04, next to a planned 07:00). The Live Map's last-contact tooltips are right; its trail replay and the drawer's comment and version times use the browser's zone.
+13. Then the pilot user-guide docs PR (the admin guide there takes doc 19 §4, Passwords).
+
+**Owner checks (client feedback, 10 Dec):** the top bar no longer shows a country; Settings › System shows the countries and the default one. On a payroll draft, a worker with no scheduled work shows "No scheduled work: monthly salary" under Gross Pay.
 
 **Owner checks (Vite 6):** after the next Render deploy, the static site's build log should show Node 22 (from `.node-version`). If it shows something else, set `NODE_VERSION=22` on the static site (runbook 09 §1). Nothing changes on the client's server: its web image already builds with Node 22.
 

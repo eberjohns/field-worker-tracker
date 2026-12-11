@@ -2001,7 +2001,10 @@ class PayrollService:
                         employee_id=emp.id,
                         tally_id=emp.tally_id,
                         employee_name=emp.name,
-                        details="No scheduled work this month.",
+                        details=(
+                            "No scheduled work this month: paid the monthly salary, as no planned "
+                            "hours could be missed. Check the plan before approving."
+                        ),
                     )
                 )
         for snap, final_cost, _sched, emp in basis_rows:

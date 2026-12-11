@@ -18,6 +18,7 @@ import {
   Lock,
 } from "lucide-react";
 import type { components } from "../api/schema";
+import { COUNTRIES, countryShortName, currencyFor, getCountry } from "../features/countries";
 
 type HealthResponse = components["schemas"]["HealthResponse"];
 
@@ -273,8 +274,11 @@ export const System: React.FC = () => {
                 <p className="text-sm font-bold text-indigo-700 uppercase tracking-wide">{user?.role || "—"}</p>
               </div>
               <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
-                <span className="text-slate-500 font-medium">Deployment Region:</span>
-                <p className="text-sm font-bold text-slate-900">UAE (Asia/Dubai • UTC+4)</p>
+                {/* One server for every country (DEC-74): each person's times follow their own country. */}
+                <span className="text-slate-500 font-medium">Countries:</span>
+                <p className="text-sm font-bold text-slate-900">
+                  {COUNTRIES.map((c) => `${c.shortName} (${c.timeZone})`).join(", ")}
+                </p>
               </div>
               <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
                 <span className="text-slate-500 font-medium">Account Status:</span>
@@ -326,11 +330,15 @@ export const System: React.FC = () => {
                   </span>
                 </div>
 
-                {/* Deployment Country */}
+                {/* Default country: the server's DEPLOYMENT_COUNTRY, used where no person or site gives one */}
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <span className="text-slate-500 font-medium">Country Rule Pack</span>
-                    <p className="font-semibold text-slate-800">UAE North (AED Currency)</p>
+                    <span className="text-slate-500 font-medium">Default country</span>
+                    <p className="font-semibold text-slate-800">
+                      {healthLoading
+                        ? "…"
+                        : `${getCountry(health?.country)?.name ?? countryShortName(health?.country)} (${currencyFor(health?.country)})`}
+                    </p>
                   </div>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-2xs font-bold bg-indigo-100 text-indigo-800">
                     <Server className="h-3 w-3" />
