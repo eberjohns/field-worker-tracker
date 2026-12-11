@@ -1,5 +1,5 @@
 # 010 - Foundation dependency pins and verification
-Status: Accepted
+Status: Accepted; the Vite pin is amended by [ADR-035](035-vite-6.md) (Vite 6.4, 10 Dec 2026)
 Date: 2026-11-02
 
 ## Context

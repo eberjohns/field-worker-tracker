@@ -124,3 +124,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.61.0** | 2026-12-10 | `feat/deploy-pipeline` | `d4fd3d6` | New branch 'feat/deploy-pipeline' |
 | **v1.62.0** | 2026-12-10 | `fix/audit-leftovers` | `851ab5c` | New branch 'fix/audit-leftovers' |
 | **v1.63.0** | 2026-12-10 | `feat/vps-fieldtracker` | `202fa2a` | New branch 'feat/vps-fieldtracker' |
+| **v1.64.0** | 2026-12-11 | `chore/vite-6` | `5ca6678` | New branch 'chore/vite-6' |

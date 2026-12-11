@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 10 Dec 2026, v1.63.0 (`feat/vps-fieldtracker`)._
+_Last updated: 10 Dec 2026, v1.64.0 (`chore/vite-6`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -88,9 +88,11 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 6. **Audit 2026-12-09** (`reviews/audit-2026-12-09.md`, #77, merged 10 Dec), owner's order: (a) the payroll period, H1 + O9 (#78, merged 10 Dec, DEC-79); (b) **correctness** (#79, merged 10 Dec): H2 no-activity watchdog, M1 phone default-password expiry, M2 unpaid leave on working days with the basic as the cap (O7, DEC-80, C7), M3 Clear Database off in production (O8, DEC-81), M4 unchanged re-imports, L1 scope on three reads, L2 each worker's country's day, L3 local web dates, L4 wording and test-only code, L5 country lists; (c) after the deploy pipeline (item 7): H4 (resync for phones offline past the purge; mobile note first), M5 upload limits, M6 the trail query in SQL, M7 Render security headers and the doc-14 gaps.
 7. ~~**Deploy pipeline**~~ (#80, merged 10 Dec, DEC-82): GitHub Actions deploys, the SSH gate, the deploy script, the smoke test.
 8. ~~**Audit leftovers**~~ (#81, merged 10 Dec, v1.62.0, DEC-83 proposed): the 1 Dec audit's H4 (the purge raises `sync_cursor_floor`), M5 (upload limits), M6 (the trail in SQL) and M7 (sign-in limits and reused refresh tokens, `audit_logs` append-only trigger, 30 s statement timeout, security headers on API responses and Render's static site, deferred edge headers, CI "Security scans"). Mobile note, no contract change. Doc 14 has no "not implemented yet (audit)" notes left.
-9. **The client's server** (`feat/vps-fieldtracker`, this PR, v1.63.0, DEC-84): `docker-compose.vps.yml` fitted to the server as it is (host nginx, rootless Docker as `fielddev`, project `field-worker-tracker`, existing volumes), the host nginx site file, runbook 11 rewritten for it (DEC-82's layout kept as runbook 12), deploys as `fielddev` with a backup first, production promotion off until a second hostname, mobile note with the base URL.
-10. **Vite 5 → 6** (follow-up, found by the new scan): `pnpm audit` lists 9 advisories (1 high) in Vite 5.4.21 and its esbuild, all in the development server, none in what ships (`pnpm audit --prod` is clean). The fixes are only in Vite 6.4.4+, a major upgrade that needs the dependency checks (`.agents/rules/dependencies.md`), so it gets its own PR. CI reports them as a warning until then.
+9. ~~**The client's server**~~ (#82, merged 10 Dec, v1.63.0, DEC-84): `docker-compose.vps.yml` fitted to the server as it is (host nginx, rootless Docker as `fielddev`, project `field-worker-tracker`, existing volumes), the host nginx site file, runbook 11 rewritten for it (DEC-82's layout kept as runbook 12), deploys as `fielddev` with a backup first, production promotion off until a second hostname, mobile note with the base URL.
+10. **Vite 5 → 6** (`chore/vite-6`, this PR, v1.64.0, ADR-035): Vite **6.4.6** and `@vitejs/plugin-react` **5.2.0**. `pnpm audit` goes from 9 advisories (1 high, all in the development server) to none. No configuration change was needed, and the build is the same: 70 chunks, main bundle +1 KB gzipped. Node 22 for every web build: `.node-version` added for Render. Vite 8 waits until 6.x stops getting fixes.
 11. Then the pilot user-guide docs PR (the admin guide there takes doc 19 §4, Passwords).
+
+**Owner checks (Vite 6):** after the next Render deploy, the static site's build log should show Node 22 (from `.node-version`). If it shows something else, set `NODE_VERSION=22` on the static site (runbook 09 §1). Nothing changes on the client's server: its web image already builds with Node 22.
 
 **Owner checks (audit leftovers):**
 - Confirm the sign-in limits (DEC-83): **30 days on the web, 90 on a phone**, and a reused refresh token ending the sign-in. Changing a number is a server setting (`SESSION_MAX_DAYS_WEB`, `SESSION_MAX_DAYS_MOBILE`), no code.
