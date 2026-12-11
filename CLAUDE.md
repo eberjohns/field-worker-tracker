@@ -19,4 +19,5 @@ The project's skills are in `.agents/skills/<name>/SKILL.md`. They are not Claud
 - The mobile app is built by another team. Never change it here. If a change affects the app or `docs/mobile/sync-contract.md`, write a note for the mobile team.
 - Client data files (`docs/reference/client-files/`) are git-ignored. Read them, but never commit them (golden rule 8).
 - Never run anything against a database other than the local docker-compose one. Start it with the repo-root file: `docker compose up -d db` (container `field-worker-tracker-db-1`). Don't use `infra/docker-compose.yml` for the local DB; on the owner's machine its postgis image fails.
+- The client's server is changed only by the deploy pipeline (GitHub Actions, then `infra/deploy/deploy.sh`): never SSH to it or run commands there. A one-time exception for its first setup ended on 11 Dec 2026.
 - The GitHub repo is public. Never commit real worker names, salaries or other personal data; use Tally IDs in docs.

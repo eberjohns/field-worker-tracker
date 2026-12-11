@@ -11,6 +11,10 @@
 #                                  not touched
 set -eu
 set -o pipefail
+# Owner-only copies and folders. Run through `docker compose exec` (a backup by hand, or the deploy
+# script's backup first), this script doesn't get the entrypoint's umask: on the client's server
+# the copies came out 666 in 777 folders, which any user there could delete or replace (11 Dec 2026).
+umask 077
 [ -f /run/backup.env ] && . /run/backup.env
 
 : "${BACKUP_PASSPHRASE:?BACKUP_PASSPHRASE is not set}"

@@ -198,6 +198,13 @@ if [ "$HTTP_ONLY" = 0 ]; then
     fail "backup: last success $last (more than 26 h ago)"
   fi
   printf %s "$status" | grep -q last_failure && fail "backup: the last run failed: $status"
+  # Copies or folders writable by every user on the server can be deleted or replaced by any of them.
+  open=$("${COMPOSE[@]}" exec -T backup sh -c 'find /backups -maxdepth 2 -perm -0002 | head -n 3' 2>/dev/null)
+  if [ -n "$open" ]; then
+    fail "backup: writable by every user on this server: $(short "$open") (chmod 700 the folders, 600 the files: runbook 11 §5.3)"
+  elif [ -n "$status" ]; then
+    pass "backup: copies and folders writable by their owner only"
+  fi
 fi
 
 echo

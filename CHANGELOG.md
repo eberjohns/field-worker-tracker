@@ -1,6 +1,18 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.68.0] - 2026-12-11
+### Fixed
+- **Backups owner-only.** Run through `docker compose exec` (a backup by hand, or the deploy script's backup first), `backup.sh` didn't get the entrypoint's umask. On the client's server the copies came out 666 in 777 folders, which any user there could delete or replace; they were encrypted, so none could read them.
+  - It now sets `umask 077` itself: folders 700, files 600.
+  - The smoke test fails when anything in the backups folder is writable by every user.
+  - The server's existing copies were fixed by hand (runbook 11 §5.3).
+
+### Changed
+- **The client's server is changed only by the deploy pipeline** (AGENTS.md rule 8, CLAUDE.md, `.agents/rules/safety.md`). The one-time SSH exception for its first setup ended on 11 Dec 2026.
+- **Runbook 11 §6.1:** the deploy gate without sudo, as a copy outside the checkout that deploys never update; and `ssh-keyscan` from Git Bash on Windows.
+- **`test-smoke.sh`:** one full smoke test run with a stand-in docker (containers, worker, backups), including the new permissions check.
+
 ## [1.67.0] - 2026-12-11
 ### Fixed (the client's server, first setup)
 - **Backups never succeeded once the database passed 64 KB.** `backup.sh` checked each copy by piping it into `pg_restore --list`, which reads only the table of contents and stops. gpg then wrote into a closed pipe, and with `pipefail` the check failed: "database copy unreadable". It now reads the whole copy back (`pg_restore --file=/dev/null`), which also proves every table's data decrypts and decompresses. A truncated copy or a wrong passphrase still fails. Local tests had used small databases. On the server, the nightly backup and the deploy script's "backup first" step both failed.
