@@ -20,6 +20,7 @@ The current Render deployment (owner, 25 Nov 2026):
 ## 1. What `render.yaml` contains
 - **Static site `field-worker-tracker-1`:**
   - build: `npm install -g pnpm@12.16.1 && cd web && pnpm install --frozen-lockfile && pnpm run build`, the same steps as CI;
+  - Node 22 for that build, from `.node-version` at the repository root. Vite 6's React plugin needs Node 20.19+ or 22.12+ (ADR-035). If the build log shows another version, set the variable `NODE_VERSION` to `22` on the static site;
   - publish directory `web/dist`;
   - two rewrites, `/api/*` → `https://field-worker-tracker-2.onrender.com/api/*`, then `/*` → `/index.html` (section 4);
   - variables `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`;

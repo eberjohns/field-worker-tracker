@@ -1,6 +1,15 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.64.0] - 2026-12-10
+### Changed (ADR-035)
+- **Vite 5.4.21 → 6.4.6, with `@vitejs/plugin-react` 4.7.0 → 5.2.0**, both pinned exactly.
+  - **Advisories:** `pnpm audit` goes from 9 (1 high, all in the development server) to none. esbuild goes from 0.21.5 to 0.25.12.
+  - **Why now:** Vite 5 had no release since 20 Oct 2025, past the 12-month rule.
+  - **Why Vite 6, not 8:** Vite 8, the current major, changes the bundler, so it waits.
+- **No configuration change.** The build has the same 70 chunks; the main bundle grows by 1 KB gzipped. The dev server and its `/api` proxy work as before.
+- **`.node-version` (22) at the repository root**, so Render's static-site build uses Node 22 like CI and the web Dockerfile. The new React plugin needs Node 20.19+ or 22.12+.
+
 ## [1.63.0] - 2026-12-10
 ### Added (the client's server, owner, 10 Dec 2026, DEC-84, ADR-034)
 - **`docker-compose.vps.yml`, for the server as it is.** `https://fieldtracker.italianplanters.com`: the host's own nginx (Certbot) in front of rootless Docker as `fielddev`.
