@@ -67,6 +67,7 @@ from fw.modules.scheduling import LeaveRequest
 from fw.modules.scheduling.events import LeaveApprovedEvent
 from fw.modules.scheduling.materialise import RosterMaterialiser
 from fw.modules.settings import CompanySettingValue, PublicHoliday, SettingsService, TimeRule
+from fw.rules.attendance.day_close import DAY_CLOSE_DELAY_KEY, parse_day_close_delay
 from fw.rules.countries import countries_differ, country_mismatch_message
 from fw.rules.geo_bounds import (
     ANY_COUNTRY_LABEL,
@@ -116,6 +117,18 @@ def _paid_leave_problem(value: object) -> str | None:
         normalize_paid_leave_types(value)
     except ValueError as exc:
         return str(exc)
+    return None
+
+
+def _setting_value_problem(key: object, value: object) -> str | None:
+    """Why an imported setting value can't be used, or None (checked keys only)."""
+    if key == "paid_leave_types":
+        return _paid_leave_problem(value)
+    if key == DAY_CLOSE_DELAY_KEY:
+        try:
+            parse_day_close_delay(value)
+        except ValueError as exc:
+            return str(exc)
     return None
 
 
@@ -1420,14 +1433,14 @@ class ImportService:
                         )
                         if row_status == "OK":
                             row_status = "WARNING"
-                    elif s_key == "paid_leave_types" and _paid_leave_problem(s_val):
+                    elif _setting_value_problem(s_key, s_val):
                         row_status = "ERROR"
                         row_codes.append("INVALID_SETTING_VALUE")
                         row_messages.append(
                             {
                                 "field": "value",
                                 "code": "INVALID_SETTING_VALUE",
-                                "message": _paid_leave_problem(s_val) or "",
+                                "message": _setting_value_problem(s_key, s_val) or "",
                             }
                         )
                     elif (s_key, s_country, s_eff) in existing_settings:
@@ -2457,6 +2470,8 @@ class ImportService:
 
             if s_key == "paid_leave_types":  # DEC-78; checked in the preview
                 parsed_val = normalize_paid_leave_types(parsed_val)
+            if s_key == DAY_CLOSE_DELAY_KEY:  # checked in the preview
+                parsed_val = parse_day_close_delay(parsed_val)
             if s_key == "budget_only_staff_types":
                 if isinstance(parsed_val, str):
                     if parsed_val.startswith("[") and parsed_val.endswith("]"):

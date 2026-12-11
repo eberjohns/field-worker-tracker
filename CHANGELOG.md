@@ -1,6 +1,15 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.69.0] - 2026-12-11
+### Changed
+- **Day close waits `day_close_delay_minutes` after each country's midnight** (owner, 11 Dec 2026). The setting was stored and documented but nothing read it.
+  - With the default of 120, yesterday is closed at 02:00 local time, in Dubai for the UAE and in Riyadh for Saudi Arabia, instead of at midnight. A country can have its own value.
+  - Until then the day stays open, so a phone that recorded the evening (a night shift running past midnight, a late return to camp) can upload it first. The day is then calculated from its events instead of being marked ABSENT and sent to review.
+  - Pending visits still run at midnight: they don't need day close, and a visit uploaded later closes them.
+- **The value is checked:** whole minutes from 0 to 720. Otherwise Settings and the import refuse it with `INVALID_SETTING_VALUE`.
+- The setting's description in the import template no longer says it "auto-locks" attendance. Nothing is locked until a payroll month is approved.
+
 ## [1.68.0] - 2026-12-11
 ### Fixed
 - **Backups owner-only.** Run through `docker compose exec` (a backup by hand, or the deploy script's backup first), `backup.sh` didn't get the entrypoint's umask. On the client's server the copies came out 666 in 777 folders, which any user there could delete or replace; they were encrypted, so none could read them.

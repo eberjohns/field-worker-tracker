@@ -2,13 +2,15 @@
 ``scheduled_job_runs``, catch-up after a gap, and one runner at a time (advisory lock)."""
 
 import asyncio
-from datetime import UTC, datetime, timedelta
+from collections.abc import Iterator
+from datetime import UTC, datetime, time, timedelta
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fw.core.clock import site_today
+from fw.core.clock import FrozenClock, SystemClock, set_system_clock, site_today
 from fw.core.db import async_session_factory, engine
 from fw.main import app
 from fw.modules.identity import AuthService
@@ -29,7 +31,17 @@ async def _run(name: str) -> ScheduledJobRun | None:
         return await session.get(ScheduledJobRun, name)
 
 
-async def test_day_close_catches_up_after_a_three_day_gap(db_session: AsyncSession) -> None:
+@pytest.fixture
+def after_day_close_wait() -> Iterator[None]:
+    """10:00 in Dubai today: past day close's wait (02:00 by default) whenever the suite runs."""
+    set_system_clock(FrozenClock(datetime.combine(site_today("AE"), time(6, 0), tzinfo=UTC)))
+    yield
+    set_system_clock(SystemClock())
+
+
+async def test_day_close_catches_up_after_a_three_day_gap(
+    db_session: AsyncSession, after_day_close_wait: None
+) -> None:
     """The runner was down for 3 site days: each missed day is closed once, oldest first."""
     await _clear_runs()
     yesterday = site_today("AE") - timedelta(days=1)

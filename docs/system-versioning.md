@@ -129,3 +129,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.66.0** | 2026-12-11 | `fix/local-time-and-short-day-approval` | `06ca8bc` | New branch 'fix/local-time-and-short-day-approval' |
 | **v1.67.0** | 2026-12-11 | `fix/server-setup-checks` | `5558dd4` | New branch 'fix/server-setup-checks' |
 | **v1.68.0** | 2026-12-11 | `fix/backup-perms-and-rule-restore` | `5ae02d6` | New branch 'fix/backup-perms-and-rule-restore' |
+| **v1.69.0** | 2026-12-11 | `fix/day-close-delay` | `2443188` | New branch 'fix/day-close-delay' |

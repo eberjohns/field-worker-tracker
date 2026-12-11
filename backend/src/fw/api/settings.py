@@ -39,6 +39,7 @@ from fw.modules.settings import (
     PublicHolidayRead,
     SettingsService,
 )
+from fw.rules.attendance.day_close import DAY_CLOSE_DELAY_KEY, parse_day_close_delay
 from fw.rules.lookups import STAFF_GRADE_DESCRIPTION
 from fw.rules.scheduling.leave import normalize_paid_leave_types
 from fw.rules.settings_visibility import (
@@ -201,6 +202,11 @@ async def update_setting(
     if key == "paid_leave_types":  # DEC-78: only known leave types, each once
         try:
             value = normalize_paid_leave_types(value)
+        except ValueError as exc:
+            raise AppError(code="INVALID_SETTING_VALUE", message=str(exc), status_code=422) from exc
+    if key == DAY_CLOSE_DELAY_KEY:  # whole minutes, 0 to 720 (owner, 11 Dec 2026)
+        try:
+            value = parse_day_close_delay(value)
         except ValueError as exc:
             raise AppError(code="INVALID_SETTING_VALUE", message=str(exc), status_code=422) from exc
     row = await SettingsService.set_setting(
