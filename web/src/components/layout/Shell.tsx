@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck } from "lucide-react";
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useApi } from "../../api/apiCache";
 import { useAuth } from "../../context/AuthContext";
 import { Login } from "../../routes/Login";
@@ -229,11 +229,6 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             </h1>
           </div>
           <div className="flex items-center gap-4">
-            <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium">
-              <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
-              <span>Deployment: <strong>AE</strong> (UAE North)</span>
-            </div>
-
             <div className="flex items-center gap-3 lg:pl-4 lg:border-l border-slate-200">
               <div className="text-right">
                 <div className="text-xs font-semibold text-slate-800">{user?.username}</div>

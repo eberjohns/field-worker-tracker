@@ -1,9 +1,9 @@
 {
-  "version": "1.64.0",
+  "version": "1.65.0",
   "major": 1,
-  "minor": 64,
+  "minor": 65,
   "patch": 0,
-  "last_branch": "chore/vite-6",
-  "last_commit": "5ca6678",
-  "updated_at": "2026-12-11T04:27:01.656162+00:00"
+  "last_branch": "fix/client-feedback-dec10",
+  "last_commit": "b059a05",
+  "updated_at": "2026-12-11T06:38:05.967870+00:00"
 }

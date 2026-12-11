@@ -147,6 +147,17 @@ async def test_draft_not_tracked_missing_salary_and_no_schedule(db_session: Asyn
     assert str(unplanned.id) in no_sched
     assert {str(planned.id), str(sup.id), str(eng.id), str(no_salary.id)}.isdisjoint(no_sched)
     assert issues["no_scheduled_work_count"] == len(no_sched)
+    # The rule is visible (client feedback, 10 Dec 2026): with no plan nothing counts as missed,
+    # so the gross is the monthly salary, and the issue says so.
+    u = by_emp[str(unplanned.id)]
+    assert Decimal(u["shortfall_hours"]) == 0
+    assert Decimal(u["missed_hours_deduction"]) == 0
+    assert Decimal(u["gross_pay"]) == Decimal(u["salary_portion"])
+    assert all(
+        "paid the monthly salary" in i["details"]
+        for i in issues["issues"]
+        if i["issue_type"] == "NO_SCHEDULED_WORK"
+    )
 
     await session.delete(leave)
     await session.commit()

@@ -1,6 +1,14 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.65.0] - 2026-12-11
+### Changed (client feedback, 10 Dec 2026)
+- **Top bar:** the "Deployment: AE (UAE North)" label is gone. It read like a cloud region, and one server serves both countries (DEC-74).
+- **System page:** shows the countries with their time zones ("UAE (Asia/Dubai), Saudi Arabia (Asia/Riyadh)") and the server's default country with its currency, read from the server. It replaces the hard-coded "UAE (Asia/Dubai • UTC+4)" and "UAE North (AED Currency)".
+- **Payroll, workers with no scheduled work:** the rule is unchanged (the monthly salary, less the planned hours missed and approved unpaid leave, plus approved overtime) and is now visible:
+  - "No scheduled work: monthly salary" under Gross Pay, with the full explanation on hover and in the record's breakdown;
+  - the `NO_SCHEDULED_WORK` draft issue and the issues panel state the rule.
+
 ## [1.64.0] - 2026-12-10
 ### Changed (ADR-035)
 - **Vite 5.4.21 → 6.4.6, with `@vitejs/plugin-react` 4.7.0 → 5.2.0**, both pinned exactly.
