@@ -15,7 +15,19 @@ import {
   ChevronRight,
   KeyRound,
 } from "lucide-react";
-import { ApiError, EmptyState, problemFromBody, SkeletonTable, useDialogs, useToast } from "../ui";
+import { AlertBanner, ApiError, EmptyState, problemFromBody, SkeletonTable, useDialogs, useToast } from "../ui";
+
+/** A worker's country corrected by the import (DEC-87): never silent. */
+interface ImportCountryCorrection {
+  tally_id: string;
+  name: string;
+  old_country: string;
+  new_country: string;
+  currency: string;
+  applied: boolean;
+  message: string;
+  drafts_to_rerun: string[];
+}
 
 interface ImportRow {
   id: string;
@@ -89,6 +101,7 @@ export const Imports: React.FC = () => {
   const [isCommitting, setIsCommitting] = useState(false);
   // Accounts this import put on the company default password (owner, 7 Dec 2026).
   const [onDefault, setOnDefault] = useState<{ batchId: string; count: number; defaultSet: boolean } | null>(null);
+  const [corrections, setCorrections] = useState<{ batchId: string; items: ImportCountryCorrection[] } | null>(null);
   const [batchesHistory, setBatchesHistory] = useState<ImportBatch[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
@@ -212,6 +225,7 @@ export const Imports: React.FC = () => {
         count: Number(commitRes.accounts_on_default_password ?? 0),
         defaultSet: commitRes.default_password_set !== false,
       });
+      setCorrections({ batchId: currentBatch.id, items: (commitRes.country_corrections ?? []) as ImportCountryCorrection[] });
       toast.success("Batch committed successfully! Master data and salary records have been saved.");
     } catch (err: any) {
       setErrorMessage(err.message);
@@ -604,6 +618,23 @@ export const Imports: React.FC = () => {
                 )}
               </span>
             </div>
+          )}
+
+          {corrections && currentBatch?.id === corrections.batchId && corrections.items.length > 0 && (
+            <AlertBanner tone="warning" title={`Countries corrected by this import (${corrections.items.filter((c) => c.applied).length})`}>
+              <p>Entered by mistake and not used yet, so every day now reads the new country. Check each salary in its new currency.</p>
+              <ul className="mt-1 list-disc space-y-1 pl-4">
+                {corrections.items.map((c) => (
+                  <li key={c.tally_id}>
+                    <span className="font-semibold">
+                      {c.tally_id} {c.name}
+                    </span>
+                    : {c.message}
+                    {c.drafts_to_rerun.length > 0 && <> Re-run the draft payroll: {c.drafts_to_rerun.join("; ")}.</>}
+                  </li>
+                ))}
+              </ul>
+            </AlertBanner>
           )}
 
           {/* Batch Summary & Preview Controls */}

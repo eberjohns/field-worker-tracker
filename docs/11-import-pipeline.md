@@ -122,13 +122,15 @@ Stable codes shown in the preview and error report.
 | SALARY_MISSING | warning | an employee with no salary structure (payroll will flag it) |
 | STANDARD_HOURS_MISSING | info | salary row without standard hours (default 8 used) |
 | INVALID_SETTING_VALUE | error | Company_Settings: `paid_leave_types` with an unknown leave type (DEC-78), or `day_close_delay_minutes` not whole minutes from 0 to 720 |
-| COUNTRY_MOVE_NOT_IMPORTED | warning | Employees: an existing worker's `country` differs from the database; the rest of the row is imported, the country is kept. A move is made on the worker's Profile, from the 1st of a month with the salary in the new currency (DEC-86) |
+| COUNTRY_MOVE_NOT_IMPORTED | warning | Employees: an existing worker's `country` differs from the database and the worker has something on record in it (attendance days, phone events, approved payroll, a move); the message says what. The rest of the row is imported, the country is kept. A move is made on the worker's Profile, from the 1st of a month with the salary in the new currency (DEC-86) |
+| COUNTRY_CORRECTED | warning | Employees: an existing worker's `country` differs and nothing depends on it yet, so the commit **corrects** it (DEC-87): every day reads the new country. "Salary now read in <currency>, check it." |
 
 ## 6. Commit behaviour
 - Upsert by natural key inside one transaction. Fields that are blank in the file **do not overwrite** existing values unless the column is marked "blank clears" in the registry (none in v1).
 - Each created/updated record writes an audit entry with the batch id.
 - Sync fan-out: committing changes that affect workers (profile, jobs, boundaries) writes `sync_changes` in the same transaction.
 - Every imported employee without an account (all roles, workers included) gets one, **on the company default password** (DEC-74): they sign in with their Tally ID and the default and must change it at first login; it expires after `default_password_max_days`. If no default is set yet they can't sign in until the Admin sets one (the Imports page says so). The commit response gives `accounts_on_default_password` and `default_password_set`. No slips and no invite emails (DEC-62).
+- **Country corrections** (DEC-87): each `COUNTRY_CORRECTED` row is checked again and corrected with the Profile's checks and audit entry (`CORRECT_EMPLOYEE_COUNTRY`, with the batch id). The commit response's `country_corrections` lists each one: `{tally_id, name, old_country, new_country, currency, applied, message, drafts_to_rerun}`, with "Salary now read in <currency>, check it" in `message`. A worker who got attendance between the preview and the commit is not corrected (`applied` false, the message says why). The list is kept in the batch summary; a rollback doesn't undo a correction.
 - A Company_Settings row for the retired `default_password` / `mobile_default_password` is **skipped** with a `SETTING_RETIRED` warning (old workbooks still carry it); its value is never stored.
 - Occurrence generation for new/changed Job Items is queued after commit.
 - **Rollback**: allowed only while nothing created by the batch is referenced by later records (scheduled work, events, payroll). Otherwise the UI offers deactivation instead.

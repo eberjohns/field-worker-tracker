@@ -72,11 +72,27 @@ class ImportPreviewResponse(BaseModel):
     filtered_total: int | None = None
 
 
+class ImportCountryCorrection(BaseModel):
+    """A worker's country corrected by the import (DEC-87). ``applied`` false: it couldn't be
+    (attendance arrived after the preview) and ``message`` says why."""
+
+    tally_id: str
+    name: str
+    old_country: str
+    new_country: str
+    currency: str = Field(description="The currency the salary amounts are now read in.")
+    applied: bool
+    message: str
+    drafts_to_rerun: list[str] = Field(default_factory=list)
+
+
 class ImportCommitResponse(BaseModel):
     batch_id: UUID
     status: str
     committed_at: datetime
     summary: dict[str, Any] = Field(default_factory=dict)
+    # Each country corrected (DEC-87): "salary now read in <currency>, check it".
+    country_corrections: list[ImportCountryCorrection] = Field(default_factory=list)
     # This batch's accounts still on the company default password (owner, 7 Dec 2026). With
     # ``default_password_set`` false they can't sign in until the Admin sets one in Settings.
     accounts_on_default_password: int = 0

@@ -4,7 +4,8 @@ A move takes effect on the 1st of a month, never in the past, with the salary in
 currency. Dated today it applies now; dated later it waits as a pending change for the daily
 job, and cancelling it takes its salary row with it. Every day before the move keeps the old
 country: recalculation, late phone events, day close, payroll months, attendance times and the
-attendance reports. A plain PATCH and the import can't change an existing worker's country.
+attendance reports. A plain PATCH can't change an existing worker's country, nor can the import
+once they have attendance (without it, a mistake is corrected: DEC-87).
 """
 
 import io
@@ -481,10 +482,14 @@ def _workbook(rows: list[dict[str, str]]) -> bytes:
     return out.getvalue()
 
 
-async def test_the_import_keeps_an_existing_workers_country() -> None:
+async def test_the_import_keeps_the_country_of_a_worker_with_attendance() -> None:
     emp_id = await _worker()
     async with async_session_factory() as session:
         admin, _ = await get_admin_user_and_token(session)
+        # A day on record: their country matters, so only a move changes it. Without one it
+        # is a mistake, corrected by the import (DEC-87, tests/test_country_correction.py).
+        session.add(AttendanceRecord(employee_id=emp_id, work_date=PREV, review_status="AUTO"))
+        await session.commit()
         emp = await session.get(Employee, emp_id)
         assert emp is not None
         tally = emp.tally_id

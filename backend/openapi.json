@@ -1976,6 +1976,153 @@
         }
       }
     },
+    "/api/v1/employees/{employee_id}/country-correction": {
+      "get": {
+        "tags": [
+          "employees"
+        ],
+        "summary": "Check Employee Country Correction",
+        "description": "Can this worker's country be corrected (DEC-87, Admin only)? Only with no attendance\ndays, phone events, approved payroll or move; lists the draft runs to re-run after it.",
+        "operationId": "check_employee_country_correction_api_v1_employees__employee_id__country_correction_get",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Employee Id"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Country code, one of: AE, SA (fw.rules.countries)."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The corrected country: also lists the drafts the worker joins.",
+              "title": "Country"
+            },
+            "description": "The corrected country: also lists the drafts the worker joins."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountryCorrectionCheckResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "employees"
+        ],
+        "summary": "Correct Employee Country",
+        "description": "Correct a country entered by mistake (DEC-87, Admin only).\n\nNot a move: every day, past and future, reads the corrected country, so it is refused (409\nCOUNTRY_CORRECTION_NOT_ALLOWED) once anything depends on the current one: attendance days,\nphone events, an approved payroll run, a move done or pending. The salary amounts are read\nin the new currency, so the Admin confirms them (``salary_confirmed``). Draft runs with the\nworker are listed, to be re-run. Audited as CORRECT_EMPLOYEE_COUNTRY.",
+        "operationId": "correct_employee_country_api_v1_employees__employee_id__country_correction_post",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Employee Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountryCorrectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountryCorrectionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/employees/{employee_id}/pending-profile-changes": {
       "get": {
         "tags": [
@@ -21769,6 +21916,151 @@
         ],
         "title": "ConsentPolicyRead"
       },
+      "CorrectionBlockerRead": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "ATTENDANCE_DAYS",
+              "PHONE_EVENTS",
+              "PAYROLL_APPROVED",
+              "COUNTRY_MOVED",
+              "COUNTRY_MOVE_PENDING"
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "CorrectionBlockerRead"
+      },
+      "CountryCorrectionCheckResponse": {
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed"
+          },
+          "current_country": {
+            "type": "string",
+            "title": "Current Country"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Why it isn't allowed."
+          },
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionBlockerRead"
+            },
+            "type": "array",
+            "title": "Blockers"
+          },
+          "salary_rows": {
+            "type": "integer",
+            "title": "Salary Rows"
+          },
+          "drafts_to_rerun": {
+            "items": {
+              "$ref": "#/components/schemas/DraftToRerunRead"
+            },
+            "type": "array",
+            "title": "Drafts To Rerun"
+          }
+        },
+        "type": "object",
+        "required": [
+          "allowed",
+          "current_country",
+          "blockers",
+          "salary_rows",
+          "drafts_to_rerun"
+        ],
+        "title": "CountryCorrectionCheckResponse"
+      },
+      "CountryCorrectionRequest": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "description": "Country code, one of: AE, SA (fw.rules.countries)."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Reason"
+          },
+          "salary_confirmed": {
+            "type": "boolean",
+            "title": "Salary Confirmed",
+            "description": "The Admin checked that the worker's salary amounts are right in the new country's currency. Required when the worker has salary rows.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "reason"
+        ],
+        "title": "CountryCorrectionRequest",
+        "description": "Correct a country entered by mistake (DEC-87): the worker was always in ``country``."
+      },
+      "CountryCorrectionResponse": {
+        "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/EmployeeRead"
+          },
+          "previous_country": {
+            "type": "string",
+            "title": "Previous Country"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "The currency the salary amounts are now read in."
+          },
+          "salary_rows": {
+            "type": "integer",
+            "title": "Salary Rows"
+          },
+          "drafts_to_rerun": {
+            "items": {
+              "$ref": "#/components/schemas/DraftToRerunRead"
+            },
+            "type": "array",
+            "title": "Drafts To Rerun"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee",
+          "previous_country",
+          "country",
+          "currency",
+          "salary_rows",
+          "drafts_to_rerun"
+        ],
+        "title": "CountryCorrectionResponse"
+      },
       "CountryMoveRequest": {
         "properties": {
           "country": {
@@ -22253,6 +22545,52 @@
           "is_active"
         ],
         "title": "DeviceStatusRead"
+      },
+      "DraftToRerunRead": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "run_no": {
+            "type": "integer",
+            "title": "Run No"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "LEAVES",
+              "JOINS"
+            ],
+            "title": "Change"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "country",
+          "period_start",
+          "period_end",
+          "run_no",
+          "change"
+        ],
+        "title": "DraftToRerunRead",
+        "description": "A draft payroll run to re-run: the worker LEAVES it (old country) or JOINS it (new)."
       },
       "EmployeeAttributeHistoryRead": {
         "properties": {
@@ -24566,6 +24904,13 @@
             "type": "object",
             "title": "Summary"
           },
+          "country_corrections": {
+            "items": {
+              "$ref": "#/components/schemas/ImportCountryCorrection"
+            },
+            "type": "array",
+            "title": "Country Corrections"
+          },
           "accounts_on_default_password": {
             "type": "integer",
             "title": "Accounts On Default Password",
@@ -24584,6 +24929,58 @@
           "committed_at"
         ],
         "title": "ImportCommitResponse"
+      },
+      "ImportCountryCorrection": {
+        "properties": {
+          "tally_id": {
+            "type": "string",
+            "title": "Tally Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "old_country": {
+            "type": "string",
+            "title": "Old Country"
+          },
+          "new_country": {
+            "type": "string",
+            "title": "New Country"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "The currency the salary amounts are now read in."
+          },
+          "applied": {
+            "type": "boolean",
+            "title": "Applied"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "drafts_to_rerun": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Drafts To Rerun"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tally_id",
+          "name",
+          "old_country",
+          "new_country",
+          "currency",
+          "applied",
+          "message"
+        ],
+        "title": "ImportCountryCorrection",
+        "description": "A worker's country corrected by the import (DEC-87). ``applied`` false: it couldn't be\n(attendance arrived after the preview) and ``message`` says why."
       },
       "ImportPreviewResponse": {
         "properties": {

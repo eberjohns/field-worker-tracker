@@ -7,7 +7,7 @@ from uuid import UUID
 import xlsxwriter
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,7 +59,12 @@ from fw.modules.org import (
     account_for,
     create_account_on_default,
 )
-from fw.modules.payroll import EmployeeSalaryCreate, PayrollSalaryService
+from fw.modules.payroll import (
+    EmployeeSalaryCreate,
+    PayrollSalaryService,
+    check_country_correction,
+    correct_country,
+)
 from fw.modules.payroll.service import COUNTRY_MOVE_SALARY_SOURCE
 from fw.modules.scheduling import AccessScope, SchedulingService
 from fw.modules.sync import MobileConsentWithdrawRequest, SyncService
@@ -98,6 +103,62 @@ class CountryMoveResponse(BaseModel):
     effective_from: date
     pending_change_id: UUID | None = None
     salary_id: UUID
+
+
+class CountryCorrectionRequest(BaseModel):
+    """Correct a country entered by mistake (DEC-87): the worker was always in ``country``."""
+
+    country: CountryCode
+    reason: str = Field(min_length=1, max_length=255)
+    salary_confirmed: bool = Field(
+        default=False,
+        description=(
+            "The Admin checked that the worker's salary amounts are right in the new country's "
+            "currency. Required when the worker has salary rows."
+        ),
+    )
+
+
+class CorrectionBlockerRead(BaseModel):
+    code: Literal[
+        "ATTENDANCE_DAYS",
+        "PHONE_EVENTS",
+        "PAYROLL_APPROVED",
+        "COUNTRY_MOVED",
+        "COUNTRY_MOVE_PENDING",
+    ]
+    message: str
+
+
+class DraftToRerunRead(BaseModel):
+    """A draft payroll run to re-run: the worker LEAVES it (old country) or JOINS it (new)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    run_id: UUID
+    country: str
+    period_start: date
+    period_end: date
+    run_no: int
+    change: Literal["LEAVES", "JOINS"]
+
+
+class CountryCorrectionCheckResponse(BaseModel):
+    allowed: bool
+    current_country: str
+    message: str | None = Field(default=None, description="Why it isn't allowed.")
+    blockers: list[CorrectionBlockerRead]
+    salary_rows: int
+    drafts_to_rerun: list[DraftToRerunRead]
+
+
+class CountryCorrectionResponse(BaseModel):
+    employee: EmployeeRead
+    previous_country: str
+    country: str
+    currency: str = Field(description="The currency the salary amounts are now read in.")
+    salary_rows: int
+    drafts_to_rerun: list[DraftToRerunRead]
 
 
 @router.get("", response_model=list[EmployeeRead])
@@ -821,6 +882,63 @@ async def move_employee_country(
         effective_from=request.effective_from,
         pending_change_id=pending.id if pending else None,
         salary_id=salary.id,
+    )
+
+
+@router.get("/{employee_id}/country-correction", response_model=CountryCorrectionCheckResponse)
+async def check_employee_country_correction(
+    employee_id: UUID,
+    country: CountryCode | None = Query(
+        None, description="The corrected country: also lists the drafts the worker joins."
+    ),
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> CountryCorrectionCheckResponse:
+    """Can this worker's country be corrected (DEC-87, Admin only)? Only with no attendance
+    days, phone events, approved payroll or move; lists the draft runs to re-run after it."""
+    check = await check_country_correction(session, employee_id, country)
+    return CountryCorrectionCheckResponse(
+        allowed=check.allowed,
+        current_country=check.current_country,
+        message=check.message,
+        blockers=[CorrectionBlockerRead(code=b.code, message=b.message) for b in check.blockers],
+        salary_rows=check.salary_rows,
+        drafts_to_rerun=[DraftToRerunRead.model_validate(d) for d in check.drafts_to_rerun],
+    )
+
+
+@router.post("/{employee_id}/country-correction", response_model=CountryCorrectionResponse)
+async def correct_employee_country(
+    employee_id: UUID,
+    request: CountryCorrectionRequest,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db),
+) -> CountryCorrectionResponse:
+    """Correct a country entered by mistake (DEC-87, Admin only).
+
+    Not a move: every day, past and future, reads the corrected country, so it is refused (409
+    COUNTRY_CORRECTION_NOT_ALLOWED) once anything depends on the current one: attendance days,
+    phone events, an approved payroll run, a move done or pending. The salary amounts are read
+    in the new currency, so the Admin confirms them (``salary_confirmed``). Draft runs with the
+    worker are listed, to be re-run. Audited as CORRECT_EMPLOYEE_COUNTRY.
+    """
+    result = await correct_country(
+        session,
+        employee_id,
+        request.country,
+        request.reason,
+        current_user.id,
+        current_user.role,
+        salary_confirmed=request.salary_confirmed,
+    )
+    await session.refresh(result.employee)
+    return CountryCorrectionResponse(
+        employee=EmployeeRead.model_validate(result.employee),
+        previous_country=result.previous_country,
+        country=result.country,
+        currency=result.currency,
+        salary_rows=result.salary_rows,
+        drafts_to_rerun=[DraftToRerunRead.model_validate(d) for d in result.drafts_to_rerun],
     )
 
 

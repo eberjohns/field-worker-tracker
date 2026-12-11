@@ -457,7 +457,9 @@ class OrgService:
                 message=(
                     "A worker's country changes only through a move from the 1st of a month, "
                     "with their salary in the new currency (Employee › Profile › Move to another "
-                    "country; POST /employees/{id}/country-move)."
+                    "country; POST /employees/{id}/country-move). A country entered by mistake, "
+                    "on a worker with no attendance or payroll yet, is corrected instead "
+                    "(Profile › Correct the country; POST /employees/{id}/country-correction)."
                 ),
                 status_code=422,
             )
@@ -1125,6 +1127,37 @@ class OrgService:
         """Phones get the new profile and day plans (holidays, rules) of the new country."""
         await event_bus.publish(EmployeeProfileChanged(employee_id=employee_id), session=session)
         await event_bus.publish(EmployeeCountryChanged(employee_id=employee_id), session=session)
+
+    @staticmethod
+    async def correct_country(
+        session: AsyncSession,
+        employee: Employee,
+        country: str,
+        reason: str,
+        actor_user_id: UUID | None,
+        actor_role: str,
+        details: dict[str, Any],
+    ) -> None:
+        """Correct a country entered by mistake (DEC-87): in place, with no COUNTRY history row,
+        so every day reads the new one. The caller (``fw.modules.payroll.correct_country``)
+        first checks that nothing depends on the old country. Audited as
+        CORRECT_EMPLOYEE_COUNTRY with ``details``; phones get the profile and day plans again.
+        """
+        old = employee.country
+        employee.country = country
+        employee.version += 1
+        await session.flush()
+        await AuditService.log_action(
+            session=session,
+            action="CORRECT_EMPLOYEE_COUNTRY",
+            entity_type="employee",
+            entity_id=str(employee.id),
+            diff={"country": {"old": old, "new": country}, **details},
+            actor_user_id=actor_user_id,
+            actor_role=actor_role,
+            reason=reason,
+        )
+        await OrgService._publish_country_move(session, employee.id)
 
     @staticmethod
     async def list_attribute_history(
