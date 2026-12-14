@@ -1,6 +1,19 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.75.0] - 2026-12-15
+### Fixed
+- **A revoked phone stays revoked** (pre-pilot audit MOB-2). Before, once a worker's new phone was bound, the old phone's tokens and refresh token worked again, and its uploads were stored under the new phone.
+  - Phone access tokens name their device (`device_id`); a token for any phone other than the bound one gets `403 DEVICE_NOT_ACTIVE`. Tokens from before this release (no `device_id`) are accepted only if issued after the bound phone was registered.
+  - `POST /mobile/auth/refresh` refuses (`403 DEVICE_NOT_ACTIVE`) a sign-in that started before the bound phone was registered.
+  - An Admin device reset or revoke ends the worker's phone sign-ins (`AuthService.revoke_user_sessions`); the audit entry counts them.
+- **Consent notice versions** (MOB-3, MOB-4). Before, a second published notice made `GET /mobile/policy/location` fail (500), and phones were never asked to accept a new one.
+  - The notice in force is the highest published version, in the requested language or else English.
+  - `SETTINGS.location_policy_version` (and the entity's version) is that real version; publishing a notice sends bound phones a `SETTINGS` change (`ConsentPolicyPublished` event).
+  - Consent to a version that was never published is refused (`422 VALIDATION_ERROR`); a withdrawal records the current version.
+### Changed
+- Mobile contract rev 1.5.1 (behaviour only, no endpoint or field change); note `docs/mobile/note-2026-12-15-device-revoke-and-consent.md`.
+
 ## [1.74.2] - 2026-12-15
 ### Fixed
 - **Pay and stored reports only for those allowed to see them** (pre-pilot audit PRIV-1 + SEC-1).

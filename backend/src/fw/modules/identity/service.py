@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 import jwt
@@ -187,10 +188,12 @@ class AuthService:
         return raw_refresh_token
 
     @staticmethod
-    def create_access_token(user: User) -> str:
+    def create_access_token(user: User, device_id: UUID | None = None) -> str:
+        """A signed access token. A phone's token also names its device (``device_id``), so a
+        revoked phone's token is refused even while the worker has another device (MOB-2)."""
         settings = get_settings()
         now = datetime.now(UTC)
-        payload = {
+        payload: dict[str, Any] = {
             "sub": str(user.id),
             "employee_id": str(user.employee_id) if user.employee_id else None,
             "username": user.username,
@@ -199,6 +202,8 @@ class AuthService:
             "iat": int(now.timestamp()),
             "exp": int((now + timedelta(minutes=settings.ACCESS_TOKEN_MINUTES)).timestamp()),
         }
+        if device_id is not None:
+            payload["device_id"] = str(device_id)
         return jwt.encode(payload, settings.JWT_SECRET, algorithm="HS256")
 
     @staticmethod
@@ -242,10 +247,42 @@ class AuthService:
         return user
 
     @staticmethod
+    async def find_session(
+        session: AsyncSession, raw_refresh_token: str
+    ) -> tuple[UserSession, User] | None:
+        """The sign-in a refresh token belongs to, without changing it."""
+        row = (
+            await session.execute(
+                select(UserSession, User)
+                .join(User, UserSession.user_id == User.id)
+                .where(UserSession.token_hash == _hash_token(raw_refresh_token))
+            )
+        ).first()
+        return (row[0], row[1]) if row else None
+
+    @staticmethod
+    async def revoke_user_sessions(
+        session: AsyncSession, user_id: UUID, client: str | None = None
+    ) -> int:
+        """End every open sign-in of a user (only ``client``'s when given): their refresh
+        tokens stop working at once. Returns how many were ended."""
+        stmt = (
+            update(UserSession)
+            .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
+            .values(revoked_at=datetime.now(UTC))
+        )
+        if client is not None:
+            stmt = stmt.where(UserSession.client == client)
+        result = await session.execute(stmt)
+        await session.flush()
+        return int(getattr(result, "rowcount", 0) or 0)
+
+    @staticmethod
     async def refresh_tokens(
         session: AsyncSession,
         raw_refresh_token: str,
         audit: AuditHook | None = None,
+        device_id: UUID | None = None,
     ) -> tuple[User, str, str]:
         settings = get_settings()
         now = datetime.now(UTC)
@@ -306,7 +343,7 @@ class AuthService:
         session.add(new_session)
         await session.flush()
 
-        new_access_token = AuthService.create_access_token(user)
+        new_access_token = AuthService.create_access_token(user, device_id=device_id)
         return user, new_access_token, new_raw_token
 
     @staticmethod

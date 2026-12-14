@@ -4,7 +4,7 @@
 
 The machine-readable OpenAPI schema is exported in [`openapi-mobile.json`](openapi-mobile.json) (routes tagged `mobile`). Additive changes (new optional fields, new entity types) may appear at any time — **clients must ignore unknown fields and unknown entity types**. Breaking changes ship under a new API version path with at least 60 days' notice.
 
-- **Contract version:** `1` (recommended header `X-Contract-Version: 1`); document revision 1.5.0 (7 Dec 2026, see §14)
+- **Contract version:** `1` (recommended header `X-Contract-Version: 1`); document revision 1.5.1 (15 Dec 2026, see §14)
 - **Base path:** `/api/v1/mobile`
 - **Content type:** `application/json` over HTTPS (TLS only)
 
@@ -188,6 +188,8 @@ Used in two cases:
 ```
 > Always persist the newly returned `refresh_token` immediately. Reusing a previously rotated refresh token revokes the session for security.
 
+> Since rev 1.5.1 a refresh is also refused with `403 DEVICE_NOT_ACTIVE` when the sign-in did not start on the worker's currently bound phone (the phone was revoked, or another phone was bound since). Handle it like `DEVICE_NOT_ACTIVE` anywhere else: stop tracking, clear the session, show the login screen.
+
 ---
 
 ### 4.4 `POST /api/v1/mobile/auth/logout`
@@ -222,6 +224,7 @@ Fetches the latest active location tracking disclosure notice for the requested 
 
 - Show this notice before activating location tracking on first use.
 - Whenever `SETTINGS.location_policy_version` is greater than the version the worker last accepted, display the updated policy and require re-acceptance via `POST /mobile/consent` before resuming tracking.
+- `location_policy_version` is the version of the notice in force: the highest version Admin has published (since rev 1.5.1; it was always `1` before). When Admin publishes a new version, every worker with a bound phone gets a `SETTINGS` `UPSERT` through `/sync/changes` (priority 1). `GET /mobile/policy/location` returns that version, in the requested language when a copy exists, else in English.
 
 ---
 
@@ -979,4 +982,5 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 | 2026-11-25 | 1.2.0 | Owner decisions 19 and 25 Nov (Batch 7). Login lockout is `403 ACCOUNT_LOCKED` after 5 wrong passwords for 15 min, with `reason`, `locked_until` and `locked_until_local` in the body; `429 RATE_LIMITED` and `Retry-After` removed. Silent push not used in v1 (§7.4); `push_token` still accepted, unused. Weekly scorecard removed (`GET /mobile/me/scorecard`, `SCORECARD`). Gzip on responses over 1 KB when asked. A device mismatch raises an Admin alert. No other field changes. |
 | 2026-11-30 | 1.3.0 | `DAY_PLAN` gains `is_public_holiday` and `holiday_name` (optional, additive). A worker with scheduled work on a public holiday gets `WORKING` with planned times and alarm instead of `SKIPPED`. Planned times, break and standard hours resolve like attendance (time-rule scopes, crew break). Holiday add, move, rename and remove reach phones through `/sync/changes` (DEC-69, DEC-70). Note: `note-2026-11-30-contract-1.3.0.md`. |
 | 2026-12-02 | 1.4.0 | Behaviour only, no endpoint, field or code change: **no company default password, no auto-provisioning on first phone login.** Each account gets its own random temporary password from Admin (shown once, or on a printed slip); the first sign-in forces a change (`must_change_password`), and it expires after 7 days (`ACCOUNT_LOCKED`, `DEFAULT_PASSWORD_EXPIRED`). `CANNOT_REUSE_DEFAULT_PASSWORD` now means "same as the temporary password". `PASSWORD_TOO_SHORT` and `CANNOT_REUSE_DEFAULT_PASSWORD` are returned as `400` (they were a `500`). Note: `note-2026-12-02-contract-1.4.0-temporary-passwords.md`. |
+| 2026-12-15 | 1.5.1 | Behaviour only, no endpoint, field or code change (audit MOB-2, MOB-3). **A revoked phone stays revoked:** access tokens name their device, and a token or refresh from a phone that is no longer the bound one gets `403 DEVICE_NOT_ACTIVE`, even after the worker's new phone is bound; an Admin reset ends the old phone's sign-ins. `/mobile/auth/refresh` can now return `403 DEVICE_NOT_ACTIVE`. **Consent notice versions:** `SETTINGS.location_policy_version` is the real current version, a new version reaches bound phones as a `SETTINGS` change, and `GET /mobile/policy/location` no longer fails once two versions exist. Note: `note-2026-12-15-device-revoke-and-consent.md`. |
 | 2026-12-07 | 1.5.0 | Behaviour only, no endpoint, field or code change: **the company default password is back** (owner, 7 Dec 2026). New employees, imported accounts and Admin resets sign in with it (set by Admin; stored as a hash only) and must change it; it can't be kept (`CANNOT_REUSE_DEFAULT_PASSWORD`); 7-day expiry unchanged. No printed slips. Still no auto-provisioning. The lockout `detail` names its time zone. Note: `note-2026-12-07-contract-1.5.0-default-password.md`. |

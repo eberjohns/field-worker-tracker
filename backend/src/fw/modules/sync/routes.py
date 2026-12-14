@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -33,6 +33,29 @@ from fw.modules.sync.schemas import (
 from fw.modules.sync.service import SyncService
 
 router = APIRouter(prefix="/mobile", tags=["mobile"])
+
+
+# A sign-in is checked against the device bound when it started; this allows for the few
+# milliseconds between binding a new phone and starting its sign-in in the same request.
+_BINDING_TOLERANCE = timedelta(seconds=60)
+
+
+def started_on_device(started_at: datetime, device: RegisteredDevice) -> bool:
+    """Whether a sign-in that started at ``started_at`` can belong to ``device``: not if it
+    started before the device was bound, since it then belongs to an earlier phone (MOB-2)."""
+    return started_at >= device.registered_at - _BINDING_TOLERANCE
+
+
+def token_is_for_device(payload: dict[str, Any], device: RegisteredDevice) -> bool:
+    """A phone access token must be for the worker's active device (MOB-2). Tokens name their
+    device; one issued before this check existed (no ``device_id``) must postdate the binding."""
+    token_device = payload.get("device_id")
+    if token_device is not None:
+        return str(token_device) == str(device.id)
+    issued_at = payload.get("iat")
+    if not isinstance(issued_at, (int, float)):
+        return False
+    return started_on_device(datetime.fromtimestamp(issued_at, UTC), device)
 
 
 async def get_mobile_auth_context(
@@ -112,7 +135,7 @@ async def get_mobile_auth_context(
     )
     dev_res = await session.execute(dev_query)
     device = dev_res.scalar_one_or_none()
-    if not device:
+    if not device or not token_is_for_device(payload, device):
         raise AppError(
             code="DEVICE_NOT_ACTIVE",
             message="Device is revoked or not registered. Re-login required.",
@@ -191,10 +214,12 @@ async def mobile_refresh(
     request: MobileRefreshRequest,
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
+    device = await _device_for_refresh(session, request.refresh_token)
     _user, access_token, new_refresh_token = await AuthService.refresh_tokens(
         session=session,
         raw_refresh_token=request.refresh_token,
         audit=user_audit_hook(session),
+        device_id=device.id if device else None,
     )
     return {
         "access_token": access_token,
@@ -202,6 +227,37 @@ async def mobile_refresh(
         "expires_in": 900,
         "server_time_utc": datetime.now(UTC),
     }
+
+
+async def _device_for_refresh(
+    session: AsyncSession, raw_refresh_token: str
+) -> RegisteredDevice | None:
+    """The phone a mobile refresh is for: the worker's active device, and only when the sign-in
+    started on it. A sign-in from an earlier, revoked phone is refused, whatever devices the
+    worker has now (MOB-2). Unknown or web tokens are left to ``refresh_tokens``."""
+    found = await AuthService.find_session(session, raw_refresh_token)
+    if found is None:
+        return None
+    user_session, user = found
+    if user_session.client != "mobile" or user.employee_id is None:
+        return None
+    from sqlalchemy import select
+
+    device = (
+        await session.execute(
+            select(RegisteredDevice).where(
+                RegisteredDevice.employee_id == user.employee_id,
+                RegisteredDevice.is_active.is_(True),
+            )
+        )
+    ).scalar_one_or_none()
+    if device is None or not started_on_device(user_session.family_started_at, device):
+        raise AppError(
+            code="DEVICE_NOT_ACTIVE",
+            message="Device is revoked or not registered. Re-login required.",
+            status_code=403,
+        )
+    return device
 
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)

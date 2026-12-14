@@ -65,6 +65,15 @@ class TimeRuleChanged(DomainEvent):
 
 
 @dataclass
+class ConsentPolicyPublished(DomainEvent):
+    """A location notice version was published (MOB-3): phones get the new
+    ``SETTINGS.location_policy_version`` and ask the worker to accept it."""
+
+    version: int = 1
+    language: str = "en"
+
+
+@dataclass
 class EmployeeProfileChanged(DomainEvent):
     employee_id: UUID | None = None
 

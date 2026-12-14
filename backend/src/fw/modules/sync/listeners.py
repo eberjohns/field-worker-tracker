@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.events import (
     AccommodationBoundaryChanged,
+    ConsentPolicyPublished,
     EmployeeCountryChanged,
     EmployeeProfileChanged,
     HolidayChanged,
@@ -22,7 +23,7 @@ from fw.core.events import (
     event_bus,
 )
 from fw.modules.jobs import JobItem, Worksite
-from fw.modules.org import Accommodation, Employee, EmployeeReportingLine
+from fw.modules.org import Accommodation, Employee, EmployeeReportingLine, RegisteredDevice
 from fw.modules.scheduling import (
     BaseRosterEntry,
     BaseRosterTemplate,
@@ -632,6 +633,48 @@ async def handle_accommodation_boundary_changed(
 _registered = False
 
 
+async def handle_consent_policy_published(
+    event: ConsentPolicyPublished, session: AsyncSession
+) -> None:
+    """Send the new SETTINGS (with ``location_policy_version``) to every worker with a bound
+    phone, so the app shows the new notice and asks for acceptance (contract §5.1, MOB-3).
+    Workers without a phone get it with their first snapshot."""
+    employees = (
+        (
+            await session.execute(
+                select(Employee)
+                .join(RegisteredDevice, RegisteredDevice.employee_id == Employee.id)
+                .where(Employee.is_active.is_(True), RegisteredDevice.is_active.is_(True))
+            )
+        )
+        .scalars()
+        .unique()
+        .all()
+    )
+    by_country: dict[str, Any] = {}  # SETTINGS depend only on the worker's country
+    for emp in employees:
+        payload = by_country.get(emp.country)
+        if payload is None:
+            payload = await SyncService.build_settings_payload(session, emp)
+            by_country[emp.country] = payload
+        await SyncService.write_sync_change(
+            session=session,
+            employee_id=emp.id,
+            entity_type="SETTINGS",
+            entity_id="self",
+            entity_version=payload.location_policy_version,
+            op="UPSERT",
+            payload=payload.model_dump(mode="json"),
+            priority=1,
+        )
+    logger.info(
+        "consent_policy_settings_sent",
+        version=event.version,
+        language=event.language,
+        workers=len(employees),
+    )
+
+
 def register_sync_listeners() -> None:
     """Register all domain-event subscribers on the global event bus."""
     global _registered
@@ -647,3 +690,4 @@ def register_sync_listeners() -> None:
     event_bus.subscribe_sync(EmployeeProfileChanged, handle_employee_profile_changed)
     event_bus.subscribe_sync(EmployeeCountryChanged, handle_employee_country_changed)
     event_bus.subscribe_sync(AccommodationBoundaryChanged, handle_accommodation_boundary_changed)
+    event_bus.subscribe_sync(ConsentPolicyPublished, handle_consent_policy_published)

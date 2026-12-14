@@ -1,9 +1,9 @@
 {
-  "version": "1.74.2",
+  "version": "1.75.0",
   "major": 1,
-  "minor": 74,
-  "patch": 2,
-  "last_branch": "fix/pay-and-report-scope",
-  "last_commit": "f8407d1",
-  "updated_at": "2026-12-14T19:09:46.881686+00:00"
+  "minor": 75,
+  "patch": 0,
+  "last_branch": "fix/device-revoke-and-consent",
+  "last_commit": "4d300cc",
+  "updated_at": "2026-12-14T19:36:59.877415+00:00"
 }
