@@ -325,6 +325,17 @@ async def export_worksites_excel(
 
     workbook.close()
     filename = f"Worksites_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+    await AuditService.log_export(
+        session,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        export="worksites",
+        details={
+            "filters": {"q": q, "country": country, "is_active": effective_is_active},
+            "rows": len(worksites),
+            "file_name": filename,
+        },
+    )
     return StreamingResponse(
         io.BytesIO(output.getvalue()),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -710,6 +721,18 @@ async def export_boundaries(
         session=session,
         entity_type=entity_type,
         polygon_format=polygon_format,
+    )
+    await AuditService.log_export(
+        session,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        export="boundaries",
+        details={
+            "format": format,
+            "entity_type": entity_type,
+            "polygon_format": polygon_format,
+            "rows": len(items),
+        },
     )
     if format == "json":
         return [item.model_dump() for item in items]

@@ -22,6 +22,7 @@ from fw.modules.archive.schemas import (
     RetentionPurgeResult,
 )
 from fw.modules.archive.service import ArchiveService
+from fw.modules.audit import AuditService
 from fw.modules.identity import User, require_role
 
 archive_router = APIRouter(prefix="/admin/archives", tags=["admin-archive"])
@@ -76,7 +77,7 @@ async def get_archive_record(
 @archive_router.get("/{archive_id}/download")
 async def download_encrypted_archive(
     archive_id: UUID,
-    _user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> FileResponse:
     """Download the encrypted yearly archive file with integrity headers."""
@@ -94,6 +95,15 @@ async def download_encrypted_archive(
             status_code=404,
         )
 
+    await AuditService.log_export(
+        session,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        export="yearly_archive",
+        entity_type="ArchiveRecord",
+        entity_id=str(record.id),
+        details={"year": record.year, "file_name": record.file_name},
+    )
     headers = {
         "X-Checksum-SHA256": record.sha256_checksum,
         "X-Encryption-Algo": record.encryption_algo,

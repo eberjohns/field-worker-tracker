@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.db import get_db
 from fw.core.uploads import check_workbook, read_upload
+from fw.modules.audit import AuditService
 from fw.modules.identity import User, require_role
 from fw.modules.imports import (
     SHEET_REGISTRY,
@@ -242,6 +243,15 @@ async def download_error_report(
         )
 
     content = await ImportService.export_errors_xlsx(session, batch_id)
+    await AuditService.log_export(
+        session,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        export="import_errors",
+        entity_type="ImportBatch",
+        entity_id=str(batch_id),
+        details={"file_name": f"errors_{batch.filename}"},
+    )
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -359,7 +359,7 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | GET | `/api/v1/employees/{employee_id}/devices` | A | list employee devices |
 | GET | `/api/v1/employees/{employee_id}/documents` | any signed-in | list employee documents |
 | POST | `/api/v1/employees/{employee_id}/documents` | A | add or update employee document |
-| GET | `/api/v1/employees/{employee_id}/export-dsar` | any signed-in | export employee dsar |
+| GET | `/api/v1/employees/{employee_id}/export-dsar` | any signed-in (in scope) | export employee dsar; pay sheet only for Admin (DEC-47); audited `DATA_EXPORTED` |
 | POST | `/api/v1/employees/{employee_id}/grade-change` | A | change employee grade |
 | PATCH | `/api/v1/employees/{employee_id}/profile-details` | A | update employee profile details |
 | POST | `/api/v1/employees/{employee_id}/reactivate` | A | reactivate employee |
@@ -379,7 +379,7 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | GET | `/api/v1/exports/{export_id}` | any signed-in | get export status |
 | GET | `/api/v1/exports/{export_id}/download` | any signed-in | download export file |
 | GET | `/api/v1/generated-reports` | any signed-in | list generated reports |
-| GET | `/api/v1/generated-reports/{report_id}/download` | any signed-in | download generated report |
+| GET | `/api/v1/generated-reports/{report_id}/download` | any signed-in | download generated report; Admin gets the stored file, other roles a copy rebuilt with their scope (SEC-1); audited `DATA_EXPORTED` |
 | GET | `/api/v1/grades` | any signed-in | list grade codes |
 | GET | `/api/v1/groups` | any signed-in | list groups |
 | POST | `/api/v1/groups` | A | create group |

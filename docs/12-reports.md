@@ -149,8 +149,11 @@ File naming follows DEC-46:
 `<Company>_<Report>_<Country>_<Period>_generated-<datetime>.xlsx` (e.g. `FieldWorkerTracker_Payroll-Report_AE_2026-10_generated-20261116-071253.xlsx`), with `_APPROVED` suffix on approved final copies.
 
 Role visibility:
-- **Operational reports**: Admin, Engineer, Superintendent, Supervisor (in scope).
+- **Operational reports**: Admin, Engineer, Superintendent, Supervisor (in scope). The stored file covers every worker in the country, so only an Admin downloads it as stored; for the other roles the download is **rebuilt at that moment with the user's own scope** (DEC-57), the same workers as the live report page (pre-pilot audit SEC-1). The file name is the same; its filter line says "your crew and worksites only".
 - **Salary and cost reports** (`payroll`, `provisions-staff-cost`, `job-costing`): Strictly **ADMIN only** (Engineers, Superintendents, and Supervisors receive 403 Forbidden).
+
+Audit:
+Every export (report files, stored month-end reports, the employee and worksite exports, the roster and planner exports, the DSAR, import error reports, salary revision templates and archive downloads) writes a `DATA_EXPORTED` audit entry: who, the export, its filters or report, the number of rows where known, and when (pre-pilot audit PRIV-1).
 
 Notifications:
 In-app notifications are published to Admins and Engineers when the draft and approved month-end packages are ready.

@@ -1,9 +1,9 @@
 {
-  "version": "1.73.0",
+  "version": "1.74.0",
   "major": 1,
-  "minor": 73,
+  "minor": 74,
   "patch": 0,
-  "last_branch": "fix/archive-purge-guard",
-  "last_commit": "7e3f022",
-  "updated_at": "2026-12-14T18:39:17.268882+00:00"
+  "last_branch": "fix/pay-and-report-scope",
+  "last_commit": "2a47bf4",
+  "updated_at": "2026-12-14T19:01:19.678840+00:00"
 }

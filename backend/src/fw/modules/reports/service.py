@@ -14,6 +14,7 @@ from fw.adapters.storage import get_file_storage
 from fw.core.config import get_settings
 from fw.core.errors import AppError
 from fw.core.progress import report_progress
+from fw.modules.audit import AuditService
 from fw.modules.identity.models import User
 from fw.modules.notifications import NotificationService
 from fw.modules.payroll.models import PayrollRun
@@ -84,6 +85,17 @@ def with_report_country(spec: ReportDefinition, filters: ReportFilterParams) -> 
     if spec.is_cost_report and not filters.country:
         return filters.model_copy(update={"country": get_settings().DEPLOYMENT_COUNTRY})
     return filters
+
+
+def _json_safe(value: Any) -> Any:
+    """Request parameters as plain JSON for the audit entry."""
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    return str(value)
 
 
 class ReportService:
@@ -203,6 +215,21 @@ class ReportService:
             export.file_size_bytes = size_bytes
             export.file_hash = sha256_hash
             export.completed_at = datetime.now(UTC)
+            await AuditService.log_export(
+                session,
+                actor_user_id=current_user.id,
+                actor_role=current_user.role,
+                export="report",
+                entity_type="ReportExport",
+                entity_id=str(export.id),
+                details={
+                    "report_key": report_key,
+                    "format": fmt,
+                    "params": _json_safe(params),
+                    "rows": len(rows),
+                    "file_name": file_name,
+                },
+            )
             await session.commit()
 
             return ReportExportResponse(
@@ -265,6 +292,19 @@ class ReportService:
             raise AppError(code="FORBIDDEN", message="Access denied", status_code=403)
 
         content = await get_file_storage().read(export.file_ref)
+        await AuditService.log_export(
+            session,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            export="report_download",
+            entity_type="ReportExport",
+            entity_id=str(export.id),
+            details={
+                "report_key": export.report_key,
+                "format": export.format,
+                "file_name": export.file_name,
+            },
+        )
         mime = (
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             if export.format == "xlsx"
@@ -505,46 +545,95 @@ class ReportService:
                 status_code=403,
             )
 
-        storage = get_file_storage()
-        if not await storage.exists(r.file_ref):
-            # Self-healing: if file missing from disk, re-generate dynamically
-            try:
-                from fw.modules.reports.formatters.excel import generate_excel_report
-                from fw.modules.reports.registry import get_report_definition
-
-                spec = get_report_definition(r.report_key)
-                handler = HANDLERS[r.report_key]
-                fp = ReportFilterParams(
-                    country=r.country,
-                    date_from=r.period_start,
-                    date_to=r.period_end,
-                    payroll_run_id=r.payroll_run_id,
-                    year=r.period_start.year if r.period_start else None,
-                    month=r.period_start.month if r.period_start else None,
-                )
-                rows = await handler(session=session, filters=fp, scope=None)
-                applied = r.params or {
-                    "country": r.country,
-                    "period": f"{r.period_start} to {r.period_end}",
-                }
-                content = generate_excel_report(spec.columns, rows, applied, title=spec.name)
-                await storage.save(r.file_ref, content)
-            except Exception as e:
-                logger.warning("on_demand_regeneration_failed", error=str(e), file_ref=r.file_ref)
-                raise AppError(
-                    code="NOT_FOUND",
-                    message="Archived report file not found on storage",
-                    status_code=404,
-                ) from e
+        if user_role != "ADMIN":
+            # SEC-1: the stored file holds every worker in the country. Another role gets the
+            # same report rebuilt now with their own scope, as the live report pages do.
+            content, rows = await ReportService._build_generated_report(session, r, current_user)
+            scoped = True
         else:
+            content, rows = await ReportService._read_or_rebuild_generated_report(session, r)
+            scoped = False
+
+        await AuditService.log_export(
+            session,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            export="generated_report",
+            entity_type="GeneratedReport",
+            entity_id=str(r.id),
+            details={
+                "report_key": r.report_key,
+                "country": r.country,
+                "period_start": r.period_start.isoformat() if r.period_start else None,
+                "status": r.status,
+                "scoped": scoped,
+                "rows": rows,
+                "file_name": r.file_name,
+            },
+        )
+        mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        return content, r.file_name, mime
+
+    @staticmethod
+    def _generated_report_filters(r: GeneratedReport) -> ReportFilterParams:
+        return ReportFilterParams(
+            country=r.country,
+            date_from=r.period_start,
+            date_to=r.period_end,
+            payroll_run_id=r.payroll_run_id,
+            year=r.period_start.year if r.period_start else None,
+            month=r.period_start.month if r.period_start else None,
+        )
+
+    @staticmethod
+    async def _build_generated_report(
+        session: AsyncSession, r: GeneratedReport, current_user: User
+    ) -> tuple[bytes, int]:
+        """The stored report's query, run now with the caller's scope (DEC-57, SEC-1)."""
+        spec = get_report_definition(r.report_key)
+        handler = HANDLERS[r.report_key]
+        scope = await AccessScope.resolve(session, current_user)
+        rows = await handler(
+            session=session, filters=ReportService._generated_report_filters(r), scope=scope
+        )
+        applied = {**(r.params or {}), "scope": "your crew and worksites only"}
+        content = await asyncio.to_thread(
+            generate_excel_report, spec.columns, rows, applied, title=spec.name
+        )
+        return content, len(rows)
+
+    @staticmethod
+    async def _read_or_rebuild_generated_report(
+        session: AsyncSession, r: GeneratedReport
+    ) -> tuple[bytes, int | None]:
+        """The stored file (Admin); rebuilt unscoped and saved again when it is missing."""
+        storage = get_file_storage()
+        if await storage.exists(r.file_ref):
             try:
-                content = await storage.read(r.file_ref)
+                return await storage.read(r.file_ref), None
             except FileNotFoundError as e:
                 raise AppError(
                     code="NOT_FOUND",
                     message="Archived report file not found on storage",
                     status_code=404,
                 ) from e
-
-        mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        return content, r.file_name, mime
+        try:
+            spec = get_report_definition(r.report_key)
+            handler = HANDLERS[r.report_key]
+            rows = await handler(
+                session=session, filters=ReportService._generated_report_filters(r), scope=None
+            )
+            applied = r.params or {
+                "country": r.country,
+                "period": f"{r.period_start} to {r.period_end}",
+            }
+            content = generate_excel_report(spec.columns, rows, applied, title=spec.name)
+            await storage.save(r.file_ref, content)
+            return content, len(rows)
+        except Exception as e:
+            logger.warning("on_demand_regeneration_failed", error=str(e), file_ref=r.file_ref)
+            raise AppError(
+                code="NOT_FOUND",
+                message="Archived report file not found on storage",
+                status_code=404,
+            ) from e

@@ -57,8 +57,14 @@ def _write_sheet(
                 )
 
 
-async def generate_employee_dsar_excel(session: AsyncSession, employee_id: UUID) -> bytes:
-    """Generate multi-sheet Excel DSAR file for an employee."""
+async def generate_employee_dsar_excel(
+    session: AsyncSession, employee_id: UUID, *, include_pay: bool = False
+) -> bytes:
+    """Generate multi-sheet Excel DSAR file for an employee.
+
+    Pay (the Payroll Slips sheet) is included only when ``include_pay`` is set: DEC-47 keeps
+    pay to Admins, so the route sets it for an Admin only (pre-pilot audit PRIV-1).
+    """
     emp = await session.get(Employee, employee_id)
     if not emp:
         raise ValueError(f"Employee {employee_id} not found.")
@@ -160,40 +166,48 @@ async def generate_employee_dsar_excel(session: AsyncSession, employee_id: UUID)
         )
     _write_sheet(workbook, "Attendance Summary", att_headers, att_rows)
 
-    # 5. Payroll History Sheet
-    pay_stmt = (
-        select(PayrollRecord, PayrollRun)
-        .join(PayrollRun, PayrollRecord.payroll_run_id == PayrollRun.id)
-        .where(PayrollRecord.employee_id == employee_id)
-        .order_by(PayrollRun.period_start.desc())
-    )
-    pay_results = (await session.execute(pay_stmt)).all()
-    pay_headers = [
-        "Period Start",
-        "Period End",
-        "Standard Hours",
-        "Worked Hours",
-        "Gross Pay",
-        "OT1 Pay",
-        "OT2 Pay",
-        "Deductions",
-        "Net Pay",
-    ]
-    pay_rows = [
-        [
-            r.period_start,
-            r.period_end,
-            float(p.standard_hours) if p.standard_hours else 0.0,
-            float(p.worked_hours) if p.worked_hours else 0.0,
-            float(p.gross_pay) if p.gross_pay else 0.0,
-            float(p.ot1_amount) if p.ot1_amount else 0.0,
-            float(p.ot2_amount) if p.ot2_amount else 0.0,
-            float(p.missed_hours_deduction) if p.missed_hours_deduction else 0.0,
-            float(p.net_pay) if p.net_pay else 0.0,
+    # 5. Payroll History Sheet (Admin only, DEC-47)
+    if not include_pay:
+        _write_sheet(
+            workbook,
+            "Payroll Slips",
+            ["Note"],
+            [["Pay is included only in an export made by an Admin (DEC-47)."]],
+        )
+    else:
+        pay_stmt = (
+            select(PayrollRecord, PayrollRun)
+            .join(PayrollRun, PayrollRecord.payroll_run_id == PayrollRun.id)
+            .where(PayrollRecord.employee_id == employee_id)
+            .order_by(PayrollRun.period_start.desc())
+        )
+        pay_results = (await session.execute(pay_stmt)).all()
+        pay_headers = [
+            "Period Start",
+            "Period End",
+            "Standard Hours",
+            "Worked Hours",
+            "Gross Pay",
+            "OT1 Pay",
+            "OT2 Pay",
+            "Deductions",
+            "Net Pay",
         ]
-        for p, r in pay_results
-    ]
-    _write_sheet(workbook, "Payroll Slips", pay_headers, pay_rows)
+        pay_rows = [
+            [
+                r.period_start,
+                r.period_end,
+                float(p.standard_hours) if p.standard_hours else 0.0,
+                float(p.worked_hours) if p.worked_hours else 0.0,
+                float(p.gross_pay) if p.gross_pay else 0.0,
+                float(p.ot1_amount) if p.ot1_amount else 0.0,
+                float(p.ot2_amount) if p.ot2_amount else 0.0,
+                float(p.missed_hours_deduction) if p.missed_hours_deduction else 0.0,
+                float(p.net_pay) if p.net_pay else 0.0,
+            ]
+            for p, r in pay_results
+        ]
+        _write_sheet(workbook, "Payroll Slips", pay_headers, pay_rows)
 
     workbook.close()
     return output.getvalue()

@@ -264,6 +264,17 @@ async def export_employees_directory(
 
     workbook.close()
     filename = f"Employees_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+    await AuditService.log_export(
+        session,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        export="employee_directory",
+        details={
+            "filters": {"role": role, "country": country, "is_active": effective_is_active},
+            "rows": len(employees),
+            "file_name": filename,
+        },
+    )
     return StreamingResponse(
         io.BytesIO(output.getvalue()),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -288,10 +299,21 @@ async def export_employee_dsar(
                 status_code=403,
             )
 
-    excel_bytes = await generate_employee_dsar_excel(session, employee_id)
+    # DEC-47: pay is for Admins only, so another role's export leaves it out (audit PRIV-1).
+    include_pay = current_user.role == "ADMIN"
+    excel_bytes = await generate_employee_dsar_excel(session, employee_id, include_pay=include_pay)
     emp = await session.get(Employee, employee_id)
     tally = emp.tally_id if emp else str(employee_id)[:8]
     filename = f"DSAR_{tally}_{datetime.now(UTC).strftime('%Y%m%d')}.xlsx"
+    await AuditService.log_export(
+        session,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        export="employee_dsar",
+        entity_type="Employee",
+        entity_id=str(employee_id),
+        details={"tally_id": tally, "includes_pay": include_pay, "file_name": filename},
+    )
     return StreamingResponse(
         io.BytesIO(excel_bytes),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -426,6 +448,13 @@ async def export_hierarchy_violations(
     """Admin-only export of hierarchy violations to Excel (.xlsx)."""
     violations = await OrgService.get_hierarchy_violations(session=session)
     excel_bytes = OrgService.export_hierarchy_violations_excel(violations)
+    await AuditService.log_export(
+        session,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        export="hierarchy_violations",
+        details={"rows": len(violations), "file_name": "hierarchy_violations.xlsx"},
+    )
     return Response(
         content=excel_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
