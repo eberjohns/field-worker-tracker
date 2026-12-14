@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 14 Dec 2026, v1.72.0 (`docs/pre-pilot-audit`)._
+_Last updated: 15 Dec 2026, v1.73.0 (`fix/archive-purge-guard`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -129,7 +129,19 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
     - **(b) `day_close_delay_minutes`** (#89, merged and deployed, v1.69.0): **kept and used.** Day close waits that many minutes after each country's midnight (default 120, so 02:00 local; 0–720). Pending visits stay at midnight.
 18. **Country correction** (owner, 11 Dec, medium; #90, merged, v1.71.0, DEC-87): a country entered by mistake is corrected in place (no dated history, so every day reads it), only while the worker has no attendance days, phone events, approved payroll or move. Profile › *Correct the country…* (Admin; salary rows shown in the new currency with a confirmation checkbox; draft runs to re-run listed) and the import (same checks, re-checked at commit; the result lists each correction by name with "Salary now read in <currency>, check it"). Audited `CORRECT_EMPLOYEE_COUNTRY`. Mobile note: `docs/mobile/note-2026-12-11-country-correction.md` (no contract change). Also fixes #88's Profile not loading a pending move until the edit dialog was opened.
 
-19. **Pre-pilot audit** (owner, 11 Dec; `docs/pre-pilot-audit`, v1.72.0, this PR, review only): [`audit/2026-12-pre-pilot-audit.md`](../audit/2026-12-pre-pilot-audit.md). Eleven areas on `main` @ `abe023a`; every High and Critical re-checked by a second reviewer (no false positives). **1 Critical, 15 High, 73 Medium, 34 Low.** Pilot NO-GO list: PAY-1 (holidays and weekly offs deducted), PAY-3 (approving a stale draft), PAY-2 (leavers dropped, joiners paid in full), PRIV-1 (pay in the data export for non-Admins), SEC-1 (stored reports unscoped), MOB-3 (a second consent notice breaks phones), MOB-2 (a revoked phone works again), REL-1 (backups on the same server), REL-2 and REL-3 (silent job and backup failures, alert flood), PRIV-11 (server country and Saudi transfer basis), DOC-1 (archive purge ticked by default). **Waiting for the owner to choose which findings to fix**; each fix is a small PR from main, one at a time. Owner decisions are O10–O16 below.
+19. **Pre-pilot audit** (owner, 11 Dec; #91, merged, v1.72.0, review only): [`audit/2026-12-pre-pilot-audit.md`](../audit/2026-12-pre-pilot-audit.md). Eleven areas on `main` @ `abe023a`; every High and Critical re-checked by a second reviewer (no false positives). **1 Critical, 15 High, 73 Medium, 34 Low.** Pilot NO-GO list: PAY-1 (holidays and weekly offs deducted), PAY-3 (approving a stale draft), PAY-2 (leavers dropped, joiners paid in full), PRIV-1 (pay in the data export for non-Admins), SEC-1 (stored reports unscoped), MOB-3 (a second consent notice breaks phones), MOB-2 (a revoked phone works again), REL-1 (backups on the same server), REL-2 and REL-3 (silent job and backup failures, alert flood), PRIV-11 (server country and Saudi transfer basis), DOC-1 (archive purge ticked by default). **Owner chose the fixes on 15 Dec (item 20).** Owner decisions are O10–O16 below.
+
+20. **Audit fixes** (owner, 15 Dec; one small PR at a time from main, each with tests that fail before the fix; the owner merges before the next starts). Order:
+    1. **DOC-1, archive purge guard** (`fix/archive-purge-guard`, v1.73.0, this PR): the archive dialog never ticks the purge; purging needs the typed text `PURGE <year>`, is refused until 13 months after the year ends (DEC-38), and deletes only the rows of the archive made in the same transaction (counts compared; on any difference or failure nothing is deleted and the new file is removed). The archive now holds every column of events, site visits and tracking gaps. Runbooks 05 §2 and 10 §1 rewritten.
+    2. PRIV-1 + SEC-1: pay only for roles allowed to see it; stored attendance reports scoped like the live lists; every export audited.
+    3. MOB-2 (a revoked phone stays revoked) and MOB-3 (a second consent notice must not break onboarding).
+    4. PAY-3: approving a stale draft is refused, with a re-run offered.
+    5. PAY-1 (bug part only): a partly worked day never gets both overtime and a deduction for the same hours.
+    6. REL-2 + REL-3 (with item 15): one failing job doesn't block later day closes; one alert per failure, not per minute; the dashboard shows a failed backup or a stopped job runner.
+    7. REL-1 + PRIV-11 docs: the docs say what is true today (Contabo, one daily backup on the same server); off-server backup and data location as open client items; backups every 6 hours if the cost is small.
+    Then: list the remaining High findings with a suggested order. **PAY-1 holiday rules and PAY-2 wait for O10 and O11.**
+
+**Owner checks (archive purge guard, DOC-1):** Settings › Archive & Retention › Run Yearly Archive: the delete box is unticked; for 2025 or 2026 it is disabled with "It can be deleted from …"; for an older year, ticking it asks for `PURGE <year>` and the button stays off until it is typed exactly. Running the archive without the box deletes nothing.
 
 **Owner checks (day close wait):** after the deploy, Settings › System › Scheduled jobs shows `day_close_AE` and `day_close_SA` running shortly after 02:00 Dubai and Riyadh time, and the pending visits jobs at midnight. Changing `day_close_delay_minutes` in Settings to 0 brings day close back to midnight; 721 or text is refused.
 

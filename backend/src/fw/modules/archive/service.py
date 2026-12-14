@@ -4,7 +4,7 @@ import asyncio
 import gzip
 import json
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -58,6 +58,41 @@ def _remove_archive_file(file_path_str: str) -> None:
         os.remove(file_path_str)
 
 
+# DEC-38: raw location data stays live for 13 months after the end of its year's last day.
+LIVE_MONTHS_AFTER_YEAR_END = 13
+
+
+def purge_allowed_from(year: int) -> date:
+    """The first day a year's raw location data may be purged: 13 months after 31 Dec (DEC-38)."""
+    month_index = 12 + LIVE_MONTHS_AFTER_YEAR_END  # months after 1 Jan of `year`
+    return date(year + month_index // 12, month_index % 12 + 1, 1)
+
+
+def purge_confirmation_text(year: int) -> str:
+    return f"PURGE {year}"
+
+
+def check_purge_allowed(year: int, confirmation: str | None, today: date) -> None:
+    """Refuse a purge without the typed confirmation, or inside the live window (DOC-1)."""
+    expected = purge_confirmation_text(year)
+    if (confirmation or "").strip() != expected:
+        raise AppError(
+            code="PURGE_CONFIRMATION_REQUIRED",
+            message=f'Purging deletes live data for good. Type "{expected}" to confirm.',
+            status_code=400,
+        )
+    allowed_from = purge_allowed_from(year)
+    if today < allowed_from:
+        raise AppError(
+            code="PURGE_TOO_RECENT",
+            message=(
+                f"Location data for {year} stays live for 13 months (DEC-38). "
+                f"It can be purged from {allowed_from.isoformat()}."
+            ),
+            status_code=409,
+        )
+
+
 class ArchiveService:
     """Orchestrates creation, cryptographic verification, retention purge, and anonymisation."""
 
@@ -65,10 +100,18 @@ class ArchiveService:
     async def create_yearly_archive(
         session: AsyncSession,
         year: int,
-        purge_live_events: bool = True,
+        purge_live_events: bool = False,
         actor_id: UUID | None = None,
+        purge_confirmation: str | None = None,
+        today: date | None = None,
     ) -> ArchiveRecord:
-        """Export calendar year's events and visits, encrypt with AES-256-GCM, verify, and purge."""
+        """Export a year's events, visits and tracking gaps, encrypt, verify, and optionally purge.
+
+        The purge (DOC-1) is never the default. It needs the typed confirmation
+        ``PURGE <year>``, is refused while the year is inside the 13 months kept live (DEC-38),
+        and deletes only what the archive holds: the same rows, counted, in the same
+        transaction; any difference or failure deletes nothing.
+        """
         settings = get_settings()
         current_year = datetime.now(UTC).year
         if year > current_year:
@@ -77,23 +120,28 @@ class ArchiveService:
                 message=f"Cannot archive future year {year}.",
                 status_code=400,
             )
+        if purge_live_events:
+            check_purge_allowed(year, purge_confirmation, today or datetime.now(UTC).date())
 
         logger.info("Starting yearly archive", year=year, purge_live=purge_live_events)
         await allow_long_statements(session)  # a year of events: past the 30 s timeout (M7)
 
-        # 1. Query records
+        # 1. Query records: the same filters the purge uses
         events = await ArchiveRepository.query_year_events(session, year)
         visits = await ArchiveRepository.query_year_visits(session, year)
+        gaps = await ArchiveRepository.query_year_gaps(session, year)
 
         payload_obj: dict[str, Any] = {
             "metadata": {
                 "year": year,
                 "event_count": len(events),
                 "visit_count": len(visits),
+                "gap_count": len(gaps),
                 "generated_at": datetime.now(UTC).isoformat(),
             },
             "events": events,
             "visits": visits,
+            "tracking_gaps": gaps,
         }
         json_bytes = json.dumps(payload_obj, ensure_ascii=False).encode("utf-8")
         compressed_bytes = gzip.compress(json_bytes)
@@ -126,11 +174,41 @@ class ArchiveService:
                 status_code=500,
             ) from err
 
-        # 5. Purge from live database if requested
+        # 5. Purge from live database if requested: only exactly what the archive holds
         purged_counts: dict[str, int] = {}
         purged_at: datetime | None = None
         if purge_live_events:
-            purged_counts = await ArchiveRepository.purge_year_records(session, year)
+            archived = {
+                "events_purged": len(events),
+                "visits_purged": len(visits),
+                "gaps_purged": len(gaps),
+            }
+            try:
+                purged_counts = await ArchiveRepository.purge_year_records(session, year)
+            except Exception as err:
+                await session.rollback()
+                await asyncio.to_thread(_remove_archive_file, file_path_str)
+                logger.error("Archive purge failed", year=year, error_type=type(err).__name__)
+                raise AppError(
+                    code="ARCHIVE_PURGE_FAILED",
+                    message=(
+                        f"The purge for {year} failed, so nothing was archived or deleted. "
+                        "Run the archive without purging, and report the problem."
+                    ),
+                    status_code=409,
+                ) from err
+            if purged_counts != archived:
+                await session.rollback()
+                await asyncio.to_thread(_remove_archive_file, file_path_str)
+                raise AppError(
+                    code="ARCHIVE_PURGE_MISMATCH",
+                    message=(
+                        f"The purge for {year} would delete rows that are not in the archive "
+                        f"(archived {archived}, would delete {purged_counts}), so nothing was "
+                        "deleted. Run it again."
+                    ),
+                    status_code=409,
+                )
             purged_at = datetime.now(UTC)
 
         # 6. Save ArchiveRecord
@@ -151,6 +229,7 @@ class ArchiveService:
             details={
                 "event_count": len(events),
                 "visit_count": len(visits),
+                "gap_count": len(gaps),
                 "purged_details": purged_counts,
             },
         )

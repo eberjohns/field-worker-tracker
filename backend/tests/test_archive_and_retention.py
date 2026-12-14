@@ -136,6 +136,7 @@ async def test_archive_creation_verification_and_purge():
             session=session,
             year=test_year,
             purge_live_events=True,
+            purge_confirmation=f"PURGE {test_year}",
         )
 
         assert record.year == test_year

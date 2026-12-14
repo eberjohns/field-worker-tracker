@@ -1,10 +1,11 @@
 """Repository for archive records and retention data pruning."""
 
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.modules.archive.models import ArchiveRecord
@@ -13,6 +14,46 @@ from fw.modules.events import MobileEventLog, StreamTicket
 from fw.modules.notifications import Alert
 from fw.modules.org import Employee, EmployeeDocument
 from fw.modules.sync import SyncChange
+
+# The geometry is derived from latitude and longitude, which the archive keeps.
+_DERIVED_EVENT_COLUMNS = frozenset({"geom"})
+
+
+def _json_value(value: Any) -> Any:
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, (UUID, Decimal)):
+        return str(value)
+    if isinstance(value, (list, tuple)):
+        return [_json_value(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _json_value(v) for k, v in value.items()}
+    return str(value)
+
+
+def _row_to_dict(row: Any, skip: frozenset[str] = frozenset()) -> dict[str, Any]:
+    """Every mapped column of a row, JSON-safe, so the archive loses no field (DOC-1)."""
+    mapper = inspect(row).mapper
+    return {
+        attr.columns[0].name: _json_value(getattr(row, attr.key))
+        for attr in mapper.column_attrs
+        if attr.columns[0].name not in skip
+    }
+
+
+def _year_events_filter(year: int) -> tuple[Any, ...]:
+    start_dt = datetime(year, 1, 1, tzinfo=UTC)
+    end_dt = datetime(year + 1, 1, 1, tzinfo=UTC)
+    return (
+        MobileEventLog.event_timestamp_utc >= start_dt,
+        MobileEventLog.event_timestamp_utc < end_dt,
+    )
+
+
+def _year_work_date_filter(column: Any, year: int) -> tuple[Any, ...]:
+    return (column >= date(year, 1, 1), column <= date(year, 12, 31))
 
 
 class ArchiveRepository:
@@ -57,108 +98,59 @@ class ArchiveRepository:
     async def query_year_events(
         session: AsyncSession, year: int, limit: int | None = None
     ) -> list[dict[str, Any]]:
-        start_dt = datetime(year, 1, 1, 0, 0, 0, tzinfo=UTC)
-        end_dt = datetime(year + 1, 1, 1, 0, 0, 0, tzinfo=UTC)
-
+        """Every column of the year's events (UTC year), the same rows the purge deletes."""
         stmt = (
             select(MobileEventLog)
-            .where(
-                MobileEventLog.event_timestamp_utc >= start_dt,
-                MobileEventLog.event_timestamp_utc < end_dt,
-            )
+            .where(*_year_events_filter(year))
             .order_by(MobileEventLog.event_timestamp_utc.asc())
         )
         if limit:
             stmt = stmt.limit(limit)
-
         res = await session.execute(stmt)
-        events = res.scalars().all()
-
-        records: list[dict[str, Any]] = []
-        for ev in events:
-            records.append(
-                {
-                    "event_id": str(ev.event_id),
-                    "employee_id": str(ev.employee_id),
-                    "device_id": str(ev.device_id),
-                    "event_type": ev.event_type,
-                    "event_timestamp_utc": ev.event_timestamp_utc.isoformat(),
-                    "latitude": float(ev.latitude) if ev.latitude is not None else None,
-                    "longitude": float(ev.longitude) if ev.longitude is not None else None,
-                    "accuracy_meters": ev.accuracy_meters,
-                    "processing_status": ev.processing_status,
-                    "server_verdict": ev.server_verdict,
-                    "server_site_id": str(ev.server_site_id) if ev.server_site_id else None,
-                }
-            )
-        return records
+        return [_row_to_dict(ev, skip=_DERIVED_EVENT_COLUMNS) for ev in res.scalars().all()]
 
     @staticmethod
     async def query_year_visits(
         session: AsyncSession, year: int, limit: int | None = None
     ) -> list[dict[str, Any]]:
-        start_date = date(year, 1, 1)
-        end_date = date(year, 12, 31)
-
-        stmt = select(SiteVisit).where(
-            SiteVisit.work_date >= start_date, SiteVisit.work_date <= end_date
-        )
+        """Every column of the year's site visits (local work date), as the purge deletes them."""
+        stmt = select(SiteVisit).where(*_year_work_date_filter(SiteVisit.work_date, year))
         if limit:
             stmt = stmt.limit(limit)
-
         res = await session.execute(stmt)
-        visits = res.scalars().all()
+        return [_row_to_dict(v) for v in res.scalars().all()]
 
-        records: list[dict[str, Any]] = []
-        for v in visits:
-            records.append(
-                {
-                    "id": str(v.id),
-                    "employee_id": str(v.employee_id),
-                    "work_date": v.work_date.isoformat(),
-                    "worksite_id": str(v.worksite_id),
-                    "entry_at": v.entry_at.isoformat() if v.entry_at else None,
-                    "exit_at": v.exit_at.isoformat() if v.exit_at else None,
-                    "duration_minutes": v.duration_minutes,
-                    "counts_as_completed": v.counts_as_completed,
-                }
-            )
-        return records
+    @staticmethod
+    async def query_year_gaps(
+        session: AsyncSession, year: int, limit: int | None = None
+    ) -> list[dict[str, Any]]:
+        """Every column of the year's tracking gaps (local work date), as the purge deletes them."""
+        stmt = select(TrackingGap).where(*_year_work_date_filter(TrackingGap.work_date, year))
+        if limit:
+            stmt = stmt.limit(limit)
+        res = await session.execute(stmt)
+        return [_row_to_dict(g) for g in res.scalars().all()]
 
     @staticmethod
     async def purge_year_records(session: AsyncSession, year: int) -> dict[str, int]:
-        """Purge raw events and granular visits for the given archived year."""
-        start_dt = datetime(year, 1, 1, 0, 0, 0, tzinfo=UTC)
-        end_dt = datetime(year + 1, 1, 1, 0, 0, 0, tzinfo=UTC)
-        start_date = date(year, 1, 1)
-        end_date = date(year, 12, 31)
-
+        """Purge the year's tracking gaps, site visits and events: the rows the archive holds."""
         # Set administrative bypass for append-only trigger on mobile_event_logs
         await session.execute(text("SET LOCAL fwt.bypass_immutability = 'on'"))
 
         # 1. Purge tracking gaps for the year
         del_gaps = await session.execute(
-            delete(TrackingGap).where(
-                TrackingGap.work_date >= start_date, TrackingGap.work_date <= end_date
-            )
+            delete(TrackingGap).where(*_year_work_date_filter(TrackingGap.work_date, year))
         )
         gaps_count = int(getattr(del_gaps, "rowcount", 0) or 0)
 
         # 2. Purge site visits for the year (which reference mobile_event_logs)
         del_visits = await session.execute(
-            delete(SiteVisit).where(
-                SiteVisit.work_date >= start_date, SiteVisit.work_date <= end_date
-            )
+            delete(SiteVisit).where(*_year_work_date_filter(SiteVisit.work_date, year))
         )
         visits_count = int(getattr(del_visits, "rowcount", 0) or 0)
 
         # 3. Purge mobile_event_logs for the year
-        del_events = await session.execute(
-            delete(MobileEventLog).where(
-                MobileEventLog.event_timestamp_utc >= start_dt,
-                MobileEventLog.event_timestamp_utc < end_dt,
-            )
-        )
+        del_events = await session.execute(delete(MobileEventLog).where(*_year_events_filter(year)))
         events_count = int(getattr(del_events, "rowcount", 0) or 0)
 
         await session.flush()

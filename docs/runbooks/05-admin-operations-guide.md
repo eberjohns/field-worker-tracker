@@ -8,32 +8,38 @@ This guide provides step-by-step operating instructions for System Administrator
 ## 2. Yearly Archive Execution & Verification
 
 ### Purpose & Schedule
-Per **DEC-38** and **docs/14-nonfunctional.md**, raw location events (`mobile_event_logs`), raw site visits, and tracking gaps from previous calendar years must be archived and purged once the financial/payroll year is closed. Daily attendance summaries, monthly payroll snapshots, and audit logs are retained live for 7 years.
+Per **DEC-38**, raw location data (events in `mobile_event_logs`, `site_visits` and `tracking_gaps`) stays live for **13 months after the end of its year**, then is archived and may be deleted from the live database. Daily attendance summaries, monthly payroll snapshots and audit logs stay live for 7 years.
 
-### Step 2.1: Trigger Archive Package Creation
-1. Navigate to **Admin Settings** > **Archive & Retention** in the React Dashboard (or execute via API).
-2. Enter the calendar year to archive (e.g. `2024` or `2025`).
-3. Click **"Run Yearly Archive"**.
-4. The backend:
-   - Queries all raw mobile event logs and derived site visits/gaps for the specified year.
-   - Serializes records to JSON.
-   - Encrypts the payload using **AES-256-GCM** (PyCA cryptography) with a unique 96-bit nonce and 16-byte authentication tag.
-   - Computes the **SHA-256 checksum** of the encrypted artifact.
-   - Stores the encrypted archive file (`archives/archive_{year}_{timestamp}.enc`) on disk and registers metadata in `archive_records`.
+- **Every 1 January** the worker archives the previous year automatically, **without deleting anything**.
+- **Deleting a year from the live database** is a separate, manual Admin choice (below). It is possible only from **1 February two years later** (for 2025: from 1 Feb 2027), and only once counsel and the client have agreed the retention period (DEC-38).
 
-### Step 2.2: Download and Store Offsite Copy
-1. In the **Archive Records & Yearly Packages** table, locate the newly generated archive.
-2. Click **"Download Encrypted Package"**.
-3. Move the downloaded `.enc` package to secondary enterprise cloud storage (e.g. Azure Blob Storage with immutability policy enabled).
+### Step 2.1: Create an archive
+1. Go to **Settings** > **Archive & Retention** and click **Run Yearly Archive**.
+2. Enter the calendar year. Leave **"Also delete this year from the live database"** unticked (the default).
+3. Click **Create Archive**. The server:
+   - reads every column of that year's events (by UTC time), site visits and tracking gaps (by local work date);
+   - compresses and encrypts them with **AES-256-GCM**, computes the **SHA-256** checksum and test-decrypts the file;
+   - saves `fwt_archive_{year}_{timestamp}.enc` under `ARCHIVE_STORAGE_PATH` and lists it in **Archived Year Packages**.
 
-### Step 2.3: Verify Archive Integrity
-Before purging data from the live database, verify that the encrypted file has not been corrupted and can be decrypted:
-1. Click **"Verify Checksum & Integrity"** in the UI.
-2. The system recalculates the SHA-256 hash against disk, decrypts the first payload sample using the encryption key, and confirms the status as `VERIFIED`.
+### Step 2.2: Download and store an off-server copy
+1. In **Archived Year Packages**, click **Download** on the new archive.
+2. Store the `.enc` file off the server, with the `ARCHIVE_ENCRYPTION_KEY` kept separately (runbook 10 §2). An archive can't be opened without its key.
 
-### Step 2.4: Execute Year Purge
-1. Once verified, click **"Purge Live Records"** (requires Admin confirmation).
-2. The system executes a transactional purge with `SET LOCAL fwt.bypass_immutability = 'on'`, safely purging historical raw events, visits, and gaps for that calendar year while logging the event in `audit_logs`.
+### Step 2.3: Verify the archive
+Click **Verify** on the archive. The server checks the SHA-256 checksum of the file on disk and decrypts it; the status becomes `VERIFIED`.
+
+### Step 2.4: Delete the year from the live database (manual, confirmed)
+Only after Steps 2.1–2.3, and only when the year is past its 13 months:
+1. Click **Run Yearly Archive** again and enter the year.
+2. Tick **"Also delete this year from the live database"**. Before 1 February two years later the box is disabled, and the dialog says from when it is allowed.
+3. Type the confirmation shown, for example `PURGE 2025`, and click **Create Archive and Delete Live Data**.
+4. The server makes a **new** archive and deletes, in the same transaction, exactly the rows that archive holds. It refuses, and deletes nothing, when:
+   - the confirmation text is missing or wrong (`PURGE_CONFIRMATION_REQUIRED`);
+   - the year is still inside its 13 months (`PURGE_TOO_RECENT`);
+   - the delete would remove a different number of rows than the archive holds (`ARCHIVE_PURGE_MISMATCH`);
+   - the delete fails (`ARCHIVE_PURGE_FAILED`), for example because a worker's last known position still points at an event of that year (audit finding PRIV-5).
+   In each case the new archive file is removed too; the archives made earlier stay.
+5. Download and verify the new archive (Steps 2.2 and 2.3). The deletion is recorded in the audit log (`YEARLY_ARCHIVE_CREATED` with `"purged": true`).
 
 ---
 

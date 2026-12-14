@@ -4478,7 +4478,7 @@ export interface paths {
         put?: never;
         /**
          * Generate Archive
-         * @description Trigger yearly data archive, compute SHA-256, encrypt with AES-256-GCM, and optionally purge live records.
+         * @description Archive a year (events, visits, tracking gaps), encrypt with AES-256-GCM, verify; purge only when confirmed.
          */
         post: operations["generate_archive_api_v1_admin_archives_generate_post"];
         delete?: never;
@@ -4916,10 +4916,15 @@ export interface components {
             year: number;
             /**
              * Purge Live Events
-             * @description Whether to purge the archived raw events/visits from live database after verification
-             * @default true
+             * @description Also delete the archived events, site visits and tracking gaps from the live database. Off by default; needs purge_confirmation and a year at least 13 months old (DEC-38).
+             * @default false
              */
             purge_live_events: boolean;
+            /**
+             * Purge Confirmation
+             * @description Required when purging: the text "PURGE <year>", for example "PURGE 2024".
+             */
+            purge_confirmation?: string | null;
         };
         /**
          * ArchiveVerificationResult

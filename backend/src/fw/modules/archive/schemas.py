@@ -33,8 +33,17 @@ class ArchiveTriggerRequest(BaseModel):
 
     year: int = Field(..., ge=2020, le=2100, description="Calendar year to archive")
     purge_live_events: bool = Field(
-        default=True,
-        description="Whether to purge the archived raw events/visits from live database after verification",
+        default=False,
+        description=(
+            "Also delete the archived events, site visits and tracking gaps from the live "
+            "database. Off by default; needs purge_confirmation and a year at least 13 months "
+            "old (DEC-38)."
+        ),
+    )
+    purge_confirmation: str | None = Field(
+        default=None,
+        max_length=20,
+        description='Required when purging: the text "PURGE <year>", for example "PURGE 2024".',
     )
 
 

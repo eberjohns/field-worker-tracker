@@ -295,7 +295,7 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | PATCH | `/api/v1/accommodations/{acc_id}` | A E | update accommodation |
 | PUT | `/api/v1/accommodations/{accommodation_id}/boundary` | A E | update accommodation boundary |
 | GET | `/api/v1/admin/archives` | A | list archives |
-| POST | `/api/v1/admin/archives/generate` | A | generate archive |
+| POST | `/api/v1/admin/archives/generate` | A | archive a year (events, site visits, tracking gaps); body `{year, purge_live_events=false, purge_confirmation}`. A purge needs `purge_confirmation` = `"PURGE <year>"` (else 400 `PURGE_CONFIRMATION_REQUIRED`), a year 13 months past its end (else 409 `PURGE_TOO_RECENT`, DEC-38), and deletes only the rows of this archive (else 409 `ARCHIVE_PURGE_MISMATCH` / `ARCHIVE_PURGE_FAILED`, nothing deleted) |
 | GET | `/api/v1/admin/archives/{archive_id}` | A | get archive record |
 | GET | `/api/v1/admin/archives/{archive_id}/download` | A | download encrypted archive |
 | POST | `/api/v1/admin/archives/{archive_id}/verify` | A | verify archive integrity |
