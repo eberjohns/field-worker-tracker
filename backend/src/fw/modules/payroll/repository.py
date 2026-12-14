@@ -1,17 +1,22 @@
 """Repository for Payroll, Salary Revisions, and Job Cost Allocations."""
 
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import delete, extract, func, select, update
+from sqlalchemy import delete, extract, func, or_, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from fw.core.progress import fetch_rows_in_parts
-from fw.modules.attendance.models import AttendanceCalculation, AttendanceRecord
+from fw.modules.attendance.models import (
+    AttendanceApproval,
+    AttendanceCalculation,
+    AttendanceManualTime,
+    AttendanceRecord,
+)
 from fw.modules.jobs.models import JobItem, JobOccurrence, Worksite, WorksiteSupervisor
 from fw.modules.org import employee_country_on
 from fw.modules.org.models import Employee, EmployeeReportingLine
@@ -481,6 +486,79 @@ class PayrollRepository:
         )
         # In parts, so the API keeps answering while 14,000 rows load (Batch 9 step 4).
         return [(row[0], row[1]) for row in await fetch_rows_in_parts(session, stmt)]
+
+    @staticmethod
+    async def attendance_changed_since(
+        session: AsyncSession,
+        period_start: date,
+        period_end: date,
+        country: str,
+        since: datetime,
+    ) -> list[tuple[str, date, datetime]]:
+        """The month's attendance days that changed after ``since`` (PAY-3): a new calculation
+        (recalculation, manual time, overtime or absence decision), a review decision, a manual
+        time entry, or any edit of the day's record. Returns (tally ID, work date, last change),
+        newest first. Same days and country rule as the draft reads."""
+        calc_at = (
+            select(func.max(AttendanceCalculation.calculated_at))
+            .where(AttendanceCalculation.attendance_record_id == AttendanceRecord.id)
+            .scalar_subquery()
+        )
+        approval_at = (
+            select(func.max(AttendanceApproval.created_at))
+            .where(AttendanceApproval.attendance_id == AttendanceRecord.id)
+            .scalar_subquery()
+        )
+        manual_at = (
+            select(func.max(AttendanceManualTime.created_at))
+            .where(
+                AttendanceManualTime.employee_id == AttendanceRecord.employee_id,
+                AttendanceManualTime.work_date == AttendanceRecord.work_date,
+            )
+            .scalar_subquery()
+        )
+        last_change = func.greatest(
+            AttendanceRecord.updated_at,
+            func.coalesce(calc_at, AttendanceRecord.updated_at),
+            func.coalesce(approval_at, AttendanceRecord.updated_at),
+            func.coalesce(manual_at, AttendanceRecord.updated_at),
+        )
+        stmt = (
+            select(Employee.tally_id, AttendanceRecord.work_date, last_change.label("changed_at"))
+            .join(Employee, AttendanceRecord.employee_id == Employee.id)
+            .where(
+                AttendanceRecord.work_date >= period_start,
+                AttendanceRecord.work_date <= period_end,
+                employee_country_on(AttendanceRecord.work_date) == country,
+                last_change > since,
+            )
+            .order_by(last_change.desc(), Employee.tally_id, AttendanceRecord.work_date)
+        )
+        return [(r[0], r[1], r[2]) for r in (await session.execute(stmt)).all()]
+
+    @staticmethod
+    async def leave_changed_since(
+        session: AsyncSession,
+        period_start: date,
+        period_end: date,
+        country: str,
+        since: datetime,
+    ) -> int:
+        """Leave overlapping the month that was approved, or changed after approval, since
+        ``since`` (PAY-3). Leave still requested or rejected doesn't change the draft."""
+        stmt = (
+            select(func.count(LeaveRequest.id))
+            .join(Employee, LeaveRequest.employee_id == Employee.id)
+            .where(
+                employee_country_on(period_start) == country,
+                LeaveRequest.from_date <= period_end,
+                LeaveRequest.to_date >= period_start,
+                # approved now, or approved before and since cancelled or edited
+                or_(LeaveRequest.status == "APPROVED", LeaveRequest.approved_at.is_not(None)),
+                or_(LeaveRequest.updated_at > since, LeaveRequest.approved_at > since),
+            )
+        )
+        return int(await session.scalar(stmt) or 0)
 
     @staticmethod
     async def get_leave_requests_for_period(

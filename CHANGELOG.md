@@ -1,6 +1,15 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.76.0] - 2026-12-15
+### Fixed
+- **Out-of-date payroll drafts can't be approved** (pre-pilot audit PAY-3). Before, a decision made after the draft was run (overtime approved, an absence decided, a recalculation, manual time, leave approved) was ignored, and approval locked the month on the old figures.
+  - Approval now returns 409 `PAYROLL_DRAFT_STALE` when any of the month's attendance changed after the draft was run (a new calculation, a review decision, manual times or an edit of the day), or leave overlapping the month was approved or changed. The message gives the number of days with examples (Tally ID and date) and says to re-run; the body also carries the run's month and country.
+  - The Payroll page closes the approve dialog and offers *Re-run draft* in one click.
+### Added
+- Settings › Consent Policies › Publish: a warning that phones stop tracking until each worker accepts the new notice, so publish outside working hours (owner, 15 Dec).
+- PROJECT-STATUS: MOB-8 queued as a small PR after fix 7.
+
 ## [1.75.0] - 2026-12-15
 ### Fixed
 - **A revoked phone stays revoked** (pre-pilot audit MOB-2). Before, once a worker's new phone was bound, the old phone's tokens and refresh token worked again, and its uploads were stored under the new phone.

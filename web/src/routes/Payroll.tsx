@@ -518,9 +518,9 @@ export const Payroll: React.FC = () => {
     }
   };
 
-  const handleRerunDraft = async () => {
+  const handleRerunDraft = async (alreadyConfirmed = false) => {
     if (!selectedRunDetail || !isAdmin) return;
-    if (!(await dialogs.confirm({ title: "Re-run payroll draft?", message: `Re-run draft for ${selectedRunDetail.run.period_start} to ${selectedRunDetail.run.period_end}? This will increment Run No and recalculate with latest approved attendance.`, confirmLabel: "Re-run draft" }))) {
+    if (!alreadyConfirmed && !(await dialogs.confirm({ title: "Re-run payroll draft?", message: `Re-run draft for ${selectedRunDetail.run.period_start} to ${selectedRunDetail.run.period_end}? This will increment Run No and recalculate with latest approved attendance.`, confirmLabel: "Re-run draft" }))) {
       return;
     }
     try {
@@ -586,7 +586,22 @@ export const Payroll: React.FC = () => {
         await fetchRunDetail(selectedRunId);
       } else {
         const err = await res.json();
-        toast.error(err, "Failed to approve payroll run.");
+        if (err?.code === "PAYROLL_DRAFT_STALE") {
+          // PAY-3: attendance or leave changed after this draft was run; approving would
+          // lock the month on old figures. Offer the re-run instead.
+          setApproveModalOpen(false);
+          if (
+            await dialogs.confirm({
+              title: "This draft is out of date",
+              message: err.detail ?? "Attendance changed after this draft was run. Re-run it, check it, then approve.",
+              confirmLabel: "Re-run draft",
+            })
+          ) {
+            await handleRerunDraft(true);
+          }
+        } else {
+          toast.error(err, "Failed to approve payroll run.");
+        }
       }
     } catch (err) {
       console.error("Approve error", err);
@@ -972,7 +987,7 @@ export const Payroll: React.FC = () => {
                     {selectedRunDetail.run.status === "DRAFT" && isAdmin && (
                       <>
                         <button
-                          onClick={handleRerunDraft}
+                          onClick={() => handleRerunDraft()}
                           disabled={draftJobActive}
                           className="disabled:opacity-50 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
                           title="Re-run draft to recalculate attendance and pick up newly approved overtime"

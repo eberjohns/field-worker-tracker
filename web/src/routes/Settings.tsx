@@ -1299,6 +1299,13 @@ export const Settings: React.FC = () => {
                   className="w-full border border-slate-200 rounded-lg p-2"
                 />
               </div>
+              <p
+                role="note"
+                className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-800"
+              >
+                Phones stop tracking until each worker accepts the new notice, so attendance is
+                missed until they do. Publish outside working hours.
+              </p>
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
