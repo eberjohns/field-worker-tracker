@@ -132,3 +132,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.69.0** | 2026-12-11 | `fix/day-close-delay` | `2443188` | New branch 'fix/day-close-delay' |
 | **v1.70.0** | 2026-12-11 | `feat/employee-country-edit` | `a70f0d8` | Rebased on main after #89 (v1.69.0) |
 | **v1.71.0** | 2026-12-11 | `feat/country-correction` | `78bf5cf` | New branch 'feat/country-correction' |
+| **v1.72.0** | 2026-12-14 | `docs/pre-pilot-audit` | `abe023a` | New branch 'docs/pre-pilot-audit' |

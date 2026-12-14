@@ -1,9 +1,9 @@
 {
-  "version": "1.71.0",
+  "version": "1.72.0",
   "major": 1,
-  "minor": 71,
+  "minor": 72,
   "patch": 0,
-  "last_branch": "feat/country-correction",
-  "last_commit": "78bf5cf",
-  "updated_at": "2026-12-11T16:22:19.524586+00:00"
+  "last_branch": "docs/pre-pilot-audit",
+  "last_commit": "abe023a",
+  "updated_at": "2026-12-14T18:20:07.275205+00:00"
 }

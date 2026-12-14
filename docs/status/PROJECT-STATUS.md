@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 11 Dec 2026, v1.71.0 (`feat/country-correction`)._
+_Last updated: 14 Dec 2026, v1.72.0 (`docs/pre-pilot-audit`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -127,7 +127,9 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 17. **Owner's two small PRs (11 Dec):**
     - **(a) Country on the Employee Profile** (#88, merged, v1.70.0, DEC-86): Admin moves a worker to another country from the 1st of a month, with the salary in the new currency; past days and past payroll runs keep the old country. Mobile note: `docs/mobile/note-2026-12-11-country-move.md` (no contract change).
     - **(b) `day_close_delay_minutes`** (#89, merged and deployed, v1.69.0): **kept and used.** Day close waits that many minutes after each country's midnight (default 120, so 02:00 local; 0–720). Pending visits stay at midnight.
-18. **Country correction** (owner, 11 Dec, medium; `feat/country-correction`, v1.71.0, DEC-87, this PR): a country entered by mistake is corrected in place (no dated history, so every day reads it), only while the worker has no attendance days, phone events, approved payroll or move. Profile › *Correct the country…* (Admin; salary rows shown in the new currency with a confirmation checkbox; draft runs to re-run listed) and the import (same checks, re-checked at commit; the result lists each correction by name with "Salary now read in <currency>, check it"). Audited `CORRECT_EMPLOYEE_COUNTRY`. Mobile note: `docs/mobile/note-2026-12-11-country-correction.md` (no contract change). Also fixes #88's Profile not loading a pending move until the edit dialog was opened.
+18. **Country correction** (owner, 11 Dec, medium; #90, merged, v1.71.0, DEC-87): a country entered by mistake is corrected in place (no dated history, so every day reads it), only while the worker has no attendance days, phone events, approved payroll or move. Profile › *Correct the country…* (Admin; salary rows shown in the new currency with a confirmation checkbox; draft runs to re-run listed) and the import (same checks, re-checked at commit; the result lists each correction by name with "Salary now read in <currency>, check it"). Audited `CORRECT_EMPLOYEE_COUNTRY`. Mobile note: `docs/mobile/note-2026-12-11-country-correction.md` (no contract change). Also fixes #88's Profile not loading a pending move until the edit dialog was opened.
+
+19. **Pre-pilot audit** (owner, 11 Dec; `docs/pre-pilot-audit`, v1.72.0, this PR, review only): [`audit/2026-12-pre-pilot-audit.md`](../audit/2026-12-pre-pilot-audit.md). Eleven areas on `main` @ `abe023a`; every High and Critical re-checked by a second reviewer (no false positives). **1 Critical, 15 High, 73 Medium, 34 Low.** Pilot NO-GO list: PAY-1 (holidays and weekly offs deducted), PAY-3 (approving a stale draft), PAY-2 (leavers dropped, joiners paid in full), PRIV-1 (pay in the data export for non-Admins), SEC-1 (stored reports unscoped), MOB-3 (a second consent notice breaks phones), MOB-2 (a revoked phone works again), REL-1 (backups on the same server), REL-2 and REL-3 (silent job and backup failures, alert flood), PRIV-11 (server country and Saudi transfer basis), DOC-1 (archive purge ticked by default). **Waiting for the owner to choose which findings to fix**; each fix is a small PR from main, one at a time. Owner decisions are O10–O16 below.
 
 **Owner checks (day close wait):** after the deploy, Settings › System › Scheduled jobs shows `day_close_AE` and `day_close_SA` running shortly after 02:00 Dubai and Riyadh time, and the pending visits jobs at midnight. Changing `day_close_delay_minutes` in Settings to 0 brings day close back to midnight; 721 or text is refused.
 
@@ -192,6 +194,13 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 - O7. Leave days (audit 2026-12-09 M2): does approved leave count calendar days (today: a week of unpaid leave deducts 7 days, a whole month 248 h, i.e. 119 % of basic) or working days only, without the weekly off and public holidays?
 - O8. Reset database (audit 2026-12-09 M3): keep it on the production server (RESET plus the Admin's password), or disable it there?
 - O9. Payroll periods (audit 2026-12-09 H1): is a run always exactly one calendar month? If yes, the server refuses any other period; if not, it refuses only overlapping runs.
+- O10. Public holidays (pre-pilot audit PAY-1): is a public holiday a paid day off for a worker scheduled on it? And on a holiday or weekly off worked in part, should only OT2 be paid, with no shortfall?
+- O11. Joiners and leavers (PAY-2): include everyone employed in the month and flag them; prorate the salary, or keep proration outside the system (doc 06 §4.6)?
+- O12. Absences and long days (PAY-7, PAY-8): cap absence deductions at the basic, as unpaid leave is (DEC-80)? When the plan is longer than the standard hours, deduct only below the shorter of the two?
+- O13. Gross and net (PAY-5): show the gross before deductions and the net after (BR-PY-04), and which one is the staff-cost basis? (Changes the phone payslip's meaning: mobile note.)
+- O14. Mid-month salary dates (PAY-4): accept only the 1st, or apply a mid-month row from the next month (DEC-06)?
+- O15. Phones and onboarding (MOB-7, SEC-5): correct events from a phone clock more than 5 minutes fast? How to onboard with the shared default password (batches, a shorter expiry, Admin approval of the first phone)?
+- O16. Privacy (PRIV-6, PRIV-11, PRIV-12; with counsel): the server's country and the Saudi transfer basis; what the data export must contain; tracking hours and location precision.
 
 **For the client**
 - C1. Which provision values are current: the plan uses revision R2-2026's provisions (1,720 a month for most grades, 482 for G11A/G14A/G16A/G20A), payroll uses the settings (842). Is a transportation provision needed?

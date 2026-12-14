@@ -1,6 +1,14 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.72.0] - 2026-12-14
+### Added
+- **Pre-pilot audit** `docs/audit/2026-12-pre-pilot-audit.md` (review only, on `main` @ `abe023a`). No code change.
+  - **Method:** eleven areas (security, data integrity, payroll, mobile contract, reliability, performance, privacy, frontend, tests and CI, code health, docs), each on its own copy of the demo data. Every High and Critical finding was re-checked by a second reviewer; none was a false positive.
+  - **Results:** 1 Critical, 15 High, 73 Medium, 34 Low, with a pilot GO / NO-GO list, the top 10 risks, the endpoint and role table (268 routes) and the payroll rule and test table (43 rules, 12 without a test).
+  - **Checks:** the full backend suite (594 passed, 88.4 % line coverage), gitleaks over the full history, `pip-audit` and `pnpm audit --prod`: clean.
+  - **Owner questions O10–O16** added to PROJECT-STATUS. The owner chooses the fixes; each is a small PR from main.
+
 ## [1.71.0] - 2026-12-11
 ### Added
 - **Correct a country entered by mistake** (owner, 11 Dec 2026, DEC-87). A move is for a real transfer; a worker entered with the wrong country is now corrected instead.
