@@ -18095,7 +18095,7 @@
           "admin-archive"
         ],
         "summary": "Generate Archive",
-        "description": "Trigger yearly data archive, compute SHA-256, encrypt with AES-256-GCM, and optionally purge live records.",
+        "description": "Archive a year (events, visits, tracking gaps), encrypt with AES-256-GCM, verify; purge only when confirmed.",
         "operationId": "generate_archive_api_v1_admin_archives_generate_post",
         "parameters": [
           {
@@ -19309,8 +19309,21 @@
           "purge_live_events": {
             "type": "boolean",
             "title": "Purge Live Events",
-            "description": "Whether to purge the archived raw events/visits from live database after verification",
-            "default": true
+            "description": "Also delete the archived events, site visits and tracking gaps from the live database. Off by default; needs purge_confirmation and a year at least 13 months old (DEC-38).",
+            "default": false
+          },
+          "purge_confirmation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purge Confirmation",
+            "description": "Required when purging: the text \"PURGE <year>\", for example \"PURGE 2024\"."
           }
         },
         "type": "object",

@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { EmptyState, Modal, useDialogs, useToast } from "../../ui";
+import { canPurgeYear, purgeAllowedFrom, purgeConfirmationText, purgeConfirmed } from "./archivePurge";
 
 interface ArchiveRecord {
   id: string;
@@ -38,7 +39,21 @@ export const ArchiveSettings: React.FC = () => {
   // Modal for new archive
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [targetYear, setTargetYear] = useState<number>(new Date().getFullYear() - 1);
-  const [purgeLiveEvents, setPurgeLiveEvents] = useState<boolean>(true);
+  // DOC-1: never ticked by default; purging needs the typed confirmation.
+  const [purgeLiveEvents, setPurgeLiveEvents] = useState<boolean>(false);
+  const [purgeText, setPurgeText] = useState("");
+  const today = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  const purgeAllowed = canPurgeYear(targetYear, today);
+  const purgeReady = !purgeLiveEvents || (purgeAllowed && purgeConfirmed(targetYear, purgeText));
+
+  const openGenerateModal = () => {
+    setPurgeLiveEvents(false);
+    setPurgeText("");
+    setShowGenerateModal(true);
+  };
 
   const token = localStorage.getItem("fwt_token");
 
@@ -64,6 +79,7 @@ export const ArchiveSettings: React.FC = () => {
 
   const handleGenerateArchive = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!purgeReady) return;
     setActionLoading("generate");
     setErrorMessage(null);
 
@@ -77,12 +93,13 @@ export const ArchiveSettings: React.FC = () => {
         body: JSON.stringify({
           year: targetYear,
           purge_live_events: purgeLiveEvents,
+          ...(purgeLiveEvents ? { purge_confirmation: purgeText.trim() } : {}),
         }),
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Failed to generate yearly archive.");
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || err.message || "Failed to generate yearly archive.");
       }
 
       const record: ArchiveRecord = await res.json();
@@ -242,13 +259,13 @@ export const ArchiveSettings: React.FC = () => {
               Statutory Retention & Yearly Archive Policy (DEC-38)
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
-              Per UAE & Saudi PDPL requirements, raw GPS event logs are retained live for 13 months. An annual administrative archive exports, encrypts (AES-256-GCM), verifies, and purges raw events to minimize live database footprint while retaining audited attendance and payroll summaries for 7 years.
+              Raw location events, site visits and tracking gaps stay live for 13 months after the end of their year. The yearly archive exports them, encrypts the package (AES-256-GCM) and verifies it. Purging them from the live database is a separate, confirmed choice; attendance and payroll summaries stay live for 7 years.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
-              onClick={() => setShowGenerateModal(true)}
+              onClick={openGenerateModal}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium shadow-sm transition"
             >
               <Archive className="w-3.5 h-3.5" />
@@ -389,7 +406,7 @@ export const ArchiveSettings: React.FC = () => {
           onClose={() => setShowGenerateModal(false)}
           size="md"
           title="Run Yearly Archive"
-          description="Package raw location events and visits into an encrypted archive."
+          description="Package a year's location events, site visits and tracking gaps into an encrypted archive."
         >
           <form onSubmit={handleGenerateArchive} className="space-y-4">
             <div>
@@ -401,24 +418,56 @@ export const ArchiveSettings: React.FC = () => {
                 min={2020}
                 max={new Date().getFullYear()}
                 value={targetYear}
-                onChange={(e) => setTargetYear(parseInt(e.target.value, 10))}
+                onChange={(e) => {
+                  setTargetYear(parseInt(e.target.value, 10));
+                  setPurgeLiveEvents(false);
+                  setPurgeText("");
+                }}
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 required
               />
             </div>
 
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
-              <label className="flex items-start gap-2 text-xs text-amber-900 cursor-pointer">
+              <label
+                className={`flex items-start gap-2 text-xs text-amber-900 ${purgeAllowed ? "cursor-pointer" : "opacity-60"}`}
+              >
                 <input
                   type="checkbox"
                   checked={purgeLiveEvents}
-                  onChange={(e) => setPurgeLiveEvents(e.target.checked)}
+                  disabled={!purgeAllowed}
+                  onChange={(e) => {
+                    setPurgeLiveEvents(e.target.checked);
+                    setPurgeText("");
+                  }}
                   className="mt-0.5 rounded border-amber-300 text-indigo-600 focus:ring-indigo-500"
                 />
                 <span>
-                  <strong>Purge live database records:</strong> Automatically purge archived raw events and granular visits from the active database after successful package encryption and verification.
+                  <strong>Also delete this year from the live database.</strong> Deletes, for good, the events, site visits and tracking gaps that this archive holds, once the archive is encrypted and verified. If anything would be deleted that is not in the archive, nothing is deleted.
                 </span>
               </label>
+              {!purgeAllowed && (
+                <p className="text-xs text-amber-800">
+                  {Number.isFinite(targetYear)
+                    ? `${targetYear} stays live for 13 months after the year ends (DEC-38). It can be deleted from ${purgeAllowedFrom(targetYear)}.`
+                    : "Enter a year."}
+                </p>
+              )}
+              {purgeLiveEvents && purgeAllowed && (
+                <div>
+                  <label htmlFor="archive-purge-confirm" className="block text-xs font-medium text-amber-900 mb-1">
+                    Type <span className="font-mono">{purgeConfirmationText(targetYear)}</span> to confirm
+                  </label>
+                  <input
+                    id="archive-purge-confirm"
+                    type="text"
+                    autoComplete="off"
+                    value={purgeText}
+                    onChange={(e) => setPurgeText(e.target.value)}
+                    className="w-full px-3 py-2 border border-amber-300 rounded-lg text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -431,11 +480,15 @@ export const ArchiveSettings: React.FC = () => {
               </button>
               <button
                 type="submit"
-                disabled={actionLoading === "generate"}
+                disabled={actionLoading === "generate" || !purgeReady}
                 className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium transition shadow-sm disabled:opacity-50"
               >
                 <Archive className="w-3.5 h-3.5" />
-                {actionLoading === "generate" ? "Archiving..." : "Create Archive"}
+                {actionLoading === "generate"
+                  ? "Archiving..."
+                  : purgeLiveEvents
+                    ? "Create Archive and Delete Live Data"
+                    : "Create Archive"}
               </button>
             </div>
           </form>

@@ -9,10 +9,12 @@ This document explains the complete data lifecycle, encryption architecture, dis
 Field workers generate millions of GPS pings annually (~22 million events per year for 500 workers, ~5-6 GB). Retaining high-frequency raw location pings indefinitely violates statutory storage limitation and privacy mandates (UAE PDPL & KSA PDPL).
 
 ### Contents of the Yearly Archive Package (.enc)
-When an administrator triggers a yearly archive (e.g. for calendar year `2024`), the archive engine packages:
-1. **`mobile_event_logs`**: Every raw location ping received during that year (exact latitude, longitude, device timestamp, server timestamp, accuracy, mock-location flags, sequence number, and raw JSON payload).
-2. **`site_visits`**: All derived site entry/exit times, durations, matched worksite IDs, and supervisor approval records.
-3. **`tracking_gaps`**: All recorded intervals where device location was disabled, network was lost, or battery optimization stopped pings.
+When an administrator runs a yearly archive (e.g. for calendar year `2024`), or the worker runs it on 1 January, the package holds **every column** of:
+1. **`mobile_event_logs`**: every event whose time falls in that UTC year (latitude, longitude, accuracy, device clock, server receive time, mock-location flag, sequence number, raw JSON payload, server verdict, site and flags). Only the PostGIS `geom` column is left out; it is rebuilt from latitude and longitude.
+2. **`site_visits`**: every visit whose local work date falls in that year (entry and exit times and events, duration, worksite or accommodation, flags).
+3. **`tracking_gaps`**: every gap whose local work date falls in that year (when location was off, where, for how long).
+
+The archive alone **deletes nothing**. Deleting a year from the live database is a separate, confirmed Admin choice in the archive dialog (runbook 05 §2.4): it needs the typed text `PURGE <year>`, is refused until 13 months after the year ends (DEC-38: for 2025, from 1 Feb 2027), and deletes exactly the rows of a new archive made in the same transaction. If the counts differ or the delete fails, nothing is deleted.
 
 ### What Remains Live in the Database (7-Year Statutory Retention)
 The yearly archive **never deletes aggregate attendance, payroll, or audit trails**:

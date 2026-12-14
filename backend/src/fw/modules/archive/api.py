@@ -48,12 +48,13 @@ async def generate_archive(
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> ArchiveRecord:
-    """Trigger yearly data archive, compute SHA-256, encrypt with AES-256-GCM, and optionally purge live records."""
+    """Archive a year (events, visits, tracking gaps), encrypt with AES-256-GCM, verify; purge only when confirmed."""
     return await ArchiveService.create_yearly_archive(
         session=session,
         year=req.year,
         purge_live_events=req.purge_live_events,
         actor_id=current_user.id,
+        purge_confirmation=req.purge_confirmation,
     )
 
 

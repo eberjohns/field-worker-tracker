@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.73.0] - 2026-12-15
+### Fixed
+- **Yearly archive purge guard** (pre-pilot audit DOC-1). Before, the archive dialog had "purge" ticked by default, with no confirmation, and could delete data still inside the 13 months kept live, including tracking gaps and event fields that were in no archive.
+  - **Default:** the archive deletes nothing. `purge_live_events` now defaults to false in the API, and the box is unticked.
+  - **Confirmation:** a purge needs the typed text `PURGE <year>` (400 `PURGE_CONFIRMATION_REQUIRED`).
+  - **13 months live (DEC-38):** a year can be purged only from 1 February two years later (409 `PURGE_TOO_RECENT`); the dialog disables the box and says from when.
+  - **Only what is archived:** the archive now holds every column of the year's events (except the derived `geom`), site visits and tracking gaps, read with the same filters the purge uses. The purge runs in the same transaction and its row counts must equal the archive's; on any difference (409 `ARCHIVE_PURGE_MISMATCH`) or failure (409 `ARCHIVE_PURGE_FAILED`) nothing is deleted and the new archive file is removed.
+  - **Docs:** runbooks 05 §2 and 10 §1 describe the real flow; `docs/08-api-spec.md` updated.
+  - Mobile: no change.
+
 ## [1.72.0] - 2026-12-14
 ### Added
 - **Pre-pilot audit** `docs/audit/2026-12-pre-pilot-audit.md` (review only, on `main` @ `abe023a`). No code change.

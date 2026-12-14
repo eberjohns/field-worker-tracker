@@ -1,9 +1,9 @@
 {
-  "version": "1.72.0",
+  "version": "1.73.0",
   "major": 1,
-  "minor": 72,
+  "minor": 73,
   "patch": 0,
-  "last_branch": "docs/pre-pilot-audit",
-  "last_commit": "abe023a",
-  "updated_at": "2026-12-14T18:20:07.275205+00:00"
+  "last_branch": "fix/archive-purge-guard",
+  "last_commit": "7e3f022",
+  "updated_at": "2026-12-14T18:39:17.268882+00:00"
 }
