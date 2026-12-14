@@ -1,6 +1,17 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.74.2] - 2026-12-15
+### Fixed
+- **Pay and stored reports only for those allowed to see them** (pre-pilot audit PRIV-1 + SEC-1).
+  - **Data export (DSAR):** the *Payroll Slips* sheet has pay only when an Admin makes the export, or when a person exports their own record (DEC-47, with the owner's exception of 15 Dec recorded in the register). For an Engineer, Superintendent or Supervisor exporting someone else in their scope, the sheet holds a note instead. Before, they could download their crew's gross and net pay.
+  - **Stored month-end reports:** the stored file holds every worker in the country. Only an Admin now downloads it as stored; other roles get the same report rebuilt at download time with their own scope (DEC-57), the same workers as the live report page. Before, any Supervisor could download every worker's attendance, movements and travel in both countries.
+### Added
+- **Every data export is audited** (`DATA_EXPORTED`: who, which export, its filters or report, rows where known, when): the employee directory, DSAR, hierarchy violations, worksites, boundaries, weekly roster, planner assignments, import error report, salary revision template, report exports (when made and on each download), stored month-end reports and yearly archive downloads. New `AuditService.log_export`.
+- PROJECT-STATUS: owner answers O10 and O11 queued as 20.5a and 20.5b; PRIV-5 and PERF-1 queued before 1 Feb 2027 (item 21).
+- CI checked: the test steps run without pipes and both deploy steps set `pipefail`; no change needed.
+- Mobile: no change.
+
 ## [1.73.0] - 2026-12-15
 ### Fixed
 - **Yearly archive purge guard** (pre-pilot audit DOC-1). Before, the archive dialog had "purge" ticked by default, with no confirmation, and could delete data still inside the 13 months kept live, including tracking gaps and event fields that were in no archive.

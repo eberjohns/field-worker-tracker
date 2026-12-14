@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fw.core.db import get_db
 from fw.core.errors import AppError
 from fw.core.uploads import check_workbook, read_upload
+from fw.modules.audit import AuditService
 from fw.modules.identity import User, get_current_user, get_current_user_any_role, require_role
 from fw.modules.lookups import LookupService
 from fw.modules.payroll.schemas import (
@@ -291,6 +292,15 @@ async def export_salary_revision_template(
         session=session, revision_code=code
     )
     filename = f"salary_revision_{code}_template.xlsx"
+    await AuditService.log_export(
+        session,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        export="salary_revision",
+        entity_type="SalaryRevision",
+        entity_id=code,
+        details={"file_name": filename},
+    )
     return StreamingResponse(
         io.BytesIO(xlsx_bytes),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

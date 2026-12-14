@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fw.core.db import get_db
 from fw.core.errors import AppError
 from fw.core.uploads import check_workbook, read_upload
+from fw.modules.audit import AuditService
 from fw.modules.identity import User, get_current_user, require_role
 from fw.modules.jobs.models import JobItem
 from fw.modules.scheduling import (
@@ -86,6 +87,13 @@ async def get_weekly_roster(
             week_start=week_start, current_user=current_user
         )
         filename = f"roster_{week_start.isoformat()}.xlsx"
+        await AuditService.log_export(
+            session,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            export="weekly_roster",
+            details={"week_start": week_start.isoformat(), "file_name": filename},
+        )
         return Response(
             content=excel_bytes,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -516,6 +524,17 @@ async def export_planner_assignments(
     """
     content = await export_assignments_xlsx(session, current_user, from_date, to_date)
     filename = f"assignments_{from_date.isoformat()}_{to_date.isoformat()}.xlsx"
+    await AuditService.log_export(
+        session,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        export="planner_assignments",
+        details={
+            "from_date": from_date.isoformat(),
+            "to_date": to_date.isoformat(),
+            "file_name": filename,
+        },
+    )
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 15 Dec 2026, v1.73.0 (`fix/archive-purge-guard`)._
+_Last updated: 15 Dec 2026, v1.74.2 (`fix/pay-and-report-scope`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -12,7 +12,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 |---|---|---|
 | Overtime | OT2 = all hours on a public holiday or the worker's own weekly off, nothing else. OT1 = hours past standard hours on any other day, including stacked remote work; a day worked with no planned job is all OT1. OT is reviewed before payment | DEC-01 |
 | Deductions | Missed hours at basic / 208 per hour; unpaid leave and approved ABSENT days are deducted | DEC-30 |
-| Salary and cost data | Admin only: salaries, payroll, budgets, cost reports | DEC-47 |
+| Salary and cost data | Admin only: salaries, payroll, budgets, cost reports. Exception (15 Dec): a person's data export of their own record includes their own pay | DEC-47 |
 | Roles | Supervisor: view only plus requests (leave, reassignment, explanations, comments). Superintendent: edits the plan, approves and rejects. Engineer: approves and rejects, manual attendance times in scope. Admin: everything; a standalone account (ADR-023) | DEC-10, DEC-57 |
 | Settings, holidays, consent notices | Admin only to change; everyone else reads (30 Nov) | DEC-67 |
 | Admin-only actions | Only Admin creates worksites and employees, runs imports, adds groups and zones, deactivates or reactivates anything (23 Nov) | DEC-61 |
@@ -132,14 +132,20 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 19. **Pre-pilot audit** (owner, 11 Dec; #91, merged, v1.72.0, review only): [`audit/2026-12-pre-pilot-audit.md`](../audit/2026-12-pre-pilot-audit.md). Eleven areas on `main` @ `abe023a`; every High and Critical re-checked by a second reviewer (no false positives). **1 Critical, 15 High, 73 Medium, 34 Low.** Pilot NO-GO list: PAY-1 (holidays and weekly offs deducted), PAY-3 (approving a stale draft), PAY-2 (leavers dropped, joiners paid in full), PRIV-1 (pay in the data export for non-Admins), SEC-1 (stored reports unscoped), MOB-3 (a second consent notice breaks phones), MOB-2 (a revoked phone works again), REL-1 (backups on the same server), REL-2 and REL-3 (silent job and backup failures, alert flood), PRIV-11 (server country and Saudi transfer basis), DOC-1 (archive purge ticked by default). **Owner chose the fixes on 15 Dec (item 20).** Owner decisions are O10–O16 below.
 
 20. **Audit fixes** (owner, 15 Dec; one small PR at a time from main, each with tests that fail before the fix; the owner merges before the next starts). Order:
-    1. **DOC-1, archive purge guard** (`fix/archive-purge-guard`, v1.73.0, this PR): the archive dialog never ticks the purge; purging needs the typed text `PURGE <year>`, is refused until 13 months after the year ends (DEC-38), and deletes only the rows of the archive made in the same transaction (counts compared; on any difference or failure nothing is deleted and the new file is removed). The archive now holds every column of events, site visits and tracking gaps. Runbooks 05 §2 and 10 §1 rewritten.
-    2. PRIV-1 + SEC-1: pay only for roles allowed to see it; stored attendance reports scoped like the live lists; every export audited.
+    1. **DOC-1, archive purge guard** (#92, merged, v1.73.0): the archive dialog never ticks the purge; purging needs the typed text `PURGE <year>`, is refused until 13 months after the year ends (DEC-38), and deletes only the rows of the archive made in the same transaction (counts compared; on any difference or failure nothing is deleted and the new file is removed). The archive now holds every column of events, site visits and tracking gaps. Runbooks 05 §2 and 10 §1 rewritten.
+    2. **PRIV-1 + SEC-1, pay and stored reports** (`fix/pay-and-report-scope`, v1.74.2, this PR): the data export (DSAR) has pay only when an Admin makes it, or when a person exports their own record (DEC-47 exception, owner 15 Dec); a stored month-end report downloaded by a non-Admin is rebuilt with that user's scope (DEC-57), the stored all-workers file stays the Admin's; every data export (12 routes) writes a `DATA_EXPORTED` audit entry (who, what, filters, rows, when). CI checked: tests run without pipes and both deploy steps set `pipefail`, so a failure can't show green.
     3. MOB-2 (a revoked phone stays revoked) and MOB-3 (a second consent notice must not break onboarding).
     4. PAY-3: approving a stale draft is refused, with a re-run offered.
     5. PAY-1 (bug part only): a partly worked day never gets both overtime and a deduction for the same hours.
+    5a. **PAY-1 holiday rules** (owner answer O10, 15 Dec): public holidays and weekly offs are paid days off, never deducted; hours worked on them are OT2, approved like other overtime. One PR, recorded as a DEC and in doc 06's payroll rules, with worked examples in the tests.
+    5b. **PAY-2 joiners and leavers** (owner answer O11, 15 Dec): basic ÷ days in the month × days employed (from the join date to the last working day); a worker deactivated before the draft still appears for the days worked; the draft lists joiners and leavers as an info line. One PR, recorded as a DEC and in doc 06, with worked examples.
     6. REL-2 + REL-3 (with item 15): one failing job doesn't block later day closes; one alert per failure, not per minute; the dashboard shows a failed backup or a stopped job runner.
     7. REL-1 + PRIV-11 docs: the docs say what is true today (Contabo, one daily backup on the same server); off-server backup and data location as open client items; backups every 6 hours if the cost is small.
-    Then: list the remaining High findings with a suggested order. **PAY-1 holiday rules and PAY-2 wait for O10 and O11.**
+    Then: list the remaining High findings with a suggested order.
+
+21. **Before 1 Feb 2027** (the first day a year, 2025, can be purged): **PRIV-5** (a purge aborts while a worker's last known position points at an event of that year; events are purged by UTC year but visits and gaps by local date) and **PERF-1** (five foreign keys to `mobile_event_logs` have no index, so a yearly purge can't finish at real size). Owner, 15 Dec: so a yearly purge works at real size.
+
+**Owner checks (pay and stored reports, PRIV-1 + SEC-1):** as a Supervisor, Export DSAR on a crew member: the *Payroll Slips* sheet has a note instead of pay; on the Supervisor's own record it has their own pay; as Admin it has the pay. Reports › Generated Reports › download a daily attendance file as a Supervisor: only that supervisor's workers. Settings › Audit Logs shows a `DATA_EXPORTED` entry for each.
 
 **Owner checks (archive purge guard, DOC-1):** Settings › Archive & Retention › Run Yearly Archive: the delete box is unticked; for 2025 or 2026 it is disabled with "It can be deleted from …"; for an older year, ticking it asks for `PURGE <year>` and the button stays off until it is typed exactly. Running the archive without the box deletes nothing.
 
@@ -206,8 +212,8 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 - O7. Leave days (audit 2026-12-09 M2): does approved leave count calendar days (today: a week of unpaid leave deducts 7 days, a whole month 248 h, i.e. 119 % of basic) or working days only, without the weekly off and public holidays?
 - O8. Reset database (audit 2026-12-09 M3): keep it on the production server (RESET plus the Admin's password), or disable it there?
 - O9. Payroll periods (audit 2026-12-09 H1): is a run always exactly one calendar month? If yes, the server refuses any other period; if not, it refuses only overlapping runs.
-- O10. Public holidays (pre-pilot audit PAY-1): is a public holiday a paid day off for a worker scheduled on it? And on a holiday or weekly off worked in part, should only OT2 be paid, with no shortfall?
-- O11. Joiners and leavers (PAY-2): include everyone employed in the month and flag them; prorate the salary, or keep proration outside the system (doc 06 §4.6)?
+- O10. **Answered 15 Dec** (queue 20.5a): paid days off, never deducted; work on them is OT2, approved like other overtime. Was: Public holidays (pre-pilot audit PAY-1): is a public holiday a paid day off for a worker scheduled on it? And on a holiday or weekly off worked in part, should only OT2 be paid, with no shortfall?
+- O11. **Answered 15 Dec** (queue 20.5b): prorated by calendar days (basic ÷ days in month × days employed); leavers deactivated before the draft still appear; joiners and leavers listed as an info line. Was: Joiners and leavers (PAY-2): include everyone employed in the month and flag them; prorate the salary, or keep proration outside the system (doc 06 §4.6)?
 - O12. Absences and long days (PAY-7, PAY-8): cap absence deductions at the basic, as unpaid leave is (DEC-80)? When the plan is longer than the standard hours, deduct only below the shorter of the two?
 - O13. Gross and net (PAY-5): show the gross before deductions and the net after (BR-PY-04), and which one is the staff-cost basis? (Changes the phone payslip's meaning: mobile note.)
 - O14. Mid-month salary dates (PAY-4): accept only the 1st, or apply a mid-month row from the next month (DEC-06)?

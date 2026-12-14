@@ -38,6 +38,33 @@ class AuditService:
         return log
 
     @staticmethod
+    async def log_export(
+        session: AsyncSession,
+        *,
+        actor_user_id: UUID | None,
+        actor_role: str | None,
+        export: str,
+        entity_type: str = "Export",
+        entity_id: str = "-",
+        details: dict[str, Any] | None = None,
+    ) -> AuditLog:
+        """Record that someone took data out of the system: who, what and when (audit PRIV-1).
+
+        ``export`` names the export (e.g. ``"employee_dsar"``); ``details`` holds what it
+        contained (filters, report, format, row count, file name), never the data itself.
+        """
+        return await AuditService.log_action(
+            session=session,
+            action="DATA_EXPORTED",
+            entity_type=entity_type,
+            entity_id=entity_id,
+            diff={"export": export, **(details or {})},
+            actor_user_id=actor_user_id,
+            actor_role=actor_role,
+            reason=f"Export: {export}",
+        )
+
+    @staticmethod
     async def list_logs(
         session: AsyncSession,
         actor_user_id: UUID | None = None,
