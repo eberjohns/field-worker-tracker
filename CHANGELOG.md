@@ -1,7 +1,7 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
-## [1.74.0] - 2026-12-15
+## [1.74.2] - 2026-12-15
 ### Fixed
 - **Pay and stored reports only for those allowed to see them** (pre-pilot audit PRIV-1 + SEC-1).
   - **Data export (DSAR):** the *Payroll Slips* sheet has pay only when an Admin makes the export, or when a person exports their own record (DEC-47, with the owner's exception of 15 Dec recorded in the register). For an Engineer, Superintendent or Supervisor exporting someone else in their scope, the sheet holds a note instead. Before, they could download their crew's gross and net pay.

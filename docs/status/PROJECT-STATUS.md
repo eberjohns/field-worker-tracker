@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 15 Dec 2026, v1.74.0 (`fix/pay-and-report-scope`)._
+_Last updated: 15 Dec 2026, v1.74.2 (`fix/pay-and-report-scope`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -133,7 +133,7 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 
 20. **Audit fixes** (owner, 15 Dec; one small PR at a time from main, each with tests that fail before the fix; the owner merges before the next starts). Order:
     1. **DOC-1, archive purge guard** (#92, merged, v1.73.0): the archive dialog never ticks the purge; purging needs the typed text `PURGE <year>`, is refused until 13 months after the year ends (DEC-38), and deletes only the rows of the archive made in the same transaction (counts compared; on any difference or failure nothing is deleted and the new file is removed). The archive now holds every column of events, site visits and tracking gaps. Runbooks 05 §2 and 10 §1 rewritten.
-    2. **PRIV-1 + SEC-1, pay and stored reports** (`fix/pay-and-report-scope`, v1.74.0, this PR): the data export (DSAR) has pay only when an Admin makes it, or when a person exports their own record (DEC-47 exception, owner 15 Dec); a stored month-end report downloaded by a non-Admin is rebuilt with that user's scope (DEC-57), the stored all-workers file stays the Admin's; every data export (12 routes) writes a `DATA_EXPORTED` audit entry (who, what, filters, rows, when). CI checked: tests run without pipes and both deploy steps set `pipefail`, so a failure can't show green.
+    2. **PRIV-1 + SEC-1, pay and stored reports** (`fix/pay-and-report-scope`, v1.74.2, this PR): the data export (DSAR) has pay only when an Admin makes it, or when a person exports their own record (DEC-47 exception, owner 15 Dec); a stored month-end report downloaded by a non-Admin is rebuilt with that user's scope (DEC-57), the stored all-workers file stays the Admin's; every data export (12 routes) writes a `DATA_EXPORTED` audit entry (who, what, filters, rows, when). CI checked: tests run without pipes and both deploy steps set `pipefail`, so a failure can't show green.
     3. MOB-2 (a revoked phone stays revoked) and MOB-3 (a second consent notice must not break onboarding).
     4. PAY-3: approving a stale draft is refused, with a re-run offered.
     5. PAY-1 (bug part only): a partly worked day never gets both overtime and a deduction for the same hours.
