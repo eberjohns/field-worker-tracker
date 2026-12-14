@@ -291,7 +291,12 @@ async def test_consent_withdrawal_and_event_rejection():
         # 1. Generate auth token for mobile worker
         settings = get_settings()
         token = jwt.encode(
-            {"sub": str(user_id), "role": "WORKER", "exp": datetime.now(UTC) + timedelta(hours=1)},
+            {
+                "sub": str(user_id),
+                "role": "WORKER",
+                "device_id": str(dev_id),  # phone tokens name their device (MOB-2)
+                "exp": datetime.now(UTC) + timedelta(hours=1),
+            },
             settings.JWT_SECRET,
             algorithm="HS256",
         )

@@ -331,7 +331,7 @@ class SyncService:
 
         # Generate tokens
 
-        access_token = AuthService.create_access_token(user)
+        access_token = AuthService.create_access_token(user, device_id=active_device.id)
         raw_refresh_token = await AuthService.start_session(session, user.id, "mobile", now)
 
         return user, access_token, raw_refresh_token, employee, active_device
@@ -456,6 +456,21 @@ class SyncService:
                 status_code=403,
             )
 
+        # MOB-4: a consent must name a notice that exists, so the record proves what the
+        # worker was shown. With nothing published, the built-in notice is version 1.
+        published = await session.scalar(
+            select(func.count())
+            .select_from(ConsentPolicy)
+            .where(ConsentPolicy.version == policy_version)
+        )
+        any_published = await session.scalar(select(func.count()).select_from(ConsentPolicy))
+        if not (published or (not any_published and policy_version == 1)):
+            raise AppError(
+                code="VALIDATION_ERROR",
+                message=f"Location notice version {policy_version} has not been published.",
+                status_code=422,
+            )
+
         record = ConsentRecord(
             employee_id=employee_id,
             device_id=device.id,
@@ -498,7 +513,7 @@ class SyncService:
         record = ConsentRecord(
             employee_id=employee_id,
             device_id=device_id,
-            policy_version=1,
+            policy_version=await SyncService.current_policy_version(session),
             consented_at=now,
             status="WITHDRAWN",
             withdrawn_at=now,
@@ -515,26 +530,33 @@ class SyncService:
         return record
 
     @staticmethod
+    async def current_policy_version(session: AsyncSession) -> int:
+        """The version of the location notice in force: the highest published, in any
+        language (1 when none is published, matching the built-in notice)."""
+        value = await session.scalar(select(func.max(ConsentPolicy.version)))
+        return int(value or 1)
+
+    @staticmethod
     async def get_consent_policy(
         session: AsyncSession,
         language: str = "en",
     ) -> MobilePolicyResponse:
-        query = (
-            select(ConsentPolicy)
-            .where(ConsentPolicy.language == language)
-            .order_by(ConsentPolicy.version.desc())
-        )
-        res = await session.execute(query)
-        policy = res.scalar_one_or_none()
-        if not policy:
-            # Fallback to 'en'
-            fallback_query = (
-                select(ConsentPolicy)
-                .where(ConsentPolicy.language == "en")
-                .order_by(ConsentPolicy.version.desc())
+        # MOB-3: the notice in force is the highest published version. Each language may
+        # hold several versions, so take exactly one row: the requested language's copy of
+        # the current version, else the English one, else any language's.
+        current = await SyncService.current_policy_version(session)
+        policy = None
+        for lang in (language, "en", None):
+            stmt = select(ConsentPolicy).where(ConsentPolicy.version == current)
+            if lang is not None:
+                stmt = stmt.where(ConsentPolicy.language == lang)
+            policy = (
+                (await session.execute(stmt.order_by(ConsentPolicy.language).limit(1)))
+                .scalars()
+                .first()
             )
-            fallback_res = await session.execute(fallback_query)
-            policy = fallback_res.scalar_one_or_none()
+            if policy is not None:
+                break
 
         if not policy:
             # Default placeholder policy
@@ -553,6 +575,47 @@ class SyncService:
             body=policy.body,
             published_at=policy.published_at,
         )
+
+    @staticmethod
+    async def build_settings_payload(
+        session: AsyncSession, employee: Employee, window_days: int = 30
+    ) -> SettingsPayload:
+        """The worker's SETTINGS entity, as the snapshot and a SETTINGS change send it."""
+        raw_alarm_lead = await SettingsService.get_setting(
+            session, key="alarm_lead_minutes", country=employee.country, default=None
+        )
+        if raw_alarm_lead is None:
+            raw_alarm_lead = await SettingsService.get_setting(
+                session, key="day_plan_alarm_lead_minutes", country=employee.country, default=30
+            )
+        alarm_lead_minutes = _parse_int_setting(raw_alarm_lead, 30)
+
+        raw_geofence_radius = await SettingsService.get_setting(
+            session, key="geofence_circle_radius_m", country=employee.country, default=300
+        )
+        geofence_circle_radius_m = _parse_int_setting(raw_geofence_radius, 300)
+
+        raw_approach = await SettingsService.get_setting(
+            session, key="approach_polling_interval_s", country=employee.country, default=60
+        )
+        approach_polling_interval_s = _parse_int_setting(raw_approach, 60)
+
+        raw_conf = await SettingsService.get_setting(
+            session, key="confirmation_polling_interval_s", country=employee.country, default=300
+        )
+        confirmation_polling_interval_s = _parse_int_setting(raw_conf, 300)
+
+        settings_payload = SettingsPayload(
+            geofence_circle_radius_m=geofence_circle_radius_m,
+            approach_polling_interval_s=approach_polling_interval_s,
+            confirmation_polling_interval_s=confirmation_polling_interval_s,
+            schedule_sync_window_days=window_days,
+            location_policy_version=await SyncService.current_policy_version(session),
+            alarm_lead_minutes=alarm_lead_minutes,
+            timezone=get_country_timezone(employee.country).key,
+            upcoming=[],
+        )
+        return settings_payload
 
     @staticmethod
     async def build_snapshot(
@@ -625,45 +688,12 @@ class SyncService:
         )
 
         # 3. SETTINGS
-        raw_alarm_lead = await SettingsService.get_setting(
-            session, key="alarm_lead_minutes", country=employee.country, default=None
-        )
-        if raw_alarm_lead is None:
-            raw_alarm_lead = await SettingsService.get_setting(
-                session, key="day_plan_alarm_lead_minutes", country=employee.country, default=30
-            )
-        alarm_lead_minutes = _parse_int_setting(raw_alarm_lead, 30)
-
-        raw_geofence_radius = await SettingsService.get_setting(
-            session, key="geofence_circle_radius_m", country=employee.country, default=300
-        )
-        geofence_circle_radius_m = _parse_int_setting(raw_geofence_radius, 300)
-
-        raw_approach = await SettingsService.get_setting(
-            session, key="approach_polling_interval_s", country=employee.country, default=60
-        )
-        approach_polling_interval_s = _parse_int_setting(raw_approach, 60)
-
-        raw_conf = await SettingsService.get_setting(
-            session, key="confirmation_polling_interval_s", country=employee.country, default=300
-        )
-        confirmation_polling_interval_s = _parse_int_setting(raw_conf, 300)
-
-        settings_payload = SettingsPayload(
-            geofence_circle_radius_m=geofence_circle_radius_m,
-            approach_polling_interval_s=approach_polling_interval_s,
-            confirmation_polling_interval_s=confirmation_polling_interval_s,
-            schedule_sync_window_days=window_days,
-            location_policy_version=1,
-            alarm_lead_minutes=alarm_lead_minutes,
-            timezone=get_country_timezone(employee.country).key,
-            upcoming=[],
-        )
+        settings_payload = await SyncService.build_settings_payload(session, employee, window_days)
         entities.append(
             SnapshotEntity(
                 entity_type="SETTINGS",
                 entity_id="self",
-                entity_version=1,
+                entity_version=settings_payload.location_policy_version,
                 payload=settings_payload.model_dump(mode="json"),
             )
         )
@@ -1064,6 +1094,17 @@ class SyncService:
         device.revoked_by_user_id = admin_user_id
         await session.flush()
 
+        # MOB-2: the revoked phone's sign-ins end now, so it can't refresh its way back in
+        # once the worker binds another phone.
+        worker_user_id = await session.scalar(
+            select(User.id).where(User.employee_id == device.employee_id)
+        )
+        sessions_ended = (
+            await AuthService.revoke_user_sessions(session, worker_user_id, client="mobile")
+            if worker_user_id is not None
+            else 0
+        )
+
         await AuditService.log_action(
             session=session,
             action="REVOKE_DEVICE",
@@ -1072,7 +1113,11 @@ class SyncService:
             actor_user_id=admin_user_id,
             actor_role="ADMIN",
             reason="Admin revoked device binding",
-            diff={"is_active": False, "revoked_at": now.isoformat()},
+            diff={
+                "is_active": False,
+                "revoked_at": now.isoformat(),
+                "mobile_sessions_ended": sessions_ended,
+            },
         )
 
         logger.info(

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fw.core.config import get_settings
 from fw.core.db import get_db
 from fw.core.errors import AppError
-from fw.core.events import HolidayChanged, event_bus
+from fw.core.events import ConsentPolicyPublished, HolidayChanged, event_bus
 from fw.modules.audit import AuditService
 from fw.modules.identity import (
     DefaultPasswordStatus,
@@ -455,6 +455,10 @@ async def create_consent_policy(
         },
         actor_user_id=current_user.id,
         actor_role=current_user.role,
+    )
+    # MOB-3: phones learn the new version through SETTINGS and ask for acceptance.
+    await event_bus.publish(
+        ConsentPolicyPublished(version=policy.version, language=policy.language), session
     )
     await session.commit()
     return ConsentPolicyRead.model_validate(policy)

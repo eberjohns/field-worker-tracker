@@ -132,12 +132,13 @@ async def test_mobile_login_device_binding_and_password_workflow():
             assert "entities" in snapshot_data
             assert "cursor" in snapshot_data
 
-            # 7. Consent recording works
+            # 7. Consent recording works (to the notice the phone was shown, MOB-4)
+            notice = (await client.get("/api/v1/mobile/policy/location")).json()
             consent_res = await client.post(
                 "/api/v1/mobile/consent",
                 headers={"Authorization": f"Bearer {valid_token}"},
                 json={
-                    "policy_version": 1,
+                    "policy_version": notice["version"],
                     "consented_at_utc": datetime.now(UTC).isoformat(),
                 },
             )

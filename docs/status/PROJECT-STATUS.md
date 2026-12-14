@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 15 Dec 2026, v1.74.2 (`fix/pay-and-report-scope`)._
+_Last updated: 15 Dec 2026, v1.75.0 (`fix/device-revoke-and-consent`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -133,8 +133,8 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 
 20. **Audit fixes** (owner, 15 Dec; one small PR at a time from main, each with tests that fail before the fix; the owner merges before the next starts). Order:
     1. **DOC-1, archive purge guard** (#92, merged, v1.73.0): the archive dialog never ticks the purge; purging needs the typed text `PURGE <year>`, is refused until 13 months after the year ends (DEC-38), and deletes only the rows of the archive made in the same transaction (counts compared; on any difference or failure nothing is deleted and the new file is removed). The archive now holds every column of events, site visits and tracking gaps. Runbooks 05 §2 and 10 §1 rewritten.
-    2. **PRIV-1 + SEC-1, pay and stored reports** (`fix/pay-and-report-scope`, v1.74.2, this PR): the data export (DSAR) has pay only when an Admin makes it, or when a person exports their own record (DEC-47 exception, owner 15 Dec); a stored month-end report downloaded by a non-Admin is rebuilt with that user's scope (DEC-57), the stored all-workers file stays the Admin's; every data export (12 routes) writes a `DATA_EXPORTED` audit entry (who, what, filters, rows, when). CI checked: tests run without pipes and both deploy steps set `pipefail`, so a failure can't show green.
-    3. MOB-2 (a revoked phone stays revoked) and MOB-3 (a second consent notice must not break onboarding).
+    2. **PRIV-1 + SEC-1, pay and stored reports** (#93, merged, v1.74.2): the data export (DSAR) has pay only when an Admin makes it, or when a person exports their own record (DEC-47 exception, owner 15 Dec); a stored month-end report downloaded by a non-Admin is rebuilt with that user's scope (DEC-57), the stored all-workers file stays the Admin's; every data export (12 routes) writes a `DATA_EXPORTED` audit entry (who, what, filters, rows, when). CI checked: tests run without pipes and both deploy steps set `pipefail`, so a failure can't show green.
+    3. **MOB-2 + MOB-3, revoked phones and consent notices** (`fix/device-revoke-and-consent`, v1.75.0, this PR): phone access tokens name their device and are refused (`403 DEVICE_NOT_ACTIVE`) on any other phone, even after the worker's new phone is bound; a refresh is refused unless the sign-in started on the bound phone; an Admin reset ends the phone's sign-ins. The notice in force is the highest published version: `GET /mobile/policy/location` no longer fails with two versions, `SETTINGS.location_policy_version` is real, publishing a version sends bound phones a `SETTINGS` change, consent to an unpublished version is refused (MOB-4) and a withdrawal records the current version. Mobile contract rev 1.5.1 (behaviour only) and note `docs/mobile/note-2026-12-15-device-revoke-and-consent.md`. MOB-8 (`/mobile/me/payroll` skips the phone check) is not in it.
     4. PAY-3: approving a stale draft is refused, with a re-run offered.
     5. PAY-1 (bug part only): a partly worked day never gets both overtime and a deduction for the same hours.
     5a. **PAY-1 holiday rules** (owner answer O10, 15 Dec): public holidays and weekly offs are paid days off, never deducted; hours worked on them are OT2, approved like other overtime. One PR, recorded as a DEC and in doc 06's payroll rules, with worked examples in the tests.
@@ -144,6 +144,8 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
     Then: list the remaining High findings with a suggested order.
 
 21. **Before 1 Feb 2027** (the first day a year, 2025, can be purged): **PRIV-5** (a purge aborts while a worker's last known position points at an event of that year; events are purged by UTC year but visits and gaps by local date) and **PERF-1** (five foreign keys to `mobile_event_logs` have no index, so a yearly purge can't finish at real size). Owner, 15 Dec: so a yearly purge works at real size.
+
+**Owner checks (revoked phones and consent notices, MOB-2 + MOB-3):** with a test worker, sign in on phone A, reset it in Settings › Devices, sign in on phone B: phone A returns to the login screen and stays there; phone B works. Publish a new notice version in Settings › Consent Policies: a phone that is already signed in asks for acceptance after its next sync, and a new phone's consent step shows the new version. (Needs the app; the mobile team has a note.)
 
 **Owner checks (pay and stored reports, PRIV-1 + SEC-1):** as a Supervisor, Export DSAR on a crew member: the *Payroll Slips* sheet has a note instead of pay; on the Supervisor's own record it has their own pay; as Admin it has the pay. Reports › Generated Reports › download a daily attendance file as a Supervisor: only that supervisor's workers. Settings › Audit Logs shows a `DATA_EXPORTED` entry for each.
 
