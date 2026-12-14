@@ -132,7 +132,7 @@ Content-Type: application/json
    - An automated alert is generated for the Admin team.
 3. **Data Subject Access Request (DSAR)**:
    - When an employee requests a copy of their personal data, HR clicks **"Export DSAR (.xlsx)"** on the employee detail page (`GET /api/v1/employees/{id}/export-dsar`).
-   - The generated Excel workbook provides 5 sheets: *Worker Profile*, *Consent History*, *Documents*, *Attendance Summary*, and *Payroll Slips*. Pay is in *Payroll Slips* only when an Admin makes the export (DEC-47); for other roles the sheet holds a note.
+   - The generated Excel workbook provides 5 sheets: *Worker Profile*, *Consent History*, *Documents*, *Attendance Summary*, and *Payroll Slips*. Pay is in *Payroll Slips* only when an Admin makes the export, or when a person exports their own record (DEC-47); otherwise the sheet holds a note.
    - Each export is written to the audit log as `DATA_EXPORTED`.
 
 ---

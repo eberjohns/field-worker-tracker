@@ -359,7 +359,7 @@ Generated from the FastAPI routes and their role checks (`require_role`), the sa
 | GET | `/api/v1/employees/{employee_id}/devices` | A | list employee devices |
 | GET | `/api/v1/employees/{employee_id}/documents` | any signed-in | list employee documents |
 | POST | `/api/v1/employees/{employee_id}/documents` | A | add or update employee document |
-| GET | `/api/v1/employees/{employee_id}/export-dsar` | any signed-in (in scope) | export employee dsar; pay sheet only for Admin (DEC-47); audited `DATA_EXPORTED` |
+| GET | `/api/v1/employees/{employee_id}/export-dsar` | any signed-in (in scope) | export employee dsar; pay sheet only for Admin or the person's own record (DEC-47); audited `DATA_EXPORTED` |
 | POST | `/api/v1/employees/{employee_id}/grade-change` | A | change employee grade |
 | PATCH | `/api/v1/employees/{employee_id}/profile-details` | A | update employee profile details |
 | POST | `/api/v1/employees/{employee_id}/reactivate` | A | reactivate employee |

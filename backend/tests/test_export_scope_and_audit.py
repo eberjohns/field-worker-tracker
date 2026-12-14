@@ -8,7 +8,7 @@
 """
 
 import io
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -26,7 +26,7 @@ from fw.modules.audit import AuditLog
 from fw.modules.identity import User
 from fw.modules.imports.models import ImportBatch
 from fw.modules.org.models import EmployeeReportingLine
-from fw.modules.payroll.models import SalaryRevision
+from fw.modules.payroll.models import PayrollRecord, PayrollRun, SalaryRevision
 from fw.modules.reports.models import GeneratedReport
 from fw.modules.scheduling.models import ScheduledWork
 from tests.test_batch6_features import db_required
@@ -110,6 +110,46 @@ async def test_dsar_by_an_admin_keeps_pay(ctx):  # noqa: F811
     assert res.status_code == 200, res.text
     assert "Gross Pay" in _sheet_values(res.content, "Payroll Slips")[0]
     assert (await _last_export("employee_dsar")).diff["includes_pay"] is True
+
+
+async def test_own_dsar_has_own_pay_but_a_crew_members_does_not(ctx):  # noqa: F811
+    """DEC-47 exception (owner, 15 Dec 2026): a person's export of their own record has their
+    own pay, whatever their role; their crew member's export still has none."""
+    client, s = ctx
+    async with async_session_factory() as session:
+        run = PayrollRun(
+            period_start=date(2019, 3, 1),
+            period_end=date(2019, 3, 31),
+            country="AE",
+            status="CANCELLED",
+            run_no=1,
+        )
+        session.add(run)
+        await session.flush()
+        session.add(
+            PayrollRecord(
+                payroll_run_id=run.id,
+                employee_id=s.sup_a.id,
+                gross_pay=Decimal("4321.00"),
+                net_pay=Decimal("4321.00"),
+            )
+        )
+        await session.commit()
+
+    own = await client.get(f"/api/v1/employees/{s.sup_a.id}/export-dsar", headers=_h(s.sup_a_token))
+    assert own.status_code == 200, own.text
+    own_sheet = _sheet_values(own.content, "Payroll Slips")
+    assert "Gross Pay" in own_sheet[0] and "Net Pay" in own_sheet[0]
+    assert any(4321.0 in row for row in own_sheet[1:])
+    own_entry = await _last_export("employee_dsar")
+    assert own_entry.entity_id == str(s.sup_a.id)
+    assert own_entry.diff["includes_pay"] is True and own_entry.diff["own_record"] is True
+
+    crew = await client.get(f"/api/v1/employees/{s.wa.id}/export-dsar", headers=_h(s.sup_a_token))
+    assert crew.status_code == 200, crew.text
+    assert "Gross Pay" not in _sheet_values(crew.content, "Payroll Slips")[0]
+    crew_entry = await _last_export("employee_dsar")
+    assert crew_entry.diff["includes_pay"] is False and crew_entry.diff["own_record"] is False
 
 
 # --- SEC-1: stored month-end reports -------------------------------------------------

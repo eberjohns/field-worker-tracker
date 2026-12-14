@@ -299,8 +299,11 @@ async def export_employee_dsar(
                 status_code=403,
             )
 
-    # DEC-47: pay is for Admins only, so another role's export leaves it out (audit PRIV-1).
-    include_pay = current_user.role == "ADMIN"
+    # DEC-47: pay is for Admins only, so another role's export of someone else leaves it out
+    # (audit PRIV-1). Exception (owner, 15 Dec 2026): a person's export of their own record
+    # includes their own pay, whatever their role.
+    own_record = current_user.employee_id == employee_id
+    include_pay = current_user.role == "ADMIN" or own_record
     excel_bytes = await generate_employee_dsar_excel(session, employee_id, include_pay=include_pay)
     emp = await session.get(Employee, employee_id)
     tally = emp.tally_id if emp else str(employee_id)[:8]
@@ -312,7 +315,12 @@ async def export_employee_dsar(
         export="employee_dsar",
         entity_type="Employee",
         entity_id=str(employee_id),
-        details={"tally_id": tally, "includes_pay": include_pay, "file_name": filename},
+        details={
+            "tally_id": tally,
+            "includes_pay": include_pay,
+            "own_record": own_record,
+            "file_name": filename,
+        },
     )
     return StreamingResponse(
         io.BytesIO(excel_bytes),

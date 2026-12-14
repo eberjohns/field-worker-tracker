@@ -135,3 +135,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.72.0** | 2026-12-14 | `docs/pre-pilot-audit` | `abe023a` | New branch 'docs/pre-pilot-audit' |
 | **v1.73.0** | 2026-12-14 | `fix/archive-purge-guard` | `7e3f022` | New branch 'fix/archive-purge-guard' |
 | **v1.74.0** | 2026-12-14 | `fix/pay-and-report-scope` | `2a47bf4` | New branch 'fix/pay-and-report-scope' |
+| **v1.74.1** | 2026-12-14 | `fix/pay-and-report-scope` | `c76e70b` | Commit on 'fix/pay-and-report-scope' |

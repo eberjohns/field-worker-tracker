@@ -86,7 +86,7 @@ When an employee requests a copy of all personal data held by the organisation:
    - **Sheet 2: Consent History**: All recorded consent acceptances and policy versions.
    - **Sheet 3: Documents**: Visa, passport, labor card records.
    - **Sheet 4: Attendance Summary**: Daily shift hours, regular hours, overtime.
-   - **Sheet 5: Payroll Slips**: Approved gross pay, deductions, net salary. **Only in an export made by an Admin** (DEC-47): an Engineer, Superintendent or Supervisor (who can export workers in their own scope) gets the sheet with a note instead of pay.
+   - **Sheet 5: Payroll Slips**: Approved gross pay, deductions, net salary. **Only in an export made by an Admin, or in a person's export of their own record** (DEC-47): an Engineer, Superintendent or Supervisor exporting someone else in their scope gets the sheet with a note instead of pay.
 4. Deliver the exported file securely to the requesting employee.
 5. Every export is recorded in the audit log as `DATA_EXPORTED` (who, which worker, whether pay was included, when); see **Settings › Audit Logs**.
 

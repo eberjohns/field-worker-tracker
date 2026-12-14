@@ -12,7 +12,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 |---|---|---|
 | Overtime | OT2 = all hours on a public holiday or the worker's own weekly off, nothing else. OT1 = hours past standard hours on any other day, including stacked remote work; a day worked with no planned job is all OT1. OT is reviewed before payment | DEC-01 |
 | Deductions | Missed hours at basic / 208 per hour; unpaid leave and approved ABSENT days are deducted | DEC-30 |
-| Salary and cost data | Admin only: salaries, payroll, budgets, cost reports | DEC-47 |
+| Salary and cost data | Admin only: salaries, payroll, budgets, cost reports. Exception (15 Dec): a person's data export of their own record includes their own pay | DEC-47 |
 | Roles | Supervisor: view only plus requests (leave, reassignment, explanations, comments). Superintendent: edits the plan, approves and rejects. Engineer: approves and rejects, manual attendance times in scope. Admin: everything; a standalone account (ADR-023) | DEC-10, DEC-57 |
 | Settings, holidays, consent notices | Admin only to change; everyone else reads (30 Nov) | DEC-67 |
 | Admin-only actions | Only Admin creates worksites and employees, runs imports, adds groups and zones, deactivates or reactivates anything (23 Nov) | DEC-61 |
@@ -133,7 +133,7 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 
 20. **Audit fixes** (owner, 15 Dec; one small PR at a time from main, each with tests that fail before the fix; the owner merges before the next starts). Order:
     1. **DOC-1, archive purge guard** (#92, merged, v1.73.0): the archive dialog never ticks the purge; purging needs the typed text `PURGE <year>`, is refused until 13 months after the year ends (DEC-38), and deletes only the rows of the archive made in the same transaction (counts compared; on any difference or failure nothing is deleted and the new file is removed). The archive now holds every column of events, site visits and tracking gaps. Runbooks 05 §2 and 10 §1 rewritten.
-    2. **PRIV-1 + SEC-1, pay and stored reports** (`fix/pay-and-report-scope`, v1.74.0, this PR): the data export (DSAR) has pay only when an Admin makes it (DEC-47); a stored month-end report downloaded by a non-Admin is rebuilt with that user's scope (DEC-57), the stored all-workers file stays the Admin's; every data export (12 routes) writes a `DATA_EXPORTED` audit entry (who, what, filters, rows, when). CI checked: tests run without pipes and both deploy steps set `pipefail`, so a failure can't show green.
+    2. **PRIV-1 + SEC-1, pay and stored reports** (`fix/pay-and-report-scope`, v1.74.0, this PR): the data export (DSAR) has pay only when an Admin makes it, or when a person exports their own record (DEC-47 exception, owner 15 Dec); a stored month-end report downloaded by a non-Admin is rebuilt with that user's scope (DEC-57), the stored all-workers file stays the Admin's; every data export (12 routes) writes a `DATA_EXPORTED` audit entry (who, what, filters, rows, when). CI checked: tests run without pipes and both deploy steps set `pipefail`, so a failure can't show green.
     3. MOB-2 (a revoked phone stays revoked) and MOB-3 (a second consent notice must not break onboarding).
     4. PAY-3: approving a stale draft is refused, with a re-run offered.
     5. PAY-1 (bug part only): a partly worked day never gets both overtime and a deduction for the same hours.
@@ -145,7 +145,7 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 
 21. **Before 1 Feb 2027** (the first day a year, 2025, can be purged): **PRIV-5** (a purge aborts while a worker's last known position points at an event of that year; events are purged by UTC year but visits and gaps by local date) and **PERF-1** (five foreign keys to `mobile_event_logs` have no index, so a yearly purge can't finish at real size). Owner, 15 Dec: so a yearly purge works at real size.
 
-**Owner checks (pay and stored reports, PRIV-1 + SEC-1):** as a Supervisor, Employee › Export DSAR: the *Payroll Slips* sheet says pay is only in an Admin's export; as Admin it has the pay. Reports › Generated Reports › download a daily attendance file as a Supervisor: only that supervisor's workers. Settings › Audit Logs shows a `DATA_EXPORTED` entry for each.
+**Owner checks (pay and stored reports, PRIV-1 + SEC-1):** as a Supervisor, Export DSAR on a crew member: the *Payroll Slips* sheet has a note instead of pay; on the Supervisor's own record it has their own pay; as Admin it has the pay. Reports › Generated Reports › download a daily attendance file as a Supervisor: only that supervisor's workers. Settings › Audit Logs shows a `DATA_EXPORTED` entry for each.
 
 **Owner checks (archive purge guard, DOC-1):** Settings › Archive & Retention › Run Yearly Archive: the delete box is unticked; for 2025 or 2026 it is disabled with "It can be deleted from …"; for an older year, ticking it asks for `PURGE <year>` and the button stays off until it is typed exactly. Running the archive without the box deletes nothing.
 

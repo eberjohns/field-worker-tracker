@@ -1,9 +1,9 @@
 {
-  "version": "1.74.0",
+  "version": "1.74.1",
   "major": 1,
   "minor": 74,
-  "patch": 0,
+  "patch": 1,
   "last_branch": "fix/pay-and-report-scope",
-  "last_commit": "2a47bf4",
-  "updated_at": "2026-12-14T19:01:19.678840+00:00"
+  "last_commit": "c76e70b",
+  "updated_at": "2026-12-14T19:09:18.005498+00:00"
 }

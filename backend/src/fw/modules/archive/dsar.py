@@ -63,7 +63,8 @@ async def generate_employee_dsar_excel(
     """Generate multi-sheet Excel DSAR file for an employee.
 
     Pay (the Payroll Slips sheet) is included only when ``include_pay`` is set: DEC-47 keeps
-    pay to Admins, so the route sets it for an Admin only (pre-pilot audit PRIV-1).
+    pay to Admins, so the route sets it for an Admin, or for a person exporting their own
+    record (DEC-47 exception, 15 Dec 2026; pre-pilot audit PRIV-1).
     """
     emp = await session.get(Employee, employee_id)
     if not emp:
@@ -172,7 +173,11 @@ async def generate_employee_dsar_excel(
             workbook,
             "Payroll Slips",
             ["Note"],
-            [["Pay is included only in an export made by an Admin (DEC-47)."]],
+            [
+                [
+                    "Pay is included only in an Admin's export, or in a person's export of their own record (DEC-47)."
+                ]
+            ],
         )
     else:
         pay_stmt = (
