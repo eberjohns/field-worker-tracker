@@ -1,6 +1,19 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.76.1] - 2026-12-15
+### Fixed
+- **Out-of-date payroll drafts can't be approved** (pre-pilot audit PAY-3). Before, a decision made after the draft was run (overtime approved, an absence decided, a recalculation, manual time, leave approved) was ignored, and approval locked the month on the old figures.
+  - Approval now returns 409 `PAYROLL_DRAFT_STALE` when, after the draft was run, any of the month's attendance changed (a new calculation, a review decision, manual times or an edit of the day), leave overlapping the month was approved or changed, a salary row effective by the month's end was added or edited (or removed by an import rollback, whose audit entry now counts the salaries removed), or a country move taking effect in the month or a country correction involved the run's country (owner, 15 Dec). The message gives the number of days with examples (Tally ID and date) and says to re-run; the body also carries the run's month and country.
+  - The Payroll page closes the approve dialog and offers *Re-run draft* in one click.
+### Added
+- Settings › Consent Policies › Publish: a warning that phones stop tracking until each worker accepts the new notice, so publish outside working hours (owner, 15 Dec).
+- PROJECT-STATUS: MOB-8 queued as a small PR after fix 7.
+### Tests
+- **No more tests that fail in the evening** (owner, 15 Dec). Two tests failed in CI at 20:01 UTC: they took "today" from the UTC date while the app, rightly, uses the Dubai date, which is already tomorrow from 20:00 UTC. The app code was correct in both (the document expiry list and alert job both count from the Dubai date; a NO_ACTIVITY alert is rightly not raised before the day's alarm time).
+  - The whole suite was run at faked clock times: 06:00, 20:30 and 22:00 UTC on 15 Dec, 22:00 on Thursday 17 Dec (Friday in Dubai) and 22:00 on 31 Dec (1 Jan in Dubai). Two more tests failed only there: the salary default "1st of next month" (UTC vs Dubai date on a month's last evening) and the budget missing-grade test (its tolerance held only when its window was short, so it would fail all of 2027).
+  - All four now pin the app clock (new `tests/clock_helpers.py`) and take today from `site_today()`. The rule is in `.agents/rules/time-and-money.md`.
+
 ## [1.75.0] - 2026-12-15
 ### Fixed
 - **A revoked phone stays revoked** (pre-pilot audit MOB-2). Before, once a worker's new phone was bound, the old phone's tokens and refresh token worked again, and its uploads were stored under the new phone.

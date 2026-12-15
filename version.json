@@ -1,9 +1,9 @@
 {
-  "version": "1.75.0",
+  "version": "1.76.1",
   "major": 1,
-  "minor": 75,
-  "patch": 0,
-  "last_branch": "fix/device-revoke-and-consent",
-  "last_commit": "4d300cc",
-  "updated_at": "2026-12-14T19:36:59.877415+00:00"
+  "minor": 76,
+  "patch": 1,
+  "last_branch": "fix/stale-draft-approval",
+  "last_commit": "10d5a2f",
+  "updated_at": "2026-12-15T08:25:09.627087+00:00"
 }

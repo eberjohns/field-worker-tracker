@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select
 
+from fw.core.clock import site_today
 from fw.core.db import async_session_factory
 from fw.modules.attendance import (
     PendingVisit,
@@ -35,6 +36,7 @@ from fw.modules.org import (
     Zone,
 )
 from fw.modules.scheduling import LeaveRequest, ScheduledWork
+from tests.clock_helpers import pinned_clock, utc_today_at
 from tests.system_admin import get_or_create_system_admin
 
 
@@ -529,9 +531,17 @@ async def test_pending_visit_lifecycle_and_reminders():
 @db_required
 @pytest.mark.asyncio
 async def test_expiring_documents_list_and_alerts():
-    """Verify checklist requirement: Expiring documents list and alert at configured lead days."""
+    """Verify checklist requirement: Expiring documents list and alert at configured lead days.
+
+    Pinned to 22:00 UTC, when Dubai is already on the next day: the list and the alert job
+    count days from the site date (``site_today``), so the test must too."""
+    with pinned_clock(utc_today_at(22)):
+        await _expiring_documents_list_and_alerts()
+
+
+async def _expiring_documents_list_and_alerts() -> None:
     async with async_session_factory() as session:
-        today = datetime.now(UTC).date()
+        today = site_today()
 
         admin = await get_or_create_system_admin(session)
 

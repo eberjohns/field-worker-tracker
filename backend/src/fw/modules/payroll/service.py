@@ -1212,6 +1212,11 @@ class PayrollSalaryService:
         return len(worker_ids)
 
 
+def _join_parts(parts: list[str]) -> str:
+    """'a', 'a and b', 'a, b and c'."""
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
 class PayrollService:
     """Service managing month-end payroll runs, approvals, and budget costing."""
 
@@ -2200,6 +2205,72 @@ class PayrollService:
         )
 
     @staticmethod
+    async def check_draft_is_current(session: AsyncSession, run: PayrollRun) -> None:
+        """Refuse to approve a draft the month's pay inputs have moved past (PAY-3).
+
+        Approval locks the month, so a change made after the draft was run would otherwise be
+        lost for good: attendance (overtime approved, an absence decided, a recalculation,
+        manual time), approved leave, salary rows in force by the month's end (or removed by an
+        import rollback), and country moves or corrections touching the month (owner, 15 Dec). 409 ``PAYROLL_DRAFT_STALE`` names what changed; the fix is
+        to re-run the draft (a re-run is a new run, so its ``created_at`` is the new baseline).
+        """
+        since = run.created_at
+        days = await PayrollRepository.attendance_changed_since(
+            session, run.period_start, run.period_end, run.country, since
+        )
+        leave = await PayrollRepository.leave_changed_since(
+            session, run.period_start, run.period_end, run.country, since
+        )
+        other = await PayrollRepository.salary_and_country_changed_since(
+            session, run.period_start, run.period_end, run.country, since
+        )
+        if not days and not leave and not any(other.values()):
+            return
+        parts: list[str] = []
+        if days:
+            examples = ", ".join(f"{tally} on {d.isoformat()}" for tally, d, _ in days[:3])
+            more = f" and {len(days) - 3} more" if len(days) > 3 else ""
+            parts.append(
+                f"{len(days)} attendance day{'s' if len(days) != 1 else ''} ({examples}{more})"
+            )
+        if leave:
+            parts.append(f"{leave} approved leave request{'s' if leave != 1 else ''}")
+        for key, one, many in (
+            ("salaries", "salary record", "salary records"),
+            ("salary_rollbacks", "salary import rollback", "salary import rollbacks"),
+            ("country_moves", "country move", "country moves"),
+            ("country_corrections", "country correction", "country corrections"),
+        ):
+            if other[key]:
+                parts.append(f"{other[key]} {one if other[key] == 1 else many}")
+        raise AppError(
+            code="PAYROLL_DRAFT_STALE",
+            message=(
+                f"Run #{run.run_no} is out of date: {_join_parts(parts)} changed after it was "
+                f"run on {since.astimezone(UTC):%d %b %Y %H:%M} UTC. Re-run the draft, check it, "
+                "then approve."
+            ),
+            status_code=409,
+            extra={
+                "payroll_run_id": str(run.id),
+                "run_created_at": since.isoformat(),
+                "changed_attendance_days": len(days),
+                "changed_leave_requests": leave,
+                "changed_salaries": other["salaries"],
+                "salary_import_rollbacks": other["salary_rollbacks"],
+                "country_moves": other["country_moves"],
+                "country_corrections": other["country_corrections"],
+                "last_change_at": max([c for _, _, c in days], default=since).isoformat(),
+                "examples": [
+                    {"tally_id": tally, "work_date": d.isoformat()} for tally, d, _ in days[:10]
+                ],
+                "period_start": run.period_start.isoformat(),
+                "period_end": run.period_end.isoformat(),
+                "country": run.country,
+            },
+        )
+
+    @staticmethod
     async def approve_run(
         session: AsyncSession,
         run_id: UUID,
@@ -2245,6 +2316,8 @@ class PayrollService:
                     status_code=409,
                     extra={"payroll_run_id": str(other.id)},
                 )
+
+        await PayrollService.check_draft_is_current(session, run)
 
         now = datetime.now(UTC)
         run.status = RUN_APPROVED
