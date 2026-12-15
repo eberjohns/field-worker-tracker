@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import delete, extract, func, or_, select, update
+from sqlalchemy import Integer, delete, extract, func, or_, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -17,8 +17,9 @@ from fw.modules.attendance.models import (
     AttendanceManualTime,
     AttendanceRecord,
 )
+from fw.modules.audit import AuditLog
 from fw.modules.jobs.models import JobItem, JobOccurrence, Worksite, WorksiteSupervisor
-from fw.modules.org import employee_country_on
+from fw.modules.org import COUNTRY_ATTRIBUTE, EmployeeAttributeHistory, employee_country_on
 from fw.modules.org.models import Employee, EmployeeReportingLine
 from fw.modules.payroll.models import (
     RUN_CANCELLED,
@@ -535,6 +536,72 @@ class PayrollRepository:
             .order_by(last_change.desc(), Employee.tally_id, AttendanceRecord.work_date)
         )
         return [(r[0], r[1], r[2]) for r in (await session.execute(stmt)).all()]
+
+    @staticmethod
+    async def salary_and_country_changed_since(
+        session: AsyncSession,
+        period_start: date,
+        period_end: date,
+        country: str,
+        since: datetime,
+    ) -> dict[str, int]:
+        """Pay inputs other than attendance and leave changed after ``since`` (PAY-3, owner
+        15 Dec 2026), as counts:
+
+        - ``salaries``: salary rows effective by the month's end (so in force in the month, or
+          before it) added or edited, for workers of the month's country;
+        - ``salary_rollbacks``: import rollbacks that removed salary rows (the rows are gone,
+          so the rollback's audit entry is what shows it);
+        - ``country_moves``: moves into or out of the country taking effect in the month;
+        - ``country_corrections``: corrections from or to the country (DEC-87), which change
+          every month of the worker.
+        """
+        salaries = await session.scalar(
+            select(func.count(EmployeeSalary.id))
+            .join(Employee, EmployeeSalary.employee_id == Employee.id)
+            .where(
+                EmployeeSalary.effective_from <= period_end,
+                or_(
+                    employee_country_on(period_start) == country,
+                    employee_country_on(period_end) == country,
+                ),
+                or_(EmployeeSalary.created_at > since, EmployeeSalary.updated_at > since),
+            )
+        )
+        h = EmployeeAttributeHistory
+        moves = await session.scalar(
+            select(func.count(h.id)).where(
+                h.attribute_name == COUNTRY_ATTRIBUTE,
+                h.effective_from >= period_start,
+                h.effective_from <= period_end,
+                or_(h.old_value == country, h.new_value == country),
+                h.created_at > since,
+            )
+        )
+        country_diff = AuditLog.diff["country"]
+        corrections = await session.scalar(
+            select(func.count(AuditLog.id)).where(
+                AuditLog.action == "CORRECT_EMPLOYEE_COUNTRY",
+                AuditLog.created_at > since,
+                or_(
+                    country_diff["old"].astext == country,
+                    country_diff["new"].astext == country,
+                ),
+            )
+        )
+        rollbacks = await session.scalar(
+            select(func.count(AuditLog.id)).where(
+                AuditLog.action == "IMPORT_ROLLED_BACK",
+                AuditLog.created_at > since,
+                func.coalesce(AuditLog.diff["salaries_removed"].astext.cast(Integer), 0) > 0,
+            )
+        )
+        return {
+            "salaries": int(salaries or 0),
+            "salary_rollbacks": int(rollbacks or 0),
+            "country_moves": int(moves or 0),
+            "country_corrections": int(corrections or 0),
+        }
 
     @staticmethod
     async def leave_changed_since(

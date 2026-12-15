@@ -2,7 +2,7 @@
 /grades, profile-details validation, payroll settings without fallbacks."""
 
 import io
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -27,6 +27,7 @@ from fw.rules.grades import (
     display_grade_code,
     grade_sort_key,
 )
+from tests.clock_helpers import pinned_clock
 from tests.test_batch6_features import db_required, get_admin_user_and_token
 from tests.test_dec57_scope import _person, _site
 
@@ -146,6 +147,15 @@ async def test_revision_stores_base_codes_and_shows_year_suffix() -> None:
 @db_required
 @pytest.mark.asyncio
 async def test_budget_reports_missing_grade_and_leaves_it_out() -> None:
+    """Pinned (22:00 UTC, already the next day in Dubai): the budget covers the contract year
+    up to today, month by month, each month rounded to 0.001 h. Late in the year the window is
+    about two months; from January it is a whole year, and twelve monthly roundings (times 6)
+    exceed the 0.01 tolerance. A fixed date keeps the comparison the same every day."""
+    with pinned_clock(datetime(2026, 12, 15, 22, 0, tzinfo=UTC)):
+        await _budget_body()
+
+
+async def _budget_body() -> None:
     async with async_session_factory() as session:
         rev = SalaryRevision(
             code=f"BW{uuid4().hex[:6].upper()}",

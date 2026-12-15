@@ -1,9 +1,9 @@
 {
-  "version": "1.76.0",
+  "version": "1.76.1",
   "major": 1,
   "minor": 76,
-  "patch": 0,
+  "patch": 1,
   "last_branch": "fix/stale-draft-approval",
-  "last_commit": "039b83d",
-  "updated_at": "2026-12-14T19:59:47.715742+00:00"
+  "last_commit": "10d5a2f",
+  "updated_at": "2026-12-15T08:25:09.627087+00:00"
 }

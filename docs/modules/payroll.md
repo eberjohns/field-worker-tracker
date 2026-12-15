@@ -28,7 +28,7 @@ The `payroll` module handles month-end payroll processing, draft generation, iss
 | `GET` | `/api/v1/payroll/runs` | ADMIN, ENGINEER (scoped) | List payroll runs. |
 | `GET` | `/api/v1/payroll/runs/{id}` | ADMIN, ENGINEER (scoped) | Get payroll run details and worker records. |
 | `GET` | `/api/v1/payroll/runs/{id}/issues` | ADMIN, ENGINEER | List draft issues (unapproved overtime, missing salaries). |
-| `POST` | `/api/v1/payroll/runs/{id}/approve` | ADMIN | Freeze records as immutable snapshots and lock attendance. 409 `PAYROLL_DRAFT_STALE` if the month's attendance or leave changed after the draft was run (re-run first). |
+| `POST` | `/api/v1/payroll/runs/{id}/approve` | ADMIN | Freeze records as immutable snapshots and lock attendance. 409 `PAYROLL_DRAFT_STALE` if the month's attendance, leave, salaries or country moves and corrections changed after the draft was run (re-run first). |
 | `POST` | `/api/v1/payroll/runs/{id}/cancel` | ADMIN | Cancel a draft; kept as CANCELLED, ignored elsewhere (DEC-79). |
 | `GET` | `/api/v1/payroll/records` | ADMIN, ENGINEER (scoped) | Query frozen payroll records. |
 | `GET` | `/api/v1/payroll/my-records` | WORKER | Worker's own approved monthly slips (employee side only). |

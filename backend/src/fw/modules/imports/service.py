@@ -3121,7 +3121,8 @@ class ImportService:
             action="IMPORT_ROLLED_BACK",
             entity_type="IMPORT_BATCH",
             entity_id=str(batch.id),
-            diff={"status": "ROLLED_BACK"},
+            # salaries_removed: a payroll draft run before this is out of date (PAY-3)
+            diff={"status": "ROLLED_BACK", "salaries_removed": len(sal_records)},
             reason="Admin triggered import rollback",
         )
         await NotificationService.check_document_expiry_alerts(session)

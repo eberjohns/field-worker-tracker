@@ -12,7 +12,7 @@ Verifies:
 
 import io
 import socket
-from datetime import date
+from datetime import UTC, date, datetime
 from uuid import uuid4
 
 import openpyxl
@@ -20,6 +20,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
+from fw.core.clock import site_today
 from fw.core.db import async_session_factory, engine
 from fw.main import app
 from fw.modules.identity import AuthService, User, get_current_user
@@ -27,6 +28,7 @@ from fw.modules.imports import generate_import_template_bytes
 from fw.modules.org.models import Group
 from fw.rules.groups import next_group_code
 from fw.rules.payroll import compute_next_payroll_month_start
+from tests.clock_helpers import pinned_clock
 from tests.system_admin import get_or_create_system_admin
 
 
@@ -334,6 +336,13 @@ async def test_error_reporting_codes(admin_client):
 @db_required
 @pytest.mark.asyncio
 async def test_salary_structure_effective_date_and_difference(admin_client):
+    """Pinned to 22:00 UTC on 31 Dec: already 1 Jan in Dubai. The default "1st of next month"
+    is taken from the site date (``site_today``), so it is 1 Feb, not 1 Jan."""
+    with pinned_clock(datetime(2026, 12, 31, 22, 0, tzinfo=UTC)):
+        await _salary_structure_effective_date_and_difference(admin_client)
+
+
+async def _salary_structure_effective_date_and_difference(admin_client) -> None:
     client, _, emp_id = admin_client
 
     # 1. Create initial salary with blank effective_from (should default to 1st of next month)
@@ -349,7 +358,8 @@ async def test_salary_structure_effective_date_and_difference(admin_client):
     r1 = await client.post(f"/api/v1/employees/{emp_id}/salary", json=sal_payload1)
     assert r1.status_code == 201
     sal1 = r1.json()
-    expected_eff1 = str(compute_next_payroll_month_start(date.today()))
+    expected_eff1 = str(compute_next_payroll_month_start(site_today()))
+    assert expected_eff1 == "2027-02-01"
     assert sal1["effective_from"] == expected_eff1
     assert float(sal1["salary_portion"]) == 1700.00
 

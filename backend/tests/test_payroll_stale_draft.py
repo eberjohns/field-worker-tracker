@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.main import app
 from fw.modules.attendance.models import AttendanceCalculation, AttendanceRecord
+from fw.modules.audit import AuditService
+from fw.modules.org import COUNTRY_ATTRIBUTE, EmployeeAttributeHistory
 from fw.modules.payroll.models import EmployeeSalary, PayrollRun
 from fw.modules.scheduling.models import LeaveRequest
 from tests.test_payroll_api import _cleanup_period, _create_test_employee, _create_test_user
@@ -202,6 +204,129 @@ async def test_an_unchanged_draft_approves(db_session: AsyncSession):
     await _worker_with_pending_overtime(db_session)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         draft = (await client.post("/api/v1/payroll/runs", headers=_h(admin), json=MONTH)).json()
+        approved = await client.post(
+            f"/api/v1/payroll/runs/{draft['id']}/approve", headers=_h(admin)
+        )
+        assert approved.status_code == 200, approved.text
+    await _cleanup_period(db_session, START, END)
+
+
+# --- Salary and country changes (owner, 15 Dec 2026) -------------------------------------
+
+
+async def _add_salary(session: AsyncSession, emp_id: UUID, effective_from: date) -> None:
+    session.add(
+        EmployeeSalary(
+            employee_id=emp_id,
+            effective_from=effective_from,
+            standard_hours=Decimal("8.0"),
+            basic_salary=Decimal("1300.00"),
+        )
+    )
+
+
+async def _add_country_move(session: AsyncSession, emp_id: UUID, admin_id: UUID) -> None:
+    # What OrgService.move_country records when a move into AE takes effect on the 1st.
+    session.add(
+        EmployeeAttributeHistory(
+            employee_id=emp_id,
+            attribute_name=COUNTRY_ATTRIBUTE,
+            old_value="SA",
+            new_value="AE",
+            effective_from=START,
+            changed_by_user_id=admin_id,
+            reason="moved",
+        )
+    )
+
+
+async def _add_country_correction(session: AsyncSession, emp_id: UUID, admin_id: UUID) -> None:
+    # What OrgService.correct_country records (no history row, DEC-87).
+    await AuditService.log_action(
+        session=session,
+        action="CORRECT_EMPLOYEE_COUNTRY",
+        entity_type="employee",
+        entity_id=str(emp_id),
+        diff={"country": {"old": "SA", "new": "AE"}},
+        actor_user_id=admin_id,
+        actor_role="ADMIN",
+        reason="entered by mistake",
+    )
+
+
+async def _add_salary_rollback(session: AsyncSession, emp_id: UUID, admin_id: UUID) -> None:
+    # What ImportService.rollback_batch records when it removes salary rows.
+    await AuditService.log_action(
+        session=session,
+        action="IMPORT_ROLLED_BACK",
+        entity_type="IMPORT_BATCH",
+        entity_id=str(uuid4()),
+        diff={"status": "ROLLED_BACK", "salaries_removed": 2},
+        actor_user_id=admin_id,
+        actor_role="ADMIN",
+        reason="Admin triggered import rollback",
+    )
+
+
+@pytest.mark.parametrize(
+    ("change", "field", "words"),
+    [
+        ("salary", "changed_salaries", "1 salary record"),
+        ("move", "country_moves", "1 country move"),
+        ("correction", "country_corrections", "1 country correction"),
+        ("rollback", "salary_import_rollbacks", "1 salary import rollback"),
+    ],
+)
+async def test_salary_or_country_change_after_the_draft_blocks_approval(
+    db_session: AsyncSession, change: str, field: str, words: str
+):
+    await _cleanup_period(db_session, START, END)
+    admin_user, admin = await _create_test_user(db_session, None, "ADMIN")
+    emp_id, _, _ = await _worker_with_pending_overtime(db_session)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        draft = (await client.post("/api/v1/payroll/runs", headers=_h(admin), json=MONTH)).json()
+        if change == "salary":
+            await _add_salary(db_session, emp_id, date(2026, 4, 1))  # a raise from 1 April
+        elif change == "move":
+            await _add_country_move(db_session, emp_id, admin_user.id)
+        elif change == "correction":
+            await _add_country_correction(db_session, emp_id, admin_user.id)
+        else:
+            await _add_salary_rollback(db_session, emp_id, admin_user.id)
+        await db_session.commit()
+
+        refused = await client.post(
+            f"/api/v1/payroll/runs/{draft['id']}/approve", headers=_h(admin)
+        )
+        assert refused.status_code == 409, refused.text
+        body = refused.json()
+        assert body["code"] == "PAYROLL_DRAFT_STALE"
+        assert body[field] == 1
+        assert words in body["detail"]
+    await _cleanup_period(db_session, START, END)
+
+
+async def test_changes_outside_the_month_dont_block_approval(db_session: AsyncSession):
+    """A salary from a later month, or a move taking effect in a later month, doesn't change
+    this month's pay."""
+    await _cleanup_period(db_session, START, END)
+    admin_user, admin = await _create_test_user(db_session, None, "ADMIN")
+    emp_id, _, _ = await _worker_with_pending_overtime(db_session)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        draft = (await client.post("/api/v1/payroll/runs", headers=_h(admin), json=MONTH)).json()
+        await _add_salary(db_session, emp_id, date(2026, 5, 1))
+        db_session.add(
+            EmployeeAttributeHistory(
+                employee_id=emp_id,
+                attribute_name=COUNTRY_ATTRIBUTE,
+                old_value="AE",
+                new_value="SA",
+                effective_from=date(2026, 5, 1),
+                changed_by_user_id=admin_user.id,
+                reason="moves next month",
+            )
+        )
+        await db_session.commit()
         approved = await client.post(
             f"/api/v1/payroll/runs/{draft['id']}/approve", headers=_h(admin)
         )

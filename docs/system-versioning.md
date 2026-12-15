@@ -139,3 +139,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.74.2** | 2026-12-14 | `fix/pay-and-report-scope` | `f8407d1` | Commit on 'fix/pay-and-report-scope' |
 | **v1.75.0** | 2026-12-14 | `fix/device-revoke-and-consent` | `4d300cc` | New branch 'fix/device-revoke-and-consent' |
 | **v1.76.0** | 2026-12-14 | `fix/stale-draft-approval` | `039b83d` | New branch 'fix/stale-draft-approval' |
+| **v1.76.1** | 2026-12-15 | `fix/stale-draft-approval` | `10d5a2f` | Commit on 'fix/stale-draft-approval' |

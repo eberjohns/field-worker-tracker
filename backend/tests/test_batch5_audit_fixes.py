@@ -30,6 +30,7 @@ from fw.rules.attendance.engine import (
 from fw.rules.scheduling.reassignment import validate_reassignment_notice
 from fw.rules.time_rules import ResolvedTimeSchedule
 from fw.worker import WorkerScheduler
+from tests.clock_helpers import pinned_clock, utc_today_at
 
 
 def is_db_available() -> bool:
@@ -579,7 +580,15 @@ async def test_retention_purge_deletes_expired_stream_tickets():
 @db_required
 @pytest.mark.asyncio
 async def test_scheduler_startup_run_all_once_is_idempotent():
-    """Running scheduler.run_all_once() twice creates no duplicate alerts on the same day."""
+    """Running scheduler.run_all_once() twice creates no duplicate alerts on the same day.
+
+    Pinned to 10:00 UTC (14:00 in Dubai): a NO_ACTIVITY alert is due only after the day's
+    alarm time, so at 00:01 Dubai (20:01 UTC) there is rightly none yet."""
+    with pinned_clock(utc_today_at(10)):
+        await _scheduler_startup_run_all_once_is_idempotent()
+
+
+async def _scheduler_startup_run_all_once_is_idempotent() -> None:
     scheduler = WorkerScheduler()
     country = "AE"
     today = site_today(country)
