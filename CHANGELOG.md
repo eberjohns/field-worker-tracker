@@ -1,6 +1,15 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.77.0] - 2026-12-15
+### Fixed
+- **A day is never paid overtime and deducted for the same hours** (pre-pilot audit PAY-1, the part that is a bug whatever the holiday rules; DEC-88, owner 15 Dec). Before, payroll deducted a day's whole measured shortfall (plan minus worked), including hours that would have been overtime:
+  - 3 h worked on a weekly-off cover scheduled for 8 h gave 3 h OT2 **and** 5 h deducted;
+  - with a plan longer than the standard day (a 10 h plan on an 8 h standard, or a driver's camp-to-camp plan, DEC-76), 9 h worked gave 1 h OT1 and 1 h deducted, and an absent day deducted 10 h instead of one standard day.
+  - Now payroll deducts only the shortfall in regular hours: the plan counts up to the standard day, and a holiday or weekly off worked in part deducts nothing. DEC-75's grace and rounding apply to that. The issues list follows: a short day in review whose shortfall is all overtime hours is not listed as `PENDING_SHORTFALL`, and the absent and short day messages give the minutes that would be deducted.
+  - Attendance still shows the measured shortfall. The payroll record's snapshot adds `shortfall_minutes_in_overtime_hours`, and the record's breakdown shows those hours as not deducted.
+  - Not in it: a scheduled holiday or weekly off with no work at all is still deducted until the holiday rules (O10, queue 20.5a), the next PR.
+
 ## [1.76.1] - 2026-12-15
 ### Fixed
 - **Out-of-date payroll drafts can't be approved** (pre-pilot audit PAY-3). Before, a decision made after the draft was run (overtime approved, an absence decided, a recalculation, manual time, leave approved) was ignored, and approval locked the month on the old figures.

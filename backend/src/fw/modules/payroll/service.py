@@ -18,7 +18,11 @@ from fw.core.clock import get_system_clock, site_today
 from fw.core.errors import AppError
 from fw.core.events import PayrollRunApproved, PayrollRunCreated, event_bus
 from fw.core.progress import report_progress, yield_to_loop
-from fw.modules.attendance import approved_attended_minutes, minutes_per_employee_worksite
+from fw.modules.attendance import (
+    AttendanceCalculation,
+    approved_attended_minutes,
+    minutes_per_employee_worksite,
+)
 from fw.modules.audit import AuditService
 from fw.modules.lookups import LookupService
 from fw.modules.org import Employee, country_on, employee_country_on
@@ -96,6 +100,7 @@ from fw.rules.payroll import (
     deductible_shortfall_minutes,
     is_calendar_month,
     leave_working_days,
+    regular_shortfall_minutes,
     round_money,
     supervision_weights,
 )
@@ -1217,6 +1222,18 @@ def _join_parts(parts: list[str]) -> str:
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
+def _regular_shortfall(calc: AttendanceCalculation) -> int:
+    """The day's shortfall in regular hours: what payroll may deduct (PAY-1, owner 15 Dec 2026).
+    Hours that would be overtime if worked are never deducted (see the rule's docstring)."""
+    return regular_shortfall_minutes(
+        calc.shortfall_minutes or 0,
+        required_minutes=calc.required_minutes or 0,
+        worked_minutes=calc.worked_minutes or 0,
+        standard_minutes=calc.standard_hours_minutes or 0,
+        is_ot2_day=calc.day_type == "OT2_DAY",
+    )
+
+
 class PayrollService:
     """Service managing month-end payroll runs, approvals, and budget costing."""
 
@@ -1559,6 +1576,8 @@ class PayrollService:
             ot2_hours = Decimal("0.0")
             shortfall_minutes_deducted = 0
             shortfall_minutes_measured = 0
+            # Of the measured shortfall, the part in overtime hours: never deducted (PAY-1).
+            shortfall_minutes_in_overtime_hours = 0
             # Shortfall beyond the grace on days still in review: not deducted yet (DEC-85).
             shortfall_minutes_pending = 0
             source_calc_ids: list[str] = []
@@ -1584,15 +1603,19 @@ class PayrollService:
                 # shortfall beyond the grace puts it in review ("Short hours"). Until then the
                 # draft lists it as pending review (PENDING_SHORTFALL, PENDING_ABSENCE) and keeps
                 # the minutes in the snapshot; a rejected day is not deducted.
-                # Of what counts, only the part DEC-75 deducts: nothing inside the day's grace,
-                # whole blocks of `shortfall_rounding_minutes` rounded down.
+                # Only the shortfall in regular hours can be deducted (PAY-1, owner 15 Dec 2026):
+                # hours beyond the standard day, and every hour of a holiday or weekly off worked
+                # in part, are overtime hours, paid when worked and never deducted when missed.
+                # Of that, only the part DEC-75 deducts: nothing inside the day's grace, whole
+                # blocks of `shortfall_rounding_minutes` rounded down.
                 if (
                     calc.shortfall_minutes
                     and calc.shortfall_minutes > 0
                     and rec.work_date not in approved_leave_dates
                 ):
+                    regular_shortfall = _regular_shortfall(calc)
                     deductible = deductible_shortfall_minutes(
-                        calc.shortfall_minutes,
+                        regular_shortfall,
                         calc.grace_minutes or 0,
                         grace_applies=shortfall_grace_applies,
                         rounding_minutes=shortfall_rounding,
@@ -1604,6 +1627,9 @@ class PayrollService:
                     )
                     if counts:
                         shortfall_minutes_measured += calc.shortfall_minutes
+                        shortfall_minutes_in_overtime_hours += (
+                            calc.shortfall_minutes - regular_shortfall
+                        )
                         shortfall_minutes_deducted += deductible
                     elif rec.review_status != "REJECTED":
                         shortfall_minutes_pending += deductible
@@ -1728,6 +1754,8 @@ class PayrollService:
                 "unpaid_leave_capped": unpaid_leave_hours_counted > unpaid_leave_hours,
                 # DEC-75: the shortfall measured on counted days, and the part deducted.
                 "shortfall_minutes_measured": shortfall_minutes_measured,
+                # PAY-1: the measured minutes that were overtime hours, so never deducted.
+                "shortfall_minutes_in_overtime_hours": shortfall_minutes_in_overtime_hours,
                 "shortfall_minutes_deducted": shortfall_minutes_deducted,
                 # DEC-85: what would be deducted once the days in review are approved.
                 "shortfall_minutes_pending": shortfall_minutes_pending,
@@ -2023,6 +2051,8 @@ class PayrollService:
             has_ot = (calc.ot1_minutes and calc.ot1_minutes > 0) or (
                 calc.ot2_minutes and calc.ot2_minutes > 0
             )
+            # What the day would deduct once approved: its shortfall in regular hours (PAY-1).
+            regular_shortfall = _regular_shortfall(calc)
             if calc.business_status == "ABSENT" and rec.review_status == "PENDING_REVIEW":
                 pending_absence_count += 1
                 emp = await session.get(Employee, rec.employee_id)
@@ -2034,17 +2064,18 @@ class PayrollService:
                         employee_name=emp.name if emp else "",
                         work_date=rec.work_date,
                         details=(
-                            f"Absent day pending review: {calc.shortfall_minutes or 0}m missed. "
+                            f"Absent day pending review: {regular_shortfall}m missed. "
                             "Deducted only once approved."
                         ),
                     )
                 )
             # A short day in review (DEC-85): its shortfall beyond the grace is not deducted
-            # until the day is approved. Absent days are listed above.
+            # until the day is approved. Absent days are listed above. A shortfall only in
+            # overtime hours is never deducted (PAY-1), so it is not listed.
             if (
                 calc.business_status not in ("ABSENT", "ON_LEAVE")
                 and rec.review_status == "PENDING_REVIEW"
-                and (calc.shortfall_minutes or 0) > (calc.grace_minutes or 0)
+                and regular_shortfall > (calc.grace_minutes or 0)
             ):
                 pending_shortfall_count += 1
                 emp = await session.get(Employee, rec.employee_id)
@@ -2056,7 +2087,7 @@ class PayrollService:
                         employee_name=emp.name if emp else "",
                         work_date=rec.work_date,
                         details=(
-                            f"Short day pending review: {calc.shortfall_minutes}m short "
+                            f"Short day pending review: {regular_shortfall}m short "
                             f"({calc.grace_minutes or 0}m grace). Deducted only once approved."
                         ),
                     )

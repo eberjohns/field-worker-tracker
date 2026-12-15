@@ -1,9 +1,9 @@
 {
-  "version": "1.76.1",
+  "version": "1.77.0",
   "major": 1,
-  "minor": 76,
-  "patch": 1,
-  "last_branch": "fix/stale-draft-approval",
-  "last_commit": "10d5a2f",
-  "updated_at": "2026-12-15T08:25:09.627087+00:00"
+  "minor": 77,
+  "patch": 0,
+  "last_branch": "fix/ot2-no-double-deduction",
+  "last_commit": "9d9ec8d",
+  "updated_at": "2026-12-15T09:45:44.611251+00:00"
 }
