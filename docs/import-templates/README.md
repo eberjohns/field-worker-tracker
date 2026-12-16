@@ -58,7 +58,7 @@ Workers, supervisors, superintendents, engineers and admins. Key: `tally_id`.
 | `is_driver` | Optional | bool |  | Y/N. Blank = N. |
 | `accommodation_code` | Optional | text |  | Must exist in Accommodations. |
 | `join_date` | Optional | date |  | YYYY-MM-DD. |
-| `employment_end_date` | Optional | date |  | YYYY-MM-DD. |
+| `employment_end_date` | Optional | date |  | YYYY-MM-DD. The last working day: payroll pays up to and including it, prorated by calendar days (DEC-90). |
 | `visa_expiry_date` | Optional | date |  | Document expiry YYYY-MM-DD. |
 | `passport_expiry_date` | Optional | date |  | Document expiry YYYY-MM-DD. |
 | `emirates_id_expiry_date` | Optional | date |  | Document expiry YYYY-MM-DD. |

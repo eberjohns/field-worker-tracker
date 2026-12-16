@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 15 Dec 2026, v1.76.0 (`fix/stale-draft-approval`)._
+_Last updated: 16 Dec 2026, v1.81.2 (`fix/payroll-joiners-leavers`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -47,6 +47,7 @@ These win over `docs/reference/field_workforce_system_requirements.md` and the v
 | The client's server | `https://fieldtracker.italianplanters.com`: the host's nginx (Certbot, shared with other sites) in front of rootless Docker as `fielddev`, project `field-worker-tracker` (`docker-compose.vps.yml`), existing volumes kept. **Runs as staging** (`APP_ENV=staging`): every merge to main deploys there. Production promotion waits for a second hostname. Phone base URL `https://fieldtracker.italianplanters.com/api` (10 Dec) | DEC-84 |
 | Timed jobs on Render | `RUN_SCHEDULER_IN_API=true`: the API runs the jobs under an advisory lock and catches up missed days on wake; production keeps the worker container (30 Nov) | — |
 | A worker's country (11 Dec) | A move to another country starts on the 1st of a month, never in the past, with the salary in the new currency; past days and payroll keep the old country (DEC-86). A country entered by mistake is corrected in place, only while the worker has no attendance, phone events, approved payroll or move; draft runs are listed to re-run; the Profile shows the salary in the new currency with a confirmation, and the import lists each correction by name with "salary now read in <currency>, check it" (DEC-87) | DEC-86, DEC-87 |
+| Joiners and leavers (15-16 Dec) | Paid the calendar days employed, from the join date up to the last working day: fixed monthly pay (basic and every fixed allowance) and employer provisions x days employed / days in the month; hourly rates on the full basic. A worker deactivated before the draft is in it; the draft lists joiners and leavers as information. The end date is the last working day everywhere (the deactivation dialog asks for it); end dates saved by earlier deactivations move back one day (one-off) | DEC-90 |
 | Out of scope | Transport (DEC-44), email (DEC-62), weekly scorecard (DEC-63), push in v1 (DEC-64), column mapping (DEC-65) | |
 
 ## 2. What's built (by area)
@@ -143,7 +144,7 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
       - **Standing rule (owner):** after every merge, watch that Deploy staging run with `gh` and report its summary.
       - **`docs/mobile/handover-v2.md`:** one self-contained document for the mobile team, who have received nothing so far. It gives the current state at contract 1.5.1, a list of checks with test cases, and open questions. `handover-v1.md` and every dated note are marked superseded. No contract change.
       - **Contract gaps found while writing it:** fixed in 5a-3 (contract 1.5.2), except that one-off jobs aren't listed in Settings › System (the deploy summary and the audit log show them).
-    5a-3. **Contract 1.5.2** (owner, 16 Dec, approved; `fix/mobile-token-15min-contract-1.5.2`, v1.80.0, this PR):
+    5a-3. **Contract 1.5.2** (owner, 16 Dec, approved; #99, merged, v1.80.0; deployed to staging 16 Dec, every scheduled job ok):
       - **Server:** a phone's access token lasts 15 minutes (`MOBILE_ACCESS_TOKEN_SECONDS`, 900), as the contract and the replies' `expires_in` say. Before, it lasted `ACCESS_TOKEN_MINUTES` (60). Web tokens are unchanged.
       - **Contract:**
         - §11 lists `TOKEN_EXPIRED`, `ACCOUNT_INACTIVE` and `FORBIDDEN`, with when each is sent;
@@ -151,11 +152,17 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
         - §7.5 describes the time-rule levels (DEC-71);
         - §4.3 lists the refresh errors.
       - **Mobile docs:** the 1.5.2 note, and `handover-v2.md` updated to 1.5.2. Docs 08, 13 and 14 state the token lifetimes (doc 08 wrongly said the web token lasts 15 minutes).
-    5b. **PAY-2 joiners and leavers** (owner answer O11, 15 Dec): basic ÷ days in the month × days employed (from the join date to the last working day); a worker deactivated before the draft still appears for the days worked; the draft lists joiners and leavers as an info line. One PR, recorded as a DEC and in doc 06, with worked examples.
+    5b. **PAY-2 joiners and leavers** (owner answer O11, 15 Dec; choices of 16 Dec; `fix/payroll-joiners-leavers`, v1.81.2, #100; DEC-90):
+      - **Who is in the draft:** everyone employed for at least one day of the month (join date on or before its last day; last working day in the month or later, or none and active). A worker deactivated before the draft is in it for the days worked. An inactive worker with no last working day is listed in the draft's issues, "set it, then re-run" (owner, 16 Dec), and a deactivated employee's page has a *Last working day* field.
+      - **Pay:** the whole fixed monthly pay and the employer provisions x days employed / days in the month (owner: all fixed pay, provisions too). Hourly rates stay on the full basic; days outside the days employed are neither paid nor deducted.
+      - **The draft:** `JOINED_IN_MONTH` and `LEFT_IN_MONTH` information lines; the breakdown shows the proration; a change to the days employed after the draft makes it out of date (PAY-3).
+      - **The end date is the last working day** (owner): the deactivation dialog asks for it and cancels schedules after it; the one-off `shift_end_dates_dec90` (owner: yes) moves end dates saved by earlier deactivations back one day.
+      - **Docs:** DEC-90, docs 03, 06, 07, 08, 10, 19, the import template; a mobile note (payslip values only, no contract change).
     6. REL-2 + REL-3 (with item 15): one failing job doesn't block later day closes; one alert per failure, not per minute; the dashboard shows a failed backup or a stopped job runner.
     7. REL-1 + PRIV-11 docs: the docs say what is true today (Contabo, one daily backup on the same server); off-server backup and data location as open client items; backups every 6 hours if the cost is small.
     8. **MOB-8** (owner, 15 Dec): `GET /mobile/me/payroll` uses the phone sign-in check (revoked phone, forced password change), with a mobile note. Small PR after fix 7.
     Then: list the remaining High findings with a suggested order.
+    Low (owner, 16 Dec): `test_migration_0034_scrubs_stored_default_passwords_once` is flaky (failed once in a full run, passed alone and on re-run). Find why and fix it; don't just re-run.
 
 21. **Before 1 Feb 2027** (the first day a year, 2025, can be purged): **PRIV-5** (a purge aborts while a worker's last known position points at an event of that year; events are purged by UTC year but visits and gaps by local date) and **PERF-1** (five foreign keys to `mobile_event_logs` have no index, so a yearly purge can't finish at real size). Owner, 15 Dec: so a yearly purge works at real size.
 
@@ -235,7 +242,7 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 - O8. Reset database (audit 2026-12-09 M3): keep it on the production server (RESET plus the Admin's password), or disable it there?
 - O9. Payroll periods (audit 2026-12-09 H1): is a run always exactly one calendar month? If yes, the server refuses any other period; if not, it refuses only overlapping runs.
 - O10. **Answered 15 Dec, done in 20.5a (DEC-89)**: paid days off, never deducted; work on them is OT2, approved like other overtime. Was: Public holidays (pre-pilot audit PAY-1): is a public holiday a paid day off for a worker scheduled on it? And on a holiday or weekly off worked in part, should only OT2 be paid, with no shortfall?
-- O11. **Answered 15 Dec** (queue 20.5b): prorated by calendar days (basic ÷ days in month × days employed); leavers deactivated before the draft still appear; joiners and leavers listed as an info line. Was: Joiners and leavers (PAY-2): include everyone employed in the month and flag them; prorate the salary, or keep proration outside the system (doc 06 §4.6)?
+- O11. **Answered 15 Dec, done in 20.5b (DEC-90)**: prorated by calendar days (basic ÷ days in month × days employed); leavers deactivated before the draft still appear; joiners and leavers listed as an info line. Was: Joiners and leavers (PAY-2): include everyone employed in the month and flag them; prorate the salary, or keep proration outside the system (doc 06 §4.6)?
 - O12. Absences and long days (PAY-7, PAY-8): cap absence deductions at the basic, as unpaid leave is (DEC-80)? When the plan is longer than the standard hours, deduct only below the shorter of the two?
 - O13. Gross and net (PAY-5): show the gross before deductions and the net after (BR-PY-04), and which one is the staff-cost basis? (Changes the phone payslip's meaning: mobile note.)
 - O14. Mid-month salary dates (PAY-4): accept only the 1st, or apply a mid-month row from the next month (DEC-06)?

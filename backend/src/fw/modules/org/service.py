@@ -485,6 +485,22 @@ class OrgService:
                 diff[field] = {"old": str(old_val), "new": str(value)}
                 setattr(employee, field, value)
 
+        # The last working day can't be before the join date (DEC-90): payroll would have no
+        # day employed to pay.
+        if (
+            employee.join_date is not None
+            and employee.employment_end_date is not None
+            and employee.employment_end_date < employee.join_date
+        ):
+            raise AppError(
+                code="VALIDATION_ERROR",
+                message=(
+                    f"The last working day ({employee.employment_end_date.isoformat()}) is "
+                    f"before the join date ({employee.join_date.isoformat()})."
+                ),
+                status_code=400,
+            )
+
         employee.version += 1
         await session.flush()
 

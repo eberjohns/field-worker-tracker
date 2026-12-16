@@ -40,6 +40,7 @@ from fw.modules.attendance.pending_visits import PendingVisitsService
 from fw.modules.attendance.watchdogs import AttendanceWatchdogs
 from fw.modules.notifications.service import NotificationService
 from fw.modules.org import OrgService
+from fw.modules.org.end_date_shift import shift_deactivation_end_dates
 from fw.modules.scheduling.materialise import RosterMaterialiser
 from fw.modules.settings.service import SettingsService
 from fw.modules.tasks import ScheduledJobRun
@@ -60,7 +61,7 @@ MAX_CATCH_UP_DAYS = 31
 DAILY_JOBS = ("roster_materialise", "document_expiry", "retention_purge", "yearly_archive")
 # Run once, after the deploy that brings them: due until one run succeeds. A failed run is tried
 # again after ONE_OFF_RETRY_AFTER, not on every pass (one alert, not one a minute).
-ONE_OFF_JOBS = ("recalc_paid_days_off_dec89",)
+ONE_OFF_JOBS = ("recalc_paid_days_off_dec89", "shift_end_dates_dec90")
 ONE_OFF_RETRY_AFTER = timedelta(hours=6)
 # Touched every HEARTBEAT_EVERY seconds while the event loop runs: the container's health check
 # (docker-compose.vps.yml) reads its age. Independent of the jobs, so a long job doesn't
@@ -272,6 +273,15 @@ class WorkerScheduler:
 
         return await self._execute_job("recalc_paid_days_off_dec89", _job)
 
+    async def run_shift_end_dates(self) -> dict[str, int]:
+        """One-off (owner, 16 Dec 2026): end dates saved by deactivations before DEC-90 (the
+        first day off) become the last working day."""
+
+        async def _job(session: AsyncSession) -> dict[str, int]:
+            return await shift_deactivation_end_dates(session)
+
+        return await self._execute_job("shift_end_dates_dec90", _job)
+
     async def run_all_once(self) -> None:
         """Execute all scheduled jobs once (useful for tests and manual invocations)."""
         # Profile changes first: everything after reads the profile in force today (DEC-68).
@@ -424,6 +434,7 @@ class WorkerScheduler:
             "retention_purge": self.run_retention_purge,
             "yearly_archive": self.run_yearly_archive,
             "recalc_paid_days_off_dec89": self.run_recalc_paid_days_off,
+            "shift_end_dates_dec90": self.run_shift_end_dates,
         }
         day_runners: dict[str, tuple[str, Callable[[str, date], Coroutine[Any, Any, Any]]]] = {}
         for site_country in SITE_COUNTRIES:

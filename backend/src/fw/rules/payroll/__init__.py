@@ -10,6 +10,7 @@ from fw.rules.payroll.allocation import (
     responsibility_weights,
     supervision_weights,
 )
+from fw.rules.payroll.employment import days_in, employed_period, prorated
 from fw.rules.payroll.formulas import (
     DEFAULT_HR_OH_RATE,
     DEFAULT_OT1_MULTIPLIER,
@@ -64,6 +65,9 @@ __all__ = [
     "month_bounds",
     "periods_overlap",
     "capped_unpaid_leave_hours",
+    "days_in",
+    "employed_period",
+    "prorated",
     "leave_working_days",
     "calculate_total_staff_cost",
     "compute_next_payroll_month_start",

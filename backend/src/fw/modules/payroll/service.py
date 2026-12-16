@@ -97,9 +97,12 @@ from fw.rules.payroll import (
     calculate_total_staff_cost,
     capped_unpaid_leave_hours,
     compute_next_payroll_month_start,
+    days_in,
     deductible_shortfall_minutes,
+    employed_period,
     is_calendar_month,
     leave_working_days,
+    prorated,
     regular_shortfall_minutes,
     round_money,
     supervision_weights,
@@ -1222,6 +1225,74 @@ def _join_parts(parts: list[str]) -> str:
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
+def _employed_in_snapshot(snapshot: dict[str, Any] | None, run: PayrollRun) -> tuple[date, date]:
+    """The days employed a payroll record was calculated for (DEC-90). A record from before
+    DEC-90 has none: it paid the whole month."""
+    employment = (snapshot or {}).get("employment") or {}
+    if not employment.get("employed_from") or not employment.get("employed_to"):
+        return run.period_start, run.period_end
+    return (
+        date.fromisoformat(employment["employed_from"]),
+        date.fromisoformat(employment["employed_to"]),
+    )
+
+
+def _joiner_leaver_line(snapshot: dict[str, Any] | None) -> tuple[str, str] | None:
+    """The draft's information line for a joiner or leaver (DEC-90), as (type, details)."""
+    employment = (snapshot or {}).get("employment") or {}
+    joined, left = employment.get("joined_in_month"), employment.get("left_in_month")
+    if not joined and not left:
+        return None
+    first = date.fromisoformat(employment["employed_from"])
+    last = date.fromisoformat(employment["employed_to"])
+    when = []
+    if joined:
+        when.append(f"joined on {first:%d %b %Y}")
+    if left:
+        when.append(f"last working day {last:%d %b %Y}")
+    when_text = _join_parts(when)
+    details = (
+        f"{when_text[0].upper()}{when_text[1:]}: fixed pay and provisions prorated by calendar days, "
+        f"{employment['days_employed']} of {employment['days_in_month']} days (DEC-90)."
+    )
+    outside = int(employment.get("attendance_days_not_employed") or 0)
+    if outside:
+        details += (
+            f" {outside} attendance day{'s' if outside != 1 else ''} outside these days "
+            f"{'are' if outside != 1 else 'is'} not paid or deducted."
+        )
+    return ("LEFT_IN_MONTH" if left else "JOINED_IN_MONTH"), details
+
+
+async def _employment_changed(session: AsyncSession, run: PayrollRun) -> list[str]:
+    """Tally IDs of the workers whose days employed in the run's month changed after the draft
+    (DEC-90): a join date or last working day set or edited, a deactivation or reactivation, so
+    someone joined, left or came back. Compared with what each record was calculated for, so a
+    change to anything else on the profile doesn't count."""
+    members = await PayrollRepository.get_employees_for_month(
+        session, run.country, run.period_start, run.period_end
+    )
+    now = {
+        e.id: employed_period(run.period_start, run.period_end, e.join_date, e.employment_end_date)
+        for e in members
+    }
+    rows = (
+        await session.execute(
+            select(PayrollRecord.employee_id, PayrollRecord.snapshot).where(
+                PayrollRecord.payroll_run_id == run.id
+            )
+        )
+    ).all()
+    then = {employee_id: _employed_in_snapshot(snap, run) for employee_id, snap in rows}
+    changed = (set(now) ^ set(then)) | {e for e in set(now) & set(then) if now[e] != then[e]}
+    if not changed:
+        return []
+    tallies = await session.scalars(
+        select(Employee.tally_id).where(Employee.id.in_(changed)).order_by(Employee.tally_id)
+    )
+    return list(tallies)
+
+
 def _regular_shortfall(calc: AttendanceCalculation) -> int:
     """The day's shortfall in regular hours: what payroll may deduct (PAY-1, owner 15 Dec 2026).
     Hours that would be overtime if worked are never deducted (see the rule's docstring)."""
@@ -1432,10 +1503,12 @@ class PayrollService:
         )
         await PayrollRepository.create_run(session, run)
 
-        # 4. Fetch period data
-        employees = await PayrollRepository.get_active_employees_for_country(
-            session, payload.country, payload.period_start
+        # 4. Fetch period data. Everyone employed for at least one day of the month, including
+        # a worker deactivated before the draft (DEC-90).
+        employees = await PayrollRepository.get_employees_for_month(
+            session, payload.country, payload.period_start, payload.period_end
         )
+        days_in_month = days_in(payload.period_start, payload.period_end)
         attendance_pairs = await PayrollRepository.get_attendance_calculations_for_period(
             session, payload.period_start, payload.period_end, payload.country
         )
@@ -1484,6 +1557,8 @@ class PayrollService:
         t_final_cost = Decimal("0.00")
         not_tracked_count = 0
         missing_salary_count = 0
+        joiners_count = 0
+        leavers_count = 0
 
         # Salaries and worksite minutes for everyone in two queries, not two per employee
         # (Batch 9 step 4).
@@ -1514,9 +1589,30 @@ class PayrollService:
             basic_sal = salary.basic_salary if salary else Decimal("0.00")
             salary_id = salary.id if salary else None
 
-            # Calculate fixed salary portion
+            # The days employed in the month (DEC-90, owner answer O11): from the join date up
+            # to the last working day. The membership query only returns workers with at least
+            # one such day.
+            employed = employed_period(
+                payload.period_start,
+                payload.period_end,
+                emp.join_date,
+                emp.employment_end_date,
+            ) or (payload.period_start, payload.period_end)
+            employed_from, employed_to = employed
+            days_employed = days_in(employed_from, employed_to)
+            joined_in_month = employed_from > payload.period_start
+            left_in_month = employed_to < payload.period_end
+            joiners_count += int(joined_in_month)
+            leavers_count += int(left_in_month)
+
+            def _employed(day: date, first: date = employed_from, last: date = employed_to) -> bool:
+                return first <= day <= last
+
+            # Fixed monthly pay, prorated by calendar days for a joiner or leaver (DEC-90):
+            # the whole salary portion (basic and every fixed allowance) / days in the month
+            # x days employed. A full month is unchanged.
             if salary:
-                salary_portion = calculate_salary_portion(
+                salary_portion_full = calculate_salary_portion(
                     basic=salary.basic_salary,
                     special_allowance=salary.special_allowance,
                     fixed_ot=salary.fixed_ot_amount,
@@ -1525,10 +1621,13 @@ class PayrollService:
                     housing_transport_allowance=salary.housing_transport_allowance,
                 )
             else:
-                salary_portion = Decimal("0.00")
+                salary_portion_full = Decimal("0.00")
+            salary_portion = prorated(salary_portion_full, days_employed, days_in_month)
 
-            # Compute hours from attendance and schedule
-            emp_sched = sched_by_emp.get(emp.id, [])
+            # Compute hours from attendance and schedule, on the days employed only: a day
+            # before the join date or after the last working day (a deactivation entered after
+            # day close had marked the days absent) is neither paid nor deducted (DEC-90).
+            emp_sched = [s for s in sched_by_emp.get(emp.id, []) if _employed(s.work_date)]
             scheduled_hours = sum(
                 (Decimal(str(s.assigned_hours)) for s in emp_sched),
                 Decimal("0.0"),
@@ -1556,14 +1655,16 @@ class PayrollService:
             emp_leaves = leave_by_emp.get(emp.id, [])
             approved_leave_dates: set[date] = set()
             for lv in emp_leaves:
-                start_d = max(lv.from_date, payload.period_start)
-                end_d = min(lv.to_date, payload.period_end)
+                start_d = max(lv.from_date, employed_from)
+                end_d = min(lv.to_date, employed_to)
                 cur_ld = start_d
                 while cur_ld <= end_d:
                     approved_leave_dates.add(cur_ld)
                     cur_ld += timedelta(days=1)
 
-            emp_att = att_by_emp.get(emp.id, [])
+            all_att = att_by_emp.get(emp.id, [])
+            emp_att = [(r, c) for r, c in all_att if _employed(r.work_date)]
+            attendance_days_not_employed = len(all_att) - len(emp_att)
             # Not tracked this month (owner, 7 Dec 2026; DEC-49 kept): a supervisor,
             # superintendent, engineer or other non-worker with no scheduled work and no
             # attendance. The screen shows "Not tracked" and no shortfall is ever counted;
@@ -1657,8 +1758,8 @@ class PayrollService:
                 days_count = leave_working_days(
                     lv.from_date,
                     lv.to_date,
-                    payload.period_start,
-                    payload.period_end,
+                    employed_from,
+                    employed_to,
                     weekly_off_day=weekly_off,
                     holidays=holidays,
                 )
@@ -1670,9 +1771,12 @@ class PayrollService:
                     else:
                         unpaid_leave_hours += h
             # Never more than the month's basic for leave (DEC-80): the hours deducted stop at
-            # the divisor (basic / divisor per hour); the snapshot keeps the hours counted.
+            # the divisor (basic / divisor per hour), prorated like the basic for a joiner or
+            # leaver (DEC-90); the snapshot keeps the hours counted.
             unpaid_leave_hours_counted = unpaid_leave_hours
-            unpaid_leave_hours = capped_unpaid_leave_hours(unpaid_leave_hours, ot_divisor)
+            unpaid_leave_hours = capped_unpaid_leave_hours(
+                unpaid_leave_hours, ot_divisor * days_employed / days_in_month
+            )
 
             if not_tracked:
                 shortfall_hours = Decimal("0.0")
@@ -1705,9 +1809,14 @@ class PayrollService:
             # (owner, 7 Dec 2026): provisions alone are not shown or counted. The record keeps
             # zero costs, gets no job cost allocation and stays out of the run's totals until a
             # salary exists and the draft is recalculated.
-            gratuity = calculate_gratuity(basic_sal)
-            leave_salary = calculate_leave_salary(basic_sal)
-            record_provisions = company_provisions if salary else Decimal("0.00")
+            # Prorated like the fixed pay for a joiner or leaver (DEC-90).
+            gratuity = prorated(calculate_gratuity(basic_sal), days_employed, days_in_month)
+            leave_salary = prorated(calculate_leave_salary(basic_sal), days_employed, days_in_month)
+            record_provisions = (
+                prorated(company_provisions, days_employed, days_in_month)
+                if salary
+                else Decimal("0.00")
+            )
             per_month_prov = calculate_per_month_provision(
                 provisions_sum=record_provisions,
                 gratuity=gratuity,
@@ -1743,6 +1852,20 @@ class PayrollService:
                     # The six components that add up to salary_portion (v1.16.0).
                     **salary_snapshot(salary),
                     "salary_portion": str(salary_portion),
+                    # The full month's fixed pay, before proration (DEC-90).
+                    "salary_portion_full_month": str(salary_portion_full),
+                },
+                # Joiners and leavers (DEC-90): the days employed in the month, by which the
+                # fixed pay and the provisions are prorated.
+                "employment": {
+                    "days_in_month": days_in_month,
+                    "days_employed": days_employed,
+                    "employed_from": employed_from.isoformat(),
+                    "employed_to": employed_to.isoformat(),
+                    "joined_in_month": joined_in_month,
+                    "left_in_month": left_in_month,
+                    # Attendance days outside the days employed: not paid or deducted.
+                    "attendance_days_not_employed": attendance_days_not_employed,
                 },
                 "attendance_calculation_ids": source_calc_ids,
                 "ot1_rate": str(ot1_rate),
@@ -1871,6 +1994,9 @@ class PayrollService:
             "not_tracked_count": not_tracked_count,
             # Left out of the cost totals above until a salary structure exists.
             "missing_salary_structure_count": missing_salary_count,
+            # Prorated by calendar days (DEC-90).
+            "joiners_count": joiners_count,
+            "leavers_count": leavers_count,
         }
         run.totals_snapshot = totals_dict
         await session.flush()
@@ -2043,6 +2169,9 @@ class PayrollService:
         missing_sal_count = 0
         missing_std_count = 0
         no_sched_count = 0
+        joined_count = 0
+        left_count = 0
+        no_end_date_count = 0
 
         # 1. Unapproved overtime records (status == PENDING_REVIEW with OT minutes)
         att_pairs = await PayrollRepository.get_attendance_calculations_for_period(
@@ -2113,9 +2242,9 @@ class PayrollService:
                     )
                 )
 
-        # 2. Employees active during period missing salary structure
-        employees = await PayrollRepository.get_active_employees_for_country(
-            session, run.country, run.period_start
+        # 2. Employees employed during the period missing salary structure
+        employees = await PayrollRepository.get_employees_for_month(
+            session, run.country, run.period_start, run.period_end
         )
         sal_by_emp = await PayrollRepository.get_latest_salaries_for_employees(
             session, [e.id for e in employees], run.period_end
@@ -2147,6 +2276,25 @@ class PayrollService:
                         details="Standard hours missing or zero on salary structure.",
                     )
                 )
+
+        # 2b. Inactive workers with no last working day (DEC-90, owner 16 Dec 2026): not in the
+        # draft, since when they left is unknown; listed so they aren't dropped silently.
+        for emp in await PayrollRepository.get_inactive_without_end_date(
+            session, run.country, run.period_start, run.period_end
+        ):
+            no_end_date_count += 1
+            issues.append(
+                PayrollIssueItem(
+                    issue_type="INACTIVE_NO_LAST_WORKING_DAY",
+                    employee_id=emp.id,
+                    tally_id=emp.tally_id,
+                    employee_name=emp.name,
+                    details=(
+                        "Inactive with no last working day: set it, then re-run. Not in this "
+                        "draft until then (Employees › the worker › Last working day)."
+                    ),
+                )
+            )
 
         # 3. Job cost allocation basis (owner, 25 Nov 2026): attended hours, else the plan.
         cost_by_schedule = 0
@@ -2182,6 +2330,26 @@ class PayrollService:
                         ),
                     )
                 )
+        # 5. Joiners and leavers (DEC-90, owner answer O11): an information line each, with
+        # the days their fixed pay and provisions were prorated by.
+        for snap, _cost, _sched, emp in basis_rows:
+            line = _joiner_leaver_line(snap)
+            if line is None:
+                continue
+            issue_type, details = line
+            if issue_type == "JOINED_IN_MONTH":
+                joined_count += 1
+            else:
+                left_count += 1
+            issues.append(
+                PayrollIssueItem(
+                    issue_type=issue_type,
+                    employee_id=emp.id,
+                    tally_id=emp.tally_id,
+                    employee_name=emp.name,
+                    details=details,
+                )
+            )
         for snap, final_cost, _sched, emp in basis_rows:
             basis = (snap or {}).get("cost_allocation_basis")
             if basis == "SCHEDULED":
@@ -2239,6 +2407,9 @@ class PayrollService:
             missing_salary_structure_count=missing_sal_count,
             missing_standard_hours_count=missing_std_count,
             no_scheduled_work_count=no_sched_count,
+            joined_in_month_count=joined_count,
+            left_in_month_count=left_count,
+            inactive_no_last_working_day_count=no_end_date_count,
             issues=issues,
         )
 
@@ -2249,8 +2420,10 @@ class PayrollService:
         Approval locks the month, so a change made after the draft was run would otherwise be
         lost for good: attendance (overtime approved, an absence decided, a recalculation,
         manual time), approved leave, salary rows in force by the month's end (or removed by an
-        import rollback), and country moves or corrections touching the month (owner, 15 Dec). 409 ``PAYROLL_DRAFT_STALE`` names what changed; the fix is
-        to re-run the draft (a re-run is a new run, so its ``created_at`` is the new baseline).
+        import rollback), country moves or corrections touching the month (owner, 15 Dec), and
+        the days employed of a joiner or leaver (DEC-90). 409 ``PAYROLL_DRAFT_STALE`` names what
+        changed; the fix is to re-run the draft (a re-run is a new run, so its ``created_at`` is
+        the new baseline).
         """
         since = run.created_at
         days = await PayrollRepository.attendance_changed_since(
@@ -2262,7 +2435,8 @@ class PayrollService:
         other = await PayrollRepository.salary_and_country_changed_since(
             session, run.period_start, run.period_end, run.country, since
         )
-        if not days and not leave and not any(other.values()):
+        employment = await _employment_changed(session, run)
+        if not days and not leave and not any(other.values()) and not employment:
             return
         parts: list[str] = []
         if days:
@@ -2281,6 +2455,14 @@ class PayrollService:
         ):
             if other[key]:
                 parts.append(f"{other[key]} {one if other[key] == 1 else many}")
+        if employment:
+            examples = ", ".join(employment[:3])
+            more = f" and {len(employment) - 3} more" if len(employment) > 3 else ""
+            n = len(employment)
+            parts.append(
+                f"the days employed of {n} worker{'s' if n != 1 else ''} ({examples}{more}: "
+                "joined, left or reactivated)"
+            )
         raise AppError(
             code="PAYROLL_DRAFT_STALE",
             message=(
@@ -2298,6 +2480,9 @@ class PayrollService:
                 "salary_import_rollbacks": other["salary_rollbacks"],
                 "country_moves": other["country_moves"],
                 "country_corrections": other["country_corrections"],
+                # Joiners and leavers whose days employed changed (DEC-90).
+                "changed_employment": len(employment),
+                "changed_employment_examples": employment[:10],
                 "last_change_at": max([c for _, _, c in days], default=since).isoformat(),
                 "examples": [
                     {"tally_id": tally, "work_date": d.isoformat()} for tally, d, _ in days[:10]

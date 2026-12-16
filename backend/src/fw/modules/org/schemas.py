@@ -363,6 +363,15 @@ class DeactivateRequest(BaseModel):
     reason: str
 
 
+class EmployeeDeactivateRequest(DeactivateRequest):
+    """Deactivating an employee (DEC-90): ``last_working_day`` is the last day they work and
+    are paid for, saved as their employment end date; schedules after it are cancelled.
+    Defaults to today. ``effective_date`` (deprecated, kept for a page loaded before DEC-90) is
+    the first day not worked, so the last working day is the day before it."""
+
+    last_working_day: date | None = None
+
+
 class ReactivateRequest(BaseModel):
     confirmation_text: str
     admin_password: str
@@ -375,7 +384,10 @@ class EmployeeDeactivationImpactResponse(BaseModel):
     employee_name: str
     tally_id: str
     role: str
+    # The first day whose schedules are cancelled: the day after the last working day.
     effective_date: date
+    # The last day worked and paid for (DEC-90).
+    last_working_day: date | None = None
     future_active_shifts: int
     base_roster_slots: int
     active_standing_assignments: int
@@ -389,6 +401,8 @@ class EntityLifecycleResponse(BaseModel):
     entity_id: UUID
     is_active: bool
     effective_date: date | None = None
+    # An employee's last day worked and paid for (DEC-90); effective_date is the day after.
+    last_working_day: date | None = None
     summary: dict[str, Any] = Field(default_factory=dict)
     message: str
 

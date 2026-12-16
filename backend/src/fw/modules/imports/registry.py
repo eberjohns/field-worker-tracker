@@ -262,7 +262,10 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "date",
                 False,
                 "Optional",
-                description="YYYY-MM-DD.",
+                description=(
+                    "YYYY-MM-DD. The last working day: payroll pays up to and including it, "
+                    "prorated by calendar days (DEC-90)."
+                ),
                 example=None,
             ),
             ColumnDef(

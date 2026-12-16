@@ -11,7 +11,7 @@ Month ends (31 Oct)  ->  +5 days (setting)  ->  DRAFT run + reports  ->  Admin r
 2. **Draft page**: totals; an **Issues** panel (attendance rows still pending review - overtime not yet approved; workers without a salary structure; missing standard hours; workers with events but no assignment); records table per worker with the numbers behind each figure.
 3. **Re-run**: Admin can re-run any number of times before approval; each run replaces the draft, earlier drafts kept in history with the time they ran.
 4. **Approve**: Admin confirms (dialog shows totals and unresolved issues). The system writes immutable per-worker snapshots, locks the month's attendance versions, generates the final reports (a new version) and marks the run APPROVED. Approved runs are read-only.
-5. **After approval**: events that arrive later are stored and visible in attendance but are **ignored for that month's payroll**. Abnormal cases are handled outside the system.
+5. **After approval**: events that arrive later are stored and visible in attendance but are **ignored for that month's payroll**. Abnormal cases are handled outside the system, except joiners and leavers, prorated by calendar days since DEC-90 (16 Dec 2026).
 Workers then see their own approved payroll in the app.
 
 ## Draft page layout
