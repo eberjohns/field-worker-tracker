@@ -2,13 +2,13 @@
 
 Everything the mobile team (the separate team building the worker phone app) needs from this repo. The app itself is not in this repo and is never changed here; changes on our side reach the team as notes and contract revisions.
 
-**Current contract:** API contract version `1` (`X-Contract-Version: 1`), document **revision 1.5.1** (15 Dec 2026).
+**Current contract:** API contract version `1` (`X-Contract-Version: 1`), document **revision 1.5.2** (16 Dec 2026).
 
 ## Files to send the mobile team
 
 | File | What it is |
 |---|---|
-| [`handover-v2.md`](handover-v2.md) | **Start here.** The current state in one document (16 Dec 2026, revision 1.5.1): server address, sign-in and passwords, device binding and revoke, consent, sessions and sync floor, day plans and time rules, holidays and weekly offs, country move and correction, events, payslips, error codes, boundaries, the Maps key, what to check in the app, open questions. |
+| [`handover-v2.md`](handover-v2.md) | **Start here.** The current state in one document (16 Dec 2026, revision 1.5.2): server address, sign-in and passwords, device binding and revoke, consent, sessions and sync floor, day plans and time rules, holidays and weekly offs, country move and correction, events, payslips, error codes, boundaries, the Maps key, what to check in the app, open questions. |
 | [`sync-contract.md`](sync-contract.md) | The contract: auth, device binding, consent, sync (snapshot, changes, ack), event batches, error codes, security expectations, changelog (§14). **The reference for every endpoint and field.** |
 | [`openapi-mobile.json`](openapi-mobile.json) | Machine-readable OpenAPI for the `/api/v1/mobile/*` endpoints, generated from the backend. |
 
@@ -44,6 +44,7 @@ Then open http://localhost:8085 with the backend on :8000 (the backend must allo
 | 2026-12-02 | 1.4.0 | Behaviour only (no endpoint, field or code change): no company default password and no auto-provisioning; each account gets its own temporary password from Admin; first sign-in forces a change; 7-day expiry. **The app needs no change** (optional wording) | [`note-2026-12-02-contract-1.4.0-temporary-passwords.md`](note-2026-12-02-contract-1.4.0-temporary-passwords.md) |
 | 2026-12-07 | 1.5.0 | Behaviour only (no endpoint, field or code change): one company default password again (set by Admin, hash only) for new, imported and reset accounts; first sign-in forces a change; 7-day expiry; no slips; no auto-provisioning. **The app needs no change** | [`note-2026-12-07-contract-1.5.0-default-password.md`](note-2026-12-07-contract-1.5.0-default-password.md) |
 | 2026-12-15 | 1.5.1 | Behaviour only (no endpoint, field or code change): a revoked phone stays revoked (tokens name their phone; `/auth/refresh` can return `403 DEVICE_NOT_ACTIVE`); `SETTINGS.location_policy_version` is the real current notice version and a new version reaches bound phones; the notice no longer fails with two versions. **The app probably needs no change; please test** | [`note-2026-12-15-device-revoke-and-consent.md`](note-2026-12-15-device-revoke-and-consent.md) |
+| 2026-12-16 | 1.5.2 | A phone's access token lasts 15 minutes, as `expires_in` (900) says (it lasted 60). Documentation only otherwise: §11 lists `TOKEN_EXPIRED`, `ACCOUNT_INACTIVE` and `FORBIDDEN`; `426 APP_VERSION_UNSUPPORTED` reserved, not sent yet; §7.5 planned times describe the time-rule levels. **The app needs no change** | [`note-2026-12-16-contract-1.5.2.md`](note-2026-12-16-contract-1.5.2.md) (handover-v2 updated to 1.5.2) |
 
 Full details per revision: [`sync-contract.md` §14](sync-contract.md#14-contract-changelog). A change to the contract always needs the owner's approval, a new row here and in §14, and a note for the team.
 

@@ -45,6 +45,12 @@ def verify_password(password: str, hashed: str) -> bool:
 # retried request): refused, but the session isn't revoked. Later it means the token was copied.
 SESSION_REUSE_GRACE = timedelta(seconds=60)
 
+# A phone's access token lasts 15 minutes: the mobile contract says so, and the login and refresh
+# replies tell the app with ``expires_in`` (contract rev 1.5.2, owner 16 Dec 2026). Before, it
+# lasted ACCESS_TOKEN_MINUTES (60) like a web token while the replies said 900 s. Web tokens keep
+# ACCESS_TOKEN_MINUTES.
+MOBILE_ACCESS_TOKEN_SECONDS = 900
+
 
 def session_expiry(now: datetime, family_started_at: datetime, client: str) -> datetime:
     """A refresh token's expiry: REFRESH_TOKEN_DAYS from now, but never past the family's
@@ -188,11 +194,20 @@ class AuthService:
         return raw_refresh_token
 
     @staticmethod
-    def create_access_token(user: User, device_id: UUID | None = None) -> str:
-        """A signed access token. A phone's token also names its device (``device_id``), so a
-        revoked phone's token is refused even while the worker has another device (MOB-2)."""
+    def create_access_token(
+        user: User, device_id: UUID | None = None, *, client: str = "web"
+    ) -> str:
+        """A signed access token. A phone's token (``client="mobile"``) lasts
+        ``MOBILE_ACCESS_TOKEN_SECONDS`` and names its device (``device_id``), so a revoked phone's
+        token is refused even while the worker has another device (MOB-2). A web token lasts
+        ``ACCESS_TOKEN_MINUTES``."""
         settings = get_settings()
         now = datetime.now(UTC)
+        lifetime = (
+            timedelta(seconds=MOBILE_ACCESS_TOKEN_SECONDS)
+            if client == "mobile"
+            else timedelta(minutes=settings.ACCESS_TOKEN_MINUTES)
+        )
         payload: dict[str, Any] = {
             "sub": str(user.id),
             "employee_id": str(user.employee_id) if user.employee_id else None,
@@ -200,7 +215,7 @@ class AuthService:
             "role": user.role,
             "must_change_password": user.must_change_password,
             "iat": int(now.timestamp()),
-            "exp": int((now + timedelta(minutes=settings.ACCESS_TOKEN_MINUTES)).timestamp()),
+            "exp": int((now + lifetime).timestamp()),
         }
         if device_id is not None:
             payload["device_id"] = str(device_id)
@@ -343,7 +358,9 @@ class AuthService:
         session.add(new_session)
         await session.flush()
 
-        new_access_token = AuthService.create_access_token(user, device_id=device_id)
+        new_access_token = AuthService.create_access_token(
+            user, device_id=device_id, client=user_session.client
+        )
         return user, new_access_token, new_raw_token
 
     @staticmethod

@@ -1,6 +1,24 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.80.0] - 2026-12-16
+
+### Fixed
+- **A phone's access token lasts 15 minutes** (mobile contract rev 1.5.2, approved by the owner on 16 Dec 2026). The contract and the login and refresh replies (`expires_in: 900`) always said 15 minutes, but phone tokens lasted `ACCESS_TOKEN_MINUTES` (60 by default), like web tokens.
+  - One constant, `MOBILE_ACCESS_TOKEN_SECONDS`, now sets both the token's expiry and `expires_in`.
+  - Phone sign-ins and refreshes of a phone sign-in use it. Web tokens keep `ACCESS_TOKEN_MINUTES`.
+  - A revoked phone's window on payslips (MOB-8, still queued) is now at most 15 minutes.
+
+### Changed
+- **The mobile contract text, rev 1.5.2** (no endpoint, field or code change; `openapi-mobile.json` unchanged):
+  - §11 lists `401 TOKEN_EXPIRED` (refresh), `403 ACCOUNT_INACTIVE` (refresh, payslips) and `403 FORBIDDEN` (an account with no worker profile), with when each is sent;
+  - `426 APP_VERSION_UNSUPPORTED` is marked reserved, not sent yet;
+  - §7.5 describes the time-rule levels (DEC-71) instead of the old team and outdoor/indoor rules;
+  - §4.3 lists the refresh errors;
+  - the lockout example names "UAE time".
+- **Mobile docs:** a note for the team (`note-2026-12-16-contract-1.5.2.md`); `handover-v2.md` updated to 1.5.2.
+- **Docs 08, 13 and 14** state the token lifetimes. Doc 08 said the web token lasts 15 minutes; it lasts `ACCESS_TOKEN_MINUTES`.
+
 ## [1.79.0] - 2026-12-16
 
 ### Added

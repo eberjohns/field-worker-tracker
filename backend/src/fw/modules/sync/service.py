@@ -331,7 +331,9 @@ class SyncService:
 
         # Generate tokens
 
-        access_token = AuthService.create_access_token(user, device_id=active_device.id)
+        access_token = AuthService.create_access_token(
+            user, device_id=active_device.id, client="mobile"
+        )
         raw_refresh_token = await AuthService.start_session(session, user.id, "mobile", now)
 
         return user, access_token, raw_refresh_token, employee, active_device

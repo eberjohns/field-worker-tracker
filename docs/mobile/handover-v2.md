@@ -1,13 +1,13 @@
-# Field Worker Tracker: mobile handover v2 (16 Dec 2026)
+# Field Worker Tracker: mobile handover v2 (16 Dec 2026, contract 1.5.2)
 
 **Audience: the mobile app team.** Everything the worker phone app needs from the server, as it is today. Read it on its own; you don't need any earlier note.
 
-- **Contract:** version `1` (send `X-Contract-Version: 1`), document revision **1.5.1** (15 Dec 2026).
+- **Contract:** version `1` (send `X-Contract-Version: 1`), document revision **1.5.2** (16 Dec 2026).
 - **The reference:**
   - [`sync-contract.md`](sync-contract.md): every endpoint, field, example and scenario;
   - [`openapi-mobile.json`](openapi-mobile.json): the machine-readable schema of the `/api/v1/mobile/*` endpoints, generated from the server.
 
-  This handover summarises them and adds what the server does around them. Where the wording differs, the payloads are the contract's, and this document describes how the server behaves today (16 Dec 2026). Send all three files from the same commit.
+  This handover summarises them and adds what the server does around them. At 1.5.2 the two agree; if you find a difference, the contract's payloads win, and please tell us. Send all three files from the same commit.
 - **It replaces** `handover-v1.md` and every dated `note-*.md` in this folder. Those are kept for history only; you don't need them.
 - **Rules that don't change:**
   - The app collects and shows. The server verifies every location again and calculates attendance and pay; **the app never calculates attendance or pay.**
@@ -190,7 +190,7 @@ Contract §5, scenario 7.
 Contract §2, §4.3, §4.4.
 
 **Tokens:**
-- **Access token:** send it as `Authorization: Bearer <token>`. Its lifetime is `expires_in`, in seconds (the reply says 900 today). Refresh when it runs out, or when a request gets `401 INVALID_TOKEN`; don't hard-code a lifetime.
+- **Access token:** send it as `Authorization: Bearer <token>`. It lasts **15 minutes**: `expires_in` is 900 seconds. Refresh when it runs out, or when a request gets `401 INVALID_TOKEN`; don't hard-code a lifetime.
 - **Refresh token:** `POST /mobile/auth/refresh` returns a new access token **and a new refresh token**; the old one stops working.
   - **Store the new refresh token as soon as the reply arrives**, in Android Keystore-backed storage, before anything else.
   - **One refresh at a time.** Other requests wait for it; never send two refreshes with the same token.
@@ -366,7 +366,7 @@ Contract §9.1.
 - **`GET /mobile/me/payroll`:** every **approved** payslip, newest first (`[]` when none).
 - **`?period=YYYY-MM`:** one month, or `404 PAYROLL_NOT_FOUND` until it is approved. Show "Payslip not available yet for this month".
 - **Amounts and hours are exact decimal strings,** for example `"1156.19"`. Parse them as decimals and show them; never recalculate totals.
-- **Known gap,** being fixed on the server (audit MOB-8): this endpoint checks the sign-in but not yet the phone, so a revoked phone's access token can read the list until it expires. Nothing for the app to change; a short note will follow when it's fixed.
+- **Known gap,** being fixed on the server (audit MOB-8): this endpoint checks the sign-in but not yet the phone, so a revoked phone's access token can read the list until it expires (at most 15 minutes). Nothing for the app to change; a short note will follow when it's fixed.
 
 ## 12. Error codes the app must handle
 
@@ -397,10 +397,9 @@ Contract §9.1.
 | 404 | `PAYROLL_NOT_FOUND` | payslips with `period` | "Payslip not available yet for this month" |
 | 404 | `EMPLOYEE_NOT_FOUND` | mobile endpoints | Show `detail`; contact Admin |
 | 422 | `VALIDATION_ERROR` | any | A bug in the request: log `invalid_params`, don't retry it unchanged. On consent: the version wasn't published |
-| 426 | `APP_VERSION_UNSUPPORTED` | any | In the contract, but **the server doesn't send it today**. If it comes, force an update |
+| 426 | `APP_VERSION_UNSUPPORTED` | any | **Reserved, not sent yet.** If it ever comes, force an update |
 | 5xx, network | none | any | Keep the tokens and the outbox; retry with backoff |
 
-- **Codes the contract's table doesn't list yet:** `TOKEN_EXPIRED`, `ACCOUNT_INACTIVE` and `FORBIDDEN` are sent today, so handle them as above.
 - **`min_app_version`** in the heartbeat reply is `1.0.0` today. If your version is lower than it, ask the worker to update.
 
 ## 13. Worksite and camp boundaries on the map
@@ -547,7 +546,7 @@ You can also compare the server's replies with our browser simulator, [`tools/mo
 | 9 | Revoke | Phone A signed in and tracking. The Admin resets phone A in Settings › Devices; worker 1 signs in on phone B | Phone A gets `403 DEVICE_NOT_ACTIVE` at once on sync, upload **and refresh** (force one), stops tracking, clears its tokens and shows sign-in. Phone B works |
 | 10 | New notice | The Admin publishes a new notice version in Settings › Consent Policies; phone B syncs | A `SETTINGS` change with the higher `location_policy_version`. The app stops tracking and shows the new notice; after **Accept**, tracking resumes |
 | 11 | Withdrawal | Withdraw consent in the app, then force an upload of a queued event | Tracking stops at once. An upload gets `403 CONSENT_WITHDRAWN`. Re-consenting brings tracking back |
-| 12 | Refresh | Keep the app open past `expires_in`. Then turn on airplane mode in the middle of a refresh and turn it off again | One refresh at a time; the new refresh token is stored at once. After the dropped refresh, the app recovers without signing out, or at worst asks for a sign-in; it never loops |
+| 12 | Refresh | Keep the app open past `expires_in` (15 minutes) and use it. Then turn on airplane mode in the middle of a refresh and turn it off again | A request with a token older than 15 minutes gets `401 INVALID_TOKEN`; the app refreshes once and retries. One refresh at a time; the new refresh token is stored at once. After the dropped refresh, the app recovers without signing out, or at worst asks for a sign-in; it never loops |
 | 13 | Holidays and weekly offs | Look at the test holiday and weekly off in the app | The worker with work on the holiday: `WORKING` with an alarm and `is_public_holiday: true`. The other worker: `SKIPPED`, no alarm. The weekly off: `OFF`, no alarm. No "required hours" or "short" on any of them |
 | 14 | Time-rule change | The Admin edits a time rule covering tomorrow (for example the start time, or a 0-minute break) | The next sync brings tomorrow's `DAY_PLAN`; the alarm moves to the new `alarm_time`; a 0 break shows as "no break" |
 | 15 | Mid-day change | A supervisor reassigns worker 2 to another site for today | The heartbeat shows `has_pending_changes`; the app pulls and applies the `priority: 1` changes and registers the new site's geofence at once |

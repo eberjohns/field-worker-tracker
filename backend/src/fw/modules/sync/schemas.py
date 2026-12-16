@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from fw.modules.identity import MOBILE_ACCESS_TOKEN_SECONDS
+
 
 class PlatformEnum(StrEnum):
     ANDROID = "ANDROID"
@@ -45,7 +47,7 @@ class MobileEmployeeInfo(BaseModel):
 class MobileLoginResponse(BaseModel):
     access_token: str
     refresh_token: str
-    expires_in: int = 900
+    expires_in: int = MOBILE_ACCESS_TOKEN_SECONDS
     server_time_utc: datetime
     must_change_password: bool
     employee: MobileEmployeeInfo

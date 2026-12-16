@@ -4,7 +4,7 @@
 
 The machine-readable OpenAPI schema is exported in [`openapi-mobile.json`](openapi-mobile.json) (routes tagged `mobile`). Additive changes (new optional fields, new entity types) may appear at any time — **clients must ignore unknown fields and unknown entity types**. Breaking changes ship under a new API version path with at least 60 days' notice.
 
-- **Contract version:** `1` (recommended header `X-Contract-Version: 1`); document revision 1.5.1 (15 Dec 2026, see §14)
+- **Contract version:** `1` (recommended header `X-Contract-Version: 1`); document revision 1.5.2 (16 Dec 2026, see §14)
 - **Base path:** `/api/v1/mobile`
 - **Content type:** `application/json` over HTTPS (TLS only)
 
@@ -31,7 +31,7 @@ The mobile app is strictly an **offline-first data collector and schedule/paysli
 - **Timestamps:** ISO-8601 UTC (`2026-11-03T05:31:07Z`). Every JSON response includes `server_time_utc` so the client can detect local clock drift.
 - **Coordinates:** WGS84 decimal degrees. Note that **GeoJSON polygons use `[longitude, latitude]` order**, whereas `geofence_circle.center` and event bodies use explicit `lat`/`lng` or `latitude`/`longitude` keys.
 - **Authentication:** `Authorization: Bearer <access_token>` on all endpoints except `/auth/login`, `/auth/refresh`, `/auth/logout`, and `/policy/location`.
-  - Access token lifetime: `900` seconds (15 minutes).
+  - Access token lifetime: `900` seconds (15 minutes), the `expires_in` of the login and refresh replies. Enforced since rev 1.5.2; before, phone tokens lasted 60 minutes while the replies said 900.
   - Refresh token lifetime: 30 days, **rotating** (each refresh returns a new refresh token; reusing an old token revokes the session).
 - **Single-device binding:** One active device per worker. The first successful login binds the account to `device.device_identifier`. Logging in from any other device fails with `403 DEVICE_MISMATCH` until an Admin revokes the old device binding.
 - **Last-seen tracking:** Any authenticated mobile request updates `last_seen_at` on the registered device.
@@ -124,7 +124,7 @@ Workers log in with **`tally_id`** (their employee ID) and a **password**. Since
   ```json
   {
     "code": "ACCOUNT_LOCKED",
-    "detail": "Too many failed sign-in attempts. Try again after 14:35 (25 Nov 2026, site time) or ask Admin to unlock the account.",
+    "detail": "Too many failed sign-in attempts. Try again after 14:35 (25 Nov 2026, UAE time) or ask Admin to unlock the account.",
     "reason": "TOO_MANY_ATTEMPTS",
     "locked_until": "2026-11-25T10:35:00+00:00",
     "locked_until_local": "2026-11-25 14:35"
@@ -187,6 +187,8 @@ Used in two cases:
 }
 ```
 > Always persist the newly returned `refresh_token` immediately. Reusing a previously rotated refresh token revokes the session for security.
+
+**Errors** (§11): `401 INVALID_TOKEN` (an unknown refresh token), `401 TOKEN_EXPIRED` (the refresh token or the sign-in has ended), `403 ACCOUNT_INACTIVE` (the account was deactivated), `403 DEVICE_NOT_ACTIVE` (below). For each, clear the stored tokens and show the login screen.
 
 > Since rev 1.5.1 a refresh is also refused with `403 DEVICE_NOT_ACTIVE` when the sign-in did not start on the worker's currently bound phone (the phone was revoked, or another phone was bound since). Handle it like `DEVICE_NOT_ACTIVE` anywhere else: stop tracking, clear the session, show the login screen.
 
@@ -563,7 +565,12 @@ One entity per date in the 30-day window, pre-resolved by the server from time r
   - `"FREE"`: Unscheduled day (`planned: null`, `alarm_time: null`).
 - Order when several apply: approved leave, then scheduled work (on a holiday too), then a holiday without work, then the weekly off, else free.
 - `is_public_holiday` (bool, default `false`) and `holiday_name` (string or `null`), rev 1.3.0: the date is a public holiday of the worker's country; set on any status.
-- `planned`, `standard_hours`, `alarm_time`: resolved like attendance (rev 1.3.0): the worker's time rule (employee, team, drivers or company; season; outdoor or indoor), the company default times for anything no rule sets, and the break from the crew break, else the time rule, else the company default. `standard_hours` includes the rule's standard-hours change (for example Ramadan).
+- `planned`, `standard_hours`, `alarm_time`: resolved like attendance, by the same time-rule resolver (DEC-71; wording updated in rev 1.5.2, values unchanged):
+  - **The levels**, strongest first: the **employee**, **drivers**, **worksites**, the company's **season**, the **company default**. A narrower rule sets only the times it names; the rest come from the wider levels, and the company default settings fill anything no rule sets.
+  - **Worksite rules:** the start times (`accommodation_start`, `first_site_start`) follow the rules of the day's **first** scheduled site, the end times (`last_site_end`, `accommodation_end`) the **last** (by `SCHEDULE_ITEM.sequence`).
+  - **The break:** the crew break from the worker's salary structure, unless a season or worksite rule in force that day has a longer one; across the day's sites the longest break counts. A rule for the employee or for drivers wins over both. `break_minutes` can be `0` (a rule with no break).
+  - `standard_hours`: the worker's standard day plus the rule's standard-hours change (for example −2 h in Ramadan), rounded to whole hours. `alarm_time` is `accommodation_start` minus `SETTINGS.alarm_lead_minutes`.
+  - There are no team (crew) rules or outdoor/indoor-only rules any more; they were migrated to employee and worksite rules with the same times.
 - The same payload arrives in the snapshot and in every `DAY_PLAN` change (a holiday added, moved, renamed or removed; a schedule change).
 
 #### `ACCOMMODATION` (`entity_id` = accommodation UUID)
@@ -884,7 +891,7 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 6. Confirmation `PING` emitted every `300s` while inside polygon.
 7. Worker leaves site at `15:32` -> confirms outside polygon -> emits `EXIT` (`job_id` set) + local departure notification.
 8. Worker arrives back at camp at `16:45` -> emits `ENTRY` (`accommodation_id` set).
-9. Server verifies every fix via PostGIS, builds visits, computes daily attendance (applying Supervisor Crew Break > Salary Structure Break > Company Default), and updates live map.
+9. Server verifies every fix via PostGIS, builds visits, computes daily attendance (with the planned times and break resolved as in §7.5, `DAY_PLAN`), and updates live map.
 
 ### Scenario 3: Offline Zone / Underground Basement
 1. Worker enters a worksite with zero cellular connectivity.
@@ -939,16 +946,19 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 | `401` | `UNAUTHENTICATED` / `INVALID_TOKEN` | Missing, malformed, or expired access token | Call `POST /mobile/auth/refresh`; if refresh fails, redirect to Login |
 | `401` | `INVALID_CREDENTIALS` | Wrong `tally_id` or password on login | Show login error |
 | `401` | `USER_NOT_FOUND` | Session user no longer exists | Clear session and redirect to Login |
+| `401` | `TOKEN_EXPIRED` | `POST /mobile/auth/refresh` only: the refresh token has expired (30 days), the sign-in reached its 90-day limit, the sign-in was ended (logout, an Admin password reset), or a replaced refresh token was sent again (§2, §4.3) | Clear session and redirect to Login ("Your session has expired") |
 | `403` | `PASSWORD_CHANGE_REQUIRED` | `must_change_password` is true | Lock navigation to Change Password screen |
 | `403` | `DEVICE_MISMATCH` | Account is bound to a different phone | Show "Contact Admin to reset device binding" |
 | `403` | `DEVICE_NOT_ACTIVE` | Current device was revoked by Admin | Stop tracking, clear session, show re-login message |
 | `403` | `ACCOUNT_LOCKED` | 5 wrong passwords (locked 15 min), or default password expired | Show `detail`; for `reason: TOO_MANY_ATTEMPTS` allow a retry after `locked_until`, otherwise "contact Admin" |
 | `403` | `ACCOUNT_DISABLED` | Worker account deactivated | Stop tracking, clear session, show contact Admin |
+| `403` | `ACCOUNT_INACTIVE` | The same case as `ACCOUNT_DISABLED` (the account was deactivated), from `POST /mobile/auth/refresh` and `GET /mobile/me/payroll`, which use the general sign-in check | Same as `ACCOUNT_DISABLED` |
+| `403` | `FORBIDDEN` | Any endpoint that needs a worker (all but login, refresh, logout, policy and payslips): the account has no worker profile, for example an office account | Show "This account can't use the app"; clear session |
 | `403` | `CONSENT_WITHDRAWN` | Location batch rejected after consent withdrawal | Stop tracking immediately; prompt re-consent if worker wishes to resume |
 | `404` | `PAYROLL_NOT_FOUND` | Requested `?period=YYYY-MM` has no approved slip | Show "Payslip not available yet for this month" |
 | `404` | `EMPLOYEE_NOT_FOUND` | Linked employee record missing | Contact Admin |
 | `422` | `VALIDATION_ERROR` | Malformed JSON body / missing required field | Fix payload schema; do not retry unchanged |
-| `426` | `APP_VERSION_UNSUPPORTED` | App version below minimum supported | Force user to update app |
+| `426` | `APP_VERSION_UNSUPPORTED` | **Reserved, not sent yet.** For an app version below the minimum supported; today `min_app_version` in the heartbeat is `1.0.0` and no request is refused for its version | Force the user to update the app if it ever arrives |
 
 ---
 
@@ -982,5 +992,6 @@ Returns an array of `WorkerMobilePayrollSlip` sorted newest first (`[]` if no pa
 | 2026-11-25 | 1.2.0 | Owner decisions 19 and 25 Nov (Batch 7). Login lockout is `403 ACCOUNT_LOCKED` after 5 wrong passwords for 15 min, with `reason`, `locked_until` and `locked_until_local` in the body; `429 RATE_LIMITED` and `Retry-After` removed. Silent push not used in v1 (§7.4); `push_token` still accepted, unused. Weekly scorecard removed (`GET /mobile/me/scorecard`, `SCORECARD`). Gzip on responses over 1 KB when asked. A device mismatch raises an Admin alert. No other field changes. |
 | 2026-11-30 | 1.3.0 | `DAY_PLAN` gains `is_public_holiday` and `holiday_name` (optional, additive). A worker with scheduled work on a public holiday gets `WORKING` with planned times and alarm instead of `SKIPPED`. Planned times, break and standard hours resolve like attendance (time-rule scopes, crew break). Holiday add, move, rename and remove reach phones through `/sync/changes` (DEC-69, DEC-70). Note: `note-2026-11-30-contract-1.3.0.md`. |
 | 2026-12-02 | 1.4.0 | Behaviour only, no endpoint, field or code change: **no company default password, no auto-provisioning on first phone login.** Each account gets its own random temporary password from Admin (shown once, or on a printed slip); the first sign-in forces a change (`must_change_password`), and it expires after 7 days (`ACCOUNT_LOCKED`, `DEFAULT_PASSWORD_EXPIRED`). `CANNOT_REUSE_DEFAULT_PASSWORD` now means "same as the temporary password". `PASSWORD_TOO_SHORT` and `CANNOT_REUSE_DEFAULT_PASSWORD` are returned as `400` (they were a `500`). Note: `note-2026-12-02-contract-1.4.0-temporary-passwords.md`. |
-| 2026-12-15 | 1.5.1 | Behaviour only, no endpoint, field or code change (audit MOB-2, MOB-3). **A revoked phone stays revoked:** access tokens name their device, and a token or refresh from a phone that is no longer the bound one gets `403 DEVICE_NOT_ACTIVE`, even after the worker's new phone is bound; an Admin reset ends the old phone's sign-ins. `/mobile/auth/refresh` can now return `403 DEVICE_NOT_ACTIVE`. **Consent notice versions:** `SETTINGS.location_policy_version` is the real current version, a new version reaches bound phones as a `SETTINGS` change, and `GET /mobile/policy/location` no longer fails once two versions exist. Note: `note-2026-12-15-device-revoke-and-consent.md`. |
 | 2026-12-07 | 1.5.0 | Behaviour only, no endpoint, field or code change: **the company default password is back** (owner, 7 Dec 2026). New employees, imported accounts and Admin resets sign in with it (set by Admin; stored as a hash only) and must change it; it can't be kept (`CANNOT_REUSE_DEFAULT_PASSWORD`); 7-day expiry unchanged. No printed slips. Still no auto-provisioning. The lockout `detail` names its time zone. Note: `note-2026-12-07-contract-1.5.0-default-password.md`. |
+| 2026-12-15 | 1.5.1 | Behaviour only, no endpoint, field or code change (audit MOB-2, MOB-3). **A revoked phone stays revoked:** access tokens name their device, and a token or refresh from a phone that is no longer the bound one gets `403 DEVICE_NOT_ACTIVE`, even after the worker's new phone is bound; an Admin reset ends the old phone's sign-ins. `/mobile/auth/refresh` can now return `403 DEVICE_NOT_ACTIVE`. **Consent notice versions:** `SETTINGS.location_policy_version` is the real current version, a new version reaches bound phones as a `SETTINGS` change, and `GET /mobile/policy/location` no longer fails once two versions exist. Note: `note-2026-12-15-device-revoke-and-consent.md`. |
+| 2026-12-16 | 1.5.2 | **A phone's access token lasts 15 minutes** (900 s), as §2 and `expires_in` always said; before, it lasted 60 minutes. Web tokens are unchanged. Documentation: §11 lists `401 TOKEN_EXPIRED` (refresh), `403 ACCOUNT_INACTIVE` (refresh, payslips) and `403 FORBIDDEN` (an account without a worker profile), which the server already sent; `426 APP_VERSION_UNSUPPORTED` is marked reserved, not sent yet; §7.5's planned-times text describes the time-rule levels (DEC-71); §4.3 lists the refresh errors. No endpoint, field or code change; `openapi-mobile.json` unchanged. Note: `note-2026-12-16-contract-1.5.2.md`. |
