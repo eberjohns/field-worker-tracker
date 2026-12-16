@@ -29580,6 +29580,11 @@
             "title": "Left In Month Count",
             "default": 0
           },
+          "inactive_no_last_working_day_count": {
+            "type": "integer",
+            "title": "Inactive No Last Working Day Count",
+            "default": 0
+          },
           "issues": {
             "items": {
               "$ref": "#/components/schemas/PayrollIssueItem"

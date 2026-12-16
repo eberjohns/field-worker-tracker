@@ -9013,6 +9013,11 @@ export interface components {
              * @default 0
              */
             left_in_month_count: number;
+            /**
+             * Inactive No Last Working Day Count
+             * @default 0
+             */
+            inactive_no_last_working_day_count: number;
             /** Issues */
             issues?: components["schemas"]["PayrollIssueItem"][];
         };

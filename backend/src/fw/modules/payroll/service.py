@@ -2171,6 +2171,7 @@ class PayrollService:
         no_sched_count = 0
         joined_count = 0
         left_count = 0
+        no_end_date_count = 0
 
         # 1. Unapproved overtime records (status == PENDING_REVIEW with OT minutes)
         att_pairs = await PayrollRepository.get_attendance_calculations_for_period(
@@ -2275,6 +2276,25 @@ class PayrollService:
                         details="Standard hours missing or zero on salary structure.",
                     )
                 )
+
+        # 2b. Inactive workers with no last working day (DEC-90, owner 16 Dec 2026): not in the
+        # draft, since when they left is unknown; listed so they aren't dropped silently.
+        for emp in await PayrollRepository.get_inactive_without_end_date(
+            session, run.country, run.period_start, run.period_end
+        ):
+            no_end_date_count += 1
+            issues.append(
+                PayrollIssueItem(
+                    issue_type="INACTIVE_NO_LAST_WORKING_DAY",
+                    employee_id=emp.id,
+                    tally_id=emp.tally_id,
+                    employee_name=emp.name,
+                    details=(
+                        "Inactive with no last working day: set it, then re-run. Not in this "
+                        "draft until then (Employees › the worker › Last working day)."
+                    ),
+                )
+            )
 
         # 3. Job cost allocation basis (owner, 25 Nov 2026): attended hours, else the plan.
         cost_by_schedule = 0
@@ -2389,6 +2409,7 @@ class PayrollService:
             no_scheduled_work_count=no_sched_count,
             joined_in_month_count=joined_count,
             left_in_month_count=left_count,
+            inactive_no_last_working_day_count=no_end_date_count,
             issues=issues,
         )
 

@@ -121,6 +121,8 @@ interface RunIssuesData {
   /** Information (DEC-90): joiners and leavers, paid for their days employed. */
   joined_in_month_count?: number;
   left_in_month_count?: number;
+  /** Inactive with no last working day: not in the draft until it is set (DEC-90). */
+  inactive_no_last_working_day_count?: number;
   issues: Array<{
     issue_type:
       | "UNAPPROVED_OVERTIME"
@@ -133,7 +135,8 @@ interface RunIssuesData {
       | "COST_BY_POOL"
       | "NO_SCHEDULED_WORK"
       | "JOINED_IN_MONTH"
-      | "LEFT_IN_MONTH";
+      | "LEFT_IN_MONTH"
+      | "INACTIVE_NO_LAST_WORKING_DAY";
     employee_id: string;
     employee_name: string;
     tally_id: string;
@@ -1092,7 +1095,7 @@ export const Payroll: React.FC = () => {
                 </div>
 
                 {/* Issues Notification Panel */}
-                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || (runIssues.pending_shortfall_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.cost_by_pool_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0 || joinersLeaversCount(runIssues) > 0) && (
+                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || (runIssues.pending_shortfall_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.cost_by_pool_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0 || joinersLeaversCount(runIssues) > 0 || (runIssues.inactive_no_last_working_day_count ?? 0) > 0) && (
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-amber-900 font-bold">
@@ -1102,6 +1105,7 @@ export const Payroll: React.FC = () => {
                           {runIssues.pending_absence_count ?? 0} absences pending review,{" "}
                           {(runIssues.pending_shortfall_count ?? 0) > 0 && `${runIssues.pending_shortfall_count} short days pending review, `}
                           {runIssues.missing_salary_structure_count} missing salary structure
+                          {(runIssues.inactive_no_last_working_day_count ?? 0) > 0 && `, ${runIssues.inactive_no_last_working_day_count} inactive with no last working day`}
                           {(runIssues.cost_by_schedule_count ?? 0) > 0 && `, ${runIssues.cost_by_schedule_count} costed by schedule`}
                           {(runIssues.cost_not_allocated_count ?? 0) > 0 && `, ${runIssues.cost_not_allocated_count} cost not allocated`}
                           {(runIssues.cost_by_pool_count ?? 0) > 0 && `, ${runIssues.cost_by_pool_count} costed by the overhead pool`}
@@ -1135,6 +1139,19 @@ export const Payroll: React.FC = () => {
                         {runIssues.missing_salary_structure_count} with a missing salary structure{" "}
                         {runIssues.missing_salary_structure_count === 1 ? "is" : "are"} left out of the employer cost total
                         until a salary exists and the draft is recalculated.
+                      </p>
+                    )}
+                    {(runIssues.inactive_no_last_working_day_count ?? 0) > 0 && (
+                      <p className="text-amber-900 leading-relaxed text-3xs font-semibold">
+                        Inactive with no last working day: set it, then re-run.{" "}
+                        {runIssues.inactive_no_last_working_day_count} worker
+                        {runIssues.inactive_no_last_working_day_count === 1 ? " is" : "s are"} not in this draft:{" "}
+                        {runIssues.issues
+                          .filter((iss) => iss.issue_type === "INACTIVE_NO_LAST_WORKING_DAY")
+                          .map((iss) => iss.tally_id)
+                          .join(", ")}
+                        . Set it on the worker's page (Employees › the worker › Last working day), then re-run the draft
+                        (DEC-90).
                       </p>
                     )}
                     {(runIssues.no_scheduled_work_count ?? 0) > 0 && (

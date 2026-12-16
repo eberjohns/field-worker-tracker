@@ -438,6 +438,30 @@ class PayrollRepository:
         return list(res.scalars().all())
 
     @staticmethod
+    async def get_inactive_without_end_date(
+        session: AsyncSession,
+        country: str,
+        period_start: date,
+        period_end: date,
+    ) -> list[Employee]:
+        """Inactive workers of ``country`` (on the month's 1st) with no last working day, who
+        joined on or before the month's last day. ``get_employees_for_month`` leaves them out,
+        since when they left is unknown, so the draft's issues list them (DEC-90, owner 16 Dec
+        2026). Anonymised records are not listed: they can't be edited."""
+        stmt = (
+            select(Employee)
+            .where(
+                employee_country_on(period_start) == country,
+                Employee.is_active == False,  # noqa: E712
+                Employee.employment_end_date.is_(None),
+                Employee.anonymised_at.is_(None),
+                or_(Employee.join_date.is_(None), Employee.join_date <= period_end),
+            )
+            .order_by(Employee.tally_id.asc())
+        )
+        return list((await session.execute(stmt)).scalars().all())
+
+    @staticmethod
     async def get_latest_salary_for_employee(
         session: AsyncSession,
         employee_id: UUID,

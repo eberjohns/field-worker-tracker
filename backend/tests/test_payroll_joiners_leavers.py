@@ -229,6 +229,10 @@ async def test_joiners_and_leavers_are_paid_their_calendar_days(
         assert str(emp_id) in rows
     for emp_id in (gone_unknown, left_before, joins_after):
         assert str(emp_id) not in rows
+    # ... but the one with no last working day is listed in the issues, not dropped silently.
+    assert {i["issue_type"] for i in issues["issues"] if i["employee_id"] == str(gone_unknown)} == {
+        "INACTIVE_NO_LAST_WORKING_DAY"
+    }
 
     f, j, lv, b = (rows[str(e)] for e in (full, joiner, leaver, both))
     assert _m(f["salary_portion"]) == FULL
@@ -314,6 +318,54 @@ async def test_a_change_to_the_days_employed_makes_the_draft_out_of_date(
     run = await session.get(PayrollRun, UUID(rerun["id"]))
     assert run is not None
     await PayrollService.check_draft_is_current(session, run)  # the re-run is current
+
+    await _cleanup_period(session, *SEP)
+
+
+@pytest.mark.asyncio
+async def test_an_inactive_worker_with_no_last_working_day_is_listed_not_dropped(
+    db_session: AsyncSession, admin: dict[str, str]
+) -> None:
+    """Owner, 16 Dec 2026: when they left is unknown, so the draft can't pay them, but the
+    draft's issues list them until the Admin sets the last working day and re-runs."""
+    session = db_session
+    await _cleanup_period(session, *SEP)
+    emp_id, tally = await _worker(session, join=date(2027, 3, 1), active=False)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        run = (await c.post("/api/v1/payroll/runs", headers=admin, json=MONTH)).json()
+        assert str(emp_id) not in _rows(run)
+        issues = (await c.get(f"/api/v1/payroll/runs/{run['id']}/issues", headers=admin)).json()
+        mine = [i for i in issues["issues"] if i["employee_id"] == str(emp_id)]
+        assert [i["issue_type"] for i in mine] == ["INACTIVE_NO_LAST_WORKING_DAY"]
+        assert mine[0]["tally_id"] == tally
+        assert mine[0]["details"].startswith(
+            "Inactive with no last working day: set it, then re-run."
+        )
+        assert issues["inactive_no_last_working_day_count"] >= 1
+
+        # A last working day before the join date is refused.
+        version = (await c.get(f"/api/v1/employees/{emp_id}", headers=admin)).json()["version"]
+        early = await c.patch(
+            f"/api/v1/employees/{emp_id}",
+            headers=admin,
+            json={"version": version, "employment_end_date": "2027-02-28"},
+        )
+        assert early.status_code == 400, early.text
+        assert "before the join date" in early.json()["detail"]
+
+        # The Admin sets it (Employees > the worker > Last working day) and re-runs.
+        saved = await c.patch(
+            f"/api/v1/employees/{emp_id}",
+            headers=admin,
+            json={"version": version, "employment_end_date": "2027-09-18"},
+        )
+        assert saved.status_code == 200, saved.text
+        rerun = (await c.post("/api/v1/payroll/runs", headers=admin, json=MONTH)).json()
+        row = _rows(rerun)[str(emp_id)]
+        assert _m(row["salary_portion"]) == Decimal("1860.00")  # 18 of 30 days
+        after = (await c.get(f"/api/v1/payroll/runs/{rerun['id']}/issues", headers=admin)).json()
+        types = {i["issue_type"] for i in after["issues"] if i["employee_id"] == str(emp_id)}
+        assert "LEFT_IN_MONTH" in types and "INACTIVE_NO_LAST_WORKING_DAY" not in types
 
     await _cleanup_period(session, *SEP)
 

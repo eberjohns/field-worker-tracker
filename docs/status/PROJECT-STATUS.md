@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 16 Dec 2026, v1.81.1 (`fix/payroll-joiners-leavers`)._
+_Last updated: 16 Dec 2026, v1.81.2 (`fix/payroll-joiners-leavers`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -152,8 +152,8 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
         - §7.5 describes the time-rule levels (DEC-71);
         - §4.3 lists the refresh errors.
       - **Mobile docs:** the 1.5.2 note, and `handover-v2.md` updated to 1.5.2. Docs 08, 13 and 14 state the token lifetimes (doc 08 wrongly said the web token lasts 15 minutes).
-    5b. **PAY-2 joiners and leavers** (owner answer O11, 15 Dec; choices of 16 Dec; `fix/payroll-joiners-leavers`, v1.81.1, #100; DEC-90):
-      - **Who is in the draft:** everyone employed for at least one day of the month (join date on or before its last day; last working day in the month or later, or none and active). A worker deactivated before the draft is in it for the days worked.
+    5b. **PAY-2 joiners and leavers** (owner answer O11, 15 Dec; choices of 16 Dec; `fix/payroll-joiners-leavers`, v1.81.2, #100; DEC-90):
+      - **Who is in the draft:** everyone employed for at least one day of the month (join date on or before its last day; last working day in the month or later, or none and active). A worker deactivated before the draft is in it for the days worked. An inactive worker with no last working day is listed in the draft's issues, "set it, then re-run" (owner, 16 Dec), and a deactivated employee's page has a *Last working day* field.
       - **Pay:** the whole fixed monthly pay and the employer provisions x days employed / days in the month (owner: all fixed pay, provisions too). Hourly rates stay on the full basic; days outside the days employed are neither paid nor deducted.
       - **The draft:** `JOINED_IN_MONTH` and `LEFT_IN_MONTH` information lines; the breakdown shows the proration; a change to the days employed after the draft makes it out of date (PAY-3).
       - **The end date is the last working day** (owner): the deactivation dialog asks for it and cancels schedules after it; the one-off `shift_end_dates_dec90` (owner: yes) moves end dates saved by earlier deactivations back one day.
@@ -162,6 +162,7 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
     7. REL-1 + PRIV-11 docs: the docs say what is true today (Contabo, one daily backup on the same server); off-server backup and data location as open client items; backups every 6 hours if the cost is small.
     8. **MOB-8** (owner, 15 Dec): `GET /mobile/me/payroll` uses the phone sign-in check (revoked phone, forced password change), with a mobile note. Small PR after fix 7.
     Then: list the remaining High findings with a suggested order.
+    Low (owner, 16 Dec): `test_migration_0034_scrubs_stored_default_passwords_once` is flaky (failed once in a full run, passed alone and on re-run). Find why and fix it; don't just re-run.
 
 21. **Before 1 Feb 2027** (the first day a year, 2025, can be purged): **PRIV-5** (a purge aborts while a worker's last known position points at an event of that year; events are purged by UTC year but visits and gaps by local date) and **PERF-1** (five foreign keys to `mobile_event_logs` have no index, so a yearly purge can't finish at real size). Owner, 15 Dec: so a yearly purge works at real size.
 

@@ -327,7 +327,7 @@ class PayrollRunDetailRead(PayrollRunRead):
 
 
 class PayrollIssueItem(BaseModel):
-    issue_type: str  # UNAPPROVED_OVERTIME, PENDING_ABSENCE, PENDING_SHORTFALL, MISSING_SALARY_STRUCTURE, MISSING_STANDARD_HOURS, COST_BY_SCHEDULE, COST_NOT_ALLOCATED, COST_BY_POOL, NO_SCHEDULED_WORK, JOINED_IN_MONTH, LEFT_IN_MONTH
+    issue_type: str  # UNAPPROVED_OVERTIME, PENDING_ABSENCE, PENDING_SHORTFALL, MISSING_SALARY_STRUCTURE, MISSING_STANDARD_HOURS, COST_BY_SCHEDULE, COST_NOT_ALLOCATED, COST_BY_POOL, NO_SCHEDULED_WORK, JOINED_IN_MONTH, LEFT_IN_MONTH, INACTIVE_NO_LAST_WORKING_DAY
     employee_id: UUID
     tally_id: str
     employee_name: str
@@ -355,6 +355,8 @@ class PayrollRunIssuesResponse(BaseModel):
     # joined and left in the month is a leaver.
     joined_in_month_count: int = 0
     left_in_month_count: int = 0
+    # Inactive workers with no last working day: left out of the draft until it is set (DEC-90).
+    inactive_no_last_working_day_count: int = 0
     issues: list[PayrollIssueItem] = Field(default_factory=list)
 
 

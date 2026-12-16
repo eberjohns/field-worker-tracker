@@ -151,6 +151,10 @@ export const EmployeeDetail: React.FC = () => {
   const [deactivateLastWorkingDay, setDeactivateLastWorkingDay] = useState(() =>
     dates.todayIso()
   );
+  // A deactivated employee's last working day (DEC-90): payroll pays up to it; without it they
+  // are left out of payroll drafts and listed in the draft's issues.
+  const [lastWorkingDayEdit, setLastWorkingDayEdit] = useState("");
+  const [savingLastWorkingDay, setSavingLastWorkingDay] = useState(false);
   const [deactivateReason, setDeactivateReason] = useState("");
   const [deactivateConfirmText, setDeactivateConfirmText] = useState("");
   const [deactivatePassword, setDeactivatePassword] = useState("");
@@ -494,6 +498,30 @@ export const EmployeeDetail: React.FC = () => {
       toast.success("Profile updated successfully!");
     } catch (err: any) {
       setErrorMessage(err.message);
+    }
+  };
+
+  const handleSaveLastWorkingDay = async () => {
+    if (!lastWorkingDayEdit) return;
+    setErrorMessage(null);
+    setSavingLastWorkingDay(true);
+    try {
+      const res = await fetch(`/api/v1/employees/${employeeId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ version: employee.version, employment_end_date: lastWorkingDayEdit }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new ApiError(problemFromBody(null, err, "Save failed"));
+      }
+      setEmployee(await res.json());
+      setLastWorkingDayEdit("");
+      toast.success("Last working day saved. Re-run the payroll draft of that month.");
+    } catch (err: any) {
+      setErrorMessage(err.message);
+    } finally {
+      setSavingLastWorkingDay(false);
     }
   };
 
@@ -1037,6 +1065,39 @@ export const EmployeeDetail: React.FC = () => {
           )}
         </div>
       </div>
+
+      {user?.role === "ADMIN" && employee.is_active === false && (
+        <div className="p-3 rounded-lg border border-rose-200 bg-rose-50 text-xs flex flex-wrap items-end gap-3">
+          <div className="flex-1 min-w-[14rem] text-rose-900">
+            <span className="font-semibold">Last working day:</span>{" "}
+            {employee.employment_end_date ? (
+              <span className="font-mono">{employee.employment_end_date}</span>
+            ) : (
+              <span className="font-bold">not set</span>
+            )}
+            <span className="block text-rose-800 mt-0.5">
+              Payroll pays the leaving month up to and including this day, prorated by calendar days (DEC-90).
+              {!employee.employment_end_date &&
+                " Until it is set, this worker is left out of payroll drafts and listed in their issues."}
+            </span>
+          </div>
+          <DatePicker
+            label={employee.employment_end_date ? "Change last working day" : "Set last working day"}
+            value={lastWorkingDayEdit}
+            onChange={(iso) => setLastWorkingDayEdit(iso)}
+            min={employee.join_date || null}
+          />
+          <Button
+            variant="primary"
+            size="sm"
+            loading={savingLastWorkingDay}
+            disabled={!lastWorkingDayEdit}
+            onClick={handleSaveLastWorkingDay}
+          >
+            Save
+          </Button>
+        </div>
+      )}
 
       {errorMessage && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 flex items-center gap-2">

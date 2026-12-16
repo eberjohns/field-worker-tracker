@@ -1,13 +1,14 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
-## [1.81.1] - 2026-12-16
+## [1.81.2] - 2026-12-16
 
 ### Fixed
 - **Joiners and leavers are paid their calendar days** (DEC-90, owner answer O11; pre-pilot audit PAY-2). Before, the payroll draft took the workers active when it ran and paid each a whole month: a worker who joined on the 10th got a full month, and one deactivated before the draft got nothing for the days worked.
   - **Who is in the draft:** everyone employed for at least one day of the month in the run's country, from the join date up to the last working day. A worker deactivated before the draft is in it; an inactive worker with no end date is not.
   - **Pay:** the fixed monthly pay (basic and every fixed allowance) and the employer's gratuity, leave salary and provisions are prorated, `amount / days in the month x days employed`. Overtime and deduction rates stay on the full basic; the unpaid leave cap is prorated. Days before the join date or after the last working day are neither paid nor deducted.
   - **The draft** lists each joiner (`JOINED_IN_MONTH`) and leaver (`LEFT_IN_MONTH`) as an information line, the record breakdown shows the proration, and the snapshot keeps the days (`employment`). The totals count `joiners_count` and `leavers_count`.
+  - **Inactive with no last working day** (owner, 16 Dec): when they left is unknown, so they are not in the draft, but its issues list them (`INACTIVE_NO_LAST_WORKING_DAY`, "Inactive with no last working day: set it, then re-run"). A deactivated employee's page shows the **Last working day** with a date picker (Admin), and an end date before the join date is refused.
   - **Out of date:** a change to anyone's days employed after the draft (a deactivation, reactivation, or a join or end date edited) refuses approval with 409 `PAYROLL_DRAFT_STALE` (`changed_employment`).
   - Worked examples, September (30 days), 3,100.00 a month: joined 10 Sep: 2,170.00; last working day 12 Sep: 1,240.00; 8 to 21 Sep: 1,446.67.
 
