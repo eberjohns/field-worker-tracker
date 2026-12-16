@@ -147,7 +147,8 @@ export const EmployeeDetail: React.FC = () => {
 
   // Batch 3: Deactivate / Reactivate Employee (Admin only)
   const [deactivateModalOpen, setDeactivateModalOpen] = useState(false);
-  const [deactivateEffectiveDate, setDeactivateEffectiveDate] = useState(() =>
+  // The last day worked and paid for (DEC-90); schedules after it are cancelled.
+  const [deactivateLastWorkingDay, setDeactivateLastWorkingDay] = useState(() =>
     dates.todayIso()
   );
   const [deactivateReason, setDeactivateReason] = useState("");
@@ -201,8 +202,8 @@ export const EmployeeDetail: React.FC = () => {
     const loadImpact = async () => {
       setLoadingImpact(true);
       try {
-        const qs = deactivateEffectiveDate
-          ? `?effective_date=${encodeURIComponent(deactivateEffectiveDate)}`
+        const qs = deactivateLastWorkingDay
+          ? `?last_working_day=${encodeURIComponent(deactivateLastWorkingDay)}`
           : "";
         const res = await fetch(`/api/v1/employees/${employeeId}/deactivation-impact${qs}`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -220,7 +221,7 @@ export const EmployeeDetail: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [deactivateModalOpen, deactivateEffectiveDate, token, employeeId]);
+  }, [deactivateModalOpen, deactivateLastWorkingDay, token, employeeId]);
 
   const handleChangeTallyId = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -282,7 +283,7 @@ export const EmployeeDetail: React.FC = () => {
         },
         body: JSON.stringify({
           reason: deactivateReason.trim(),
-          effective_date: deactivateEffectiveDate || null,
+          last_working_day: deactivateLastWorkingDay || null,
           confirmation_text: deactivateConfirmText.trim(),
           admin_password: deactivatePassword,
         }),
@@ -1002,7 +1003,7 @@ export const EmployeeDetail: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                setDeactivateEffectiveDate(dates.todayIso());
+                setDeactivateLastWorkingDay(dates.todayIso());
                 setDeactivateReason("");
                 setDeactivateConfirmText("");
                 setDeactivatePassword("");
@@ -1963,13 +1964,15 @@ export const EmployeeDetail: React.FC = () => {
           <form onSubmit={handleDeactivateEmployee} className="space-y-4">
             <div>
               <DatePicker
-                label="Effective Date (Optional — defaults to Today)"
-                value={deactivateEffectiveDate}
-                onChange={(iso) => setDeactivateEffectiveDate(iso)}
+                label="Last Working Day (Optional — defaults to Today)"
+                value={deactivateLastWorkingDay}
+                onChange={(iso) => setDeactivateLastWorkingDay(iso)}
                 size="lg"
               />
               <p className="text-[11px] text-slate-500 mt-1">
-                Only schedules on or after this date will be cancelled and marked as <strong>Needs Cover</strong>. Past attendance and payroll stay untouched.
+                The last day this employee works and is paid for: saved as their employment end date. Payroll pays
+                their leaving month up to and including it, prorated by calendar days. Schedules after it are cancelled
+                and marked as <strong>Needs Cover</strong>. Approved payroll stays untouched.
               </p>
             </div>
 
@@ -1988,7 +1991,7 @@ export const EmployeeDetail: React.FC = () => {
                     • <strong>Base Roster Slots:</strong> {deactivateImpact.base_roster_slots ?? 0} recurring slot(s) removed (future days flagged Needs Cover).
                   </li>
                   <li>
-                    • <strong>Scheduled Shifts (≥ {deactivateImpact.effective_date}):</strong> {deactivateImpact.future_active_shifts ?? 0} shift(s) cancelled &amp; flagged Needs Cover.
+                    • <strong>Scheduled Shifts (from {deactivateImpact.effective_date}):</strong> {deactivateImpact.future_active_shifts ?? 0} shift(s) cancelled &amp; flagged Needs Cover.
                   </li>
                   <li>
                     • <strong>Standing Assignments:</strong> {deactivateImpact.active_standing_assignments ?? 0} active assignment(s) ended.

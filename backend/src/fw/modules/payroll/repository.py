@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Integer, delete, extract, func, or_, select, update
+from sqlalchemy import Integer, and_, delete, extract, func, or_, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -399,18 +399,38 @@ class PayrollRepository:
         return dict(sites), dict(crew), dict(supervisors)
 
     @staticmethod
-    async def get_active_employees_for_country(
+    async def get_employees_for_month(
         session: AsyncSession,
         country: str,
-        on_date: date,
+        period_start: date,
+        period_end: date,
     ) -> list[Employee]:
-        """Active workers who belonged to ``country`` on ``on_date`` (a run's first day: a move
-        takes effect on the 1st, so the whole month, DEC-86)."""
+        """Everyone employed for at least one day of the month who belonged to ``country`` on
+        its first day (a move takes effect on the 1st, so the whole month, DEC-86).
+
+        Employed (DEC-90, owner answer O11): joined on or before the month's last day, and
+        either their last working day (``employment_end_date``) is in the month or later, or
+        they have none and are active. So a worker deactivated before the draft is still in it
+        for the days they worked; an inactive worker with no last working day is not (when they
+        left is unknown), nor is an active one whose last working day is before the month."""
         stmt = (
             select(Employee)
             .where(
-                employee_country_on(on_date) == country,
-                Employee.is_active == True,  # noqa: E712
+                employee_country_on(period_start) == country,
+                or_(Employee.join_date.is_(None), Employee.join_date <= period_end),
+                or_(
+                    Employee.employment_end_date >= period_start,
+                    and_(
+                        Employee.employment_end_date.is_(None),
+                        Employee.is_active == True,  # noqa: E712
+                    ),
+                ),
+                # A last working day before the join date is not a day employed.
+                or_(
+                    Employee.join_date.is_(None),
+                    Employee.employment_end_date.is_(None),
+                    Employee.join_date <= Employee.employment_end_date,
+                ),
             )
             .order_by(Employee.tally_id.asc())
         )

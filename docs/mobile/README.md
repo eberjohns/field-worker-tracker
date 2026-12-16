@@ -50,7 +50,7 @@ Full details per revision: [`sync-contract.md` §14](sync-contract.md#14-contrac
 
 ## Notes without a contract change
 
-All superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026).
+The notes up to 15 Dec 2026 are superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026), which includes them. Later notes are also in handover-v2.
 
 | Date | Note | What it is |
 |---|---|---|
@@ -63,3 +63,4 @@ All superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026).
 | 2026-12-10 | [`note-2026-12-10-sessions-and-sync-floor.md`](note-2026-12-10-sessions-and-sync-floor.md) | A phone sign-in ends after 90 days (`401 TOKEN_EXPIRED`, sign in again); a rotated refresh token reused after 60 s revokes the whole sign-in, as §2 promised; the daily purge now raises `sync_cursor_floor`, so `resync_required` can happen, as §7 promised. Endpoints, fields and codes unchanged. |
 | 2026-12-11 | [`note-2026-12-11-country-move.md`](note-2026-12-11-country-move.md) | A worker can be moved to another country from the 1st of a month (DEC-86). When the move applies, the next sync sends a `PROFILE` change and the window's `DAY_PLAN`s for the new country; `SETTINGS.timezone` follows at the next snapshot. Late events land on the old country's day. Contract unchanged. |
 | 2026-12-11 | [`note-2026-12-11-country-correction.md`](note-2026-12-11-country-correction.md) | A country entered by mistake can be corrected while the worker has no attendance or phone events yet (DEC-87). The next sync sends a `PROFILE` change and the window's `DAY_PLAN`s for the corrected country, as for an applied move. Contract unchanged. |
+| 2026-12-16 | [`note-2026-12-16-joiners-leavers-payslips.md`](note-2026-12-16-joiners-leavers-payslips.md) | Payslips of a joining or leaving month: `salary_portion` is the monthly fixed pay prorated by the calendar days employed (DEC-90). No field or code change. **The app needs no change** |

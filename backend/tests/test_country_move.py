@@ -8,7 +8,9 @@ attendance reports. A plain PATCH can't change an existing worker's country, nor
 once they have attendance (without it, a mistake is corrected: DEC-87).
 """
 
+import calendar
 import io
+from collections.abc import Awaitable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -323,11 +325,14 @@ async def test_days_before_a_move_keep_the_old_country() -> None:
         def ids(rows: list[Employee]) -> set[UUID]:
             return {e.id for e in rows}
 
-        get = PayrollRepository.get_active_employees_for_country
-        assert emp_id in ids(await get(session, "AE", date(2031, 3, 1)))
-        assert emp_id not in ids(await get(session, "SA", date(2031, 3, 1)))
-        assert emp_id in ids(await get(session, "SA", MOVE))
-        assert emp_id not in ids(await get(session, "AE", MOVE))
+        def get(country: str, start: date) -> Awaitable[list[Employee]]:
+            end = start.replace(day=calendar.monthrange(start.year, start.month)[1])
+            return PayrollRepository.get_employees_for_month(session, country, start, end)
+
+        assert emp_id in ids(await get("AE", date(2031, 3, 1)))
+        assert emp_id not in ids(await get("SA", date(2031, 3, 1)))
+        assert emp_id in ids(await get("SA", MOVE))
+        assert emp_id not in ids(await get("AE", MOVE))
         march = (date(2031, 3, 1), date(2031, 3, 31))
         ae = await PayrollRepository.get_attendance_calculations_for_period(session, *march, "AE")
         sa = await PayrollRepository.get_attendance_calculations_for_period(session, *march, "SA")

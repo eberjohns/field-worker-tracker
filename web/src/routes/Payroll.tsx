@@ -28,6 +28,7 @@ import { useAuth } from "../context/AuthContext";
 import { DatePicker, Modal, MonthPicker, TextField, dates, useDialogs, useToast } from "../ui";
 import { monthRunState } from "../features/payroll/runMonth";
 import { hasNoScheduledWork, NO_PLAN_EXPLANATION, NO_PLAN_LINE } from "../features/payroll/noPlan";
+import { isProrated, joinersLeaversCount } from "../features/payroll/proration";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../features/countries";
 
 // --- Types ---
@@ -117,6 +118,9 @@ interface RunIssuesData {
   cost_not_allocated_count?: number;
   cost_by_pool_count?: number;
   no_scheduled_work_count?: number;
+  /** Information (DEC-90): joiners and leavers, paid for their days employed. */
+  joined_in_month_count?: number;
+  left_in_month_count?: number;
   issues: Array<{
     issue_type:
       | "UNAPPROVED_OVERTIME"
@@ -127,7 +131,9 @@ interface RunIssuesData {
       | "COST_BY_SCHEDULE"
       | "COST_NOT_ALLOCATED"
       | "COST_BY_POOL"
-      | "NO_SCHEDULED_WORK";
+      | "NO_SCHEDULED_WORK"
+      | "JOINED_IN_MONTH"
+      | "LEFT_IN_MONTH";
     employee_id: string;
     employee_name: string;
     tally_id: string;
@@ -1086,7 +1092,7 @@ export const Payroll: React.FC = () => {
                 </div>
 
                 {/* Issues Notification Panel */}
-                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || (runIssues.pending_shortfall_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.cost_by_pool_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0) && (
+                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || (runIssues.pending_shortfall_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.cost_by_pool_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0 || joinersLeaversCount(runIssues) > 0) && (
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-amber-900 font-bold">
@@ -1099,7 +1105,8 @@ export const Payroll: React.FC = () => {
                           {(runIssues.cost_by_schedule_count ?? 0) > 0 && `, ${runIssues.cost_by_schedule_count} costed by schedule`}
                           {(runIssues.cost_not_allocated_count ?? 0) > 0 && `, ${runIssues.cost_not_allocated_count} cost not allocated`}
                           {(runIssues.cost_by_pool_count ?? 0) > 0 && `, ${runIssues.cost_by_pool_count} costed by the overhead pool`}
-                          {(runIssues.no_scheduled_work_count ?? 0) > 0 && `, ${runIssues.no_scheduled_work_count} without scheduled work`})
+                          {(runIssues.no_scheduled_work_count ?? 0) > 0 && `, ${runIssues.no_scheduled_work_count} without scheduled work`}
+                          {joinersLeaversCount(runIssues) > 0 && `, ${joinersLeaversCount(runIssues)} joining or leaving`})
                         </span>
                       </div>
                       <button
@@ -1140,6 +1147,19 @@ export const Payroll: React.FC = () => {
                           .join(", ")}
                         . With no planned hours to miss, they are paid the monthly salary (plus approved overtime, less
                         approved unpaid leave). Check the plan before approving.
+                      </p>
+                    )}
+
+                    {joinersLeaversCount(runIssues) > 0 && (
+                      <p className="text-slate-700 leading-relaxed text-3xs">
+                        For information: {runIssues.joined_in_month_count ?? 0} joined and{" "}
+                        {runIssues.left_in_month_count ?? 0} left this month (
+                        {runIssues.issues
+                          .filter((iss) => iss.issue_type === "JOINED_IN_MONTH" || iss.issue_type === "LEFT_IN_MONTH")
+                          .map((iss) => iss.tally_id)
+                          .join(", ")}
+                        ). Their fixed pay and provisions are prorated by calendar days, from the join date up to the
+                        last working day (DEC-90).
                       </p>
                     )}
 
@@ -1735,10 +1755,30 @@ export const Payroll: React.FC = () => {
                   <span className="text-slate-600">Housing / Transport Allowance:</span>
                   <span className="font-mono">{money(selectedRecord.housing_transport_allowance)}</span>
                 </div>
+                {isProrated(selectedRecord) && (
+                  <div className="flex justify-between border-t border-slate-200 pt-1 text-slate-600">
+                    <span>
+                      Prorated: {selectedRecord.snapshot.employment.days_employed} of{" "}
+                      {selectedRecord.snapshot.employment.days_in_month} days (
+                      {selectedRecord.snapshot.employment.employed_from} to {selectedRecord.snapshot.employment.employed_to}):
+                    </span>
+                    <span className="font-mono">
+                      {money(selectedRecord.snapshot.salary?.salary_portion_full_month)} ×{" "}
+                      {selectedRecord.snapshot.employment.days_employed}/{selectedRecord.snapshot.employment.days_in_month}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-slate-200 pt-1 font-bold text-slate-900">
                   <span>Base Salary Portion:</span>
                   <span className="font-mono">{money(selectedRecord.salary_portion)}</span>
                 </div>
+                {isProrated(selectedRecord) && (
+                  <p className="text-3xs text-slate-500">
+                    The allowances above are monthly amounts. A joiner or leaver is paid for the calendar days employed,
+                    from the join date up to the last working day; the employer provisions below are prorated the same
+                    way (DEC-90).
+                  </p>
+                )}
               </div>
 
               {/* Overtime Breakdown */}

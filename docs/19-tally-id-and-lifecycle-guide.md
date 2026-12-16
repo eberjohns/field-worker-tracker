@@ -68,13 +68,13 @@ Per Golden Rule 5 (*"Referenced records are deactivated, never deleted"*), emplo
 - **Typed Confirmation:** Must type `DEACTIVATE` (or `REACTIVATE`).
 - **Admin Password Verification:** Must enter the currently logged-in Admin's password (`verify_password`).
 - **Mandatory Reason:** Logged permanently to `audit_logs`.
-- **Optional Effective Date (Deactivation only):** Defaults to **Today**. Only schedules, occurrences, and assignments on or after `effective_date` are affected. Historical data before `effective_date` is completely untouched.
+- **Optional Last Working Day (employees, DEC-90) / Effective Date (worksites, job items):** Defaults to **Today**. For an employee it is the last day they work and are paid for: saved as `employment_end_date`; payroll pays the leaving month up to and including it, prorated by calendar days; schedules, occurrences and assignments **after** it are affected (`effective_date` = the next day). The deprecated `effective_date` still works for an employee (the day before it is the last working day). Historical data is untouched.
 
 ### 3.1 Deactivating an Employee
-Endpoint: `POST /api/v1/employees/{employee_id}/deactivate` (Preview: `GET /api/v1/employees/{employee_id}/deactivation-impact?effective_date=YYYY-MM-DD`)
+Endpoint: `POST /api/v1/employees/{employee_id}/deactivate` with `last_working_day` (Preview: `GET /api/v1/employees/{employee_id}/deactivation-impact?last_working_day=YYYY-MM-DD`)
 
 **What cascades automatically (single atomic transaction):**
-1. **Employee Flag:** Sets `employees.is_active = False`.
+1. **Employee Flag:** Sets `employees.is_active = False` and `employment_end_date` to the last working day (an earlier end date already set is kept). The leaving month's draft still pays the days worked (DEC-90).
 2. **Immediate Login Revocation:** Sets linked `users.is_active = False` and revokes all active `UserSession` refresh tokens. Works for **all roles** (Workers, Supervisors, Superintendents, Engineers). Subsequent web/mobile API requests immediately fail with `HTTP 403 ACCOUNT_INACTIVE`.
    - *Safety guard:* Admin accounts (`role == 'ADMIN'`) cannot be deactivated via this flow.
 3. **Base Planner Cleanup:** Deletes the worker's entries from active `BaseRosterEntry` templates so they are no longer generated into future rosters.

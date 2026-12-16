@@ -1556,7 +1556,7 @@
           "employees"
         ],
         "summary": "Get Employee Deactivation Impact",
-        "description": "Preview scheduling and reporting-line impact before deactivating an employee (Admin only).",
+        "description": "Preview scheduling and reporting-line impact before deactivating an employee (Admin only).\n\n``last_working_day`` defaults to today (DEC-90); the deprecated ``effective_date`` is the\nfirst day not worked.",
         "operationId": "get_employee_deactivation_impact_api_v1_employees__employee_id__deactivation_impact_get",
         "parameters": [
           {
@@ -1567,6 +1567,23 @@
               "type": "string",
               "format": "uuid",
               "title": "Employee Id"
+            }
+          },
+          {
+            "name": "last_working_day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Working Day"
             }
           },
           {
@@ -1583,8 +1600,10 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "Effective Date"
-            }
+            },
+            "deprecated": true
           },
           {
             "name": "authorization",
@@ -1668,7 +1687,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeactivateRequest"
+                "$ref": "#/components/schemas/EmployeeDeactivateRequest"
               }
             }
           }
@@ -23092,6 +23111,54 @@
         "title": "EmployeeCreatedRead",
         "description": "A new employee and its account, on the company default password (owner, 7 Dec 2026)."
       },
+      "EmployeeDeactivateRequest": {
+        "properties": {
+          "confirmation_text": {
+            "type": "string",
+            "title": "Confirmation Text"
+          },
+          "admin_password": {
+            "type": "string",
+            "title": "Admin Password"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "last_working_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Working Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confirmation_text",
+          "admin_password",
+          "reason"
+        ],
+        "title": "EmployeeDeactivateRequest",
+        "description": "Deactivating an employee (DEC-90): ``last_working_day`` is the last day they work and\nare paid for, saved as their employment end date; schedules after it are cancelled.\nDefaults to today. ``effective_date`` (deprecated, kept for a page loaded before DEC-90) is\nthe first day not worked, so the last working day is the day before it."
+      },
       "EmployeeDeactivationImpactResponse": {
         "properties": {
           "employee_id": {
@@ -23115,6 +23182,18 @@
             "type": "string",
             "format": "date",
             "title": "Effective Date"
+          },
+          "last_working_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Working Day"
           },
           "future_active_shifts": {
             "type": "integer",
@@ -24126,6 +24205,18 @@
               }
             ],
             "title": "Effective Date"
+          },
+          "last_working_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Working Day"
           },
           "summary": {
             "additionalProperties": true,
@@ -29477,6 +29568,16 @@
           "no_scheduled_work_count": {
             "type": "integer",
             "title": "No Scheduled Work Count",
+            "default": 0
+          },
+          "joined_in_month_count": {
+            "type": "integer",
+            "title": "Joined In Month Count",
+            "default": 0
+          },
+          "left_in_month_count": {
+            "type": "integer",
+            "title": "Left In Month Count",
             "default": 0
           },
           "issues": {

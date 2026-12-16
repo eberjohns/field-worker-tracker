@@ -1,5 +1,5 @@
 import io
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -31,12 +31,12 @@ from fw.modules.identity import (
 from fw.modules.notifications import NotificationService
 from fw.modules.org import (
     COUNTRY_ATTRIBUTE,
-    DeactivateRequest,
     Employee,
     EmployeeAttributeHistoryRead,
     EmployeeBulkUpdateRequest,
     EmployeeCreate,
     EmployeeCreatedRead,
+    EmployeeDeactivateRequest,
     EmployeeDeactivationImpactResponse,
     EmployeeDocumentCreate,
     EmployeeDocumentRead,
@@ -556,16 +556,21 @@ async def change_employee_tally_id(
 @router.get("/{employee_id}/deactivation-impact", response_model=EmployeeDeactivationImpactResponse)
 async def get_employee_deactivation_impact(
     employee_id: UUID,
-    effective_date: date | None = Query(None),
+    last_working_day: date | None = Query(None),
+    effective_date: date | None = Query(None, deprecated=True),
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> EmployeeDeactivationImpactResponse:
-    """Preview scheduling and reporting-line impact before deactivating an employee (Admin only)."""
+    """Preview scheduling and reporting-line impact before deactivating an employee (Admin only).
+
+    ``last_working_day`` defaults to today (DEC-90); the deprecated ``effective_date`` is the
+    first day not worked."""
     employee = await session.get(Employee, employee_id)
     if not employee:
         raise AppError(code="NOT_FOUND", message="Employee not found.", status_code=404)
 
-    eff = effective_date or site_today()
+    last_day = _last_working_day(last_working_day, effective_date)
+    eff = last_day + timedelta(days=1)
     sched_impact = await SchedulingService(session).get_employee_deactivation_impact(
         employee_id=employee.id,
         effective_date=eff,
@@ -578,6 +583,7 @@ async def get_employee_deactivation_impact(
         tally_id=employee.tally_id,
         role=employee.role,
         effective_date=eff,
+        last_working_day=last_day,
         future_active_shifts=sched_impact["future_active_shifts"],
         base_roster_slots=sched_impact["base_roster_slots"],
         active_standing_assignments=sched_impact["active_standing_assignments"],
@@ -587,10 +593,21 @@ async def get_employee_deactivation_impact(
     )
 
 
+def _last_working_day(last_working_day: date | None, effective_date: date | None) -> date:
+    """The employee's last working day (DEC-90): as given, else the day before the deprecated
+    ``effective_date`` (the first day not worked, sent by a page loaded before DEC-90), else
+    today."""
+    if last_working_day is not None:
+        return last_working_day
+    if effective_date is not None:
+        return effective_date - timedelta(days=1)
+    return site_today()
+
+
 @router.post("/{employee_id}/deactivate", response_model=EntityLifecycleResponse)
 async def deactivate_employee(
     employee_id: UUID,
-    payload: DeactivateRequest,
+    payload: EmployeeDeactivateRequest,
     current_user: User = Depends(require_role("ADMIN")),
     session: AsyncSession = Depends(get_db),
 ) -> EntityLifecycleResponse:
@@ -636,12 +653,24 @@ async def deactivate_employee(
             status_code=400,
         )
 
-    eff = payload.effective_date or site_today()
+    # The last day worked and paid for, saved as the employment end date (DEC-90); schedules
+    # from the next day are cancelled. An earlier end date already set is kept.
+    last_day = _last_working_day(payload.last_working_day, payload.effective_date)
+    if employee.join_date is not None and last_day < employee.join_date:
+        raise AppError(
+            code="VALIDATION_ERROR",
+            message=(
+                f"The last working day ({last_day.isoformat()}) is before the join date "
+                f"({employee.join_date.isoformat()})."
+            ),
+            status_code=400,
+        )
+    eff = last_day + timedelta(days=1)
     now = datetime.now(UTC)
 
     employee.is_active = False
-    if employee.employment_end_date is None or employee.employment_end_date > eff:
-        employee.employment_end_date = eff
+    if employee.employment_end_date is None or employee.employment_end_date > last_day:
+        employee.employment_end_date = last_day
     employee.version += 1
 
     # Immediately disable linked User login and revoke all refresh sessions
@@ -678,6 +707,8 @@ async def deactivate_employee(
             "tally_id": employee.tally_id,
             "name": employee.name,
             "role": employee.role,
+            # The last day worked (DEC-90) and the first day whose schedules were cancelled.
+            "last_working_day": last_day.isoformat(),
             "effective_date": eff.isoformat(),
             **cascade_summary,
         },
@@ -693,10 +724,12 @@ async def deactivate_employee(
         entity_id=employee.id,
         is_active=False,
         effective_date=eff,
+        last_working_day=employee.employment_end_date,
         summary=cascade_summary,
         message=(
-            f"Employee {employee.name} ({employee.tally_id}) deactivated effective {eff.isoformat()}. "
-            "Login access disabled and future shifts marked as Needs Cover."
+            f"Employee {employee.name} ({employee.tally_id}) deactivated, last working day "
+            f"{employee.employment_end_date.isoformat() if employee.employment_end_date else last_day.isoformat()}. "
+            f"Login access disabled and shifts from {eff.isoformat()} marked as Needs Cover."
         ),
     )
 

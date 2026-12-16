@@ -1,9 +1,9 @@
 {
-  "version": "1.80.0",
+  "version": "1.81.0",
   "major": 1,
-  "minor": 80,
+  "minor": 81,
   "patch": 0,
-  "last_branch": "fix/mobile-token-15min-contract-1.5.2",
-  "last_commit": "41a81e4",
-  "updated_at": "2026-12-16T15:12:30.771379+00:00"
+  "last_branch": "fix/payroll-joiners-leavers",
+  "last_commit": "b08ad7a",
+  "updated_at": "2026-12-16T16:45:00.200145+00:00"
 }

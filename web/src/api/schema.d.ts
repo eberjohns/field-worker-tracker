@@ -442,6 +442,9 @@ export interface paths {
         /**
          * Get Employee Deactivation Impact
          * @description Preview scheduling and reporting-line impact before deactivating an employee (Admin only).
+         *
+         *     ``last_working_day`` defaults to today (DEC-90); the deprecated ``effective_date`` is the
+         *     first day not worked.
          */
         get: operations["get_employee_deactivation_impact_api_v1_employees__employee_id__deactivation_impact_get"];
         put?: never;
@@ -6497,6 +6500,25 @@ export interface components {
              */
             default_password_set: boolean;
         };
+        /**
+         * EmployeeDeactivateRequest
+         * @description Deactivating an employee (DEC-90): ``last_working_day`` is the last day they work and
+         *     are paid for, saved as their employment end date; schedules after it are cancelled.
+         *     Defaults to today. ``effective_date`` (deprecated, kept for a page loaded before DEC-90) is
+         *     the first day not worked, so the last working day is the day before it.
+         */
+        EmployeeDeactivateRequest: {
+            /** Confirmation Text */
+            confirmation_text: string;
+            /** Admin Password */
+            admin_password: string;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** Reason */
+            reason: string;
+            /** Last Working Day */
+            last_working_day?: string | null;
+        };
         /** EmployeeDeactivationImpactResponse */
         EmployeeDeactivationImpactResponse: {
             /**
@@ -6515,6 +6537,8 @@ export interface components {
              * Format: date
              */
             effective_date: string;
+            /** Last Working Day */
+            last_working_day?: string | null;
             /** Future Active Shifts */
             future_active_shifts: number;
             /** Base Roster Slots */
@@ -6814,6 +6838,8 @@ export interface components {
             is_active: boolean;
             /** Effective Date */
             effective_date?: string | null;
+            /** Last Working Day */
+            last_working_day?: string | null;
             /** Summary */
             summary?: {
                 [key: string]: unknown;
@@ -8977,6 +9003,16 @@ export interface components {
              * @default 0
              */
             no_scheduled_work_count: number;
+            /**
+             * Joined In Month Count
+             * @default 0
+             */
+            joined_in_month_count: number;
+            /**
+             * Left In Month Count
+             * @default 0
+             */
+            left_in_month_count: number;
             /** Issues */
             issues?: components["schemas"]["PayrollIssueItem"][];
         };
@@ -12788,6 +12824,8 @@ export interface operations {
     get_employee_deactivation_impact_api_v1_employees__employee_id__deactivation_impact_get: {
         parameters: {
             query?: {
+                last_working_day?: string | null;
+                /** @deprecated */
                 effective_date?: string | null;
             };
             header?: {
@@ -12833,7 +12871,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DeactivateRequest"];
+                "application/json": components["schemas"]["EmployeeDeactivateRequest"];
             };
         };
         responses: {

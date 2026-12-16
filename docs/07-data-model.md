@@ -95,7 +95,7 @@ erDiagram
 | is_driver | bool | default false (driver time rule) |
 | country | text | a code from the country list (AE or SA; DEC-73, doc 16 §5), not null (time zone, holidays, salary scale, currency) |
 | break_override_minutes | int | nullable, >= 0 |
-| join_date, employment_end_date | date | nullable |
+| join_date, employment_end_date | date | nullable; `employment_end_date` is the last working day, included in pay (DEC-90) |
 | is_active | bool | default true |
 Indexes: unique(tally_id); (country); (staff_grade_description); (grade_code); (is_active).
 
