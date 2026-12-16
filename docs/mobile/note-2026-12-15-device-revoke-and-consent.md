@@ -1,5 +1,7 @@
 # Note for the mobile team: revoked phones and consent notice versions (15 Dec 2026)
 
+> **Superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026)**, which gives the current state at contract revision 1.5.1. Kept for history only: don't send it to the mobile team.
+
 **Does the app need a change? Probably not, but please test the cases below.** No endpoint,
 request or response field, or error code is new; `docs/mobile/openapi-mobile.json` is unchanged.
 The contract goes to revision 1.5.1 (behaviour only). These are fixes from the pre-pilot audit

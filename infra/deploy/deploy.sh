@@ -7,6 +7,10 @@
 #   bash infra/deploy/deploy.sh deploy production <vX.Y.Z>    a release tag on main
 #   bash infra/deploy/deploy.sh status staging|production
 #
+# `status` also prints the scheduled jobs' state (statuses, times and one-off jobs' counts; no
+# names or IDs): the deploy workflows poll it after a deploy until the worker's first pass has
+# finished (up to 10 minutes) and put it in the run's summary (owner, 16 Dec 2026).
+#
 # A deploy, in order; it stops at the first problem:
 #   1. one deploy per stack at a time (a lock);
 #   2. checks the target: on main; for production a tag whose version.json has the same version;
@@ -59,7 +63,18 @@ status() {
   echo "running_version=$(version_at HEAD)"
   [ -f .deploy/last ] && cat .deploy/last
   [ -f .deploy/last-ok ] && cat .deploy/last-ok
+  jobs_summary
   return 0
+}
+
+jobs_summary() { # the scheduled jobs, read in the api container (backend/tools/job_summary.py)
+  local worker started=''
+  worker=$(docker compose ps -q worker 2>/dev/null || true)
+  if [ -n "$worker" ]; then
+    started=$(docker inspect -f '{{.State.StartedAt}}' "$worker" 2>/dev/null || true)
+    [ -z "$started" ] || started="${started%%.*}Z" # 2026-12-16T14:20:05.123456789Z -> ...05Z
+  fi
+  docker compose exec -T api python tools/job_summary.py ${started:+--since "$started"}     2>/dev/null || echo "jobs=unavailable"
 }
 
 # --- deploy: the variables below are shared by the helper functions --------------------------

@@ -143,3 +143,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.77.0** | 2026-12-15 | `fix/ot2-no-double-deduction` | `9d9ec8d` | New branch 'fix/ot2-no-double-deduction' |
 | **v1.78.0** | 2026-12-16 | `fix/holidays-paid-days-off` | `716b4a5` | New branch 'fix/holidays-paid-days-off' |
 | **v1.78.1** | 2026-12-16 | `fix/holidays-paid-days-off` | `2345ed5` | Commit on 'fix/holidays-paid-days-off' |
+| **v1.79.0** | 2026-12-16 | `chore/deploy-summary-and-mobile-handover` | `65a8678` | New branch 'chore/deploy-summary-and-mobile-handover' |

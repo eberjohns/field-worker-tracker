@@ -2,19 +2,21 @@
 
 Everything the mobile team (the separate team building the worker phone app) needs from this repo. The app itself is not in this repo and is never changed here; changes on our side reach the team as notes and contract revisions.
 
-**Current contract:** API contract version `1` (`X-Contract-Version: 1`), document **revision 1.3.0** (30 Nov 2026).
+**Current contract:** API contract version `1` (`X-Contract-Version: 1`), document **revision 1.5.1** (15 Dec 2026).
 
 ## Files to send the mobile team
 
 | File | What it is |
 |---|---|
-| [`sync-contract.md`](sync-contract.md) | The contract: auth, device binding, consent, sync (snapshot, changes, ack), event batches, error codes, security expectations, changelog (§14). **The source of truth.** |
+| [`handover-v2.md`](handover-v2.md) | **Start here.** The current state in one document (16 Dec 2026, revision 1.5.1): server address, sign-in and passwords, device binding and revoke, consent, sessions and sync floor, day plans and time rules, holidays and weekly offs, country move and correction, events, payslips, error codes, boundaries, the Maps key, what to check in the app, open questions. |
+| [`sync-contract.md`](sync-contract.md) | The contract: auth, device binding, consent, sync (snapshot, changes, ack), event batches, error codes, security expectations, changelog (§14). **The reference for every endpoint and field.** |
 | [`openapi-mobile.json`](openapi-mobile.json) | Machine-readable OpenAPI for the `/api/v1/mobile/*` endpoints, generated from the backend. |
-| [`integration-guide.md`](integration-guide.md) | How to build against the contract step by step, with examples. |
-| [`google-maps-key.md`](google-maps-key.md) | The Android Maps key: why, cost (no Map ID = free), who does what, restrictions, the `MAPS_API_KEY` build variable, rules, what to send us, release checklist. |
-| [`handover-v1.md`](handover-v1.md) | Changes since the version the app was built against (rev 1.1.x → 1.2.0): lockout, push and scorecard removed, gzip, boundaries, and the Google Maps SDK setup for Android. |
 
-Send these five, from the same commit, plus any note listed under "Notes without a contract change". Don't send anything from `docs/reference/client-files/` or `docs/archive/`.
+Send these three, from the same commit. Don't send anything from `docs/reference/client-files/` or `docs/archive/`.
+
+**Superseded by `handover-v2.md`, kept for history; don't send:** [`handover-v1.md`](handover-v1.md) and every dated `note-*.md` below. The team never received them; v2 merges them as the current state. From now on, a change for the team is a new dated note **and** an update of the handover (or a v3), so the handover stays the one document to read.
+
+**Also here:** [`integration-guide.md`](integration-guide.md), a step-by-step build guide (older; the handover wins where they differ), and [`google-maps-key.md`](google-maps-key.md), the Maps key page that runbook 08 links (its content is in handover-v2 §14).
 
 **Regenerating `openapi-mobile.json`:** from `backend/`, `uv run python ../tools/export_openapi.py --tag mobile --out ../docs/mobile/openapi-mobile.json`. CI regenerates it and **fails if it differs** from the committed file ("mobile contract changed: bump the contract revision and update docs/mobile"). Then bump the revision, add a row below and in §14, regenerate, and write a note for the team.
 
@@ -30,7 +32,7 @@ Then open http://localhost:8085 with the backend on :8000 (the backend must allo
 
 ## Contract revisions
 
-| Date | Revision | Change | Note sent to the team |
+| Date | Revision | Change | Note (superseded by `handover-v2.md`) |
 |---|---|---|---|
 | 2026-11-08 | 1.0.0 | Baseline (Phase 07): auth, device binding, consent, sync, event batches | — |
 | 2026-11-15 | 1.0.1 | `GET /mobile/me/payroll` (approved payslip) | — |
@@ -46,6 +48,8 @@ Then open http://localhost:8085 with the backend on :8000 (the backend must allo
 Full details per revision: [`sync-contract.md` §14](sync-contract.md#14-contract-changelog). A change to the contract always needs the owner's approval, a new row here and in §14, and a note for the team.
 
 ## Notes without a contract change
+
+All superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026).
 
 | Date | Note | What it is |
 |---|---|---|

@@ -1,5 +1,7 @@
 # Note for the mobile team: a worker moved to another country (11 Dec 2026)
 
+> **Superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026)**, which gives the current state at contract revision 1.5.1. Kept for history only: don't send it to the mobile team.
+
 **Does the app need a change? No.** The endpoints, request and response fields, entity types and
 error codes are unchanged; `docs/mobile/openapi-mobile.json` is unchanged and the contract stays
 at revision 1.5.0. This note only says what a phone sees when it happens (DEC-86).

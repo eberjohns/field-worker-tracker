@@ -1,6 +1,22 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.79.0] - 2026-12-16
+
+### Added
+- **Deploy summary of the scheduled jobs** (owner, 16 Dec 2026). After a successful deploy, the staging and production workflows ask the gate for `status` every 30 s until the worker's first scheduler pass after the deploy has finished, for up to 10 minutes. They then add "Scheduled jobs after the deploy" to the run's summary: each job's last status (`ok`, `FAILED` or `never run`, with times), and the counts of one-off jobs such as `recalc_paid_days_off_dec89`. Statuses, times and counts only, never names, IDs or error texts. It never fails a deploy.
+  - **On the server:** `deploy.sh status` prints the same lines, read in the api container by the new `backend/tools/job_summary.py` (`fw.job_summary`), with the worker container's start time.
+  - **In the scheduler:** each pass records its end in `scheduled_job_runs` as `scheduler_pass`. It isn't a job and isn't listed in Settings › System; if the write fails, the scheduler carries on.
+  - Runbook 11 §3; doc 13.
+- **`docs/mobile/handover-v2.md`:** one self-contained handover for the mobile team, with the current state at contract revision 1.5.1:
+  - the API base URL, sign-in and passwords, device binding and revoke, the consent notice, sessions and the sync floor;
+  - day plans and time rules, holidays and weekly offs, country move and correction, events, payslips;
+  - every error code the app must handle (including `403 DEVICE_NOT_ACTIVE` on refresh);
+  - boundaries and the Google Maps key setup;
+  - a list of checks with test cases, and open questions.
+
+  `handover-v1.md` and every dated note are marked superseded. The mobile README now lists three files to send: the handover, the contract and the OpenAPI file. No contract or API change.
+
 ## [1.78.1] - 2026-12-16
 ### Changed
 - **Public holidays and weekly offs are paid days off** (owner answer O10, 15 Dec; DEC-89; pre-pilot audit PAY-1). Never deducted, worked or not; hours worked on them are OT2, paid once approved like other overtime (DEC-01).

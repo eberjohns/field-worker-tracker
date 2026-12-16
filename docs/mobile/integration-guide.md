@@ -5,7 +5,7 @@ This document is the hands-on onboarding and local-testing guide complementing t
 
 > If any detail here ever differs from `docs/mobile/sync-contract.md` or `openapi-mobile.json`, treat `sync-contract.md` and `openapi-mobile.json` as the source of truth.
 >
-> **What changed for v1 (25 Nov 2026):** read [`handover-v1.md`](handover-v1.md): lockout, no push, no scorecard, gzip, boundaries and the Maps SDK key.
+> **Start with [`handover-v2.md`](handover-v2.md) (16 Dec 2026):** the current state at contract revision 1.5.1, in one document. Where this guide differs from it, the handover and [`sync-contract.md`](sync-contract.md) are right.
 
 ---
 

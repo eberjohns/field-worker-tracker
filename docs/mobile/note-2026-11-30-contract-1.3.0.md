@@ -1,5 +1,7 @@
 # Note for the mobile team: contract revision 1.3.0 (30 Nov 2026)
 
+> **Superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026)**, which gives the current state at contract revision 1.5.1. Kept for history only: don't send it to the mobile team.
+
 **What changes:** two new optional fields on `DAY_PLAN`, and new values on scheduled holidays. A worker with scheduled work on a public holiday now gets a normal working day. No endpoint changes. Contract version header stays `1`.
 
 ## 1. New fields on `DAY_PLAN` (additive)

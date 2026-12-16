@@ -25,6 +25,13 @@ case "$*" in
   "compose exec -T backup backup.sh predeploy "*)
     [ -z "${FAKE_BACKUP_FAIL:-}" ] || { echo "backup: FAILED: pg_dump of fw_db"; exit 1; }
     echo "backup: done: fwt-db-2031-01-01_0000-before-$7.dump.gpg (123 bytes), fwt-files-x; remote skipped" ;;
+  "compose ps -q worker") echo "worker-container-id" ;;
+  "inspect -f {{.State.StartedAt}} worker-container-id") echo "2031-01-01T00:00:05.123456789Z" ;;
+  "compose exec -T api python tools/job_summary.py "*)
+    [ -z "${FAKE_JOBS_FAIL:-}" ] || exit 1
+    printf 'scheduler_started=2031-01-01T00:00Z
+first_pass=done (last pass 2031-01-01T00:01Z)
+' ;;
 esac
 exit 0
 EOF
@@ -93,6 +100,13 @@ run fail "40 hex" deploy staging main
 run ok "OK: staging runs 1.1.0" deploy staging "$C2"
 expect_eq "staging checked out the commit" "$(head_of "$tmp/fwt-staging")" "$C2"
 run ok "last_ok_commit=$C2" status staging
+run ok "first_pass=done" status staging
+if grep -qF "compose exec -T api python tools/job_summary.py --since 2031-01-01T00:00:05Z" "$FAKE_LOG"; then
+  echo "  ok    status passes the worker's start time to the job summary"
+else
+  echo "  FAIL  status did not pass the worker's start time"; failures=$((failures + 1))
+fi
+FAKE_JOBS_FAIL=1 run ok "jobs=unavailable" status staging
 grep -q "compose exec -T backup" "$FAKE_LOG" && { echo "  FAIL  staging took a backup"; failures=$((failures + 1)); }
 if grep -q "tag field-worker-tracker-backend:current field-worker-tracker-backend:previous" "$FAKE_LOG"; then
   echo "  ok    staging kept its images as :previous"

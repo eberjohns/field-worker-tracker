@@ -77,6 +77,27 @@ jobs:
             -o ServerAliveInterval=30 -o ConnectTimeout=20 \
             "$DEPLOY_USER@$DEPLOY_HOST" "deploy staging $COMMIT" 2>&1 | tee deploy.log
 
+      - name: Deploy summary (the worker's first pass, up to 10 minutes)
+        if: success() && steps.setup.outputs.ready == 'true'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          # `status staging` ends with the scheduled jobs' state (deploy.sh, fw.job_summary):
+          # statuses, times and one-off jobs' counts, no names or IDs. Asked every 30 s until the
+          # worker's first pass after the deploy has finished, for up to 10 minutes (owner,
+          # 16 Dec 2026). Information only: it never fails the deploy.
+          end=$((SECONDS + 600))
+          out=''
+          while :; do
+            out=$(ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o BatchMode=yes               -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=20               "$DEPLOY_USER@$DEPLOY_HOST" "status staging" 2>&1) || true
+            if grep -q '^first_pass=done' <<< "$out" || [ "$SECONDS" -ge "$end" ]; then break; fi
+            sleep 30
+          done
+          grep -q '^first_pass=done' <<< "$out"             || echo "::warning::The worker's first pass after the deploy did not finish within 10 minutes"
+          { grep -E '^(scheduler_started|first_pass|job |jobs=)' <<< "$out" || echo "jobs=unavailable"; }             | tee jobs.log
+
       - name: Report
         if: always() && steps.setup.outputs.ready == 'true'
         env:
@@ -90,5 +111,13 @@ jobs:
             echo '```'
             tail -n 60 deploy.log 2> /dev/null || echo "(no output)"
             echo '```'
+            if [ -s jobs.log ]; then
+              echo
+              echo "### Scheduled jobs after the deploy"
+              echo
+              echo '```'
+              cat jobs.log
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f ~/.ssh/deploy_key
