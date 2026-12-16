@@ -1,9 +1,9 @@
 {
-  "version": "1.81.0",
+  "version": "1.81.1",
   "major": 1,
   "minor": 81,
-  "patch": 0,
+  "patch": 1,
   "last_branch": "fix/payroll-joiners-leavers",
-  "last_commit": "b08ad7a",
-  "updated_at": "2026-12-16T16:45:00.200145+00:00"
+  "last_commit": "4c29b9f",
+  "updated_at": "2026-12-16T16:50:29.485343+00:00"
 }

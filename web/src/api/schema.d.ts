@@ -9152,6 +9152,16 @@ export interface components {
              * @default 0
              */
             missing_salary_structure_count: number;
+            /**
+             * Joiners Count
+             * @default 0
+             */
+            joiners_count: number;
+            /**
+             * Leavers Count
+             * @default 0
+             */
+            leavers_count: number;
         };
         /**
          * PendingProfileChangeRead

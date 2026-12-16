@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 16 Dec 2026, v1.81.0 (`fix/payroll-joiners-leavers`)._
+_Last updated: 16 Dec 2026, v1.81.1 (`fix/payroll-joiners-leavers`)._
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -152,7 +152,7 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
         - §7.5 describes the time-rule levels (DEC-71);
         - §4.3 lists the refresh errors.
       - **Mobile docs:** the 1.5.2 note, and `handover-v2.md` updated to 1.5.2. Docs 08, 13 and 14 state the token lifetimes (doc 08 wrongly said the web token lasts 15 minutes).
-    5b. **PAY-2 joiners and leavers** (owner answer O11, 15 Dec; choices of 16 Dec; `fix/payroll-joiners-leavers`, v1.81.0, this PR; DEC-90):
+    5b. **PAY-2 joiners and leavers** (owner answer O11, 15 Dec; choices of 16 Dec; `fix/payroll-joiners-leavers`, v1.81.1, #100; DEC-90):
       - **Who is in the draft:** everyone employed for at least one day of the month (join date on or before its last day; last working day in the month or later, or none and active). A worker deactivated before the draft is in it for the days worked.
       - **Pay:** the whole fixed monthly pay and the employer provisions x days employed / days in the month (owner: all fixed pay, provisions too). Hourly rates stay on the full basic; days outside the days employed are neither paid nor deducted.
       - **The draft:** `JOINED_IN_MONTH` and `LEFT_IN_MONTH` information lines; the breakdown shows the proration; a change to the days employed after the draft makes it out of date (PAY-3).

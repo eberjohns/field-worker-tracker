@@ -146,3 +146,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.79.0** | 2026-12-16 | `chore/deploy-summary-and-mobile-handover` | `65a8678` | New branch 'chore/deploy-summary-and-mobile-handover' |
 | **v1.80.0** | 2026-12-16 | `fix/mobile-token-15min-contract-1.5.2` | `41a81e4` | New branch 'fix/mobile-token-15min-contract-1.5.2' |
 | **v1.81.0** | 2026-12-16 | `fix/payroll-joiners-leavers` | `b08ad7a` | New branch 'fix/payroll-joiners-leavers' |
+| **v1.81.1** | 2026-12-16 | `fix/payroll-joiners-leavers` | `4c29b9f` | Commit on 'fix/payroll-joiners-leavers' |

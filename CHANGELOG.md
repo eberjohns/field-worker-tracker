@@ -1,7 +1,7 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
-## [1.81.0] - 2026-12-16
+## [1.81.1] - 2026-12-16
 
 ### Fixed
 - **Joiners and leavers are paid their calendar days** (DEC-90, owner answer O11; pre-pilot audit PAY-2). Before, the payroll draft took the workers active when it ran and paid each a whole month: a worker who joined on the 10th got a full month, and one deactivated before the draft got nothing for the days worked.

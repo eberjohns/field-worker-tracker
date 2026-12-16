@@ -29826,6 +29826,16 @@
             "type": "integer",
             "title": "Missing Salary Structure Count",
             "default": 0
+          },
+          "joiners_count": {
+            "type": "integer",
+            "title": "Joiners Count",
+            "default": 0
+          },
+          "leavers_count": {
+            "type": "integer",
+            "title": "Leavers Count",
+            "default": 0
           }
         },
         "type": "object",
