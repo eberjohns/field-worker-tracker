@@ -305,7 +305,13 @@ class AttendanceService:
             extra_flags.append("NO_WEEKLY_OFF_DAY")
         if manual is not None:
             extra_flags.append(MANUAL_TIMES_FLAG)
-        elif assignments and not day_events and not has_approved_leave:
+        elif (
+            assignments
+            and not day_events
+            and not has_approved_leave
+            # A holiday or weekly off is a paid day off (DEC-89): no events is not a problem.
+            and not (is_holiday or is_weekly_off)
+        ):
             extra_flags.append(NO_ATTENDANCE_EVENTS_FLAG)
 
         # 10. Run pure engine calculation

@@ -34,6 +34,7 @@ from fw.core.logging import setup_logging
 from fw.modules.archive.repository import ArchiveRepository
 from fw.modules.archive.service import ArchiveService
 from fw.modules.attendance.day_close import DayCloseService
+from fw.modules.attendance.paid_days_off_recalc import recalculate_paid_days_off
 from fw.modules.attendance.pending_visits import PendingVisitsService
 from fw.modules.attendance.watchdogs import AttendanceWatchdogs
 from fw.modules.notifications.service import NotificationService
@@ -56,6 +57,10 @@ WATCHDOG_EVERY = timedelta(minutes=15)
 # A day-based job never catches up more than this many site days in one pass.
 MAX_CATCH_UP_DAYS = 31
 DAILY_JOBS = ("roster_materialise", "document_expiry", "retention_purge", "yearly_archive")
+# Run once, after the deploy that brings them: due until one run succeeds. A failed run is tried
+# again after ONE_OFF_RETRY_AFTER, not on every pass (one alert, not one a minute).
+ONE_OFF_JOBS = ("recalc_paid_days_off_dec89",)
+ONE_OFF_RETRY_AFTER = timedelta(hours=6)
 # Touched every HEARTBEAT_EVERY seconds while the event loop runs: the container's health check
 # (docker-compose.vps.yml) reads its age. Independent of the jobs, so a long job doesn't
 # make the worker look dead; a stuck loop does.
@@ -257,6 +262,15 @@ class WorkerScheduler:
 
         return await self._execute_job("yearly_archive", _job)
 
+    async def run_recalc_paid_days_off(self) -> dict[str, int]:
+        """One-off (owner, 16 Dec 2026): recalculate the holidays and weekly offs calculated
+        before DEC-89 made them paid days off, in months whose payroll is not approved."""
+
+        async def _job(session: AsyncSession) -> dict[str, int]:
+            return await recalculate_paid_days_off(session)
+
+        return await self._execute_job("recalc_paid_days_off_dec89", _job)
+
     async def run_all_once(self) -> None:
         """Execute all scheduled jobs once (useful for tests and manual invocations)."""
         # Profile changes first: everything after reads the profile in force today (DEC-68).
@@ -386,6 +400,16 @@ class WorkerScheduler:
         for name in DAILY_JOBS:
             if cls._daily_due(runs.get(name), country):
                 due[name] = []
+        for name in ONE_OFF_JOBS:
+            run = runs.get(name)
+            if run is None or (
+                run.last_success_at is None
+                and (
+                    run.last_failure_at is None
+                    or _now() - run.last_failure_at >= ONE_OFF_RETRY_AFTER
+                )
+            ):
+                due[name] = []
         return due
 
     async def _run_due(self, only: set[str] | None) -> dict[str, Any]:
@@ -398,13 +422,20 @@ class WorkerScheduler:
             "document_expiry": self.run_document_expiry,
             "retention_purge": self.run_retention_purge,
             "yearly_archive": self.run_yearly_archive,
+            "recalc_paid_days_off_dec89": self.run_recalc_paid_days_off,
         }
         day_runners: dict[str, tuple[str, Callable[[str, date], Coroutine[Any, Any, Any]]]] = {}
         for site_country in SITE_COUNTRIES:
             day_runners[f"day_close_{site_country}"] = (site_country, self.run_day_close)
             day_runners[f"pending_visits_{site_country}"] = (site_country, self.run_pending_visits)
         # Profile changes first: everything after reads the profile in force today (DEC-68).
-        order = ["profile_changes", "watchdogs", *job_names_by_country(), *DAILY_JOBS]
+        order = [
+            "profile_changes",
+            "watchdogs",
+            *job_names_by_country(),
+            *DAILY_JOBS,
+            *ONE_OFF_JOBS,
+        ]
         done: dict[str, Any] = {}
         for name in order:
             if name not in due or (only is not None and name not in only):

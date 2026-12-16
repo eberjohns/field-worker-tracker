@@ -133,6 +133,7 @@ There is no email adapter (no email notifications, DEC-62). Changing provider = 
 | `document_expiry` | once per site date | document expiry alerts |
 | `retention_purge` | once per site date | retention settings (ADR-022) |
 | `yearly_archive` | once per site date (acts at the year boundary) | encrypted yearly archive |
+| `recalc_paid_days_off_dec89` | **once**, on the first pass after the deploy that brings it; a failure is tried again after 6 h | recalculates the holidays and weekly offs calculated before DEC-89 made them paid days off, in months whose payroll is not approved (`modules/attendance/paid_days_off_recalc.py`). Counts in the job's `last_result` and an audit entry `PAID_DAYS_OFF_RECALCULATED` |
 
 **Work done inside the request** (no queue): event enrichment and attendance recalculation on event upload (`EventsIngested` handler), recalculation when a day's inputs change, sync change rows, imports, report exports.
 
