@@ -175,7 +175,10 @@ async def test_admin_sees_job_state_and_run_due_is_refused_while_running(
         assert body["runs_in_api"] is False
         names = [j["job_name"] for j in body["jobs"]]
         assert names[0] == "profile_changes" and "day_close_AE" in names
-        assert all(j["due"] for j in body["jobs"])  # nothing has run yet
+        # Nothing has run yet. The backup is listed too, never due here: the backup container
+        # runs it (audit REL-2).
+        assert names[-1] == "backup"
+        assert all(j["due"] for j in body["jobs"] if j["job_name"] != "backup")
 
         async with engine.connect() as holder:
             await holder.scalar(

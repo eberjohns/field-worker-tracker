@@ -356,6 +356,7 @@ async def test_payroll_deducts_approved_absence_only(db_session: AsyncSession) -
         "skipped_leave": 1,
         "skipped_weekly_off": 0,
         "skipped_holiday": 0,
+        "failed": 0,
     }
     leave_rec = await AttendanceService.recalculate_day(
         session=db_session, employee_id=emp.id, work_date=leave_day, reason="RECALC"

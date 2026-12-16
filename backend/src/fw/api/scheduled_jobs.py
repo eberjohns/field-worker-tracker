@@ -42,12 +42,15 @@ class RunDueJobsResponse(BaseModel):
 
 
 async def _status() -> list[ScheduledJobStatus]:
+    from fw.job_health import BACKUP_JOB
     from fw.worker import DAILY_JOBS, WorkerScheduler, job_names_by_country
 
     country = get_settings().DEPLOYMENT_COUNTRY
     runs = await WorkerScheduler.load_runs()
-    due = WorkerScheduler.due_jobs(runs, country)
-    names = ["profile_changes", "watchdogs", *job_names_by_country(), *DAILY_JOBS]
+    # "Due": what "Run due jobs now" would run, which includes a job waiting to retry.
+    due = WorkerScheduler.due_jobs(runs, country, retry_failed_now=True)
+    # The backup is run by the backup container (infra/backup/backup.sh), never due here.
+    names = ["profile_changes", "watchdogs", *job_names_by_country(), *DAILY_JOBS, BACKUP_JOB]
     out: list[ScheduledJobStatus] = []
     for name in names:
         run = runs.get(name)
@@ -85,10 +88,11 @@ async def list_scheduled_jobs(
 async def run_due_jobs_now(
     current_user: User = Depends(require_role("ADMIN")),
 ) -> RunDueJobsResponse:
-    """Run every due job now, with the same lock as the scheduler (409 while it is running)."""
+    """Run every due job now, with the same lock as the scheduler (409 while it is running).
+    A job that failed is retried at once, without waiting for its retry time."""
     from fw.worker import WorkerScheduler
 
-    ran = await WorkerScheduler().run_due_jobs()
+    ran = await WorkerScheduler().run_due_jobs(retry_failed_now=True)
     if ran is None:
         raise AppError(
             code="SCHEDULER_BUSY",

@@ -66,6 +66,7 @@ Role-aware widgets (derived or cached, never editable):
 - **Devices**: stale devices, devices with sync lag, location-permission problems.
 - **Documents**: expiring in the next N days.
 - **Admin/Engineer only**: payroll run status, items blocking finalization.
+- **Admin only: System needs attention** (red banner at the top; owner 16 Dec 2026, audit REL-2/3): the job runner has stopped, a timed job failed or hasn't succeeded for 26 hours, the last backup failed or is more than 26 hours old, the remote copy failed, no backup is recorded yet (servers), or a day close left worker-days open (with their Tally IDs). Each line ends with the time (*Last failure*, *Last success*…); the banner links to Settings › System. Nothing shows when all is well.
 Each widget links to the filtered list.
 
 **Pending actions & alerts** (Batch 10 B): one section per type, in this order, each with its count, the 5 most recent items and "View all". A role sees only the sections for pages it can use:

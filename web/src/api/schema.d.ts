@@ -4622,6 +4622,7 @@ export interface paths {
         /**
          * Run Due Jobs Now
          * @description Run every due job now, with the same lock as the scheduler (409 while it is running).
+         *     A job that failed is retried at once, without waiting for its retry time.
          */
         post: operations["run_due_jobs_now_api_v1_scheduled_jobs_run_due_post"];
         delete?: never;
@@ -6228,6 +6229,8 @@ export interface components {
             unassigned_worksites_count?: number | null;
             /** Payroll Draft Reminders */
             payroll_draft_reminders?: components["schemas"]["PayrollDraftReminder"][] | null;
+            /** System Problems */
+            system_problems?: components["schemas"]["SystemProblemItem"][] | null;
         };
         /** DeactivateRequest */
         DeactivateRequest: {
@@ -11019,6 +11022,22 @@ export interface components {
             };
             /** Entities */
             entities: components["schemas"]["SnapshotEntity"][];
+        };
+        /**
+         * SystemProblemItem
+         * @description Something in the timed jobs or the backups that needs the Admin (fw.job_health).
+         */
+        SystemProblemItem: {
+            /** Kind */
+            kind: string;
+            /** Message */
+            message: string;
+            /** Job Name */
+            job_name?: string | null;
+            /** At */
+            at?: string | null;
+            /** At Label */
+            at_label?: string | null;
         };
         /** TallyIdChangeRequest */
         TallyIdChangeRequest: {

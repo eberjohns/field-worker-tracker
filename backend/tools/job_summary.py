@@ -14,6 +14,7 @@ from datetime import datetime
 from sqlalchemy import select
 
 from fw.core.db import async_session_factory
+from fw.job_health import BACKUP_JOB
 from fw.job_summary import summary_lines
 from fw.modules.tasks import ScheduledJobRun
 from fw.worker import DAILY_JOBS, ONE_OFF_JOBS, job_names_by_country
@@ -23,7 +24,14 @@ async def main(since: datetime | None) -> None:
     async with async_session_factory() as session:
         rows = (await session.execute(select(ScheduledJobRun))).scalars().all()
     runs = {r.job_name: r for r in rows}
-    names = ["profile_changes", "watchdogs", *job_names_by_country(), *DAILY_JOBS, *ONE_OFF_JOBS]
+    names = [
+        "profile_changes",
+        "watchdogs",
+        *job_names_by_country(),
+        *DAILY_JOBS,
+        *ONE_OFF_JOBS,
+        BACKUP_JOB,  # recorded by infra/backup/backup.sh (audit REL-2)
+    ]
     for line in summary_lines(runs, names, ONE_OFF_JOBS, since):
         print(line)
 

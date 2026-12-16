@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { mapDashboardSummary } from "./summary.ts";
+import { mapDashboardSummary, systemProblemText } from "./summary.ts";
 
 // Shape returned by the backend's DashboardSummaryResponse (backend/src/fw/api/dashboard.py).
 const apiResponse = {
@@ -49,6 +49,19 @@ describe("Dashboard summary mapping", () => {
     });
     assert.equal(cards.pendingVisits.open, 0);
     assert.equal(cards.live.active, 0);
+  });
+});
+
+describe("system problems (REL-2/3)", () => {
+  it("defaults to none and writes the time after its label", () => {
+    assert.deepEqual(mapDashboardSummary({}).systemProblems, []);
+    const [p] = mapDashboardSummary({
+      system_problems: [
+        { kind: "BACKUP_FAILED", message: "The last backup failed.", at: "2026-12-16T02:00:00Z", at_label: "Last failure" },
+      ],
+    }).systemProblems;
+    assert.equal(systemProblemText(p, () => "16 Dec, 02:00"), "The last backup failed. Last failure: 16 Dec, 02:00.");
+    assert.equal(systemProblemText({ kind: "BACKUP_NOT_RECORDED", message: "No backup yet." }, () => "x"), "No backup yet.");
   });
 });
 

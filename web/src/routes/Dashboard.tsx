@@ -18,7 +18,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { mapDashboardSummary, type DashboardSummaryApi } from "../features/dashboard/summary";
+import { mapDashboardSummary, systemProblemText, type DashboardSummaryApi } from "../features/dashboard/summary";
 import { ActionSection, type ActionRow } from "../features/dashboard/ActionSection";
 import {
   ACTION_SECTIONS,
@@ -280,6 +280,30 @@ export const Dashboard: React.FC = () => {
           Real-time field operations status, pending coverage alerts, and workforce requests.
         </p>
       </div>
+
+      {/* Jobs and backups (Admin; owner 16 Dec 2026, audit REL-2/3): computed on every load, so a
+          stopped job runner shows too. */}
+      {cards.systemProblems.length > 0 && (
+        <AlertBanner
+          tone="error"
+          title="System needs attention"
+          action={
+            <a href="/settings?tab=system" className="text-sm font-semibold text-red-900 underline underline-offset-2">
+              Open Settings › System
+            </a>
+          }
+        >
+          <ul className="list-disc pl-4 space-y-0.5">
+            {cards.systemProblems.map((p, i) => (
+              <li key={`${p.kind}-${p.job_name ?? i}`}>
+                {systemProblemText(p, (iso) =>
+                  new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+                )}
+              </li>
+            ))}
+          </ul>
+        </AlertBanner>
+      )}
 
       {/* Payroll draft reminder (Admin; owner 2 Dec 2026, audit H6): the draft is manual. */}
       {cards.payrollDraftReminders.length > 0 && (
