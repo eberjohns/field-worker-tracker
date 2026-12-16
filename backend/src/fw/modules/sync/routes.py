@@ -11,7 +11,7 @@ from fw.core.db import get_db
 from fw.core.errors import AppError
 from fw.modules.audit import user_audit_hook
 from fw.modules.events import EventBatchRequest, EventBatchResponse, EventsService
-from fw.modules.identity import AuthService, User, UserService
+from fw.modules.identity import MOBILE_ACCESS_TOKEN_SECONDS, AuthService, User, UserService
 from fw.modules.org import Employee, RegisteredDevice
 from fw.modules.sync.schemas import (
     MobileChangePasswordRequest,
@@ -182,7 +182,7 @@ async def mobile_login(
     return MobileLoginResponse(
         access_token=access_token,
         refresh_token=refresh_token,
-        expires_in=900,
+        expires_in=MOBILE_ACCESS_TOKEN_SECONDS,
         server_time_utc=now,
         must_change_password=user.must_change_password,
         employee=MobileEmployeeInfo(
@@ -224,7 +224,7 @@ async def mobile_refresh(
     return {
         "access_token": access_token,
         "refresh_token": new_refresh_token,
-        "expires_in": 900,
+        "expires_in": MOBILE_ACCESS_TOKEN_SECONDS,
         "server_time_utc": datetime.now(UTC),
     }
 

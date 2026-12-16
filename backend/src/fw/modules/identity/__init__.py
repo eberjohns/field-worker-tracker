@@ -35,6 +35,7 @@ from fw.modules.identity.schemas import (
     UserUpdate,
 )
 from fw.modules.identity.service import (
+    MOBILE_ACCESS_TOKEN_SECONDS,
     AuthService,
     UserService,
     hash_password,
@@ -43,6 +44,7 @@ from fw.modules.identity.service import (
 )
 
 __all__ = [
+    "MOBILE_ACCESS_TOKEN_SECONDS",
     "SETTING_LOCKOUT_MINUTES",
     "SETTING_MAX_FAILED_ATTEMPTS",
     "AuditHook",

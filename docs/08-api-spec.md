@@ -4,7 +4,7 @@ Base path `/api/v1`. The mobile endpoints are specified separately in `mobile/sy
 
 ## 1. Conventions
 - JSON; `snake_case` fields; UTC timestamps (`...Z`); dates `YYYY-MM-DD`; ids are UUIDs (employees are also addressable by `tally_id` in filters).
-- **Auth**: web login returns a 15-minute access token in the body (kept in memory) and a rotating refresh token in an httpOnly, Secure, SameSite=Strict cookie. Every endpoint enforces **role and reporting scope** server-side.
+- **Auth**: web login returns an access token in the body (kept in memory) that lasts `ACCESS_TOKEN_MINUTES` (60 by default; a phone's lasts 15 minutes, mobile contract §2) and a rotating refresh token in an httpOnly, Secure, SameSite=Strict cookie. Every endpoint enforces **role and reporting scope** server-side.
 - **Pagination**: list endpoints take `limit` and `offset` (defaults and maxima per endpoint; for example the approvals inbox defaults to 50, at most 200). Only the mobile change feed uses a cursor (`next_cursor`, contract `docs/mobile/sync-contract.md`).
 - **Filtering and sorting**: explicit query parameters per endpoint, `sort=field` or `sort=-field`.
 - **Compression** (v1.19.0): responses of 1 KB or more are gzip-compressed for clients that send `Accept-Encoding: gzip`. The live SSE stream (`text/event-stream`), PDF and xlsx files are sent as they are. Clients that don't ask for gzip get plain responses, as before.
