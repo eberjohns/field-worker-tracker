@@ -1781,6 +1781,14 @@ export const Payroll: React.FC = () => {
                     Deducted only once those days are approved (DEC-85).
                   </p>
                 )}
+                {Number(selectedRecord.snapshot?.shortfall_minutes_in_overtime_hours || 0) > 0 && (
+                  <p className="text-3xs text-rose-800">
+                    Not deducted:{" "}
+                    {(Number(selectedRecord.snapshot.shortfall_minutes_in_overtime_hours) / 60).toFixed(2)}h short
+                    in overtime hours (beyond the standard day, or a holiday or weekly off worked in part). Missed
+                    overtime is not paid, but it is never deducted.
+                  </p>
+                )}
                 <div className="flex justify-between border-t border-rose-200/60 pt-1 font-bold text-sm text-indigo-900">
                   <span>Final Net Pay:</span>
                   <span className="font-mono">{money(selectedRecord.net_pay)}</span>
@@ -2335,7 +2343,9 @@ export const Payroll: React.FC = () => {
               <p className="text-3xs text-slate-600">
                 Workers are paid standard monthly salary portions. Missed hours (unpaid leave hours + shortfalls) are deducted
                 proportionately from pay using the formula below. A day's shortfall counts only once that day is approved
-                (DEC-85): beyond the grace, in whole 15-minute blocks (DEC-75).
+                (DEC-85): beyond the grace, in whole 15-minute blocks (DEC-75). Only hours short of the standard day
+                count: hours beyond it, and a holiday or weekly off worked in part, are overtime hours, never deducted
+                (DEC-88).
               </p>
               <div className="font-mono text-3xs bg-white p-2 rounded border border-slate-200">
                 Deduction = Missed Hours × (Basic Salary / 208)

@@ -95,7 +95,7 @@ shortfall_min = max(0, -variation_min)
 grace_applied = 0 < shortfall_min <= grace_period_minutes
 satisfied     = shortfall_min == 0 or grace_applied
 ```
-Actual worked time is never changed to match the plan. The shortfall shown here is the measured one; payroll deducts only the part DEC-75 counts (06 §3).
+Actual worked time is never changed to match the plan. The shortfall shown here is the measured one; payroll deducts only its part in regular hours (up to the standard day; none on a holiday or weekly off worked in part, DEC-88), and of that only what DEC-75 counts (06 §3).
 
 **Counts**: `assigned_count` = ACTIVE Scheduled Work rows; `completed_count` = rows whose worksite has a confirmed visit (>= `min_visit_minutes`).
 
