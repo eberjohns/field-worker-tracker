@@ -51,7 +51,7 @@ Generated on demand ("Generate occurrences" on a job item) for `occurrence_horiz
 Every roster cell shows why a day has no work. Markers are computed, not stored:
 | Marker | Meaning |
 |---|---|
-| PUBLIC_HOLIDAY | The day is a public holiday. Scheduled work stays and is paid OT2 (DEC-01, ADR-032, DEC-70); the phone gets a working day flagged as a holiday. A worker with no work that day has a free holiday |
+| PUBLIC_HOLIDAY | The day is a public holiday. Scheduled work stays and is paid OT2 (DEC-01, ADR-032, DEC-70); the phone gets a working day flagged as a holiday. Not working it is a paid day off, never absent or deducted (DEC-89). A worker with no work that day has a free holiday |
 | WEEKLY_OFF | The worker's weekly off day (own, else the country default, else none) |
 | ON_LEAVE | Approved leave |
 | TO_BE_COVERED | A job slot with no available worker (leave, weekly off) - needs cover |

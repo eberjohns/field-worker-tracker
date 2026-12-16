@@ -117,6 +117,12 @@ def compute_daily_attendance(inputs: DailyCalculationInputs) -> DailyCalculation
         driver_plan = driver_planned_minutes(sched)
         if driver_plan is not None:
             required_minutes = driver_plan
+    # A public holiday or the worker's own weekly off is a paid day off (O10, DEC-89; owner,
+    # 15 Dec 2026). Work scheduled on it is paid as OT2 when worked (DEC-01) but never required:
+    # no shortfall, and not working it is a rest day, not an absence.
+    is_ot2_day = inputs.is_public_holiday or inputs.is_weekly_off
+    if is_ot2_day:
+        required_minutes = 0
 
     # 2. Visits classification (Site visits vs Accommodation visits)
     site_visits = [v for v in inputs.visits if v.place_type == "SITE"]
@@ -213,6 +219,8 @@ def compute_daily_attendance(inputs: DailyCalculationInputs) -> DailyCalculation
             business_status = "PRESENT"
         elif completed_count > 0:
             business_status = "PARTIAL"
+        elif is_ot2_day:
+            business_status = "REST"  # a paid day off, not worked (DEC-89)
         else:
             business_status = "ABSENT" if not inputs.has_approved_leave else "ON_LEAVE"
     else:
@@ -228,7 +236,6 @@ def compute_daily_attendance(inputs: DailyCalculationInputs) -> DailyCalculation
 
     # 6. Overtime Calculation [DEC-01]
     # Owner confirmed 19 Nov 2026: OT2 = all worked hours on a public holiday or on worker's OWN weekly off day; nothing else.
-    is_ot2_day = inputs.is_public_holiday or inputs.is_weekly_off
     if is_ot2_day:
         day_type = "OT2_DAY"
         ot2_minutes = worked_minutes
@@ -355,6 +362,10 @@ def compute_daily_attendance(inputs: DailyCalculationInputs) -> DailyCalculation
         "is_off": inputs.is_weekly_off,
         "is_ot2_weekday": inputs.is_ot2_weekday,
     }
+    if is_ot2_day:
+        # DEC-89 changed how these days are calculated: a day calculated before it gets a new
+        # version when recalculated. Other days keep their fingerprint.
+        hash_payload["paid_day_off"] = "DEC-89"
     input_hash = hashlib.sha256(
         json.dumps(hash_payload, sort_keys=True).encode("utf-8")
     ).hexdigest()

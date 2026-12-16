@@ -1,6 +1,22 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.78.1] - 2026-12-16
+### Changed
+- **Public holidays and weekly offs are paid days off** (owner answer O10, 15 Dec; DEC-89; pre-pilot audit PAY-1). Never deducted, worked or not; hours worked on them are OT2, paid once approved like other overtime (DEC-01).
+  - **Attendance:** on these days the plan is not required hours: no shortfall and no "Short hours" review. A day scheduled but not worked is REST, not ABSENT, and needs no review. Before, a holiday scheduled for 8 h and not worked was ABSENT with 480 min short, in review.
+  - **Day close** skips public holidays as it skips weekly offs. Before, it marked every scheduled worker ABSENT on a holiday (work stays scheduled on holidays, ADR-032).
+  - **Payroll** deducts nothing for a holiday or weekly off, including days calculated before this change (before: a holiday not worked was deducted in full once approved, 80.00 on a basic of 2,080). Such old days in review are not listed as `PENDING_ABSENCE`. Their fingerprint now carries the rule, so recalculating one gives it a new version; other days keep theirs.
+  - Worked examples in doc 06 and in `tests/test_holidays_paid_days_off.py`.
+- **Days calculated before the rule are recalculated once** (owner, 16 Dec). They kept their old calculation, so holidays closed by day close before this change (1–3 Dec 2026 in the UAE) stayed ABSENT and "Short hours" in Approvals and on the attendance screens.
+  - A one-off scheduler job, `recalc_paid_days_off_dec89`, runs on the first pass after the deploy (the worker, or the API on Render, restarts with each deploy). It recalculates every holiday and weekly-off day whose calculation still has required hours, except locked days and days in a month whose payroll is approved for the day's country.
+  - A day left with nothing to review becomes AUTO; a day still to review (overtime) keeps an earlier approval or rejection when its hours and overtime are unchanged, so no decision is re-opened.
+  - Idempotent: a recalculated day has no required hours and isn't picked again, and the job is recorded as done in `scheduled_job_runs`. A failure is tried again after 6 hours, not every minute.
+  - The counts (found, recalculated, absent now rest, left review, left in approved months) go to the log, the job's record and one audit entry, `PAID_DAYS_OFF_RECALCULATED` (Settings › Audit Logs).
+  - A paid day off with no phone events is no longer flagged "No attendance data" (it kept a recalculated REST day in review).
+### Tests
+- The day-close tests use a fixed working day (Tue 17 Nov 2026) as "yesterday". With holidays skipped they would fail the day after one (the test data has AE holidays on 1–3 Dec and 1 Jan).
+
 ## [1.77.0] - 2026-12-15
 ### Fixed
 - **A day is never paid overtime and deducted for the same hours** (pre-pilot audit PAY-1, the part that is a bug whatever the holiday rules; DEC-88, owner 15 Dec). Before, payroll deducted a day's whole measured shortfall (plan minus worked), including hours that would have been overtime:

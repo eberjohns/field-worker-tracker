@@ -51,13 +51,15 @@ def regular_shortfall_minutes(
       day of unpaid leave (DEC-80; before: 10 h). A driver's plan (DEC-76) is counted the same
       way;
     - on a public holiday or weekly off every hour worked is OT2, so a day worked in part is
-      not deducted (before: 3 h worked of a scheduled 8 h gave 3 h OT2 and 5 h deducted). A
-      scheduled holiday or weekly off with no work at all is the holiday rule (O10), not this.
+      not deducted (before: 3 h worked of a scheduled 8 h gave 3 h OT2 and 5 h deducted). Nor
+      is one not worked at all: it is a paid day off (O10, DEC-89, owner 15 Dec 2026; before,
+      a scheduled holiday not worked was deducted in full). This also covers days calculated
+      before DEC-89, which still carry the plan as their shortfall.
 
     Never more than the measured shortfall. DEC-75's grace and rounding apply to the result."""
     if shortfall_minutes <= 0:
         return 0
     if is_ot2_day:
-        return 0 if worked_minutes > 0 else shortfall_minutes
+        return 0
     regular_plan = min(required_minutes, max(0, standard_minutes))
     return min(shortfall_minutes, max(0, regular_plan - worked_minutes))

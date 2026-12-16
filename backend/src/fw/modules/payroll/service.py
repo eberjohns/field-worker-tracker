@@ -1604,8 +1604,9 @@ class PayrollService:
                 # draft lists it as pending review (PENDING_SHORTFALL, PENDING_ABSENCE) and keeps
                 # the minutes in the snapshot; a rejected day is not deducted.
                 # Only the shortfall in regular hours can be deducted (PAY-1, owner 15 Dec 2026):
-                # hours beyond the standard day, and every hour of a holiday or weekly off worked
-                # in part, are overtime hours, paid when worked and never deducted when missed.
+                # hours beyond the standard day are overtime hours, paid when worked and never
+                # deducted when missed, and a holiday or weekly off is a paid day off, never
+                # deducted (DEC-89).
                 # Of that, only the part DEC-75 deducts: nothing inside the day's grace, whole
                 # blocks of `shortfall_rounding_minutes` rounded down.
                 if (
@@ -2053,7 +2054,13 @@ class PayrollService:
             )
             # What the day would deduct once approved: its shortfall in regular hours (PAY-1).
             regular_shortfall = _regular_shortfall(calc)
-            if calc.business_status == "ABSENT" and rec.review_status == "PENDING_REVIEW":
+            # An absent day that would deduct nothing (a holiday or weekly off calculated before
+            # DEC-89 made them paid days off) is not listed.
+            if (
+                calc.business_status == "ABSENT"
+                and rec.review_status == "PENDING_REVIEW"
+                and regular_shortfall > 0
+            ):
                 pending_absence_count += 1
                 emp = await session.get(Employee, rec.employee_id)
                 issues.append(
