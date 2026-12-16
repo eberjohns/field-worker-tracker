@@ -1,5 +1,7 @@
 # Note for the mobile team: the API base URL (10 Dec 2026)
 
+> **Superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026)**, which gives the current state at contract revision 1.5.1. Kept for history only: don't send it to the mobile team.
+
 **No contract change.** Endpoints, payloads and errors stay as in `sync-contract.md` 1.5.0. This note gives the real hostname that the note of 2 Dec (`note-2026-12-02-production-base-url.md`) left as `<FWT_DOMAIN>`.
 
 ## The address

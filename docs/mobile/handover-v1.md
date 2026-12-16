@@ -1,5 +1,7 @@
 # Field Worker Tracker – mobile handover for v1 (25 Nov 2026)
 
+> **Superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026)**, which gives the current state at contract revision 1.5.1. Kept for history only: don't send it to the mobile team.
+
 **Audience: the mobile app team.** This one document lists everything that changed on the server since the contract you built against, what the app must do about each change, how worksite boundaries reach the app and how to draw them, and how to set up the Google Maps SDK key.
 
 - **Authoritative contract:** [`docs/mobile/sync-contract.md`](sync-contract.md), now at revision **1.2.0**. The OpenAPI file is [`openapi-mobile.json`](openapi-mobile.json).

@@ -1,6 +1,6 @@
 # Google Maps key for the Android app
 
-For the mobile team. This page covers how the worker app gets its Google Maps key, what it may and may not use, and what to check before a release. The same steps for the people who manage the Google Cloud project are in [runbook 08 §6](../runbooks/08-google-maps-keys.md). Drawing boundaries is covered in [handover-v1 §3](handover-v1.md).
+For the mobile team. This page covers how the worker app gets its Google Maps key, what it may and may not use, and what to check before a release. The same steps for the people who manage the Google Cloud project are in [runbook 08 §6](../runbooks/08-google-maps-keys.md). Drawing boundaries is covered in [handover-v2 §13](handover-v2.md#13-worksite-and-camp-boundaries-on-the-map), which also repeats this page for the mobile team (§14).
 
 ## Why the app needs a key
 The app shows the worker's worksites and camp on a map with the **Maps SDK for Android**, drawing each boundary as a polygon. The SDK won't load map tiles without an API key. The key is used only for showing the map. Inside/outside checks run on the phone with the polygon itself, and the server checks every event again in PostGIS.

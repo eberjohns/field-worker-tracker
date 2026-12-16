@@ -31,6 +31,7 @@ from fw.core.clock import (
 from fw.core.config import get_settings
 from fw.core.db import async_session_factory, engine
 from fw.core.logging import setup_logging
+from fw.job_summary import SCHEDULER_PASS
 from fw.modules.archive.repository import ArchiveRepository
 from fw.modules.archive.service import ArchiveService
 from fw.modules.attendance.day_close import DayCloseService
@@ -472,7 +473,23 @@ class WorkerScheduler:
                 logger.info("scheduler_lock_busy")
                 return None
             try:
-                return await self._run_due(only)
+                started = _now()
+                done = await self._run_due(only)
+                # The end of this pass, for the deploy summary (fw.job_summary): the first pass
+                # after a deploy is the one that ends after the worker started. Information
+                # only: a failure to write it never stops the scheduler.
+                try:
+                    await self._record(
+                        SCHEDULER_PASS,
+                        started_at=started,
+                        result={
+                            "jobs_run": len(done),
+                            "jobs_failed": sum(1 for v in done.values() if v == "failed"),
+                        },
+                    )
+                except Exception:
+                    logger.warning("scheduler_pass_not_recorded", exc_info=True)
+                return done
             finally:
                 await conn.execute(
                     text("SELECT pg_advisory_unlock(:key)"), {"key": SCHEDULER_LOCK_KEY}

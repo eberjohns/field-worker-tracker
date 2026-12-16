@@ -1,5 +1,7 @@
 # Note for the mobile team: the company default password is back (contract rev 1.5.0, 7 Dec 2026)
 
+> **Superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026)**, which gives the current state at contract revision 1.5.1. Kept for history only: don't send it to the mobile team.
+
 **Does the app need a change? No.** The endpoints, request and response fields and error codes are
 the same as in rev 1.4.0. The first-login flow you already have (`must_change_password: true`, then
 `POST /mobile/auth/change-password` with the password the worker just typed) works unchanged.

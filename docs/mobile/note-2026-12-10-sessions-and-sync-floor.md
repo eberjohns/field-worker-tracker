@@ -1,5 +1,7 @@
 # Note for the mobile team: sign-in limit, reused refresh tokens, sync floor (10 Dec 2026)
 
+> **Superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026)**, which gives the current state at contract revision 1.5.1. Kept for history only: don't send it to the mobile team.
+
 **Does the app need a change? Probably not, but please test the three cases below.** The endpoints,
 request and response fields and error codes are unchanged; `docs/mobile/openapi-mobile.json` is
 unchanged and the contract stays at revision 1.5.0. Points 2 and 3 are what the contract already

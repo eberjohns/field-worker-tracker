@@ -343,6 +343,14 @@ Then tell us what failed. When the site works again, drop `fw_after_switch`.
 4. waits for the health checks and runs the smoke test;
 5. records the result in `.deploy/`.
 
+**The deploy summary** (owner, 16 Dec 2026). After a successful deploy, the workflow asks the gate for `status staging` every 30 seconds until the worker's first scheduler pass after the deploy has finished, for up to 10 minutes. It then adds "Scheduled jobs after the deploy" to the run's summary (Actions › Deploy staging › the run):
+- `scheduler_started`: when the worker container started;
+- `first_pass`: `done` once a pass has ended after that. If it's still `waiting` after 10 minutes, the run shows a warning, but the deploy isn't failed;
+- one line per scheduled job: `ok, last success <time>, <n> successful run(s)`, `FAILED at <time>` (the JOB_FAILURE alert has the details) or `never run`;
+- one-off jobs, such as `recalc_paid_days_off_dec89` (DEC-89), also show their **counts**.
+
+The summary has statuses, times and counts only: no names, IDs or error texts. `deploy.sh status` prints the same lines, read in the api container by `backend/tools/job_summary.py`, so you can also see them by hand with the status command below.
+
 **By hand, with the same script:**
 
 ```bash

@@ -1,5 +1,7 @@
 # Note for the mobile team: a time rule's 0-minute break (1 Dec 2026)
 
+> **Superseded by [`handover-v2.md`](handover-v2.md) (16 Dec 2026)**, which gives the current state at contract revision 1.5.1. Kept for history only: don't send it to the mobile team.
+
 **No contract change.** The `DAY_PLAN` payload and its fields are the same (contract 1.3.0).
 
 ## What changed on the server

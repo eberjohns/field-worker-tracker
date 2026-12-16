@@ -1,9 +1,9 @@
 {
-  "version": "1.78.1",
+  "version": "1.79.0",
   "major": 1,
-  "minor": 78,
-  "patch": 1,
-  "last_branch": "fix/holidays-paid-days-off",
-  "last_commit": "2345ed5",
-  "updated_at": "2026-12-16T14:11:02.997625+00:00"
+  "minor": 79,
+  "patch": 0,
+  "last_branch": "chore/deploy-summary-and-mobile-handover",
+  "last_commit": "65a8678",
+  "updated_at": "2026-12-16T14:45:53.899182+00:00"
 }
