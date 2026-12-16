@@ -1,10 +1,12 @@
 """ABSENT at day close, manual attendance times, and approved absences in payroll
 (owner decisions 25 Nov 2026)."""
 
-from datetime import date, timedelta
+from collections.abc import Iterator
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,11 +27,21 @@ from fw.modules.org import Employee, EmployeeReportingLine, Group, Zone
 from fw.modules.payroll.models import EmployeeSalary
 from fw.modules.scheduling import LeaveRequest, ScheduledWork
 from fw.worker import WorkerScheduler
+from tests.clock_helpers import pinned_clock
 from tests.ids import unique_job_number
 from tests.system_admin import get_or_create_system_admin
 from tests.test_payroll_api import _cleanup_period
 
 WEEKDAY_NAMES = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+
+
+@pytest.fixture(autouse=True)
+def _a_working_yesterday() -> Iterator[None]:
+    """ "Yesterday" is a fixed working day, Tuesday 17 Nov 2026. Day close skips public holidays
+    (DEC-89), so a real yesterday would fail these tests the day after one (the test data has
+    AE holidays on 1-3 Dec and 1 Jan)."""
+    with pinned_clock(datetime(2026, 11, 18, 10, 0, tzinfo=UTC)):
+        yield
 
 
 def _yesterday() -> date:
@@ -343,6 +355,7 @@ async def test_payroll_deducts_approved_absence_only(db_session: AsyncSession) -
         "calculated_other": 0,
         "skipped_leave": 1,
         "skipped_weekly_off": 0,
+        "skipped_holiday": 0,
     }
     leave_rec = await AttendanceService.recalculate_day(
         session=db_session, employee_id=emp.id, work_date=leave_day, reason="RECALC"

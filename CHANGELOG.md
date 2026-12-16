@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.78.0] - 2026-12-16
+### Changed
+- **Public holidays and weekly offs are paid days off** (owner answer O10, 15 Dec; DEC-89; pre-pilot audit PAY-1). Never deducted, worked or not; hours worked on them are OT2, paid once approved like other overtime (DEC-01).
+  - **Attendance:** on these days the plan is not required hours: no shortfall and no "Short hours" review. A day scheduled but not worked is REST, not ABSENT, and needs no review. Before, a holiday scheduled for 8 h and not worked was ABSENT with 480 min short, in review.
+  - **Day close** skips public holidays as it skips weekly offs. Before, it marked every scheduled worker ABSENT on a holiday (work stays scheduled on holidays, ADR-032).
+  - **Payroll** deducts nothing for a holiday or weekly off, including days calculated before this change (before: a holiday not worked was deducted in full once approved, 80.00 on a basic of 2,080). Such old days in review are not listed as `PENDING_ABSENCE`. Their fingerprint now carries the rule, so recalculating one gives it a new version; other days keep theirs.
+  - Worked examples in doc 06 and in `tests/test_holidays_paid_days_off.py`.
+### Tests
+- The day-close tests use a fixed working day (Tue 17 Nov 2026) as "yesterday". With holidays skipped they would fail the day after one (the test data has AE holidays on 1–3 Dec and 1 Jan).
+
 ## [1.77.0] - 2026-12-15
 ### Fixed
 - **A day is never paid overtime and deducted for the same hours** (pre-pilot audit PAY-1, the part that is a bug whatever the holiday rules; DEC-88, owner 15 Dec). Before, payroll deducted a day's whole measured shortfall (plan minus worked), including hours that would have been overtime:

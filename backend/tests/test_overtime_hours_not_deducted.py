@@ -9,7 +9,8 @@ the whole measured shortfall (plan minus worked), so:
 
 Now payroll deducts only the shortfall in regular hours: the plan up to the standard day, and
 nothing on a holiday or weekly off worked in part. Attendance still shows the measured shortfall.
-Whether a scheduled holiday or weekly off with no work at all is deducted is O10 (the next PR).
+Holidays and weekly offs, worked or not, are paid days off since DEC-89 (O10; see
+``test_holidays_paid_days_off.py``).
 """
 
 from datetime import UTC, date, datetime, time
@@ -58,6 +59,7 @@ def _engine_day(
     on_site_until: time | None,
     *,
     weekly_off: bool = False,
+    holiday: bool = False,
 ) -> DailyCalculationResult:
     """The real engine for an 8 h-standard worker on site from 06:00 (break 30)."""
     site = uuid4()
@@ -96,7 +98,7 @@ def _engine_day(
             ],
             visits=visits,
             gaps=[],
-            is_public_holiday=False,
+            is_public_holiday=holiday,
             is_weekly_off=weekly_off,
         )
     )
@@ -187,12 +189,13 @@ async def test_a_day_is_never_paid_overtime_and_deducted_for_the_same_hours(
     session = db_session
     await _cleanup_period(session, *NOV)
 
-    # A weekly-off cover scheduled for 8 h, worked 06:00-09:30 (3 h after the break).
+    # A weekly-off cover scheduled for 8 h, worked 06:00-09:30 (3 h after the break). Since
+    # DEC-89 the engine measures no shortfall on it either (before: 300).
     off_cover = _engine_day(date(2026, 11, 8), [8.0], time(9, 30), weekly_off=True)
     assert (off_cover.day_type, off_cover.ot2_minutes, off_cover.shortfall_minutes) == (
         "OT2_DAY",
         180,
-        300,
+        0,
     )
 
     # 10 h of jobs on an 8 h standard: hours 9 and 10 are overtime.
@@ -232,8 +235,7 @@ async def test_a_day_is_never_paid_overtime_and_deducted_for_the_same_hours(
     assert Decimal(off["ot2_hours"]) == Decimal("3.00")
     assert Decimal(off["shortfall_hours"]) == Decimal("0.00")
     assert Decimal(off["missed_hours_deduction"]) == Decimal("0.00")
-    assert off["snapshot"]["shortfall_minutes_measured"] == 300
-    assert off["snapshot"]["shortfall_minutes_in_overtime_hours"] == 300
+    assert off["snapshot"]["shortfall_minutes_measured"] == 0
     assert off["snapshot"]["shortfall_minutes_deducted"] == 0
 
     # 10 h plan, 8 h standard: 9 h worked -> 1 h OT1, nothing deducted (before: 1 h);

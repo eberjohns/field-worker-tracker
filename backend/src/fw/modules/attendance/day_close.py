@@ -6,7 +6,9 @@ reason DAY_CLOSE. With no visits, the engine marks it ABSENT with the planned ho
 (missed hours), flags it NO_ATTENDANCE_EVENTS and sends it to review, so it appears in the
 attendance review, the dashboard and the approvals count like any flagged day.
 
-Not closed: a day of approved leave, the worker's weekly off, or a day with no scheduled work.
+Not closed: a day of approved leave, the worker's weekly off, a public holiday of the worker's
+country (a paid day off, DEC-89, owner 15 Dec 2026: work scheduled on it is OT2 when worked,
+never an absence), or a day with no scheduled work.
 A phone that uploads the day later recalculates it as usual (a new calculation version).
 """
 
@@ -22,6 +24,7 @@ from fw.modules.attendance.models import AttendanceRecord
 from fw.modules.attendance.service import AttendanceService
 from fw.modules.org import Employee, employee_country_on
 from fw.modules.scheduling import LeaveRequest, ScheduledWork
+from fw.modules.settings import PublicHoliday
 from fw.rules.scheduling import INT_TO_WEEKDAY, is_same_weekday
 
 logger = structlog.get_logger(__name__)
@@ -61,8 +64,22 @@ class DayCloseService:
             "calculated_other": 0,
             "skipped_leave": 0,
             "skipped_weekly_off": 0,
+            "skipped_holiday": 0,
         }
         if not employees:
+            return result
+
+        # A public holiday of the country is a paid day off (DEC-89): nobody is closed as absent.
+        is_holiday = (
+            await session.scalar(
+                select(PublicHoliday.id)
+                .where(PublicHoliday.holiday_date == target_date, PublicHoliday.country == country)
+                .limit(1)
+            )
+        ) is not None
+        if is_holiday:
+            result["skipped_holiday"] = len(employees)
+            logger.info("attendance_day_closed", work_date=target_date.isoformat(), **result)
             return result
 
         on_leave = set(
