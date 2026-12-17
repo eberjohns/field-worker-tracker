@@ -77,7 +77,7 @@ erDiagram
 | revision_status | DRAFT, ACTIVE, ARCHIVED |
 | sync_entity_type | PROFILE, SETTINGS, DAY_PLAN, SCHEDULE_ITEM, JOB, ACCOMMODATION, LEAVE (the list the code writes; the contract `docs/mobile/sync-contract.md` is authoritative) |
 | sync_op | UPSERT, DELETE |
-| alert_type | NO_ACTIVITY, STALE_DEVICE, DOC_EXPIRY, COVER_NEEDED, TRACKING_INTERRUPTED, PENDING_VISIT, DEVICE_MISMATCH_ATTEMPT, CONSENT_WITHDRAWN, JOB_FAILURE, MONTH_END_REPORTS_READY, MONTH_END_REPORTS_FAILED (the values the code writes; v1.1) |
+| alert_type | NO_ACTIVITY, STALE_DEVICE, DOC_EXPIRY, COVER_NEEDED, TRACKING_INTERRUPTED, PENDING_VISIT, DEVICE_MISMATCH_ATTEMPT, CONSENT_WITHDRAWN, JOB_FAILURE (one open per job, `ref_id` from the job name), DAY_CLOSE_INCOMPLETE (one per country and day), MONTH_END_REPORTS_READY, MONTH_END_REPORTS_FAILED (the values the code writes; v1.1) |
 
 ## Identity and organization
 

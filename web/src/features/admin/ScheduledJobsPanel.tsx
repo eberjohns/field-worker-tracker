@@ -33,6 +33,7 @@ const LABELS: Record<string, string> = {
   document_expiry: "Document expiry alerts",
   retention_purge: "Retention clean-up",
   yearly_archive: "Yearly archive",
+  backup: "Backup (database and files; run by the backup container)",
 };
 
 function label(name: string): string {

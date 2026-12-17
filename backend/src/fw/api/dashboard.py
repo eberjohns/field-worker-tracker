@@ -11,7 +11,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import site_today
+from fw.core.config import get_settings
 from fw.core.db import get_db
+from fw.job_health import system_problems
 from fw.modules.attendance import PendingVisitsService
 from fw.modules.attendance.models import (
     AttendanceCalculation,
@@ -26,6 +28,7 @@ from fw.modules.org import OrgService
 from fw.modules.payroll import PayrollService
 from fw.modules.scheduling import AccessScope, unmaterialised_template_slots
 from fw.modules.scheduling.models import LeaveRequest, ReassignmentRequest, ScheduledWork
+from fw.modules.tasks import ScheduledJobRun
 
 logger = structlog.get_logger(__name__)
 
@@ -54,6 +57,16 @@ class PayrollDraftReminder(BaseModel):
     period_end: str
 
 
+class SystemProblemItem(BaseModel):
+    """Something in the timed jobs or the backups that needs the Admin (fw.job_health)."""
+
+    kind: str  # JOB_RUNNER_STOPPED, JOB_FAILED, JOB_LATE, DAY_CLOSE_INCOMPLETE, BACKUP_*
+    message: str
+    job_name: str | None = None
+    at: datetime | None = None
+    at_label: str | None = None
+
+
 class DashboardSummaryResponse(BaseModel):
     today_date: str
     attendance: AttendanceSummaryItem
@@ -69,6 +82,44 @@ class DashboardSummaryResponse(BaseModel):
     # Admin only (owner, 2 Dec 2026, audit H6): the payroll draft is manual; from the 1st of
     # each month until the previous month's draft exists, one entry per country.
     payroll_draft_reminders: list[PayrollDraftReminder] | None = None
+    # Admin only (owner, 16 Dec 2026; audit REL-2, REL-3): failed or late jobs and backups,
+    # a stopped job runner, worker-days a day close left open. Empty when all is well.
+    system_problems: list[SystemProblemItem] | None = None
+
+
+async def _system_problems(session: AsyncSession, now: datetime) -> list[SystemProblemItem]:
+    from fw.worker import DAILY_JOBS, ONE_OFF_JOBS, job_names_by_country
+
+    runs = {r.job_name: r for r in (await session.execute(select(ScheduledJobRun))).scalars()}
+    names = ["profile_changes", "watchdogs", *job_names_by_country(), *DAILY_JOBS]
+    items = [
+        SystemProblemItem(
+            kind=p.kind, message=p.message, job_name=p.job_name, at=p.at, at_label=p.at_label
+        )
+        for p in system_problems(
+            runs, names, ONE_OFF_JOBS, now, backups_expected=get_settings().APP_ENV != "local"
+        )
+    ]
+    # Worker-days a day close couldn't calculate (fw.modules.attendance.day_close), until the
+    # Admin resolves the alert.
+    incomplete = (
+        await session.execute(
+            select(Alert)
+            .where(Alert.alert_type == "DAY_CLOSE_INCOMPLETE", Alert.status == "OPEN")
+            .order_by(Alert.created_at.desc())
+            .limit(10)
+        )
+    ).scalars()
+    for a in incomplete:
+        items.append(
+            SystemProblemItem(
+                kind="DAY_CLOSE_INCOMPLETE",
+                message=f"{a.message} Resolve the alert once done.",
+                at=a.created_at,
+                at_label="Raised",
+            )
+        )
+    return items
 
 
 @router.get("/summary", response_model=DashboardSummaryResponse)
@@ -234,6 +285,8 @@ async def get_dashboard_summary(
         else None
     )
 
+    problems = await _system_problems(session, now) if current_user.role == "ADMIN" else None
+
     return DashboardSummaryResponse(
         today_date=str(local_today),
         attendance=AttendanceSummaryItem(
@@ -254,6 +307,7 @@ async def get_dashboard_summary(
         pending_visits_escalated_count=pending_visits_escalated_count,
         unassigned_worksites_count=unassigned_worksites_count,
         payroll_draft_reminders=payroll_draft_reminders,
+        system_problems=problems,
         late_arrivals_count=late_arrivals_count,
         overtime_hours_today=round(ot_minutes_total / 60.0, 1),
         open_alerts_count=open_alerts_count,

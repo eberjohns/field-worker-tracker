@@ -416,7 +416,7 @@ The `backup` container runs daily at `BACKUP_CRON` (default 02:30, `FWT_TIMEZONE
 2. encrypts both with gpg (AES-256, `BACKUP_PASSPHRASE`) and checks that the database copy reads back;
 3. keeps **14 daily** copies in `<backups>/daily` and, on Sundays, a **weekly** copy (8 kept) in `<backups>/weekly`;
 4. copies everything to `BACKUP_REMOTE` when it is set (§5.2);
-5. writes `<backups>/status.json`, which the smoke test reads.
+5. writes `<backups>/status.json`, which the smoke test reads, and records the run in the app's `scheduled_job_runs` as the job `backup` (since v1.82.0): Settings → System and the deploy summary list it, and the Admin dashboard shows **System needs attention** when the last backup failed or none has succeeded for 26 hours. Recording never fails a backup; when the database is down the backup fails anyway and the dashboard shows it late.
 
 `<backups>` is `/opt/landscape-sme/modules/field-tracker/backups`. The container runs as root, which rootless Docker maps to `fielddev`, so the files belong to `fielddev`.
 

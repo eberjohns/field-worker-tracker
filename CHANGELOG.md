@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.82.0] - 2026-12-17
+
+### Fixed
+- **Failed jobs and backups show on the Admin dashboard; a failing job no longer blocks later day closes** (owner, 16 Dec 2026; pre-pilot audit REL-2, REL-3; PROJECT-STATUS item 15).
+  - **Day close works worker by worker:** each worker-day is calculated in its own savepoint. One that fails is rolled back and skipped; the others are closed and the day counts as closed. Before, one bad record failed the whole country's day close and every later day stayed open. One Admin alert per country and day (`DAY_CLOSE_INCOMPLETE`) lists the skipped Tally IDs; the errors are in the worker log.
+  - **One alert per failing job:** a repeat failure updates the job's open `JOB_FAILURE` alert (count, last error) instead of adding one a minute. The alert resolves itself when the job succeeds.
+  - **A failed job waits 15 minutes** before it is retried, instead of running again every minute. *Run due jobs now* (Settings › System) retries at once.
+  - **Backups record themselves:** `infra/backup/backup.sh` writes each run to `scheduled_job_runs` as the job `backup` (the step that failed, or the sizes and the remote copy's result). Settings › System and the deploy summary list it.
+  - **Dashboard:** Admin sees a **System needs attention** banner when the job runner has stopped (no pass for 30 minutes), a job failed or hasn't succeeded for 26 hours, the last backup failed, no backup has succeeded for 26 hours, the remote copy failed, no backup is recorded yet (on a server), or a day close left worker-days open. The API computes it on every load (`system_problems` in `GET /dashboard/summary`), so it shows even when the job runner itself has stopped.
+
 ## [1.81.2] - 2026-12-16
 
 ### Fixed

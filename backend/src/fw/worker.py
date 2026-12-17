@@ -15,6 +15,7 @@ from collections.abc import Callable, Coroutine, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 import structlog
 from sqlalchemy import select, text
@@ -38,6 +39,7 @@ from fw.modules.attendance.day_close import DayCloseService
 from fw.modules.attendance.paid_days_off_recalc import recalculate_paid_days_off
 from fw.modules.attendance.pending_visits import PendingVisitsService
 from fw.modules.attendance.watchdogs import AttendanceWatchdogs
+from fw.modules.notifications.models import Alert
 from fw.modules.notifications.service import NotificationService
 from fw.modules.org import OrgService
 from fw.modules.org.end_date_shift import shift_deactivation_end_dates
@@ -63,6 +65,11 @@ DAILY_JOBS = ("roster_materialise", "document_expiry", "retention_purge", "yearl
 # again after ONE_OFF_RETRY_AFTER, not on every pass (one alert, not one a minute).
 ONE_OFF_JOBS = ("recalc_paid_days_off_dec89", "shift_end_dates_dec90")
 ONE_OFF_RETRY_AFTER = timedelta(hours=6)
+# Any other job that failed is retried after JOB_RETRY_AFTER, not on every pass (audit REL-3:
+# it was every minute, forever). "Run due jobs now" (Settings > System) retries at once.
+JOB_RETRY_AFTER = timedelta(minutes=15)
+JOB_FAILURE_ALERT = "JOB_FAILURE"
+JOB_ALERT_REF_TYPE = "BACKGROUND_JOB"
 # Touched every HEARTBEAT_EVERY seconds while the event loop runs: the container's health check
 # (docker-compose.vps.yml) reads its age. Independent of the jobs, so a long job doesn't
 # make the worker look dead; a stuck loop does.
@@ -84,6 +91,12 @@ def _now() -> datetime:
     return get_system_clock().now()
 
 
+def job_alert_ref(job_name: str) -> UUID:
+    """The JOB_FAILURE alert's ``ref_id`` for a job: the same for every failure of that job, so
+    there is one open alert per job (audit REL-3)."""
+    return uuid5(NAMESPACE_URL, f"fw-scheduled-job:{job_name}")
+
+
 class WorkerScheduler:
     """Production background job scheduler for periodic watchdogs, daily detection, and retention maintenance."""
 
@@ -102,6 +115,7 @@ class WorkerScheduler:
                 result = await coro_func(session)
                 await session.commit()
                 logger.info("job_completed", job_name=job_name, result=str(result))
+                await self._resolve_failure_alert(job_name)  # never raises
                 return result
             except Exception as exc:
                 await session.rollback()
@@ -111,23 +125,75 @@ class WorkerScheduler:
                 return None
 
     async def _raise_failure_alert(self, job_name: str, error_message: str) -> None:
-        """Create a JOB_FAILURE alert for administrators."""
+        """One open JOB_FAILURE alert per job for administrators (audit REL-3): a repeat
+        failure updates it (the count, the last error and time) instead of adding another."""
         try:
             async with async_session_factory() as alert_session:
-                await NotificationService.create_alert(
-                    session=alert_session,
-                    alert_type="JOB_FAILURE",
-                    title=f"Background Job Failed: {job_name}",
-                    message=f"Scheduled background job '{job_name}' failed with error: {error_message}",
-                    ref_type="BACKGROUND_JOB",
-                    target_role="ADMIN",
-                    details={"job_name": job_name, "error": error_message},
-                )
+                now = _now().isoformat()
+                ref = job_alert_ref(job_name)
+                open_alert = (
+                    await alert_session.execute(
+                        select(Alert)
+                        .where(
+                            Alert.alert_type == JOB_FAILURE_ALERT,
+                            Alert.ref_type == JOB_ALERT_REF_TYPE,
+                            Alert.ref_id == ref,
+                            Alert.status == "OPEN",
+                        )
+                        .limit(1)
+                    )
+                ).scalar_one_or_none()
+                retry = int(JOB_RETRY_AFTER.total_seconds() // 60)
+                if open_alert is None:
+                    await NotificationService.create_alert(
+                        session=alert_session,
+                        alert_type=JOB_FAILURE_ALERT,
+                        title=f"Background Job Failed: {job_name}",
+                        message=(
+                            f"Scheduled background job '{job_name}' failed with error: "
+                            f"{error_message}. It is retried every {retry} minutes; this alert "
+                            "closes itself when the job succeeds."
+                        ),
+                        ref_type=JOB_ALERT_REF_TYPE,
+                        ref_id=ref,
+                        target_role="ADMIN",
+                        details={
+                            "job_name": job_name,
+                            "error": error_message,
+                            "failures": 1,
+                            "first_failed_at": now,
+                            "last_failed_at": now,
+                        },
+                    )
+                else:
+                    details = dict(open_alert.details or {})
+                    failures = int(details.get("failures") or 1) + 1
+                    details.update(failures=failures, error=error_message, last_failed_at=now)
+                    open_alert.details = details
+                    open_alert.message = (
+                        f"Scheduled background job '{job_name}' has failed {failures} times; "
+                        f"last error: {error_message}. It is retried every {retry} minutes; this "
+                        "alert closes itself when the job succeeds."
+                    )
                 await alert_session.commit()
         except Exception as alert_exc:
             logger.error(
                 "job_failure_alert_creation_failed", job_name=job_name, error=str(alert_exc)
             )
+
+    @staticmethod
+    async def _resolve_failure_alert(job_name: str) -> None:
+        """The job succeeded: its open JOB_FAILURE alert, if any, is resolved (by the system).
+        Never fails the job."""
+        try:
+            async with async_session_factory() as session:
+                if await NotificationService.resolve_alerts_for_ref(
+                    session, JOB_ALERT_REF_TYPE, job_alert_ref(job_name)
+                ):
+                    logger.info("job_failure_alert_resolved", job_name=job_name)
+                await session.commit()
+        except Exception as exc:
+            logger.warning("job_failure_alert_not_resolved", job_name=job_name, error=str(exc))
 
     async def run_watchdogs(self) -> dict[str, int]:
         """Check worker inactivity and stale devices."""
@@ -363,6 +429,17 @@ class WorkerScheduler:
         return last is None or last < site_today(country)
 
     @staticmethod
+    def retry_waiting(run: ScheduledJobRun | None) -> bool:
+        """The job's last run failed less than JOB_RETRY_AFTER ago (and nothing succeeded
+        since): it waits instead of running, and alerting, on every pass (audit REL-3)."""
+        return (
+            run is not None
+            and run.last_failure_at is not None
+            and (run.last_success_at is None or run.last_failure_at > run.last_success_at)
+            and _now() - run.last_failure_at < JOB_RETRY_AFTER
+        )
+
+    @staticmethod
     def catch_up_dates(run: ScheduledJobRun | None, yesterday: date) -> list[date]:
         """The ended site days a day-based job still has to process, oldest first."""
         start = yesterday
@@ -377,11 +454,15 @@ class WorkerScheduler:
         runs: dict[str, ScheduledJobRun],
         country: str,
         day_close_delays: Mapping[str, int] | None = None,
+        *,
+        retry_failed_now: bool = False,
     ) -> dict[str, list[date]]:
         """Job name -> the site days still to process ([] for jobs that are not day-based).
 
         ``day_close_delays``: minutes each country's day close waits after its midnight
         (``day_close_delay_minutes``; the default for a country not given).
+        ``retry_failed_now``: a job that failed recently is due too (``retry_waiting``);
+        "Run due jobs now" sets it.
         """
         due: dict[str, list[date]] = {}
         if any(cls._daily_due(runs.get("profile_changes"), c) for c in SITE_COUNTRIES):
@@ -421,11 +502,22 @@ class WorkerScheduler:
                 )
             ):
                 due[name] = []
+        if not retry_failed_now:
+            for name in [n for n in due if n not in ONE_OFF_JOBS]:
+                if cls.retry_waiting(runs.get(name)):
+                    del due[name]
         return due
 
-    async def _run_due(self, only: set[str] | None) -> dict[str, Any]:
+    async def _run_due(
+        self, only: set[str] | None, *, retry_failed_now: bool = False
+    ) -> dict[str, Any]:
         country = get_settings().DEPLOYMENT_COUNTRY
-        due = self.due_jobs(await self.load_runs(), country, await self.load_day_close_delays())
+        due = self.due_jobs(
+            await self.load_runs(),
+            country,
+            await self.load_day_close_delays(),
+            retry_failed_now=retry_failed_now,
+        )
         runners: dict[str, Callable[[], Coroutine[Any, Any, Any]]] = {
             "profile_changes": self.run_profile_changes,
             "watchdogs": self.run_watchdogs,
@@ -470,10 +562,13 @@ class WorkerScheduler:
                 done[name] = "ok" if result is not None else "failed"
         return done
 
-    async def run_due_jobs(self, only: set[str] | None = None) -> dict[str, Any] | None:
+    async def run_due_jobs(
+        self, only: set[str] | None = None, *, retry_failed_now: bool = False
+    ) -> dict[str, Any] | None:
         """Run every due job once while holding the scheduler lock.
 
         Returns None, and runs nothing, when another runner holds the lock.
+        ``retry_failed_now``: also the jobs waiting to retry after a failure (``due_jobs``).
         """
         async with engine.connect() as conn:
             got = await conn.scalar(
@@ -485,7 +580,7 @@ class WorkerScheduler:
                 return None
             try:
                 started = _now()
-                done = await self._run_due(only)
+                done = await self._run_due(only, retry_failed_now=retry_failed_now)
                 # The end of this pass, for the deploy summary (fw.job_summary): the first pass
                 # after a deploy is the one that ends after the worker started. Information
                 # only: a failure to write it never stops the scheduler.

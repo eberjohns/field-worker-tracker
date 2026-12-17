@@ -30,6 +30,21 @@ export interface DashboardSummaryApi {
   pending_approvals_count?: number;
   unassigned_worksites_count?: number | null;
   payroll_draft_reminders?: { country: string; period_start: string; period_end: string }[] | null;
+  system_problems?: SystemProblemApi[] | null;
+}
+
+/** Admin only (owner, 16 Dec 2026; audit REL-2/3): failed or late jobs and backups, a stopped job runner. */
+export interface SystemProblemApi {
+  kind: string;
+  message: string;
+  job_name?: string | null;
+  at?: string | null;
+  at_label?: string | null;
+}
+
+/** One problem as a line: the message, then e.g. "Last failure: 16 Dec 2026, 17:41." */
+export function systemProblemText(p: SystemProblemApi, formatAt: (iso: string) => string): string {
+  return p.at && p.at_label ? `${p.message} ${p.at_label}: ${formatAt(p.at)}.` : p.message;
 }
 
 export interface DashboardCards {
@@ -44,6 +59,8 @@ export interface DashboardCards {
   unassignedWorksites: number;
   /** Admin only: months whose payroll draft hasn't been created yet (H6: drafts are manual). */
   payrollDraftReminders: { country: string; periodStart: string; periodEnd: string }[];
+  /** Admin only: what needs attention in the timed jobs and backups; empty when all is well. */
+  systemProblems: SystemProblemApi[];
 }
 
 const n = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -77,5 +94,6 @@ export function mapDashboardSummary(api: DashboardSummaryApi | null | undefined)
       periodStart: r.period_start,
       periodEnd: r.period_end,
     })),
+    systemProblems: a.system_problems ?? [],
   };
 }

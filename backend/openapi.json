@@ -18522,7 +18522,7 @@
           "scheduled-jobs"
         ],
         "summary": "Run Due Jobs Now",
-        "description": "Run every due job now, with the same lock as the scheduler (409 while it is running).",
+        "description": "Run every due job now, with the same lock as the scheduler (409 while it is running).\nA job that failed is retried at once, without waiting for its retry time.",
         "operationId": "run_due_jobs_now_api_v1_scheduled_jobs_run_due_post",
         "parameters": [
           {
@@ -22353,6 +22353,20 @@
               }
             ],
             "title": "Payroll Draft Reminders"
+          },
+          "system_problems": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SystemProblemItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Problems"
           }
         },
         "type": "object",
@@ -34229,6 +34243,59 @@
           "entities"
         ],
         "title": "SyncSnapshotResponse"
+      },
+      "SystemProblemItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "job_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Name"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "at_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "message"
+        ],
+        "title": "SystemProblemItem",
+        "description": "Something in the timed jobs or the backups that needs the Admin (fw.job_health)."
       },
       "TallyIdChangeRequest": {
         "properties": {

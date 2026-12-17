@@ -2,7 +2,9 @@
 # One backup: the database (pg_dump custom format, compressed) and the uploaded files
 # (/storage), each encrypted with gpg (AES-256, BACKUP_PASSPHRASE). Keeps BACKUP_KEEP_DAILY
 # daily and BACKUP_KEEP_WEEKLY weekly copies here, and copies them to BACKUP_REMOTE (rclone)
-# when set. Writes /backups/status.json for the smoke test.
+# when set. Writes /backups/status.json for the smoke test, and records the run in the app's
+# scheduled_job_runs as the job "backup", so the Admin dashboard and Settings > System show a
+# failed or late backup (audit REL-2, owner 16 Dec 2026).
 #
 #   backup.sh                      the daily backup (cron)
 #   backup.sh predeploy <label>    a backup just before a deploy (runbook 11 §5.1):
@@ -33,6 +35,7 @@ WEEKLY_DAY=${BACKUP_WEEKLY_DAY:-7} # 1 = Monday ... 7 = Sunday
 DB=${PGDATABASE:-fw_db}
 OUT=/backups
 STAMP=$(date +%Y-%m-%d_%H%M)
+STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 mkdir -p "$OUT/daily" "$OUT/weekly" "$OUT/predeploy"
 DIR="$OUT/daily"
 [ "$SET" = predeploy ] && DIR="$OUT/predeploy"
@@ -55,7 +58,41 @@ status() { # status <state> <message>
       > "$OUT/status.json"
   fi
 }
-fail() { echo "backup: FAILED: $1" >&2; status failed "$1"; exit 1; }
+# record ok <remote> | record failed <step>: the run in scheduled_job_runs (job "backup"). psql
+# reads the SQL from stdin so the values go in as quoted variables. Never fails the backup:
+# when the database is down the backup has failed anyway, and the dashboard then shows it late.
+record() {
+  rec_warn() { echo "backup: WARNING: could not record this run in the app" >&2; }
+  if [ "$1" = ok ]; then
+    db_bytes=$(wc -c < "$DIR/$DB_FILE")
+    files_bytes=$(wc -c < "$DIR/$FILES_FILE")
+    psql -X -q -v ON_ERROR_STOP=1 --dbname="$DB" -v started="$STARTED" -v bset="$SET" \
+      -v remote="$2" -v db_bytes="$db_bytes" -v files_bytes="$files_bytes" \
+      >/dev/null 2>&1 <<'SQL' || rec_warn
+INSERT INTO scheduled_job_runs
+  (job_name, last_started_at, last_success_at, last_result, last_error, success_count)
+VALUES ('backup', :'started', now(),
+  jsonb_build_object('set', :'bset', 'remote', :'remote',
+    'database_bytes', (:'db_bytes')::bigint, 'files_bytes', (:'files_bytes')::bigint),
+  NULL, 1)
+ON CONFLICT (job_name) DO UPDATE SET
+  last_started_at = EXCLUDED.last_started_at, last_success_at = EXCLUDED.last_success_at,
+  last_result = EXCLUDED.last_result, last_error = NULL,
+  success_count = scheduled_job_runs.success_count + 1;
+SQL
+  else
+    psql -X -q -v ON_ERROR_STOP=1 --dbname="$DB" -v started="$STARTED" -v step="$2" \
+      >/dev/null 2>&1 <<'SQL' || rec_warn
+INSERT INTO scheduled_job_runs
+  (job_name, last_started_at, last_failure_at, last_error, success_count)
+VALUES ('backup', :'started', now(), :'step', 0)
+ON CONFLICT (job_name) DO UPDATE SET
+  last_started_at = EXCLUDED.last_started_at, last_failure_at = EXCLUDED.last_failure_at,
+  last_error = EXCLUDED.last_error;
+SQL
+  fi
+}
+fail() { echo "backup: FAILED: $1" >&2; status failed "$1"; record failed "$1"; exit 1; }
 
 echo "backup: $STAMP starting ($DB, $SET${LABEL:+ before $LABEL})"
 DB_FILE="fwt-db-$STAMP${LABEL:+-before-$LABEL}.dump.gpg"
@@ -105,5 +142,6 @@ if [ -n "${BACKUP_REMOTE:-}" ]; then
 fi
 
 status ok "$REMOTE"
+record ok "$REMOTE"
 echo "backup: done: $DB_FILE ($(wc -c < "$DIR/$DB_FILE") bytes), $FILES_FILE; remote $REMOTE"
 [ "$REMOTE" != failed ]
