@@ -14,7 +14,7 @@ Copy this checklist into the release's tracking issue or chat, and tick it as yo
 - [ ] The release version is main's `version.json` (for example `1.90.0`, so the release is `v1.90.0`).
 
 ### 2. Internal checks on the Render demo
-- [ ] **Render demo check** passed for that commit (Actions › Render demo check): the version is up, the database answers, the site and its `/api` rewrite work.
+- [ ] The latest **Render demo check** run (Actions › Render demo check; it runs every 20 minutes) says `version: ok` for this version, with the database, the site and its `/api` rewrite ok.
 - [ ] Sign in on the Render demo with the demo accounts and walk the release's changes: every item in the notes' *What's new* and *Fixed*, on the screens named there.
 - [ ] Walk the main flows once: Dashboard (no red *System needs attention*), Operational Planner, an attendance day, Approvals, a payroll draft (**don't approve a month you'll need again**), and download a report.
 - [ ] The automated end-to-end tests passed in CI (the golden-month test and Playwright, once they exist: plan items 0.3 and 0.4).

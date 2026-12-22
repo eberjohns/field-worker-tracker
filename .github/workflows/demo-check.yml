@@ -1,21 +1,28 @@
 name: Render demo check
 
 # Our internal test environment (owner, 22 Dec 2026): the Render demo, demo data only (runbook 09).
-# Render deploys main by itself; this checks, after CI passed on a merge to main, that the demo
-# picked up the new version and still works. It signs in to nothing and sends no data:
-#   1. the API's /health reports this commit's version (or a newer one), waiting up to 25 minutes
-#      for Render's build; a sleeping free instance wakes on the first request;
+# Render deploys main by itself once the commit's GitHub checks have passed ("After CI Checks
+# Pass"). This workflow's own run is one of those checks, so it must never wait for the deploy:
+# a run that waited for Render while Render waited for it would block every deploy (found
+# 22 Dec 2026, v1.86.0). Each run probes once and ends:
+#   1. the API's /health version against main's version.json. Behind main is "deploy pending"
+#      for the first 60 minutes after main's latest commit, and a FAILURE after that;
 #   2. /health/ready: the database answers;
 #   3. the web site serves the app, and its /api rewrite reaches the API (a JSON reply);
-#   4. a warning if the API runs with APP_ENV other than staging (runbook 09 §2 step 5).
-# The URLs are repository variables FWT_DEMO_API_URL and FWT_DEMO_WEB_URL, with the current
-# services as defaults.
+#   4. a warning if the API's APP_ENV isn't staging (runbook 09 §2 step 5).
+# Until main's latest commit is 60 minutes old every run only reports, never fails: a failed run
+# on that commit would stop Render from deploying it (even a fix). After that, the runs every 20
+# minutes raise the alarm.
+# It signs in to nothing and sends no data. The URLs are repository variables FWT_DEMO_API_URL
+# and FWT_DEMO_WEB_URL, with the current services as defaults.
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  schedule:
+    - cron: "*/20 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -29,44 +36,41 @@ jobs:
   check:
     name: Check the Render demo
     if: >-
-      (github.event_name == 'workflow_dispatch') ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' &&
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 10
     env:
       API: ${{ vars.FWT_DEMO_API_URL || 'https://field-worker-tracker-2.onrender.com' }}
       WEB: ${{ vars.FWT_DEMO_WEB_URL || 'https://field-worker-tracker-1.onrender.com' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: main
+          fetch-depth: 1
 
       - name: Check the demo
         run: |
           set -uo pipefail
           want=$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')
+          age_min=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 60 ))
           newer_or_same() { [ "$(printf '%s\n%s\n' "$want" "$1" | sort -V | head -n1)" = "$want" ]; }
           fails=0
           note() { echo "$1" | tee -a report.md; }
 
-          # 1. The version (Render builds the Docker image after the push: several minutes).
-          end=$((SECONDS + 1500)) have='' env=''
-          while :; do
-            body=$(curl -s -m 90 "$API/health" || true)
-            have=$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read()).get("version",""))' <<< "$body" 2> /dev/null || true)
-            env=$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read()).get("environment",""))' <<< "$body" 2> /dev/null || true)
-            if [ -n "$have" ] && newer_or_same "$have"; then break; fi
-            [ "$SECONDS" -ge "$end" ] && break
-            sleep 30
-          done
+          # 1. The version (one request; a sleeping free instance wakes on it).
+          body=$(curl -s -m 90 "$API/health" || true)
+          field() { python3 -c "import json,sys; print(json.loads(sys.stdin.read()).get('$1',''))" <<< "$body" 2> /dev/null || true; }
+          have=$(field version) env=$(field environment)
           if [ -n "$have" ] && newer_or_same "$have"; then
-            note "- version: ok, the API runs $have (this commit: $want)"
+            note "- version: ok, the API runs $have (main: $want)"
+          elif [ -n "$have" ] && [ "$age_min" -lt 60 ]; then
+            note "- version: deploy pending, the API runs $have, main is $want (merged $age_min min ago)"
           else
-            note "- version: FAILED, the API runs '${have:-no answer}' after 25 minutes, expected $want or newer (Render dashboard › field-worker-tracker-2 › Events/Logs)"
+            note "- version: FAILED, the API runs '${have:-no answer}', main is $want (merged $age_min min ago; Render dashboard › field-worker-tracker-2 › Events)"
             fails=1
           fi
 
@@ -86,5 +90,10 @@ jobs:
             echo "::warning::The Render demo API runs with APP_ENV=$env, not staging"
           fi
 
-          { echo "## Render demo: $([ $fails = 0 ] && echo ok || echo FAILED)"; echo; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
+          result=$([ $fails = 0 ] && echo ok || echo FAILED)
+          { echo "## Render demo: $result"; echo; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
+          if [ $fails != 0 ] && [ "$age_min" -lt 60 ]; then
+            echo "::warning::Render demo check found a problem (report only for the first 60 minutes after a merge, so the deploy is never blocked)"
+            exit 0
+          fi
           exit $fails

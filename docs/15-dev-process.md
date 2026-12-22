@@ -48,7 +48,7 @@ Corrections that repeat become rules or skills (`.agents/`).
 - Docs and changelog updated; ADR if a design choice was made.
 
 ## 7. CI pipeline (GitHub Actions)
-On every PR: install with `uv`; `ruff check` and `ruff format --check`; `pyright`; `import-linter`; `alembic upgrade head` on a PostGIS service container then `alembic check` (models match migrations); unit tests for `rules/`; OpenAPI export and diff (flag mobile-contract changes); web `tsc`, lint and build; dependency and secret scans. On merge to `main`: build images, deploy to staging. Production deploy: manual approval, snapshot first.
+On every PR: install with `uv`; `ruff check` and `ruff format --check`; `pyright`; `import-linter`; `alembic upgrade head` on a PostGIS service container then `alembic check` (models match migrations); the backend tests, including the **golden-month test** (`docs/testing/golden-month.md`: a whole payroll month through the real API against hand-worked hours and money); OpenAPI export and diff (flag mobile-contract changes); web `tsc`, lint and build; dependency and secret scans. On merge to `main`: Render deploys the demo and *Render demo check* verifies it. The client's server: tagged releases by hand (runbook 13, DEC-91).
 
 ## 8. Environments
 local (docker-compose) -> staging (client demos, anonymized/fictional data) -> production. Promote the same image. Feature flags for unfinished work.
