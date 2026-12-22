@@ -4,10 +4,10 @@ Backend (FastAPI + PostgreSQL/PostGIS) and a web dashboard (React) that plan fie
 
 ## How to work
 1. The system is built **phase by phase** (`docs/phases/README.md`). One phase per conversation. Use the `start-phase` skill.
-2. Read, in order: this file, `.agents/rules/*`, the phase file, and **only** the files in its Context section.
+2. Read, in order: this file, **`docs/SYSTEM-MAP.md`** and **section 0 of `docs/status/PROJECT-STATUS.md`** (every session), `.agents/rules/*`, the phase file, and **only** the files in its Context section.
 3. Ask questions, then plan, then **wait for approval** before writing files.
 4. Work on a branch, open a pull request, never merge. Use `finish-phase` when done.
-5. Documentation is part of every change. Record design decisions as ADRs (`write-adr`). Before adding any dependency use `add-dependency`.
+5. Documentation is part of every change. A change to a flow, a module's tables, a scheduled job, an event listener or where a rule lives updates `docs/SYSTEM-MAP.md` in the same PR. Record design decisions as ADRs (`write-adr`). Before adding any dependency use `add-dependency`.
 6. The client requirements (`docs/reference/field_workforce_system_requirements.md`) and the decision register (`docs/decisions/decision-register.md`) are the source of truth. If documents disagree, stop and ask. Never change a requirement silently.
 7. Items marked PROPOSED in the register are built behind a setting, never hard-coded.
 

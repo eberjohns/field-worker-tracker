@@ -6,10 +6,11 @@ The single index of the docs. Where things stand today, and what's next: [`statu
 
 **New developer**
 1. Root [`README.md`](../README.md): run it locally.
-2. [`status/PROJECT-STATUS.md`](status/PROJECT-STATUS.md): owner confirmations, what's built, the queue, open questions.
-3. `AGENTS.md` and `.agents/rules/` (conventions), then [15 dev-process](15-dev-process.md) (batches, PRs, checks).
-4. [01 product overview](01-product-overview.md), [13 architecture](13-architecture.md), [07 data model](07-data-model.md), [08 API](08-api-spec.md).
-5. [`decisions/`](decisions/README.md): ADRs and the decision register.
+2. [`SYSTEM-MAP.md`](SYSTEM-MAP.md): how the system fits together (modules, flows, tables, jobs, where each rule lives, the country model).
+3. [`status/PROJECT-STATUS.md`](status/PROJECT-STATUS.md): §0 the handover, then owner confirmations, what's built, the queue, open questions.
+4. `AGENTS.md` and `.agents/rules/` (conventions), then [15 dev-process](15-dev-process.md) (batches, PRs, checks).
+5. [01 product overview](01-product-overview.md), [13 architecture](13-architecture.md), [07 data model](07-data-model.md), [08 API](08-api-spec.md).
+6. [`decisions/`](decisions/README.md): ADRs and the decision register.
 
 **Client**
 1. **v1.1 documents** (30 Nov 2026, for PDF): [SRS](v1.1/srs-v1.1.md), [architecture](v1.1/architecture-v1.1.md), [database schema](v1.1/database-schema-v1.1.md). They replace the v1.0 PDFs.
