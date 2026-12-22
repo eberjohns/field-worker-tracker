@@ -9,4 +9,4 @@ One file per release delivered to the client's server: `vX.Y.Z.md`, written **fo
 
 | Release | Date | Summary |
 |---|---|---|
-| (none yet) | | The client's server runs v1.83.0, deployed automatically before the release process (22 Dec 2026). |
+| [v1.88.0](v1.88.0.md) (release 1.0) | 22 Dec 2026 (prepared) | Report downloads work again: the export 500s and the downloaded web page. Previous: v1.83.0, deployed automatically before the release process. |

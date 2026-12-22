@@ -26,19 +26,12 @@ These checks are in `fixtures.ts`. The only console message it ignores is the br
 - **before:** from `main`;
 - **after:** from the branch, the same test's `test-results/screens/` files.
 
-## Known failures (release 1)
-`reports.spec.ts` ends as an **expected failure** while either of two report export bugs shows. Both are on the client's server:
-1. **In the docker image every export answers 500** ("An unexpected error occurred"), since 2 Dec 2026 (8c6a685).
-   - The API runs as an unprivileged user.
-   - The file storage adapter (`backend/src/fw/adapters/storage/local.py`) always creates a fallback folder inside the code directory, `/app/src/storage`, which that user can't write to. The result is a `PermissionError`.
-   - CI sees this one.
-2. **Where the export works** (the API run from source, as on a PC), it answers `download_url` = `/exports/<id>/download`, without `/api/v1` (`backend/src/fw/modules/reports/service.py`). The page then saves the web app's `index.html` under the report's name. This dates from 16 Nov 2026.
+## Known bugs
+A test that meets a known bug, to be fixed in a named release, may allow exactly those failed requests: `knownBugs.allow.push(/^API 500: POST \/api\/v1\/.../)` in the test, from `fixtures.ts`. It then ends with `test.fail(true, "<the bug, the release>")` once everything else is checked. Remove both with the fix.
 
-**How the test handles them:**
-- **Allowed:** the 500s on `POST /api/v1/reports/<key>/export` (`knownBugs.allow` in `fixtures.ts`).
-- **Checked first:** everything else. Any other failure fails the test outright.
-
-Release 1 fixes both. It then removes the `knownBugs` line, the `known` list and the `test.fail` at the end.
+None are allowed now. The reports test used this until release 1.0 fixed two export bugs found by it:
+- the 500s from the docker image's storage folder;
+- the download link without `/api/v1`.
 
 ## The database
 The tests change it: they approve a day, add an employee and approve last month's payroll. Approving the month locks it, so the suite needs a **freshly prepared** database. A second run on the same one fails at the payroll test, with a message saying so.

@@ -1,7 +1,7 @@
 {
   "name": "field-worker-tracker-web",
   "private": true,
-  "version": "1.87.2",
+  "version": "1.88.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

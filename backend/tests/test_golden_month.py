@@ -859,7 +859,8 @@ async def _every_report(
                 failures.append(f"{spec.key}.{fmt}: {res.status_code} {res.text[:200]}")
                 continue
             export = res.json()
-            file = await c.get(f"/api/v1/exports/{export['id']}/download", headers=admin)
+            # As the page does: follow download_url as it is (release 1.0).
+            file = await c.get(export["download_url"], headers=admin)
             if file.status_code != 200 or not file.content:
                 failures.append(f"{spec.key}.{fmt}: download {file.status_code}")
                 continue

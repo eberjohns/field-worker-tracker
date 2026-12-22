@@ -98,6 +98,17 @@ def _json_safe(value: Any) -> Any:
     return str(value)
 
 
+# The links the web follows as they are (no prefix added there): always the full API path. A
+# link without /api/v1 reaches the web server, which answers with the app's own page, saved
+# under the report's name (release 1.0, 22 Dec 2026).
+def export_download_url(export_id: UUID) -> str:
+    return f"/api/v1/exports/{export_id}/download"
+
+
+def generated_report_download_url(report_id: UUID) -> str:
+    return f"/api/v1/generated-reports/{report_id}/download"
+
+
 class ReportService:
     """Service orchestrating report executions, exports, and history snapshots."""
 
@@ -237,7 +248,7 @@ class ReportService:
                 report_key=export.report_key,
                 format=export.format,
                 status=export.status,
-                download_url=f"/exports/{export.id}/download",
+                download_url=export_download_url(export.id),
                 file_name=export.file_name,
                 file_size_bytes=export.file_size_bytes,
                 created_at=export.created_at,
@@ -264,7 +275,7 @@ class ReportService:
         if current_user.role != "ADMIN" and export.requested_by_user_id != current_user.id:
             raise AppError(code="FORBIDDEN", message="Access denied", status_code=403)
 
-        dl_url = f"/api/v1/exports/{export.id}/download" if export.status == "COMPLETED" else None
+        dl_url = export_download_url(export.id) if export.status == "COMPLETED" else None
         return ReportExportResponse(
             id=export.id,
             report_key=export.report_key,
@@ -519,7 +530,7 @@ class ReportService:
                     generated_by=r.generated_by,
                     generated_at=r.generated_at,
                     file_size_bytes=r.file_size_bytes,
-                    download_url=f"/api/v1/generated-reports/{r.id}/download",
+                    download_url=generated_report_download_url(r.id),
                 )
             )
 

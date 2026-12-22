@@ -273,10 +273,12 @@ async def test_excel_export_and_inspection(client: AsyncClient, db_session: Asyn
     exp_data = exp_resp.json()
     export_id = exp_data["id"]
     assert exp_data["status"] == "COMPLETED"
+    # The page follows download_url as it is: it must be the full API path (release 1.0).
+    assert exp_data["download_url"] == f"/api/v1/exports/{export_id}/download"
 
     # Download export file
     dl_resp = await client.get(
-        f"/api/v1/exports/{export_id}/download",
+        exp_data["download_url"],
         headers={"Authorization": f"Bearer {adm_token}"},
     )
     assert dl_resp.status_code == 200
@@ -311,9 +313,10 @@ async def test_pdf_export_daily_attendance(client: AsyncClient, db_session: Asyn
     )
     assert exp_resp.status_code == 202
     exp_id = exp_resp.json()["id"]
+    assert exp_resp.json()["download_url"] == f"/api/v1/exports/{exp_id}/download"
 
     dl_resp = await client.get(
-        f"/api/v1/exports/{exp_id}/download",
+        exp_resp.json()["download_url"],
         headers={"Authorization": f"Bearer {adm_token}"},
     )
     assert dl_resp.status_code == 200
