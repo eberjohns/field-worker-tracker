@@ -1,6 +1,23 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.88.0] - 2026-12-22
+
+Release 1.0 for the client (`docs/releases/v1.88.0.md`).
+
+### Fixed
+- **Report exports answered 500 in the docker image** (since 2 Dec 2026, 8c6a685). This is the client's "An unexpected error occurred", and it affected the Render demo too.
+  - **Cause:** the local storage adapter created a second "fallback" folder next to the code (`/app/src/storage`) and copied every file there. The image's unprivileged API user can't create that folder.
+  - **Fix:** the old folder is now only read, for files saved there before 16 Nov 2026 (`LEGACY_DIR`), and never created or written.
+  - **Also fixed by this:** the month-end reports stored at payroll approval, which failed the same way.
+- **The Reports page saved the web page instead of the file** (since 16 Nov 2026). A finished export answered `download_url` without `/api/v1`.
+  - **Fix:** both links the server builds now come from one helper, `export_download_url` / `generated_report_download_url`. I checked: every other link the web builds already has `/api/v1`.
+
+### Tests
+- **New tests:** `test_local_storage.py` checks that saving never creates or writes the old folder, even where creating it would be refused, and that old files are still found.
+- **The export tests and the golden month now follow `download_url` as the page does,** instead of building the URL themselves. That is how the wrong link went unnoticed.
+- **The reports e2e test no longer allows the known failures:** all 32 files must be the format asked for.
+
 ## [1.87.2] - 2026-12-22
 
 ### Tests

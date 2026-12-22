@@ -13,20 +13,8 @@ const MAGIC: Record<string, (b: Buffer) => boolean> = {
 };
 const BUTTON: Record<string, string> = { xlsx: "Export Excel", csv: "Export CSV", pdf: "Export PDF" };
 
-test("every report downloads in every format", async ({ page, knownBugs }) => {
+test("every report downloads in every format", async ({ page }) => {
   test.setTimeout(900_000);
-  // KNOWN BUGS (release 1, "report download fails"; found by this test on 22 Dec 2026). Both
-  // are on the client's server. Release 1 fixes them and removes this block and the end check.
-  // 1. In the docker image (since 2 Dec, 8c6a685) the API runs as an unprivileged user, and
-  //    the file storage adapter always creates a fallback folder in the code directory
-  //    (adapters/storage/local.py, /app/src/storage): PermissionError, so every export
-  //    answers 500 ("An unexpected error occurred").
-  // 2. Where the export works (running from source), it answers download_url
-  //    "/exports/<id>/download" without "/api/v1" (reports/service.py), so the page saves the
-  //    web app's index.html under the report's name.
-  knownBugs.allow.push(/^API 500: POST \/api\/v1\/reports\/[a-z-]+\/export$/);
-  const known: string[] = [];
-
   await page.goto("/reports");
   await settle(page);
   await shot(page, "40-reports");
@@ -51,11 +39,6 @@ test("every report downloads in every format", async ({ page, knownBugs }) => {
       const download = page.waitForEvent("download", { timeout: 60_000 }).catch(() => null);
       await button.click();
       const res = await exported;
-      if (res.status() === 500) {
-        known.push(`${key}.${fmt}: export 500`);
-        await expect(button).toBeEnabled();
-        continue;
-      }
       const file = await download;
       if (!file) {
         const error = await page.locator(".text-rose-700, .text-red-700, [role=alert]").allTextContents();
@@ -64,17 +47,13 @@ test("every report downloads in every format", async ({ page, knownBugs }) => {
       }
       const body = await readFile(await file.path());
       if (MAGIC[fmt](body)) files += 1;
-      else if (body.subarray(0, 15).toString().toLowerCase() === "<!doctype html>") known.push(`${key}.${fmt}: web page saved`);
       else failures.push(`${key}.${fmt}: not a ${fmt} file (${body.length} bytes): ${body.subarray(0, 160).toString()}`);
       await expect(button).toBeEnabled();
     }
     await shot(page, `41-report-${String(i + 1).padStart(2, "0")}-${key}`);
   }
-  console.log(`${files} report files downloaded from ${total} reports; ${known.length} known-bad`);
+  console.log(`${files} report files downloaded from ${total} reports`);
   expect(failures, "report exports that failed").toEqual([]);
-  if (known.length) {
-    // Everything else passed: an expected failure, until release 1.
-    test.fail(true, "Known bugs, release 1: report exports (storage folder, download URL)");
-    throw new Error(`Known report export bugs: ${known.join("; ")}`);
-  }
+  // Every format of every report (32 files on 22 Dec 2026).
+  expect(files).toBeGreaterThanOrEqual(30);
 });

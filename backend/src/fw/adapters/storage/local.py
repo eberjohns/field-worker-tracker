@@ -37,6 +37,10 @@ class FileStoragePort(Protocol):
         ...
 
 
+# backend/storage in a checkout; /app/src/storage in the image (read only, see __init__).
+LEGACY_DIR = (Path(__file__).resolve().parents[3] / "storage").resolve()
+
+
 class LocalStorageAdapter:
     """Stores files on the local filesystem."""
 
@@ -52,10 +56,11 @@ class LocalStorageAdapter:
             self.base_dir = p.resolve()
         self.base_dir.mkdir(parents=True, exist_ok=True)
 
-        # Fallback dir (backend/storage) in case server is executed from backend/
-        backend_dir = Path(__file__).resolve().parents[3]
-        self.fallback_dir = (backend_dir / "storage").resolve()
-        self.fallback_dir.mkdir(parents=True, exist_ok=True)
+        # Where files went when the server was started from backend/ before the path was
+        # anchored (16 Nov 2026). Only read, for those old files: never created or written. In the
+        # docker image it is /app/src/storage, which the unprivileged API user can't create, so
+        # creating it made every save fail (release 1.0, 22 Dec 2026).
+        self.fallback_dir = LEGACY_DIR
 
     def _find_path(self, file_ref: str) -> Path | None:
         normalized_rel = file_ref.lstrip("/\\").replace("\\", "/")
@@ -79,13 +84,6 @@ class LocalStorageAdapter:
 
         target_path.parent.mkdir(parents=True, exist_ok=True)
         target_path.write_bytes(content)
-
-        # Also mirror to fallback_dir if distinct to guarantee discovery
-        if self.fallback_dir != self.base_dir:
-            fallback_target = (self.fallback_dir / normalized_rel).resolve()
-            if str(fallback_target).startswith(str(self.fallback_dir)):
-                fallback_target.parent.mkdir(parents=True, exist_ok=True)
-                fallback_target.write_bytes(content)
 
         size_bytes = len(content)
         sha256_hash = hashlib.sha256(content).hexdigest()
