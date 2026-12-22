@@ -11,8 +11,10 @@ export default defineConfig({
     port: 5173,
     host: true,
     proxy: {
+      // FW_API_PROXY: another API address (the end-to-end tests' local run, e2e/README.md).
+      // `vite preview` uses the same proxy.
       "/api": {
-        target: "http://localhost:8000",
+        target: process.env.FW_API_PROXY ?? "http://localhost:8000",
         changeOrigin: true,
       },
     },

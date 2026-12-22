@@ -226,5 +226,5 @@ The life of a working day, from setup to the archive. Each step names its code, 
 | what a phone receives | `sync/` and `docs/mobile/` (a contract change needs the owner's approval) |
 | a timed job | `fw/worker.py` and `job_summary.py`; runbook 11 §3 for the deploy summary |
 | a report | `reports/registry.py`, `reports/handlers/`, `reports/formatters/`; doc 12 |
-| a screen | `web/src/features/<area>/` and `web/src/routes/`; doc 10 |
+| a screen | `web/src/features/<area>/` and `web/src/routes/`; doc 10; its Playwright test in `web/e2e/` |
 | the database | a migration (`.agents/skills/db-migration`), doc 07 |

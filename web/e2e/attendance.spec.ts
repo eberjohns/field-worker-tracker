@@ -1,0 +1,40 @@
+import { test, expect, authFile, shot, settle } from "./fixtures";
+
+// Engineer 2901 reviews a day from their own crew chain (DEC-10, DEC-57). The demo leaves the
+// last 7 days waiting for review (runbook 07 §4 step 6), inside the page's default range.
+test.use({ storageState: authFile("engineer") });
+
+test("engineer approves an attendance day", async ({ page }) => {
+  await page.goto("/attendance");
+  await settle(page);
+  await page.getByRole("button", { name: /Needs Review/ }).click();
+  await settle(page);
+  await shot(page, "20-attendance-needs-review");
+
+  const rows = page.locator("tbody tr");
+  await expect(rows.first()).toBeVisible();
+  const count = Math.min(await rows.count(), 15);
+  const approve = page.getByRole("button", { name: "Approve", exact: true });
+  let opened = false;
+  for (let i = 0; i < count && !opened; i++) {
+    await rows.nth(i).click();
+    await page.getByRole("button", { name: /Review & Comments/ }).click();
+    // A day outside the engineer's crew chain is read-only: try the next one.
+    if (await approve.isVisible()) {
+      opened = true;
+    } else {
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: /close/i }).first().click({ trial: false }).catch(() => {});
+    }
+  }
+  expect(opened, "a day the engineer may decide").toBe(true);
+  await page.getByPlaceholder(/Decision comment/).fill("Checked with the supervisor (e2e).");
+  await shot(page, "21-attendance-decision");
+  const decided = page.waitForResponse(
+    (r) => /\/api\/v1\/attendance\/[^/]+\/decisions$/.test(r.url()) && r.request().method() === "POST",
+  );
+  await approve.click();
+  expect((await decided).status()).toBeLessThan(300);
+  await expect(page.getByText("Current: APPROVED")).toBeVisible();
+  await shot(page, "22-attendance-approved");
+});

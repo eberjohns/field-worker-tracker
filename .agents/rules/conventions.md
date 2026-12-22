@@ -9,3 +9,4 @@
 - Names: modules and files `snake_case`, classes `PascalCase`, API paths `kebab-case`, JSON fields `snake_case`.
 - Functions stay small and single-purpose. Prefer clear names over comments; comment the *why*.
 - Tests: write example-based unit tests for everything in `rules/`. The QA team owns broader testing.
+- Screens (owner, 22 Dec 2026): every change to a screen adds or updates a Playwright test in `web/e2e/` (README there), and the PR shows before and after screenshots from its `test-results/screens/`.

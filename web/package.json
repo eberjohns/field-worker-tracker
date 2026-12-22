@@ -1,14 +1,15 @@
 {
   "name": "field-worker-tracker-web",
   "private": true,
-  "version": "1.86.2",
+  "version": "1.87.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "lint": "tsc --noEmit && node scripts/check-ui-rules.mjs",
+    "lint": "tsc --noEmit && tsc -p e2e && node scripts/check-ui-rules.mjs",
     "check:ui": "node scripts/check-ui-rules.mjs",
     "test": "node --import ./scripts/register-ts.mjs --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\" \"scripts/*.test.mjs\"",
+    "e2e": "playwright test",
     "codegen:api": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
@@ -30,6 +31,7 @@
     "terra-draw-google-maps-adapter": "1.7.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@types/geojson": "^7946.0.16",
     "@types/google.maps": "3.67.0",
     "@types/node": "^22.10.1",

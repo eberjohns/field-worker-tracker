@@ -225,7 +225,7 @@ wheels = [
 
 [[package]]
 name = "field-worker-tracker-backend"
-version = "1.86.2"
+version = "1.87.2"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },

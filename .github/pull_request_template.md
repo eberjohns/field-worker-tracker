@@ -15,4 +15,5 @@
 ## How to try it
 
 ## Screenshots (UI)
+<!-- A screen change adds or updates a Playwright test (web/e2e/README.md). Put the before (main) and after (this branch) screenshots from test-results/screens/ here. -->
 
