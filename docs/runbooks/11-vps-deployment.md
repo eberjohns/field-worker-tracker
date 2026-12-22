@@ -336,14 +336,14 @@ Then tell us what failed. When the site works again, drop `fw_after_switch`.
 
 ## 3. Updating to a new version
 
-**Normally automatic.** Once §6 is set up, every merge to `main` deploys here after CI passes (GitHub Actions → Deploy staging). The deploy script:
+**By release only (owner, 22 Dec 2026).** Merges to `main` no longer deploy here: they go to the Render demo (runbook 09). This server gets **tagged releases**, by hand: GitHub Actions › **Release to the client server**, with the client's release notes; the checklist is **runbook 13**. The workflow checks the tag, the notes and CI, then runs the deploy script through the gate (§6). The deploy script:
 1. takes a backup (`predeploy/`);
 2. checks the commit is on `main` and doesn't go back past a migration;
 3. builds and starts; the migrator runs first;
 4. waits for the health checks and runs the smoke test;
 5. records the result in `.deploy/`.
 
-**The deploy summary** (owner, 16 Dec 2026). After a successful deploy, the workflow asks the gate for `status staging` every 30 seconds until the worker's first scheduler pass after the deploy has finished, for up to 10 minutes. It then adds "Scheduled jobs after the deploy" to the run's summary (Actions › Deploy staging › the run):
+**The deploy summary** (owner, 16 Dec 2026). After a successful deploy, the workflow (the shared steps in `deploy-server.yml`) asks the gate for `status staging` every 30 seconds until the worker's first scheduler pass after the deploy has finished, for up to 10 minutes. It then adds "Scheduled jobs after the deploy" to the run's summary (Actions › Release to the client server › the run):
 - `scheduler_started`: when the worker container started;
 - `first_pass`: `done` once a pass has ended after that. If it's still `waiting` after 10 minutes, the run shows a warning, but the deploy isn't failed;
 - one line per scheduled job: `ok, last success <time>, <n> successful run(s)`, `FAILED at <time>` (the JOB_FAILURE alert has the details) or `never run`;
@@ -504,7 +504,9 @@ sudo -n -u fielddev ./infra/smoke-test.sh
 
 ---
 
-## 6. Automatic deploys (GitHub Actions)
+## 6. Deploys from GitHub Actions
+
+**Since 22 Dec 2026 only by release** (runbook 13): the **Release to the client server** workflow, run by hand. The automatic **Deploy staging (automatic)** workflow is off and kept for a future staging subdomain; it never uses this server's secrets (runbook 13, last section).
 
 ### 6.1 The gate and the key (once)
 
@@ -593,8 +595,8 @@ Repository **Settings → Secrets and variables → Actions**:
 | `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` line from §6.1 |
 | `DEPLOY_PORT` | only if SSH is not on port 22 |
 
-- Until `DEPLOY_HOST` is set, Deploy staging only notes that it isn't set up.
-- **Once it is set, every merge to `main` deploys to this server.**
+- These secrets are in the GitHub **environment `staging`** (the name of this server's stack), which the release workflow uses. Until `DEPLOY_HOST` is set there, the deploy only notes that it isn't set up.
+- **Merges to `main` don't deploy here** (since 22 Dec 2026). Only *Release to the client server* does, by hand. Don't copy these secrets to the `staging-subdomain` environment.
 - The repository is public, so its Actions logs are public too. They show versions, the hostname and the smoke test, nothing secret. The full log stays on the server, in `.deploy/logs/`.
 
 ### 6.3 On the server, by hand
@@ -746,4 +748,4 @@ The smoke test checks the result from outside: the headers, one copy each; an 11
 
 §2 fixes all four.
 
-**Not tested yet:** the switch on the server itself, and a deploy over SSH. Do the first deploy with **Run workflow** on Deploy staging, after §2.
+**Not tested yet:** the switch on the server itself, and a deploy over SSH. Do the first deploy with **Run workflow** on the deploy workflow, after §2. (Done in December 2026; since 22 Dec deploys go through *Release to the client server*, runbook 13.)

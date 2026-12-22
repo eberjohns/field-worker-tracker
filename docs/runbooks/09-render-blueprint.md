@@ -7,9 +7,10 @@ The current Render deployment (owner, 25 Nov 2026):
 | Web dashboard (static site) | `field-worker-tracker-1` | its `onrender.com` URL | static |
 | Backend API (Docker web service) | `field-worker-tracker-2` | `https://field-worker-tracker-2.onrender.com` | **free** |
 
-**What Render is for (owner, 10 Dec 2026): staging / demo, demo data only.**
-- Render + Neon is a secondary environment: staging today (it deploys main by itself), a spare demo site later.
-- **The client's server** (runbook 11) runs as staging for now (DEC-84); production waits for a second hostname.
+**What Render is for (owner, 22 Dec 2026): our internal test environment, demo data only.**
+- **Every merge to `main` deploys here.** Render deploys main by itself (the services' auto-deploy; set it to *After CI checks pass* so a red main isn't deployed). The **Render demo check** workflow then confirms the new version is up, the database answers and the site's `/api` rewrite works, and warns if `APP_ENV` isn't `staging`.
+- Releases are checked here before they go to the client (runbook 13 step 2).
+- **The client's server** (runbook 11) gets tagged releases only, by hand (runbook 13).
 - **Never import real client data here.** Refresh the demo data as in section 9.
 - `APP_ENV` is `staging`, so Settings › Clear Database stays on. It is off only in production.
 

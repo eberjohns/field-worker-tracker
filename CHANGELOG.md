@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.84.0] - 2026-12-22
+
+### Changed
+- **Release process** (owner, 22 Dec 2026; runbook 13). **Merges to `main` no longer deploy to the client's server.**
+  - Merges go to the **Render demo** (demo data only), our internal test environment. Render deploys main by itself; the new **Render demo check** workflow (`demo-check.yml`) confirms, after CI, that the API runs the new version, the database answers, and the site and its `/api` rewrite work. It warns when the demo's `APP_ENV` isn't `staging`.
+  - **The client's server gets tagged releases, by hand:** the new **Release to the client server** workflow (`release-client.yml`, `workflow_dispatch`, version `vX.Y.Z`). It checks the version, the tag (or makes it on main's latest commit when that is the version), that the commit is on main, its client release notes `docs/releases/vX.Y.Z.md`, and that CI passed on it; then deploys through the server's gate as before (backup, build, migrate, smoke test, deploy summary) and publishes the GitHub Release with the notes. An existing tag can be deployed again, which is also the way back.
+  - The deploy steps (SSH, gate, deploy summary) moved, unchanged, into the reusable `deploy-server.yml`.
+  - **Deploy staging (automatic)** is off, ready for a future staging subdomain: it needs the repository variables `FWT_STAGING_AUTO_DEPLOY=on` and `FWT_STAGING_AUTO_STACK`, and its own GitHub environment `staging-subdomain`.
+- **Docs:** new runbook 13 (the release checklist: CI, the Render demo, release notes, backup, deploy, smoke test, deploy summary), `docs/releases/` (README and the client release notes template); runbooks 09 and 11, PROJECT-STATUS (§0.5, §3 with the 22 Dec plan, §5), the pilot plan, AGENTS.md and CLAUDE.md updated.
+
 ## [1.83.0] - 2026-12-17
 
 ### Documentation
