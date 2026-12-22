@@ -8,7 +8,7 @@ The current Render deployment (owner, 25 Nov 2026):
 | Backend API (Docker web service) | `field-worker-tracker-2` | `https://field-worker-tracker-2.onrender.com` | **free** |
 
 **What Render is for (owner, 22 Dec 2026): our internal test environment, demo data only.**
-- **Every merge to `main` deploys here.** Render deploys main by itself (the services' auto-deploy; set it to *After CI checks pass* so a red main isn't deployed). The **Render demo check** workflow then confirms the new version is up, the database answers and the site's `/api` rewrite works, and warns if `APP_ENV` isn't `staging`.
+- **Every merge to `main` deploys here.** Render deploys main by itself (the services' auto-deploy; set it to *After CI checks pass* so a red main isn't deployed). The **Render demo check** workflow (after each merge and every 20 minutes) checks that the demo runs main's version, the database answers and the site's `/api` rewrite works, and warns if `APP_ENV` isn't `staging`. **It never waits for the deploy:** its run is one of the commit's checks, which Render waits for. For the first 60 minutes after a merge it only reports ("deploy pending"); after that a demo still behind main, or a broken site, fails it.
 - Releases are checked here before they go to the client (runbook 13 step 2).
 - **The client's server** (runbook 11) gets tagged releases only, by hand (runbook 13).
 - **Never import real client data here.** Refresh the demo data as in section 9.

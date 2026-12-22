@@ -5,6 +5,10 @@ All notable changes. Format: Keep a Changelog. Mobile-contract changes are also 
 
 ### Tests
 - **The golden-month test** (`backend/tests/test_golden_month.py`, plan item 0.3; `docs/testing/golden-month.md`). One payroll month (Saudi Arabia, August 2026) driven through the real API: Admin setup, the phones' sign-in, password change, consent and daily uploads, day close, approvals, a leaver's deactivation, the payroll draft and its issues, a change that makes the draft out of date (refused), re-run, approval, the worker's payslip, and every report in every format it offers, with the stored month-end reports. Hours and money are checked against a hand-worked table (joiner and leaver prorated, an approved absence and short day deducted, holiday OT2 paid, unapproved OT1 not paid). Runs in CI with the backend tests, in about 25 seconds.
+### Fixed
+- **The Render demo stopped updating** after Render's auto-deploy was set to *After CI Checks Pass* (22 Dec): the Render demo check (v1.84.0) ran as a check on the merge commit and waited up to 25 minutes for the deploy, while Render waited for that check. The demo stayed on 1.84.0 after #104. The check now never waits. It runs after each merge and every 20 minutes, probes once, reports "deploy pending" for the first 60 minutes after main's latest commit, and fails only after that (runbook 09).
+
+### Tests (continued)
 - **It found a bug, left for release 1:** the Daily Attendance report computes the variation again from the time rule's site hours instead of showing the engine's. A driver's normal day shows +120 (engine 0), and a worked holiday shows 0 (engine +480). The test ends as xfailed on exactly these rows until release 1 fixes it; any other mismatch fails it.
 
 ## [1.85.0] - 2026-12-22
