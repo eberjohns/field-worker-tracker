@@ -1,6 +1,13 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.85.0] - 2026-12-22
+
+### Documentation
+- **`docs/SYSTEM-MAP.md`** (plan item 0.2): how the system fits together. It covers the modules and their tables, the import layers and the event bus (who publishes and who listens), and the main flows: employee setup, sites, schedules and day plans, phone events, attendance calculation, day close and the daily jobs, approvals, payroll draft/re-run/approve, reports and exports, archive and retention. For each flow it names the code, tables, jobs and rules, with the DECs. It also describes the country model and has a "where to change what" table. It notes one known issue for release 1: the pending visit escalation is worked out in three places.
+- **Read it every session:** `CLAUDE.md`, `AGENTS.md`, `.agents/rules/documentation.md` and the finish skill now say to read SYSTEM-MAP.md and PROJECT-STATUS §0 at the start of every session, and to update SYSTEM-MAP.md in the same PR as any change to a flow. `docs/README.md` lists it.
+- **DEC-91**, releases to the client's server (the process from v1.84.0), supersedes DEC-82's automatic deploy to staging.
+
 ## [1.84.0] - 2026-12-22
 
 ### Changed

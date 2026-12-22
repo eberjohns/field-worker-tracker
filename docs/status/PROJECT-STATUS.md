@@ -2,11 +2,11 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 22 Dec 2026, v1.84.0 (`chore/release-process`)._
+_Last updated: 22 Dec 2026, v1.85.0 (`docs/system-map`)._
 
 ## 0. Handover for the next developer (17 Dec 2026)
 
-This section is the starting point for a developer carrying on **without Claude**. The rest of the file keeps the detail: the owner's confirmations (§1), what's built (§2), the queue with every fix's history (§3), the open questions (§4), the environments (§5) and how to run things (§6).
+This section is the starting point for a developer carrying on **without Claude**. Read it with [`docs/SYSTEM-MAP.md`](../SYSTEM-MAP.md), which shows how the system fits together: modules, the main flows with their tables and jobs, where each rule lives, and the country model. The rest of the file keeps the detail: the owner's confirmations (§1), what's built (§2), the queue with every fix's history (§3), the open questions (§4), the environments (§5) and how to run things (§6).
 
 ### 0.1 Where things stand
 - **Version 1.83.0** on `main`, deployed to the client's server, `https://fieldtracker.italianplanters.com/` (`APP_ENV=staging`, DEC-84). The phone app's API is `…/api`; the app is built by another team (`docs/mobile/handover-v2.md`, contract 1.5.2).
@@ -151,8 +151,8 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 
 **The plan from 22 Dec 2026 (owner; the Claude plan extended a month).** Goal: every function correct, tested end to end, documented, and delivered to the client as tested releases. One small PR at a time from the latest main; a report after each; the owner merges before the next starts. It comes before the older items below.
 - **Phase 0, foundations:**
-  - 0.1 **release process** (`chore/release-process`, v1.84.0): merges to main go to the Render demo, with a check workflow; the client's server gets tagged releases by hand with client release notes (`docs/releases/`); release checklist runbook 13; the automatic deploy kept, off, for a future staging subdomain;
-  - 0.2 `docs/SYSTEM-MAP.md` (modules, main flows with their tables and jobs, where each business rule lives, the country model), read at the start of every session;
+  - 0.1 **release process** (#103, merged 22 Dec, v1.84.0; DEC-91; the first Render demo check passed: 1.84.0 up, database, site, `/api` rewrite, `APP_ENV` now staging): merges to main go to the Render demo, with a check workflow; the client's server gets tagged releases by hand with client release notes (`docs/releases/`); release checklist runbook 13; the automatic deploy kept, off, for a future staging subdomain;
+  - 0.2 **`docs/SYSTEM-MAP.md`** (`docs/system-map`, v1.85.0): modules and their tables, the main flows (employee setup, sites, schedules and day plans, phone events, attendance, day close, approvals, payroll, reports, archive) with their tables, jobs, events and rules linked to the DECs, and the country model. `CLAUDE.md`, `AGENTS.md`, the documentation rule and the finish skill say to read it with §0 every session and update it with any flow change;
   - 0.3 the golden-month backend test (one country, site, camp, supervisor, driver, four workers; the whole month through the real API, exact hours and money);
   - 0.4 Playwright end-to-end tests in CI (per role; screenshots as artifacts; fail on console errors). From then on every screen change adds or updates a Playwright test and puts before/after screenshots in the PR.
 - **Phase 1, release 1** (client feedback of 22 Dec): the variation sign bug (−9 h for an 8 h plan), the 3+ days escalation filter and rule, the Daily Attendance Excel download, approval only after the scheduled end plus grace; Settings side menu, sticky table headers and first column, a clearer employee search, deactivated accommodations with Reactivate.
