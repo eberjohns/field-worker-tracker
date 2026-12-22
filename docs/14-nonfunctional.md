@@ -34,12 +34,23 @@ Detailed schedule and the legal rationale: `legal/04-data-inventory-retention-DP
 - Employees leaving: kept at least 2 years after end of service (UAE labour law), then anonymised.
 
 ## 5. Backup and recovery
-- Managed PostgreSQL with **point-in-time recovery**, daily snapshots, multi-AZ.
-- Second copy in a different zone/region **inside the same legal territory**.
-- Targets (confirm with client): **RPO <= 15 min, RTO <= 4 h**.
-- Exports and archives are in the local file store today; production needs persistent storage with versioning (a temporary disk, as on Render's free plan, loses them on redeploy).
-- **Restore drill every quarter**; record the result. Backups are encrypted; keys in a managed KMS.
-- Migration safety: expand/contract, backup/snapshot before each production migration, rollback plan in the release notes.
+
+**As built (17 Dec 2026; audit REL-1).** This replaces the earlier plan for a managed database with point-in-time recovery: that was never built.
+- **One server:** the client's Contabo server (Ubuntu 24.04, 6 vCPU / 12 GB / 200 GB, shared with other modules; DEC-74, DEC-84, runbook 11). The database is PostgreSQL 16 + PostGIS in a Docker container on that server, not a managed service.
+- **Backups:** the `backup` container takes **one backup a day** (02:30 server time) of the database (`pg_dump`) and the uploaded files. Both are encrypted (gpg, AES-256) and the database copy is checked by reading it back. 14 daily and 8 weekly copies are kept, plus 5 taken before each deploy (`predeploy/`). Runbook 11 §5.
+- **Where they are:** **on the same server only** (`/opt/landscape-sme/modules/field-tracker/backups`). `BACKUP_REMOTE` (an off-server copy, runbook 11 §5.2) is not set. Losing the server or its disk loses the data and the backups together.
+- **What that means today:**
+  - **Recovery point:** up to 24 hours of entries can be lost, or more since the last deploy's backup, if the database has to be restored.
+  - **Recovery time:** a restore on the same server takes minutes to an hour (runbook 11 §5.5). If the server itself is lost there is nothing to restore from.
+  - **No point-in-time recovery** (no WAL archiving).
+- **Seen in the app** (v1.82.0): each backup records itself; the Admin dashboard shows *System needs attention* when the last backup failed or none has succeeded for 26 hours.
+- **Restore drill:** `restore.sh drill`, **monthly** and after any backup change (runbook 11 §5.4). It restores the newest copy into a scratch database and compares row counts; the live database is not touched.
+- **Open, for the client** (PROJECT-STATUS §4):
+  - an off-server copy: a storage bucket, in-country if counsel requires it (`BACKUP_REMOTE`, ready in the code);
+  - backups more often than daily, for example every 6 hours (`BACKUP_CRON`), if the disk and the cost allow;
+  - the recovery point and time the client accepts.
+- Exports and archives are in the server's file storage (`fieldtracker_dev_storage`), backed up with the files.
+- Migration safety: expand/contract, a backup before each deploy (automatic), rollback plan in runbook 11 §4.
 
 ## 6. Performance targets (500 workers, ~100 dashboard users)
 | Operation | Target (p95) |
@@ -54,25 +65,35 @@ Detailed schedule and the legal rationale: `legal/04-data-inventory-retention-DP
 Volume estimate: 500 workers x 10 h x 12 pings/h ~ 60k events/day ~ 22M/year ~ 5-6 GB/year.
 
 ## 7. Availability and operations
-Single region, multi-AZ database, at least two API instances. Zero-downtime deploys (rolling). Planned maintenance windows outside 04:00-18:00 local (workers' day). Health checks (`/health/liveness`, `/health/readiness`), alerting on failed jobs (`JOB_FAILURE`), error rate, DB connections and disk. The worker process must run alongside the API (it does not on the Render pilot yet).
+**As built:** one server, one API process, one worker process (the timed jobs), one database. There is no second server or zone. A deploy restarts the API for a few seconds, plus any migration time.
+- **Health:** `/health` (the API answers) and `/health/ready` (the database answers).
+- **Uptime monitor:** UptimeRobot checks `https://fieldtracker.italianplanters.com/health`. The owner set it up; it is not in the code. Its alerts go to the owner. `/health` doesn't check the database, so a monitor on `/health/ready` as well would catch a database outage.
+- **Failed jobs and backups:** the Admin dashboard's *System needs attention* banner (a stopped job runner, failed or late jobs and backups), and one `JOB_FAILURE` alert per failing job (v1.82.0). There is no email (it needs an SMTP account).
+- **Not monitored:** disk space, error rate, database connections.
+- Planned maintenance: outside 04:00-18:00 local (the workers' day).
 
 ## 8. Database policy summary
 Roles as in 13 section 9; connection pool sized to instances; `mobile_event_logs` and `audit_logs` append-only (triggers); a 30 s statement timeout on every app connection (`DB_STATEMENT_TIMEOUT_SECONDS`; the yearly archive and the retention purge lift it to 15 minutes for their own transaction); all FKs `RESTRICT`; migrations only through Alembic by `fw_migrator`.
 
-## 9. Indicative infrastructure cost (planning only; validate in the provider's calculator)
-Production for ~500 workers: ~USD 650-1,000 per month (two small containers, managed Postgres multi-AZ, storage/backup, load balancer/WAF, monitoring); staging adds ~250-400. Gulf regions typically cost more than US regions. Add SaaS (source control, error tracking, map tiles) ~50-200.
+## 9. Infrastructure cost
+The client's own Contabo server, shared with other modules; there is no separate hosting bill for this system. An off-server backup bucket would add a small monthly cost (storage for about 22 encrypted copies). Google Maps is billed to the client's key (runbook 08).
 
 ## 10. Accessibility and localization
 Web: keyboard navigation, focus visibility, ARIA on the scheduler, contrast. English first; structure strings for later Arabic and RTL.
 
-## 11. Hosting and database recommendation
-- **Managed PostgreSQL with PostGIS, not a self-managed VM database.**
-- **Provider: Microsoft Azure, region UAE North (Dubai)**, Azure Database for PostgreSQL flexible server with zone-redundant high availability and geo-redundant backup; UAE Central (Abu Dhabi) is the in-country recovery region (it is access-restricted: confirm with Microsoft that the subscription can use it). PostGIS is supported through the extension allow-list.
-- **Why**: in March 2026 the AWS UAE region was physically damaged and some data hosted in a single zone could not be recovered, so multi-AZ in one region is not enough; two in-country regions plus tested restores are required. Other Gulf providers (including Oracle in Dubai) were also affected by incidents, so no provider is assumed immune.
-- **Backups**: daily plus point-in-time recovery in-country; **restore drill every quarter**; an additional encrypted off-region copy only after counsel confirms it is permitted.
-- **Saudi stack**: separate, inside the Kingdom, when Saudi goes live (AWS and Azure Saudi regions were announced for late 2026; confirm availability, PostGIS support and the legal position at that time).
-- **Application hosting**: one container host in the same region as the database for the pilot; two instances behind a load balancer for production.
-- **Portability**: plain PostgreSQL + PostGIS; moving provider is a dump and restore.
-- **Pilot (as built)**: Render, with a static site for the web, one Docker web service for the API (free plan) and Render PostgreSQL (`render.yaml`, runbook 09). Not the production hosting: no worker container (the API runs the timed jobs, `RUN_SCHEDULER_IN_API`, and catches up when the free instance wakes), temporary disk, region outside the UAE.
+## 11. Hosting
+
+**As built (DEC-74, DEC-84; runbook 11):** one server for every country, the client's Contabo server at `https://fieldtracker.italianplanters.com`, running as `APP_ENV=staging` until production gets a second hostname. Rootless Docker (`docker-compose.vps.yml`): web, API, worker, migrator, PostgreSQL 16 + PostGIS, backup.
+
+**Replaced:** the earlier recommendation of Azure UAE North + UAE Central with a managed database and a separate Saudi stack (DEC-55, ADR-009) was not built. Render (runbook 09) was a demo host only.
+
+**Open, for the owner and counsel** (audit PRIV-11; PROJECT-STATUS O16):
+- the server's country (Contabo's data centre) is not recorded;
+- the legal basis for keeping Saudi workers' data on it is not decided;
+- Contabo's data-processing terms are not recorded.
+
+Until then the legal documents (`docs/legal/`) still describe the old plan; they carry a note that says so. Not legal advice.
+
+**Portability:** plain PostgreSQL + PostGIS; moving to another server is a backup and restore (runbook 11 §5.5).
 
 - Cost, backups and recovery targets: sections 5 and 9.

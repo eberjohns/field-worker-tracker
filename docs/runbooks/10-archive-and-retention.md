@@ -33,7 +33,7 @@ Archives are protected with industry-standard authenticated encryption so they c
 - **Algorithm**: **AES-256-GCM** (Galois/Counter Mode) via PyCA `cryptography`.
 - **Integrity & Authenticity**: A unique 96-bit random nonce (IV) and a 16-byte authentication tag are prepended to each archive file. Any bit flipped or tampered with renders the archive mathematically undecryptable.
 - **Checksum**: A cryptographic **SHA-256 checksum** is calculated over the encrypted binary package and recorded in `archive_records`.
-- **Key Management**: Encrypted with `ARCHIVE_ENCRYPTION_KEY` (stored in Azure Key Vault / managed KMS).
+- **Key Management**: Encrypted with `ARCHIVE_ENCRYPTION_KEY`, kept in the server's `.env` (owner-only, never committed; runbook 11 §1). Keep a copy of the key off the server too: without it the archives can't be opened.
 
 ### The key: format, generating it, rotating it
 - **Format.** Any text of 32 or more characters (staging and production refuse shorter or development values at startup). It is a passphrase, not raw key bytes: the 256-bit AES key is the SHA-256 of the text, so a random URL-safe string is the right shape. There is no salt or key ID in the file; the same text always gives the same key.
@@ -139,13 +139,11 @@ Content-Type: application/json
 
 ## 6. Disaster Recovery & Backups
 
-- **Cloud Provider**: Microsoft Azure (Flexible Server for PostgreSQL 16 + PostGIS).
-- **Primary Region**: `UAE North` (Dubai) with Zone-Redundant High Availability.
-- **Secondary Region**: `UAE Central` (Abu Dhabi) for automated in-country geo-redundant backups.
-- **Recovery Targets**:
-  - **RPO (Recovery Point Objective)**: <= 15 minutes (continuous WAL archiving).
-  - **RTO (Recovery Time Objective)**: <= 4 hours.
-- **Restore Drills**: Executed quarterly using `tools/backup_restore_drill.py`. The Phase 13 pre-go-live drill restored a full database image, validated 100% table parity across 9 tables, verified 0 invalid PostGIS geometries, and completed in **4.49 seconds**.
+**As built (17 Dec 2026, audit REL-1):** the earlier Azure plan here (two regions, a 15-minute recovery point) was never built.
+- **Server:** the client's Contabo server, one for every country; PostgreSQL 16 + PostGIS in Docker.
+- **Backups:** once a day, encrypted, on the same server (14 daily, 8 weekly, 5 before deploys). No off-server copy yet. Up to 24 hours of entries can be lost on a restore, and everything if the server is lost.
+- **Restore drill:** monthly, `restore.sh drill` on the server.
+- **Details and commands:** runbook 02 and runbook 11 §5; the open client items (an off-server copy, more frequent backups) are in doc 14 §5.
 
 ---
 
@@ -174,7 +172,6 @@ To prevent unmanaged container log files from consuming disk space and causing h
    - Each container is bounded to a maximum of 250 MB (5 files × 50 MB) before older logs are automatically rotated out.
 2. **Reverse Proxy Logs (Nginx / Caddy)**:
    - In production containers, Nginx and Caddy access and error logs stream directly to standard output (`/dev/stdout` and `/dev/stderr`), where they are captured and rotated by Docker's log driver or forwarded to Cloud Log Analytics without accumulating on disk.
-3. **Cloud Log Analytics (Azure Monitor)**:
-   - When deployed on Azure Container Apps / Azure App Service, container standard streams are ingested into **Azure Log Analytics Workspace**, which enforces centralized retention policies (default: 30–90 days interactive retention, auto-archived to storage).
+3. **Central logs**: none on the client's server. Logs stay in Docker's rotated files above (`docker compose logs`, runbook 11 §7.1).
 
 

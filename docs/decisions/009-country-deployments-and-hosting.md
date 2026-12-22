@@ -2,6 +2,8 @@
 Status: Accepted (supersedes ADR-007); the one-stack-per-country part is superseded by DEC-74 (owner, 7 Dec 2026: one server for every country)
 Date: 2026-10-30
 
+> **17 Dec 2026:** not built. The hosting part is also replaced: the system runs on the client's Contabo server (DEC-84, runbook 11) with backups on the same server (doc 14 §5). The server's country and the Saudi transfer basis are open (audit PRIV-11, PROJECT-STATUS O16).
+
 ## Context
 Saudi Arabia's data regulator published draft amendments in October 2026 proposing in-Kingdom storage of personal data, and transfers abroad need a legal basis. In March 2026 the AWS UAE region was physically damaged and some data held in one zone was permanently lost, showing that multiple zones in one region are not enough.
 

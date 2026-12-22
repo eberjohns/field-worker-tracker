@@ -58,8 +58,8 @@ Field Worker Tracker handles employee location events, work schedules, and payro
      UPDATE registered_devices SET is_active = FALSE, revoked_at = NOW() WHERE id = '<device_uuid>';
      ```
 3. **Database Compromise**:
-   - Rotate application database passwords (`fw_app`, `fw_migrator`) in Azure Key Vault and restart container pools.
-   - Restrict database firewall rules to known static IPs / private VNet endpoints.
+   - Rotate the database passwords (`fw_app`, `fw_migrator`, the Postgres owner) in the server's `.env` and restart: runbook 11 §7.3 (changing a secret).
+   - The database is not published outside the server (runbook 11 §1: only `127.0.0.1` ports); check that nothing changed that.
 
 ### Phase 3: Investigation & Scope Assessment
 Query `audit_logs` and `live_location_access_logs` to ascertain the precise perimeter of affected data:

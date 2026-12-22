@@ -1,5 +1,8 @@
 # Human actions needed (everything else is handled in the documents)
 
+> **As built (17 Dec 2026, audit PRIV-11):** the system runs on **one server for every country**, the client's Contabo server (DEC-74, DEC-84; runbook 11), with backups on the same server. The Azure UAE North + Central plan and the separate Saudi stack below were not built. **Open for the owner and counsel:** the server's country, Contabo's data-processing terms, and the legal basis for keeping Saudi workers' data on it (PROJECT-STATUS O16). Not legal advice.
+
+
 | # | Action | Why | Assigned Owner | Role & Dept | When | Status |
 |---|---|---|---|---|---|---|
 | 1 | Engage counsel in the UAE (and KSA) to review 02 to 05 and approve the notice and DPIA | Documents are drafts, not legal advice | External Counsel Liaison | Legal Counsel (UAE/KSA) | Before pilot | **In Progress** (Drafts submitted for review) |

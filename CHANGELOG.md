@@ -1,6 +1,15 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.83.0] - 2026-12-17
+
+### Documentation
+- **The docs match the real server** (pre-pilot audit REL-1, PRIV-11). Doc 14 §5, §7, §9 and §11, runbooks 01 (superseded), 02 (rewritten), 03 and 10, doc 13, DEC-55 (superseded), ADR-009 and the legal docs now say what is true: the client's Contabo server for every country, one encrypted backup a day **on the same server** (up to 24 hours of entries lost on a restore, everything if the server is lost), a monthly restore drill. The Azure plan with point-in-time recovery was never built. Open items: an off-server copy, more frequent backups, the server's country and the Saudi transfer basis.
+- **Monitoring:** UptimeRobot checks `/health`; the owner set it up, it is not in the code.
+- **User guides for the pilot** (`docs/user-guide/`): Admin; Engineer, Superintendent and Supervisor; a one-page guide for workers' phones; and the pilot plan (who, daily and weekly checks, how to report a problem, when the pilot is done).
+- **Mobile:** `handover-v2.md` §11 includes the joining and leaving month payslip note (no contract change).
+- **Handover:** `PROJECT-STATUS.md` §0 for a developer carrying on alone (state, the open High findings in order, open items, monitoring, deploy and rollback, tests, working rules), and `docs/status/open-audit-findings.md` with every open finding and its suggested fix.
+
 ## [1.82.0] - 2026-12-17
 
 ### Fixed
