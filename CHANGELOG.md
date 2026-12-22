@@ -15,7 +15,9 @@ All notable changes. Format: Keep a Changelog. Mobile-contract changes are also 
 - `@playwright/test` 1.66.1 (dev dependency, Apache-2.0). The web's `/api` proxy target can be set with `FW_API_PROXY`. `pnpm lint` also type-checks `web/e2e`.
 
 ### Found, left for release 1
-- **Every download from the Reports page saves the web page instead of the report.** A finished export answers `download_url` without `/api/v1`. This dates from 16 Nov 2026, so it is on the client's server too. The test is an expected failure on exactly that until release 1.
+- **Report exports are broken on the client's server, in two ways.** The test is an expected failure on exactly these until release 1:
+  - **In the docker image every export answers 500,** since 2 Dec 2026. The storage adapter always creates a fallback folder inside the code directory, which the unprivileged API user can't write to. This is very likely the client's "An unexpected error occurred".
+  - **Where an export works,** its `download_url` misses `/api/v1`, so the page saves the web page instead of the file. This dates from 16 Nov 2026.
 - The attendance decision comment isn't shown in the day's drawer after the decision.
 - Add Employee accepts no join date, and that person is then paid in full for earlier months. To confirm with the owner.
 

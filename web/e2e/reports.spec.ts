@@ -13,8 +13,20 @@ const MAGIC: Record<string, (b: Buffer) => boolean> = {
 };
 const BUTTON: Record<string, string> = { xlsx: "Export Excel", csv: "Export CSV", pdf: "Export PDF" };
 
-test("every report downloads in every format", async ({ page }) => {
+test("every report downloads in every format", async ({ page, knownBugs }) => {
   test.setTimeout(900_000);
+  // KNOWN BUGS (release 1, "report download fails"; found by this test on 22 Dec 2026). Both
+  // are on the client's server. Release 1 fixes them and removes this block and the end check.
+  // 1. In the docker image (since 2 Dec, 8c6a685) the API runs as an unprivileged user, and
+  //    the file storage adapter always creates a fallback folder in the code directory
+  //    (adapters/storage/local.py, /app/src/storage): PermissionError, so every export
+  //    answers 500 ("An unexpected error occurred").
+  // 2. Where the export works (running from source), it answers download_url
+  //    "/exports/<id>/download" without "/api/v1" (reports/service.py), so the page saves the
+  //    web app's index.html under the report's name.
+  knownBugs.allow.push(/^API 500: POST \/api\/v1\/reports\/[a-z-]+\/export$/);
+  const known: string[] = [];
+
   await page.goto("/reports");
   await settle(page);
   await shot(page, "40-reports");
@@ -25,11 +37,6 @@ test("every report downloads in every format", async ({ page }) => {
   expect(total, "reports in the catalog").toBeGreaterThanOrEqual(15);
 
   const failures: string[] = [];
-  // KNOWN BUG (release 1, "report download fails"; found by this test on 22 Dec 2026): a
-  // finished export answers download_url "/exports/<id>/download" without "/api/v1"
-  // (reports/service.py, export_report), so the page fetches the web app's index.html and saves
-  // it under the report's name. Every format of every report. Release 1 fixes it and removes this.
-  const known: string[] = [];
   let files = 0;
   for (let i = 0; i < total; i++) {
     await catalog.nth(i).click();
@@ -38,17 +45,26 @@ test("every report downloads in every format", async ({ page }) => {
     for (const fmt of ["xlsx", "csv", "pdf"]) {
       const button = page.getByRole("button", { name: BUTTON[fmt] });
       if ((await button.count()) === 0) continue;
-      const download = page.waitForEvent("download", { timeout: 120_000 }).catch(() => null);
+      const exported = page.waitForResponse(
+        (r) => r.url().includes(`/api/v1/reports/${key}/export`) && r.request().method() === "POST",
+      );
+      const download = page.waitForEvent("download", { timeout: 60_000 }).catch(() => null);
       await button.click();
+      const res = await exported;
+      if (res.status() === 500) {
+        known.push(`${key}.${fmt}: export 500`);
+        await expect(button).toBeEnabled();
+        continue;
+      }
       const file = await download;
       if (!file) {
         const error = await page.locator(".text-rose-700, .text-red-700, [role=alert]").allTextContents();
-        failures.push(`${key}.${fmt}: no file. ${error.join(" ").trim().slice(0, 200)}`);
+        failures.push(`${key}.${fmt}: export ${res.status()}, no file. ${error.join(" ").trim().slice(0, 200)}`);
         continue;
       }
       const body = await readFile(await file.path());
       if (MAGIC[fmt](body)) files += 1;
-      else if (body.subarray(0, 15).toString().toLowerCase() === "<!doctype html>") known.push(`${key}.${fmt}`);
+      else if (body.subarray(0, 15).toString().toLowerCase() === "<!doctype html>") known.push(`${key}.${fmt}: web page saved`);
       else failures.push(`${key}.${fmt}: not a ${fmt} file (${body.length} bytes): ${body.subarray(0, 160).toString()}`);
       await expect(button).toBeEnabled();
     }
@@ -58,7 +74,7 @@ test("every report downloads in every format", async ({ page }) => {
   expect(failures, "report exports that failed").toEqual([]);
   if (known.length) {
     // Everything else passed: an expected failure, until release 1.
-    test.fail(true, "Known bug, release 1: the report download URL misses /api/v1");
-    throw new Error(`Saved the web page instead of the file: ${known.join(", ")}`);
+    test.fail(true, "Known bugs, release 1: report exports (storage folder, download URL)");
+    throw new Error(`Known report export bugs: ${known.join("; ")}`);
   }
 });
