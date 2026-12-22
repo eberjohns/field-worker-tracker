@@ -1,0 +1,139 @@
+name: Release to the client server
+
+# The only way code reaches the client's server (owner, 22 Dec 2026; runbook 13, the release
+# checklist). By hand: Actions > Release to the client server > Run workflow (branch main),
+# version e.g. v1.90.0.
+#
+# Before anything is deployed, the workflow checks:
+#   - the version looks like vX.Y.Z;
+#   - the tag exists, or, for a new release, main's latest commit has that version in
+#     version.json (the tag is then made on it);
+#   - the tagged commit is on main, its version.json says X.Y.Z, and it holds the client's
+#     release notes, docs/releases/vX.Y.Z.md;
+#   - CI passed on that commit.
+# Then the shared deploy (deploy-server.yml) runs "deploy staging <commit>" through the server's
+# gate: backup first, build, migrate, start, smoke test, deploy summary. The client's server is
+# the "staging" stack until production gets its own hostname (DEC-84), and its secrets are in
+# the GitHub environment named "staging" (runbook 11 §6.2).
+# After a successful deploy, a GitHub Release is published with the release notes.
+# Going back to an earlier release: run it again with that release's tag; the server refuses
+# to go back past a migration (runbook 11 §4).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to deploy, e.g. v1.90.0 (an existing tag, or main's current version)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # One deploy to the client's server at a time.
+  group: deploy-client-server
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check the release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # to push a new release tag
+      actions: read # to find CI's run on the commit
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      commit: ${{ steps.check.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0 # all of main's history and its tags
+
+      - name: Check the version, the tag, the notes and CI
+        id: check
+        env:
+          INPUT: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          v="${INPUT#v}"
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$INPUT' is not a version like v1.90.0"; exit 1; }
+          tag="v$v"
+          version_at() { git show "$1:version.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])'; }
+
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            commit=$(git rev-parse "$tag^{commit}")
+            new_tag=false
+            echo "Existing tag $tag on $commit"
+          else
+            commit=$(git rev-parse origin/main)
+            have=$(version_at "$commit")
+            [ "$have" = "$v" ] || { echo "::error::No tag $tag, and main's latest commit is version $have, not $v. Release main's version, or an existing tag."; exit 1; }
+            new_tag=true
+            echo "New release $tag on main's latest commit $commit"
+          fi
+
+          git merge-base --is-ancestor "$commit" origin/main || { echo "::error::$tag ($commit) is not on main"; exit 1; }
+          [ "$(version_at "$commit")" = "$v" ] || { echo "::error::$tag points to a commit whose version.json says $(version_at "$commit")"; exit 1; }
+          git cat-file -e "$commit:docs/releases/$tag.md" 2> /dev/null \
+            || { echo "::error::docs/releases/$tag.md is missing at $commit: write the client's release notes first (runbook 13)"; exit 1; }
+
+          # CI on main runs on the push of the merge commit.
+          ci=$(gh api "repos/$REPO/actions/runs?head_sha=$commit&event=push&per_page=50" \
+                 --jq '[.workflow_runs[] | select(.name == "CI")] | sort_by(.created_at) | last | .conclusion // "none"')
+          [ "$ci" = "success" ] || { echo "::error::CI on $commit is '$ci', not success (runbook 13 step 1)"; exit 1; }
+
+          if [ "$new_tag" = true ]; then
+            git tag "$tag" "$commit"
+            git push origin "refs/tags/$tag"
+            echo "Tagged $tag"
+          fi
+          {
+            echo "tag=$tag"
+            echo "commit=$commit"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "## Release $tag"
+            echo
+            echo "Commit \`$commit\`, CI passed, notes: \`docs/releases/$tag.md\`$([ "$new_tag" = true ] && echo ', tag made now')."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy
+    needs: prepare
+    uses: ./.github/workflows/deploy-server.yml
+    with:
+      environment: staging # the client's server (runbook 11 §6.2)
+      stack: staging
+      commit: ${{ needs.prepare.outputs.commit }}
+      title: Client server release ${{ needs.prepare.outputs.tag }}
+    secrets: inherit
+
+  publish:
+    name: Publish the GitHub Release
+    needs: [prepare, deploy]
+    if: needs.deploy.outputs.deployed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+
+      - name: Publish ${{ needs.prepare.outputs.tag }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already published (a redeploy)."
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "docs/releases/$TAG.md"
+          fi

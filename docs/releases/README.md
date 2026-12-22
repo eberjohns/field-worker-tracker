@@ -1,0 +1,12 @@
+# Release notes for the client
+
+One file per release delivered to the client's server: `vX.Y.Z.md`, written **for the client's users**, not for developers. The developer's history stays in `CHANGELOG.md`.
+
+- The **Release to the client server** workflow refuses to deploy a version without its file here, and publishes the file as the GitHub Release once the deploy succeeds (runbook 13).
+- Copy [`TEMPLATE.md`](TEMPLATE.md). Write in plain words: what people will see, what changed in how they work, and what they must do. Name screens as the user guides do (`docs/user-guide/`).
+- **The repository is public:** no worker names, salaries, client file contents, hostnames beyond the site's address, or screenshots with personal data. Use Tally IDs if an example needs one.
+- A release covers every change since the previous release to the client, not only the last PR. `git log --oneline v<previous>..v<this>` and the CHANGELOG sections between the two versions list them.
+
+| Release | Date | Summary |
+|---|---|---|
+| (none yet) | | The client's server runs v1.83.0, deployed automatically before the release process (22 Dec 2026). |

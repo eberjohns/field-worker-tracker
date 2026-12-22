@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 17 Dec 2026, v1.83.0 (`docs/pilot-handover`)._
+_Last updated: 22 Dec 2026, v1.84.0 (`chore/release-process`)._
 
 ## 0. Handover for the next developer (17 Dec 2026)
 
@@ -42,11 +42,13 @@ Also low but known: `test_migration_0034_scrubs_stored_default_passwords_once` f
 - **Not monitored:** disk space, error rate. No email (it needs an SMTP account).
 
 ### 0.5 Deploying and rolling back
-- **Normal deploys are automatic:** merge a PR to `main`; after CI passes, GitHub Actions › **Deploy staging** runs `infra/deploy/deploy.sh` on the server through the deploy gate. It takes a backup first (`predeploy/`), refuses to go back past a migration, builds, migrates, starts, runs the smoke test, and writes a **deploy summary** (each scheduled job's status, one-off counts) in the run's page.
+- **Merges to `main` go to the Render demo** (demo data only, our internal test environment; runbook 09). Render deploys main by itself; Actions › **Render demo check** confirms the new version is up and working.
+- **The client's server gets tagged releases only, by hand** (owner, 22 Dec 2026; checklist: **runbook 13**). Actions › **Release to the client server**, version `vX.Y.Z`: it checks the tag, the client's release notes (`docs/releases/vX.Y.Z.md`) and CI, then runs `infra/deploy/deploy.sh` through the deploy gate. That takes a backup first (`predeploy/`), refuses to go back past a migration, builds, migrates, starts, runs the smoke test, and writes a **deploy summary** (each scheduled job's status, one-off counts) in the run's page. After a good deploy the GitHub Release is published with the notes.
+- **Deploy staging (automatic)** is off, ready for a future staging subdomain (runbook 13, last section).
 - **Never change the server by hand** unless the owner agrees: no SSH from development machines; the deploy pipeline is the way in (CLAUDE.md).
-- **After every merge:** open the Deploy staging run and read its summary: every job `ok`.
+- **After every merge:** read the Render demo check. **After every release:** read the release run's deploy summary: every job `ok`.
 - **Rollback** (runbook 11 §4):
-  - *No migration in the release:* deploy the previous commit with the same script (`deploy.sh deploy staging <previous commit>`), which the summary and `.deploy/history` name.
+  - *No migration in the release:* run *Release to the client server* with the previous release's tag.
   - *A migration ran:* restore the backup taken just before the deploy (runbook 11 §5.5), then deploy the previous commit; or fix forward with a new PR (often better for small problems). Decide with the owner: entries made after the backup are lost.
 - **Backups and restores:** runbook 11 §5 (daily at 02:30, the monthly `restore.sh drill`, a real restore keeps the old database renamed).
 - **Production** waits for a second hostname (DEC-84; runbook 12). The Deploy production workflow is off.
@@ -146,6 +148,16 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 **Open PRs:** the audit PR #65 (`docs/audit-2026-12-01`, findings only, v1.47.0). #61, #63, #64 and #66 are in `main`. From now on every PR branches from the latest `main` and targets `main` (owner, 2 Dec); no stacking.
 
 ## 3. What's left (the queue, in order)
+
+**The plan from 22 Dec 2026 (owner; the Claude plan extended a month).** Goal: every function correct, tested end to end, documented, and delivered to the client as tested releases. One small PR at a time from the latest main; a report after each; the owner merges before the next starts. It comes before the older items below.
+- **Phase 0, foundations:**
+  - 0.1 **release process** (`chore/release-process`, v1.84.0): merges to main go to the Render demo, with a check workflow; the client's server gets tagged releases by hand with client release notes (`docs/releases/`); release checklist runbook 13; the automatic deploy kept, off, for a future staging subdomain;
+  - 0.2 `docs/SYSTEM-MAP.md` (modules, main flows with their tables and jobs, where each business rule lives, the country model), read at the start of every session;
+  - 0.3 the golden-month backend test (one country, site, camp, supervisor, driver, four workers; the whole month through the real API, exact hours and money);
+  - 0.4 Playwright end-to-end tests in CI (per role; screenshots as artifacts; fail on console errors). From then on every screen change adds or updates a Playwright test and puts before/after screenshots in the PR.
+- **Phase 1, release 1** (client feedback of 22 Dec): the variation sign bug (−9 h for an 8 h plan), the 3+ days escalation filter and rule, the Daily Attendance Excel download, approval only after the scheduled end plus grace; Settings side menu, sticky table headers and first column, a clearer employee search, deactivated accommodations with Reactivate.
+- **Phase 2, release 2** (rules and validation): grade codes mapped from designations, accommodation required only for workers, allowed role/designation combinations, approver details on attendance, a mandatory comment beyond per-country limits, Settings › Countries, the testing setting for locations outside operating countries.
+- **Phase 3, before the pilot:** the open audit findings in §0.2's order (PERF-1 and PRIV-5 before 1 Feb, FE-4, PERF-2, TEST-4, MOB-8, the flaky migration test); every user-guide step walked on the Render demo; the docs updated to match.
 
 Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md), #65) accepted on 2 Dec. Fix order, one PR each, each from the latest main (no stacked PRs):
 
@@ -301,7 +313,7 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 - **The host nginx site** (§2.7, §8), by someone with sudo: apply `infra/host-nginx/fieldtracker.conf` to this hostname only, keeping the Certbot lines, and run `nginx -t` before the reload.
 - **Send us the teammate's `infra/init-db.sh`.** It is not in the repository; `main` uses `infra/db/init-roles.sh` for a new volume.
 - **Clear Database is on** on this server while it runs as staging (DEC-81). Decide before real client data is kept there: production on its own hostname, or this server switched to `APP_ENV=production`.
-- **GitHub secrets for Deploy staging** (§6): `DEPLOY_HOST`, `DEPLOY_USER=fielddev`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (`DEPLOY_PORT` if not 22), after the gate is installed and the key added. Every merge to main then deploys there.
+- **GitHub secrets for the client server** (§6, environment `staging`): `DEPLOY_HOST`, `DEPLOY_USER=fielddev`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (`DEPLOY_PORT` if not 22), after the gate is installed and the key added. Releases then deploy there (runbook 13).
 - **The Maps key** must allow `https://fieldtracker.italianplanters.com/*` (runbook 08).
 - **An off-server backup copy** (`BACKUP_REMOTE`) is optional, and recommended (§5.2).
 - **Render:** set `APP_ENV=staging` there (runbook 09 §2).
@@ -351,8 +363,8 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
 | Environment | What | Notes |
 |---|---|---|
 | Local | `docker compose up -d db` (repo root; container `field-worker-tracker-db-1`), backend on :8000, web on :5173, proxy on :8085 | Databases: `fw_db` (the owner's data, never reset by tools), `fw_test` (tests), `fw_perf`, `fw_demo` (scratch) |
-| Render (**staging / demo, demo data only**) | Static web `field-worker-tracker-1`; backend `https://field-worker-tracker-2.onrender.com` (free plan); managed PostgreSQL | Migrations run in the start command on the free plan (runbook 09). Google key restricted by referrer |
-| The client's server (**staging for now**) | `https://fieldtracker.italianplanters.com/` (API `…/api`); rootless Docker as `fielddev`, `/opt/landscape-sme/modules/field-tracker/field-worker-tracker`, project `field-worker-tracker`, `docker-compose.vps.yml`. Before this PR: the teammate's `docker-compose.dev.yml`, migration 0034 | Runbook 11 (switch: §2); every merge to main deploys here once the GitHub secrets are set; smoke test `infra/smoke-test.sh`; emergency Admin reset in §7.2 |
+| Render (**internal test environment, demo data only**) | Static web `field-worker-tracker-1`; backend `https://field-worker-tracker-2.onrender.com` (free plan); managed PostgreSQL | Every merge to main deploys here (Render's own auto-deploy); the Render demo check workflow verifies it. Migrations run in the start command on the free plan (runbook 09). Google key restricted by referrer. **Its `APP_ENV` is `production` (22 Dec): set it to `staging` (runbook 09 §2 step 5)** |
+| The client's server (**staging for now**) | `https://fieldtracker.italianplanters.com/` (API `…/api`); rootless Docker as `fielddev`, `/opt/landscape-sme/modules/field-tracker/field-worker-tracker`, project `field-worker-tracker`, `docker-compose.vps.yml`. Before this PR: the teammate's `docker-compose.dev.yml`, migration 0034 | Runbook 11 (switch: §2); **tagged releases only**, by hand (runbook 13, since 22 Dec 2026); smoke test `infra/smoke-test.sh`; emergency Admin reset in §7.2 |
 | Production | Waits for a second hostname (DEC-84); the Deploy production workflow is off (`FWT_PRODUCTION_DEPLOYS`) | Layout for it: runbook 12 (`docker-compose.prod.yml`, edge proxy) |
 
 ## 6. How to run things

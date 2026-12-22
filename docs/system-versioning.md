@@ -150,3 +150,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.81.2** | 2026-12-16 | `fix/payroll-joiners-leavers` | `8aa0a93` | Commit on 'fix/payroll-joiners-leavers' |
 | **v1.82.0** | 2026-12-16 | `fix/rel-job-failures-visible` | `332ee0b` | New branch 'fix/rel-job-failures-visible' |
 | **v1.83.0** | 2026-12-22 | `docs/pilot-handover` | `0e714a3` | New branch 'docs/pilot-handover' |
+| **v1.84.0** | 2026-12-22 | `chore/release-process` | `7daa35b` | New branch 'chore/release-process' |

@@ -1,0 +1,90 @@
+name: Render demo check
+
+# Our internal test environment (owner, 22 Dec 2026): the Render demo, demo data only (runbook 09).
+# Render deploys main by itself; this checks, after CI passed on a merge to main, that the demo
+# picked up the new version and still works. It signs in to nothing and sends no data:
+#   1. the API's /health reports this commit's version (or a newer one), waiting up to 25 minutes
+#      for Render's build; a sleeping free instance wakes on the first request;
+#   2. /health/ready: the database answers;
+#   3. the web site serves the app, and its /api rewrite reaches the API (a JSON reply);
+#   4. a warning if the API runs with APP_ENV other than staging (runbook 09 §2 step 5).
+# The URLs are repository variables FWT_DEMO_API_URL and FWT_DEMO_WEB_URL, with the current
+# services as defaults.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check the Render demo
+    if: >-
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      API: ${{ vars.FWT_DEMO_API_URL || 'https://field-worker-tracker-2.onrender.com' }}
+      WEB: ${{ vars.FWT_DEMO_WEB_URL || 'https://field-worker-tracker-1.onrender.com' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Check the demo
+        run: |
+          set -uo pipefail
+          want=$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')
+          newer_or_same() { [ "$(printf '%s\n%s\n' "$want" "$1" | sort -V | head -n1)" = "$want" ]; }
+          fails=0
+          note() { echo "$1" | tee -a report.md; }
+
+          # 1. The version (Render builds the Docker image after the push: several minutes).
+          end=$((SECONDS + 1500)) have='' env=''
+          while :; do
+            body=$(curl -s -m 90 "$API/health" || true)
+            have=$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read()).get("version",""))' <<< "$body" 2> /dev/null || true)
+            env=$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read()).get("environment",""))' <<< "$body" 2> /dev/null || true)
+            if [ -n "$have" ] && newer_or_same "$have"; then break; fi
+            [ "$SECONDS" -ge "$end" ] && break
+            sleep 30
+          done
+          if [ -n "$have" ] && newer_or_same "$have"; then
+            note "- version: ok, the API runs $have (this commit: $want)"
+          else
+            note "- version: FAILED, the API runs '${have:-no answer}' after 25 minutes, expected $want or newer (Render dashboard › field-worker-tracker-2 › Events/Logs)"
+            fails=1
+          fi
+
+          # 2. The database.
+          code=$(curl -s -m 60 -o ready.json -w '%{http_code}' "$API/health/ready" || echo 000)
+          if [ "$code" = 200 ]; then note "- database: ok"; else note "- database: FAILED, /health/ready answered $code"; fails=1; fi
+
+          # 3. The web site and its /api rewrite.
+          code=$(curl -s -m 60 -o index.html -w '%{http_code}' "$WEB/" || echo 000)
+          if [ "$code" = 200 ] && grep -q 'id="root"' index.html; then note "- web site: ok"; else note "- web site: FAILED ($code)"; fails=1; fi
+          type=$(curl -s -m 60 -o /dev/null -w '%{content_type}' "$WEB/api/v1/auth/login" || true)
+          if [[ "$type" == application/*json* ]]; then note "- /api rewrite: ok"; else note "- /api rewrite: FAILED, got '$type' instead of JSON (runbook 09 §4)"; fails=1; fi
+
+          # 4. The environment.
+          if [ "$env" = staging ]; then note "- APP_ENV: staging"; else
+            note "- APP_ENV: '$env', expected staging (runbook 09 §2 step 5: set it on field-worker-tracker-2)"
+            echo "::warning::The Render demo API runs with APP_ENV=$env, not staging"
+          fi
+
+          { echo "## Render demo: $([ $fails = 0 ] && echo ok || echo FAILED)"; echo; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
+          exit $fails

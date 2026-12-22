@@ -47,7 +47,7 @@ The owner sorts each report: **blocking** (people can't work or pay would be wro
 | Admin | the Dashboard: no red **System needs attention** banner; Approvals and Alerts handled |
 | Supervisors | yesterday's attendance for their crew: every planned worker present, or a comment saying why; Live Map shows today's workers |
 | Engineers | Approvals cleared; no **TO_BE_COVERED** left for today and tomorrow |
-| Owner | the Deploy staging summary after any merge (all jobs ok) |
+| Owner | after a release: the release run's deploy summary (all jobs ok) |
 
 **Every week**
 - Compare a few workers' attendance with the supervisor's own record for the week: hours, overtime, absences.
