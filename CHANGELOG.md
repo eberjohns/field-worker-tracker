@@ -1,6 +1,24 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.87.0] - 2026-12-22
+
+### Tests
+- **Web end-to-end tests with Playwright** (plan item 0.4; `web/e2e/README.md`; new workflow *E2E*, on every pull request and merge to main). The docker stack is filled with the demo data: reset, the demo workbook imported through the API (`tools/e2e/prepare_demo.py`), then the activity generator from the first day of last month. The tests cover:
+  - sign-in and the main screen, with the menu each role must and must not see, for Admin, engineer, superintendent and supervisor;
+  - Add Employee;
+  - approving an attendance day;
+  - drafting and approving last month's payroll;
+  - every report downloaded in every format.
+
+  A console error, page error or API 5xx fails a test. Screenshots of each main screen, the HTML report and failure traces are kept as the *e2e-results* artifact. From now on every screen change adds or updates a test, with before/after screenshots in the PR (conventions, PR template).
+- `@playwright/test` 1.66.1 (dev dependency, Apache-2.0). The web's `/api` proxy target can be set with `FW_API_PROXY`. `pnpm lint` also type-checks `web/e2e`.
+
+### Found, left for release 1
+- **Every download from the Reports page saves the web page instead of the report.** A finished export answers `download_url` without `/api/v1`. This dates from 16 Nov 2026, so it is on the client's server too. The test is an expected failure on exactly that until release 1.
+- The attendance decision comment isn't shown in the day's drawer after the decision.
+- Add Employee accepts no join date, and that person is then paid in full for earlier months. To confirm with the owner.
+
 ## [1.86.2] - 2026-12-22
 
 ### Tests

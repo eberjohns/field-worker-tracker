@@ -1,0 +1,70 @@
+# End-to-end tests (Playwright)
+
+Plan item 0.4 (owner, 22 Dec 2026). The web app driven in a real browser (Chromium) against a whole stack filled with the **demo data** (MOCK people, runbook 07). CI runs them on every pull request and every merge to main (`.github/workflows/e2e.yml`, check *Web end-to-end (Playwright)*).
+
+## What they cover
+| File | What |
+|---|---|
+| `auth.setup.ts` | Signs in through the login page as each web role and saves the session: Admin `ADMIN001`, engineer `2901`, superintendent `2801`, supervisor `2701` |
+| `roles.spec.ts` | Each role's main screen, with the menu items that role must and must not see (`components/layout/nav.ts`) |
+| `employees.spec.ts` | The Admin adds a worker (Add Employee) and finds them by Tally ID |
+| `attendance.spec.ts` | The engineer opens *Needs Review*, picks a day in their own crew chain, and approves it with a comment |
+| `payroll.spec.ts` | The Admin generates last month's draft (a background job), then approves it (type APPROVE) |
+| `reports.spec.ts` | Every report in the catalog, downloaded in every format it offers; each file must be the format asked for |
+
+**Every test fails on:**
+- a console error;
+- an uncaught page error;
+- an API answer of 500 or more.
+
+These checks are in `fixtures.ts`. The only console message it ignores is the browser's own line for a 4xx fetch: the app shows those itself, and the tests check the screen.
+
+**Screenshots:** each main screen is saved to `test-results/screens/` (numbered by area). CI keeps them, with the HTML report and the trace of any failure, as the **e2e-results** artifact (14 days).
+
+## The rule from now on (owner, 22 Dec 2026)
+**Every change to a screen adds or updates a Playwright test here**, and the PR shows **before and after screenshots**:
+- **before:** from `main`;
+- **after:** from the branch, the same test's `test-results/screens/` files.
+
+## Known failure (release 1)
+`reports.spec.ts` ends as an **expected failure**: every download saves the web app's page instead of the file. A finished export answers `download_url` = `/exports/<id>/download`, without `/api/v1` (`backend/src/fw/modules/reports/service.py`, `export_report`), and the page fetches that URL as it is. This has been the case since 16 Nov 2026, so it is on the client's server too.
+
+The test checks everything else first. Any other failure fails it outright. Release 1 fixes the URL and removes the `known` list and the `test.fail` at the end.
+
+## The database
+The tests change it: they approve a day, add an employee and approve last month's payroll. Approving the month locks it, so the suite needs a **freshly prepared** database. A second run on the same one fails at the payroll test, with a message saying so.
+
+The preparation, in order (CI does exactly this):
+1. `tools/reset_database.py`: the bootstrap state, with `ADMIN001`.
+2. `tools/e2e/prepare_demo.py --base-url <web>`:
+   - sets the company default password;
+   - imports the demo workbook through the API (preview, then commit);
+   - moves the four users above to the e2e password (`E2e-Pass-2026!`, or `FW_E2E_PASSWORD`).
+3. `tools/seed_demo_activity.py --from <the first day of last month> --no-payroll`: the activity (about 4 minutes).
+
+## Running them on your PC
+Use a **separate local database**, never `fw_db` (your demo data). For example `fw_e2e` in the local docker database (`docker compose up -d db`, repo root):
+
+```bash
+# once: the database and its roles
+docker exec field-worker-tracker-db-1 psql -U postgres -c "CREATE DATABASE fw_e2e"
+sed 's/fw_db/fw_e2e/g' infra/init-db.sql | docker exec -i field-worker-tracker-db-1 psql -U postgres -d fw_e2e
+
+# each time (Git Bash, repo root)
+export APP_ENV=local \
+  DATABASE_URL=postgresql+asyncpg://fw_app:fw_secret@localhost:5432/fw_e2e \
+  DATABASE_MIGRATOR_URL=postgresql+asyncpg://fw_migrator:fw_migrator_secret@localhost:5432/fw_e2e
+(cd backend && uv run alembic upgrade head && uv run python ../tools/reset_database.py)
+(cd backend && uv run uvicorn fw.main:app --port 8010) &        # the API on fw_e2e
+(cd backend && uv run python ../tools/e2e/prepare_demo.py --base-url http://localhost:8010 \
+  && uv run python ../tools/seed_demo_activity.py --from 2026-11-01 --no-payroll)
+
+cd web
+VITE_GOOGLE_MAPS_API_KEY= VITE_GOOGLE_MAPS_MAP_ID= pnpm build   # no Maps key, as in CI
+FW_API_PROXY=http://localhost:8010 pnpm exec vite preview --port 4173 &
+pnpm exec playwright install chromium                            # once
+E2E_BASE_URL=http://localhost:4173 pnpm e2e
+```
+
+- **`FW_API_PROXY`:** points the web's `/api` proxy (`vite.config.ts`, also used by `vite preview`) at that API.
+- **Results:** `pnpm exec playwright show-report test-results/report` opens the report.

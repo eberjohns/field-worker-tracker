@@ -34,6 +34,7 @@ Status: **VERIFIED** (checked), **GATE** (checked, but a compatibility test is r
 | Frontend | Tailwind CSS, shadcn/ui | VERIFIED | 2026-11-02 | Tailwind 3.4.x (active, MIT); shadcn/ui accessible headless primitives pattern |
 | Frontend | react-hook-form, zod, Recharts | VERIFIED | 2026-11-02 | react-hook-form 7.54.x / zod 3.24.x / recharts 2.15.x; active form validation & charting; MIT |
 | Frontend | date-fns & @date-fns/tz | VERIFIED | 2026-11-02 | date-fns v4 with official @date-fns/tz package for IANA time zones (Asia/Dubai, Asia/Riyadh), superseding legacy date-fns-tz |
+| Web end-to-end tests | @playwright/test 1.66.1 (dev) | VERIFIED | 2026-12-22 | Plan item 0.4 (owner, 22 Dec 2026); npm 1.66.1 (17 Dec 2026), Apache-2.0, Microsoft, releases about monthly; Chromium only, installed in CI by `playwright install --with-deps chromium`; tests in `web/e2e/` |
 | Frontend | openapi-typescript | VERIFIED | 2026-11-02 | openapi-typescript 7.13.x; generates static TS definitions from FastAPI OpenAPI JSON contract |
 | Database | PostgreSQL 16+, PostGIS 3.x | VERIFIED | 2026-11-02 | postgis/postgis:16-3.4 image; verified on Azure Database for PostgreSQL Flexible Server in UAE North |
 
