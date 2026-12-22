@@ -37,6 +37,9 @@ Prepared 30 Oct 2026 from public sources. **This is a working compliance review,
 | 14 | App-store rules | Background-location justification and privacy disclosures | Mobile team | Mobile team |
 
 ## 3. What this changes in the design
+
+> **As built (17 Dec 2026, audit PRIV-11):** the system runs on **one server for every country**, the client's Contabo server (DEC-74, DEC-84; runbook 11), with backups on the same server. The Azure UAE North + Central plan and the separate Saudi stack below were not built. **Open for the owner and counsel:** the server's country, Contabo's data-processing terms, and the legal basis for keeping Saudi workers' data on it (PROJECT-STATUS O16). Not legal advice.
+
 1. **Saudi data.** With the in-Kingdom storage direction, the plan is **a separate Saudi stack (database, storage and backups in the Kingdom) when Saudi goes live**, built from the same code and country-keyed data (decided in ADR-009). A combined cross-country dashboard would show only non-personal aggregates. The UAE stack stays on the UAE.
 2. **Backups.** Keep each country's backups in that country (UAE: second UAE region). An off-country copy (for example outside the Gulf for physical resilience) only after counsel confirms the basis; encrypt it.
 3. **Retention.** "Keep forever" for raw location history is hard to justify under storage limitation. Proposal in 04: raw location 13 months live, then encrypted archive for a fixed period, then deletion; payroll and attendance summaries longer.

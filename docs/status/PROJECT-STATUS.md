@@ -2,7 +2,74 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 17 Dec 2026, v1.82.0 (`fix/rel-job-failures-visible`)._
+_Last updated: 17 Dec 2026, v1.83.0 (`docs/pilot-handover`)._
+
+## 0. Handover for the next developer (17 Dec 2026)
+
+This section is the starting point for a developer carrying on **without Claude**. The rest of the file keeps the detail: the owner's confirmations (§1), what's built (§2), the queue with every fix's history (§3), the open questions (§4), the environments (§5) and how to run things (§6).
+
+### 0.1 Where things stand
+- **Version 1.83.0** on `main`, deployed to the client's server, `https://fieldtracker.italianplanters.com/` (`APP_ENV=staging`, DEC-84). The phone app's API is `…/api`; the app is built by another team (`docs/mobile/handover-v2.md`, contract 1.5.2).
+- **Stack:** FastAPI and async SQLAlchemy (`backend/`), React and TypeScript (`web/`), PostgreSQL 16 + PostGIS. Architecture: doc 13. Module layers are enforced by import-linter (`[tool.importlinter]` in `backend/pyproject.toml`).
+- **The source of truth:** the owner's confirmations in §1 win over the requirements doc and the v1.0 PDFs; then `docs/decisions/decision-register.md` (DEC-01 … DEC-90). If two documents disagree, ask the owner.
+- **Built:** everything in §2. The pre-pilot audit fixes done: DOC-1, PRIV-1 + SEC-1, MOB-2 + MOB-3, PAY-3, PAY-1 (overtime and paid days off), PAY-2 (joiners and leavers), contract 1.5.2, REL-2 + REL-3 (failed jobs and backups on the dashboard), and REL-1 + PRIV-11 docs (§3 item 20).
+- **For the pilot:** the user guides and the pilot plan are in [`docs/user-guide/`](../user-guide/README.md).
+
+### 0.2 Open audit findings
+All of them, with ID, suggested fix and effort, are in [`open-audit-findings.md`](open-audit-findings.md) (generated from the audit report, which has the evidence). The owner skipped the Medium and Low findings before 17 Dec. **The Critical and High ones still open, in the suggested order:**
+
+| # | ID | What | Suggested fix | Effort |
+|---|---|---|---|---|
+| 1 | **PERF-1** | The yearly purge can't finish: five foreign keys to `mobile_event_logs` have no index | A migration adding the five indexes (concurrently), with a purge test on realistic volumes. **Before 1 Feb 2027**, the first day 2025 can be purged (§3 item 21) | S |
+| 2 | **PRIV-5** (Medium, but dated) | The purge aborts while a worker's last known position points at an event of that year; events are purged by UTC year, visits and gaps by local date | Clear or move the last-known-position link before the purge; purge by the same local-date rule everywhere. **Before 1 Feb 2027**, with PERF-1 | M |
+| 3 | **FE-4** | The web never refreshes its token: users are signed out about hourly and lose unsaved work | Use `/auth/refresh` before the token expires (one refresh at a time), and keep the form state on a 401 | S–M |
+| 4 | **PERF-2** | The yearly archive builds the whole year in memory, on the event loop | Stream it in chunks, off the event loop; measure with a year of data | M |
+| 5 | **TEST-4** | Import rollback and the import error report are never tested | Tests for both | S |
+| 6 | **REL-1** (docs done) | Backups only on the same server, once a day | **Client:** an off-server bucket (`BACKUP_REMOTE`, runbook 11 §5.2, the code is ready), and backups every 6 hours if the cost is small (`BACKUP_CRON`) | S (client) |
+| 7 | **PRIV-11** (docs done) | The server's country and the Saudi transfer basis are not recorded | **Owner and counsel** (O16); then update the legal docs | decision |
+| – | **MOB-8** (Medium, queued by the owner) | `GET /mobile/me/payroll` skips the phone sign-in checks | Use the mobile auth context; a short mobile note, no contract change | S |
+
+Also low but known: `test_migration_0034_scrubs_stored_default_passwords_once` failed once in a full run and passed on re-run; find the cause (§3 item 20).
+
+### 0.3 Open items for the owner, the client and the mobile team
+- **Owner:** O1–O9 and O12–O16 in §4 (Google billing, payroll rules, onboarding with the shared password, privacy with counsel).
+- **Client:** C1–C7 in §4 (provisions, grades, legal review, shortfall and leave pay). Plus the **off-server backup** and the **recovery point** they accept (doc 14 §5).
+- **Mobile team:** M1–M5 in §4, and the checks and questions in `docs/mobile/handover-v2.md` §16–17.
+
+### 0.4 Monitoring
+- **UptimeRobot** checks `https://fieldtracker.italianplanters.com/health`. **The owner set it up; it is not in the code.** It alerts the owner when the site or the API stops answering. `/health` doesn't check the database; adding a second monitor on `/health/ready` would catch a database outage.
+- **In the app** (v1.82.0): the Admin dashboard's red **System needs attention** banner lists a stopped job runner, failed or late timed jobs, a failed or late backup, and worker-days a day close couldn't calculate. Settings › System shows every job's last success and failure.
+- **Not monitored:** disk space, error rate. No email (it needs an SMTP account).
+
+### 0.5 Deploying and rolling back
+- **Normal deploys are automatic:** merge a PR to `main`; after CI passes, GitHub Actions › **Deploy staging** runs `infra/deploy/deploy.sh` on the server through the deploy gate. It takes a backup first (`predeploy/`), refuses to go back past a migration, builds, migrates, starts, runs the smoke test, and writes a **deploy summary** (each scheduled job's status, one-off counts) in the run's page.
+- **Never change the server by hand** unless the owner agrees: no SSH from development machines; the deploy pipeline is the way in (CLAUDE.md).
+- **After every merge:** open the Deploy staging run and read its summary: every job `ok`.
+- **Rollback** (runbook 11 §4):
+  - *No migration in the release:* deploy the previous commit with the same script (`deploy.sh deploy staging <previous commit>`), which the summary and `.deploy/history` name.
+  - *A migration ran:* restore the backup taken just before the deploy (runbook 11 §5.5), then deploy the previous commit; or fix forward with a new PR (often better for small problems). Decide with the owner: entries made after the backup are lost.
+- **Backups and restores:** runbook 11 §5 (daily at 02:30, the monthly `restore.sh drill`, a real restore keeps the old database renamed).
+- **Production** waits for a second hostname (DEC-84; runbook 12). The Deploy production workflow is off.
+
+### 0.6 Running the code and the tests
+1. **Database:** `docker compose up -d db` from the repo root (container `field-worker-tracker-db-1`). Don't use `infra/docker-compose.yml` for this. `fw_db` is the owner's demo data: never run tests or tools against it.
+2. **Backend** (`backend/`, Python 3.12 with `uv`):
+   - `uv run pytest` (about 680 tests, 4 minutes). The tests switch to the `fw_test` database by themselves, then drop and rebuild it at the start of each run. Don't run two test runs at once.
+   - `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, `uv run lint-imports`, `uv run alembic check`.
+   - On Windows set `UV_LINK_MODE=copy`. Pyright may need `NODE_OPTIONS=--max-old-space-size=4096`.
+3. **Web** (`web/`, pnpm): `pnpm run lint`, `pnpm run test`, and `VITE_GOOGLE_MAPS_API_KEY= VITE_GOOGLE_MAPS_MAP_ID= pnpm run build`. On a machine short of memory: `node --import ./scripts/register-ts.mjs --test --test-concurrency=2 "src/**/*.test.ts" "src/**/*.test.tsx" "scripts/*.test.mjs"`.
+4. **After an API change:** from `backend/`, `uv run python ../tools/export_openapi.py --out openapi.json` (the repo-root tool, not `backend/tools/`), then `pnpm run codegen:api` in `web/`. CI fails when `openapi.json` is stale. If the mobile part changes (`--tag mobile`), that is a **contract change**: stop and agree it with the owner and the mobile team.
+5. **Deploy files:** `bash infra/deploy/check.sh` (set `MSYS_NO_PATHCONV=1` in Git Bash).
+6. **CI** runs all of the above plus migrations and security scans on every PR.
+
+### 0.7 Working rules
+- **One branch and one PR per change**, from the latest `main`; the owner merges. Every PR updates this file and the CHANGELOG.
+- **Versions:** the pre-commit hook (`tools/version.py auto`) bumps the version (minor on a new branch, patch after) and stages the version files. Set `backend/uv.lock`'s own version line (around line 228) to the same version by hand before committing, and use it as the CHANGELOG heading.
+- **The repository is public:** never commit real worker names, salaries, client files (`docs/reference/client-files/`, git-ignored) or secrets. Use Tally IDs in docs and tests.
+- **The phone app is another team's:** never change it here; anything that affects it gets a note in `docs/mobile/` and, for the contract, the owner's approval.
+- **Business rules the docs don't answer:** ask the owner; record the answer in §1 and the decision register.
+- The project's step-by-step skills are in `.agents/skills/` (add an endpoint, a migration, a dependency…), and the rules in `.agents/rules/`.
+
 
 ## 1. Owner confirmations (18–19 Nov 2026 and later)
 
@@ -158,21 +225,23 @@ Audit 2026-12-01 ([`reviews/audit-2026-12-01.md`](../reviews/audit-2026-12-01.md
       - **The draft:** `JOINED_IN_MONTH` and `LEFT_IN_MONTH` information lines; the breakdown shows the proration; a change to the days employed after the draft makes it out of date (PAY-3).
       - **The end date is the last working day** (owner): the deactivation dialog asks for it and cancels schedules after it; the one-off `shift_end_dates_dec90` (owner: yes) moves end dates saved by earlier deactivations back one day.
       - **Docs:** DEC-90, docs 03, 06, 07, 08, 10, 19, the import template; a mobile note (payslip values only, no contract change).
-    6. **REL-2 + REL-3** (with item 15; `fix/rel-job-failures-visible`, v1.82.0):
+    6. **REL-2 + REL-3** (with item 15; `fix/rel-job-failures-visible`, v1.82.0, #101 **merged 17 Dec**; staging deploy ok, `job backup: never run` until the first daily backup by the new image):
        - **Day close works worker by worker:** one savepoint each. A worker-day that fails is skipped and listed in one `DAY_CLOSE_INCOMPLETE` alert; the day still closes, so later days aren't blocked.
        - **One `JOB_FAILURE` alert per job:** it is updated on each failure and resolves itself on success. A failed job waits 15 minutes before its retry; *Run due jobs now* retries at once.
        - **Backups record themselves** as the job `backup` (`backup.sh`).
        - **Admin dashboard banner, System needs attention:** a stopped job runner, failed or late jobs and backups, a failed remote copy, no backup recorded (servers), and day-close leftovers. The API computes it on every load.
        - **Not done (REL-2's other suggestions):** an external uptime monitor on `/health/ready`, a disk-space check and email alerts. They stay listed for the handover.
-    7. REL-1 + PRIV-11 docs: the docs say what is true today (Contabo, one daily backup on the same server); off-server backup and data location as open client items; backups every 6 hours if the cost is small.
+    7. **REL-1 + PRIV-11 docs, user guides and the handover** (owner, 17 Dec: one PR; `docs/pilot-handover`, v1.83.0):
+       - **Docs match the server:** doc 14 §5, §7, §9, §11, runbooks 01 (superseded), 02 (rewritten), 03 and 10, doc 13, DEC-55 (superseded), ADR-009 and the legal docs say what is true: the client's Contabo server, one daily encrypted backup on the same server, a monthly restore drill, up to 24 hours of entries lost on a restore. Off-server backup, more frequent backups, the server's country and the Saudi basis are open items.
+       - **UptimeRobot** on `/health` is set up by the owner (not code): doc 14 §7, §0.4.
+       - **User guides** (`docs/user-guide/`): Admin, Engineer/Superintendent/Supervisor, a one-page worker phone guide, and the pilot plan.
+       - **`docs/mobile/handover-v2.md` §11** has the 5b payslip note folded in (no contract change).
+       - **This file:** §0, the handover, and [`open-audit-findings.md`](open-audit-findings.md).
     8. **MOB-8** (owner, 15 Dec): `GET /mobile/me/payroll` uses the phone sign-in check (revoked phone, forced password change), with a mobile note. Small PR after fix 7.
     Then: list the remaining High findings with a suggested order.
     **Owner, 16 Dec: the Claude subscription ends on 17 Dec.** Priorities until then, in order, one PR each:
-      1. fix 6 (above);
-      2. fix 7, the docs match reality: Contabo, backups on the same server, recovery steps;
-      3. user guides for the pilot (`docs/user-guide`): Admin, Engineer/Supervisor, a one-page guide for workers' phones, and a pilot plan (who, what to check each day, how to report problems);
-      4. fold the 5b payslip note into `docs/mobile/handover-v2.md`;
-      5. last, this file as a complete handover for a developer without Claude, merged before the evening of 17 Dec.
+      1. ~~fix 6~~ (#101, merged 17 Dec; staging deploy ok);
+      2.–5. ~~fix 7, the user guides, the payslip note in handover-v2, this file as the handover~~: one PR (item 7 above).
     Not in that list: MOB-8 stays queued. The remaining Medium and Low findings are skipped (owner); they stay listed in the audit report.
     Low (owner, 16 Dec): `test_migration_0034_scrubs_stored_default_passwords_once` is flaky (failed once in a full run, passed alone and on re-run). Find why and fix it; don't just re-run.
 

@@ -1,5 +1,7 @@
 # Runbook 01 - Production Deployment (UAE Stack)
 
+> **Superseded for the real server (17 Dec 2026, audit REL-1).** The Azure stack described here (managed PostgreSQL, point-in-time recovery, a 15-minute recovery point, rolling deploys) was never built. The system runs on the client's Contabo server: **deploys, rollback, backups and restores are in [runbook 11](11-vps-deployment.md)**, and what the backups really give is in doc 14 §5. Kept for history only.
+
 > **The client's server: follow [runbook 11](11-vps-deployment.md)** for its setup, deploys, updates, backups and restores, and run `infra/smoke-test.sh` after each deploy. This runbook keeps the general production rules (secrets, TLS, monitoring) and the managed-cloud plan of ADR-009.
 
 ## 1. Overview and Architecture

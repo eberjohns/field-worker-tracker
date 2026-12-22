@@ -366,7 +366,11 @@ Contract §9.1.
 - **`GET /mobile/me/payroll`:** every **approved** payslip, newest first (`[]` when none).
 - **`?period=YYYY-MM`:** one month, or `404 PAYROLL_NOT_FOUND` until it is approved. Show "Payslip not available yet for this month".
 - **Amounts and hours are exact decimal strings,** for example `"1156.19"`. Parse them as decimals and show them; never recalculate totals.
-- **A joining or leaving month** (DEC-90, 16 Dec 2026): `salary_portion` is the monthly fixed pay prorated by the calendar days employed, so it is less than the monthly salary. Show it as sent.
+- **A joining or leaving month** (DEC-90, 16 Dec 2026; no contract change):
+  - `salary_portion` is the monthly fixed pay × days employed ÷ days in the month, so it is less than the monthly salary. Example: 3,100.00 a month, joined on 10 September (21 of 30 days), gives `"2170.00"`.
+  - The hourly overtime rates are unchanged, so `ot1_amount` and `ot2_amount` are worked out as before; `gross_pay` and `net_pay` follow from these.
+  - Show the amounts as sent; never recalculate them from a monthly salary.
+  - A leaver can't sign in once deactivated (`403 ACCOUNT_DISABLED` / `ACCOUNT_INACTIVE`), so they won't see their last month's payslip in the app. Nothing for the app to do.
 - **Known gap,** being fixed on the server (audit MOB-8): this endpoint checks the sign-in but not yet the phone, so a revoked phone's access token can read the list until it expires (at most 15 minutes). Nothing for the app to change; a short note will follow when it's fixed.
 
 ## 12. Error codes the app must handle

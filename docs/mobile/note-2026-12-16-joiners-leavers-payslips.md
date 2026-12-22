@@ -1,5 +1,7 @@
 # Note for the mobile team: payslips of a joining or leaving month (16 Dec 2026)
 
+> **Folded into [`handover-v2.md`](handover-v2.md) §11 (17 Dec 2026).** Read that; this note is kept for history.
+
 **Does the app need a change? No.** No endpoint, field or error code changes; `openapi-mobile.json` and the contract (revision 1.5.2) are unchanged.
 
 ## What changes
