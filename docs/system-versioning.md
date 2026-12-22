@@ -157,3 +157,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.86.2** | 2026-12-22 | `test/golden-month` | `44689b2` | Commit on 'test/golden-month' |
 | **v1.87.0** | 2026-12-22 | `test/playwright` | `071c342` | New branch 'test/playwright' |
 | **v1.87.1** | 2026-12-22 | `test/playwright` | `519083d` | Commit on 'test/playwright' |
+| **v1.87.2** | 2026-12-22 | `test/playwright` | `2cad206` | Commit on 'test/playwright' |

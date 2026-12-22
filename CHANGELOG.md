@@ -1,7 +1,7 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
-## [1.87.0] - 2026-12-22
+## [1.87.2] - 2026-12-22
 
 ### Tests
 - **Web end-to-end tests with Playwright** (plan item 0.4; `web/e2e/README.md`; new workflow *E2E*, on every pull request and merge to main). The docker stack is filled with the demo data: reset, the demo workbook imported through the API (`tools/e2e/prepare_demo.py`), then the activity generator from the first day of last month. The tests cover:
