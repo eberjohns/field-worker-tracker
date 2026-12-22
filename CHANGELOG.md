@@ -1,7 +1,7 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
-## [1.86.0] - 2026-12-22
+## [1.86.2] - 2026-12-22
 
 ### Tests
 - **The golden-month test** (`backend/tests/test_golden_month.py`, plan item 0.3; `docs/testing/golden-month.md`). One payroll month (Saudi Arabia, August 2026) driven through the real API: Admin setup, the phones' sign-in, password change, consent and daily uploads, day close, approvals, a leaver's deactivation, the payroll draft and its issues, a change that makes the draft out of date (refused), re-run, approval, the worker's payslip, and every report in every format it offers, with the stored month-end reports. Hours and money are checked against a hand-worked table (joiner and leaver prorated, an approved absence and short day deducted, holiday OT2 paid, unapproved OT1 not paid). Runs in CI with the backend tests, in about 25 seconds.

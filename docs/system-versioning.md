@@ -154,3 +154,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.85.0** | 2026-12-22 | `docs/system-map` | `14b01ab` | New branch 'docs/system-map' |
 | **v1.86.0** | 2026-12-22 | `test/golden-month` | `314a2d5` | New branch 'test/golden-month' |
 | **v1.86.1** | 2026-12-22 | `test/golden-month` | `735dbaf` | Commit on 'test/golden-month' |
+| **v1.86.2** | 2026-12-22 | `test/golden-month` | `44689b2` | Commit on 'test/golden-month' |
