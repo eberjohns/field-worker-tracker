@@ -39,7 +39,7 @@ def refuse_pending_password_change(user: User) -> None:
 
 async def get_current_user(
     authorization: str | None = Header(None),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> User:
     """The signed-in web user: Admin, Engineer, Superintendent or Supervisor, with the
     password already changed from the company default (audit 2026-12-01 C1, H1)."""
@@ -51,7 +51,7 @@ async def get_current_user(
 
 async def get_current_user_password_pending(
     authorization: str | None = Header(None),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> User:
     """A web user who may still be on the default password: only for /auth/me,
     /auth/change-password and /auth/logout."""
@@ -62,7 +62,7 @@ async def get_current_user_password_pending(
 
 async def get_current_user_any_role(
     authorization: str | None = Header(None),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> User:
     """Token and active account only, any role: for the one phone route built on a web
     dependency (``GET /mobile/me/payroll``), so the mobile contract is unchanged."""

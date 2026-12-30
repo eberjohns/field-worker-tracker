@@ -118,7 +118,7 @@ async def list_worksites(
     offset: int = Query(0, ge=0),
     unassigned: bool = Query(False, description="Only worksites with no active supervisor"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[WorksiteResponse]:
     """List worksites in the caller's scope (DEC-57).
 
@@ -148,7 +148,7 @@ async def list_worksites(
 @router.get("/worksites/supervisor-proposals", response_model=list[WorksiteSupervisorProposal])
 async def list_worksite_supervisor_proposals(
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[WorksiteSupervisorProposal]:
     """Propose supervisors from current crews for each worksite (Admin reviews; DEC-57)."""
     return await WorksiteSupervisorProposalService.propose(session)
@@ -158,7 +158,7 @@ async def list_worksite_supervisor_proposals(
 async def check_job_number(
     job_number: str = Query(..., min_length=1, max_length=20),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> JobNumberCheck:
     """Live format and uniqueness check for the Add Worksite wizard (Admin, DEC-61)."""
     return await JobsService.check_job_number(session, job_number)
@@ -168,7 +168,7 @@ async def check_job_number(
 async def preview_job_item_checks(
     payload: JobItemChecksRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> JobItemChecks:
     """Validation panel for a job item that is not saved yet (wizard rows). Saves nothing."""
     return await JobsService.check_new_job_item(session, payload)
@@ -180,7 +180,7 @@ async def preview_job_item_checks(
 async def bulk_assign_worksite_supervisors(
     payload: WorksiteSupervisorBulkAssign,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> WorksiteSupervisorBulkAssignResult:
     """Assign the worksite/supervisor pairs Admin confirmed (all or nothing, audited)."""
     return await WorksiteSupervisorProposalService.bulk_assign(
@@ -194,7 +194,7 @@ async def bulk_assign_worksite_supervisors(
 @router.get("/job-items/destinations", response_model=list[JobItemDestination])
 async def list_job_item_destinations(
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[JobItemDestination]:
     """All active job items, for reassignment request destinations (not scoped; no costs)."""
     return await JobsService.list_destinations(session)
@@ -206,7 +206,7 @@ async def export_worksites_excel(
     country: str | None = None,
     is_active: bool | None = True,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Export worksites list with a dedicated Job_Items worksheet (Admin & Engineer only)."""
     effective_is_active = is_active if current_user.role == "ADMIN" else True
@@ -348,7 +348,7 @@ async def worksite_time_rule_options(
     job_number: str = Query(..., min_length=3),
     country: str | None = Query(None, pattern=COUNTRY_PATTERN),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[WorksiteTimeRuleOption]:
     """Active Worksites time rules a new worksite can join, same job kind first (F1, owner
     2 Dec 2026). Admin only, like creating a worksite (DEC-61)."""
@@ -359,7 +359,7 @@ async def worksite_time_rule_options(
 async def create_worksite(
     payload: WorksiteCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> WorksiteResponse:
     """Create a worksite, with its job items and supervisors if given, in one transaction.
 
@@ -377,7 +377,7 @@ async def create_worksite(
 async def get_worksite_detail(
     worksite_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> WorksiteDetailResponse:
     """Get full details of a worksite in the caller's scope (DEC-57)."""
     scope = await AccessScope.resolve(session, current_user)
@@ -396,7 +396,7 @@ async def get_worksite_detail(
 async def list_worksite_supervisors(
     worksite_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[WorksiteSupervisorRead]:
     """List supervisors assigned to a worksite in the caller's scope."""
     scope = await AccessScope.resolve(session, current_user)
@@ -414,7 +414,7 @@ async def assign_worksite_supervisor(
     worksite_id: UUID,
     payload: WorksiteSupervisorAssign,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> WorksiteSupervisorRead:
     """Assign a supervisor to a worksite (Admin; Engineer on worksites in scope)."""
     await _worksite_in_scope_or_404(session, current_user, worksite_id)
@@ -435,7 +435,7 @@ async def remove_worksite_supervisor(
     worksite_id: UUID,
     supervisor_id: UUID,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> Response:
     """Unassign a supervisor from a worksite (Admin; Engineer on worksites in scope)."""
     await _worksite_in_scope_or_404(session, current_user, worksite_id)
@@ -458,7 +458,7 @@ async def get_worksite_deactivation_impact(
     worksite_id: UUID,
     effective_date: date | None = Query(None),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     """Preview scheduling impact of deactivating a worksite (Admin only)."""
     ws = await session.get(Worksite, worksite_id)
@@ -495,7 +495,7 @@ async def deactivate_worksite(
     worksite_id: UUID,
     payload: DeactivateRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EntityLifecycleResponse:
     """Admin-only worksite deactivation with DEACTIVATE confirmation + admin password + worker schedule release."""
     if payload.confirmation_text.strip() != "DEACTIVATE":
@@ -591,7 +591,7 @@ async def reactivate_worksite(
     worksite_id: UUID,
     payload: ReactivateRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EntityLifecycleResponse:
     """Admin-only clean reactivation (Option A): sets worksite active without restoring old schedules."""
     if payload.confirmation_text.strip() != "REACTIVATE":
@@ -675,7 +675,7 @@ async def update_worksite(
     worksite_id: UUID,
     payload: WorksiteUpdate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> WorksiteResponse:
     """Update worksite metadata with optimistic locking (Admin only)."""
     return await JobsService.update_worksite(
@@ -695,7 +695,7 @@ async def get_boundary_queue(
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> BoundaryQueueResponse:
     """Get boundary setup queue with progress and unset entities (D6)."""
     norm_status = "UNSET" if status == "PENDING" else status
@@ -714,7 +714,7 @@ async def export_boundaries(
     entity_type: str | None = Query(None, pattern="^(WORKSITE|ACCOMMODATION)$"),
     polygon_format: str = Query("WKT", pattern="^(WKT|GeoJSON)$"),
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Export all worksite and accommodation boundaries as CSV or JSON."""
     items = await JobsService.export_boundaries(
@@ -767,7 +767,7 @@ async def export_boundaries(
 async def import_boundaries(
     payload: BoundaryImportRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> BoundaryImportResponse:
     """Bulk import boundaries with row-level validation and skip reporting (Admin, DEC-61)."""
     return await JobsService.import_boundaries(
@@ -783,7 +783,7 @@ async def update_worksite_boundary(
     worksite_id: UUID,
     payload: BoundaryUpdateRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> WorksiteDetailResponse:
     """Set or update worksite polygon boundary."""
     return await JobsService.update_worksite_boundary(
@@ -800,7 +800,7 @@ async def copy_boundary_from(
     worksite_id: UUID,
     payload: BoundaryCopyRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> WorksiteDetailResponse:
     """Copy boundary polygon from source worksite into this worksite."""
     return await JobsService.copy_boundary(
@@ -817,7 +817,7 @@ async def copy_boundary_to_targets(
     worksite_id: UUID,
     payload: BoundaryCopyToRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[WorksiteResponse]:
     """Copy this worksite's boundary to one or more target worksites."""
     return await JobsService.copy_boundary_to_multiple(
@@ -834,7 +834,7 @@ async def update_accommodation_boundary(
     accommodation_id: UUID,
     payload: BoundaryUpdateRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """Update accommodation camp boundary polygon."""
     await JobsService.update_accommodation_boundary(
@@ -856,7 +856,7 @@ async def create_job_item(
     worksite_id: UUID,
     payload: JobItemCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> JobItemResponse:
     """Create a job item under a worksite. The response includes its planned man-hours."""
     await _worksite_in_scope_or_404(session, current_user, worksite_id)
@@ -875,7 +875,7 @@ async def update_job_item(
     job_item_id: UUID,
     payload: JobItemUpdate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> JobItemResponse:
     """Update a job item with optimistic locking. The response includes its planned man-hours."""
     await _job_item_in_scope_or_404(session, current_user, job_item_id)
@@ -903,7 +903,7 @@ async def generate_occurrences(
     job_item_id: UUID,
     payload: GenerateOccurrencesRequest = GenerateOccurrencesRequest(),
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[JobOccurrenceResponse]:
     """Trigger occurrence generation for a job item across rolling horizon."""
     await _job_item_in_scope_or_404(session, current_user, job_item_id)
@@ -922,7 +922,7 @@ async def get_job_item_deactivation_impact(
     job_item_id: UUID,
     effective_date: date | None = Query(None),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     """Preview scheduling impact of deactivating a single job item (Admin only)."""
     item = await session.get(JobItem, job_item_id)
@@ -948,7 +948,7 @@ async def deactivate_job_item(
     job_item_id: UUID,
     payload: DeactivateRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EntityLifecycleResponse:
     """Admin-only job item deactivation with DEACTIVATE confirmation + admin password + schedule release."""
     if payload.confirmation_text.strip() != "DEACTIVATE":
@@ -1028,7 +1028,7 @@ async def reactivate_job_item(
     job_item_id: UUID,
     payload: ReactivateRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EntityLifecycleResponse:
     """Admin-only clean reactivation (Option A) of a job item (parent worksite must be active)."""
     if payload.confirmation_text.strip() != "REACTIVATE":
@@ -1094,7 +1094,7 @@ async def reactivate_job_item(
 async def get_job_item_validation(
     job_item_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> JobItemValidationResponse:
     """Get validation calculations for job item validation panel (scoped, DEC-57; audit
     2026-12-09 L1)."""
@@ -1113,7 +1113,7 @@ async def list_occurrences(
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[JobOccurrenceResponse]:
     """List job occurrences with filtering, within the caller's worksites (DEC-57).
 
@@ -1160,7 +1160,7 @@ async def list_worksite_occurrences(
     from_date: date = Query(..., description="First day of the range"),
     to_date: date = Query(..., description="Last day of the range (at most 366 days)"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> OccurrenceRangeResponse:
     """A worksite's occurrences whose window overlaps the range, and its schedule summary."""
     _check_occurrence_range(from_date, to_date)
@@ -1185,7 +1185,7 @@ async def get_worksite_calendar(
     from_date: date = Query(..., description="First day shown"),
     to_date: date = Query(..., description="Last day shown (at most 42 days: a month grid)"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> WorksiteCalendarResponse:
     """Schedule calendar of one worksite: per-day and per-item required, planned and attended
     hours, the day statuses and the period's totals (Batch 10 C). Scoped like worksite detail
@@ -1211,7 +1211,7 @@ async def list_job_item_occurrences(
     from_date: date = Query(..., description="First day of the range"),
     to_date: date = Query(..., description="Last day of the range (at most 366 days)"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> OccurrenceRangeResponse:
     """A job item's occurrences whose window overlaps the range, and its schedule summary."""
     _check_occurrence_range(from_date, to_date)
@@ -1235,7 +1235,7 @@ async def update_occurrence(
     occurrence_id: UUID,
     payload: JobOccurrenceUpdate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> JobOccurrenceResponse:
     """Update occurrence due date or status."""
     return await JobsService.update_occurrence(

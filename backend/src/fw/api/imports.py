@@ -33,7 +33,7 @@ router = APIRouter(prefix="/imports", tags=["imports"])
 @router.get("/template")
 async def download_import_template(
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> Response:
     """Download the import template (Admin only, DEC-61).
 
@@ -60,7 +60,7 @@ async def upload_workbook(
         description="Optional comma-separated list of sheet names to import (e.g. Worksites,Job_Items).",
     ),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ImportPreviewResponse:
     """Upload workbook (multipart or raw bytes) and return safe preview with field-level diffs without committing."""
     selected_sheets: list[str] | None = None
@@ -143,7 +143,7 @@ async def get_import_preview(
     limit: int = 200,
     offset: int = 0,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ImportPreviewResponse:
     """Get preview details, counts, and filtered rows for an import batch."""
     b_stmt = select(ImportBatch).where(ImportBatch.id == batch_id)
@@ -187,7 +187,7 @@ async def get_import_preview(
 async def commit_import_batch(
     batch_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ImportCommitResponse:
     """Commit an uploaded and previewed import batch in a single atomic transaction."""
     try:
@@ -209,7 +209,7 @@ async def commit_import_batch(
 async def rollback_import_batch(
     batch_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ImportRollbackResponse:
     """Rollback a committed import batch if safe."""
     try:
@@ -231,7 +231,7 @@ async def rollback_import_batch(
 async def download_error_report(
     batch_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> Response:
     """Download an Excel report of errors and warnings for a batch."""
     b_stmt = select(ImportBatch).where(ImportBatch.id == batch_id)
@@ -264,7 +264,7 @@ async def list_import_batches(
     limit: int = 50,
     offset: int = 0,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[ImportBatchRead]:
     """List history of past import batches."""
     stmt = select(ImportBatch).order_by(ImportBatch.created_at.desc()).offset(offset).limit(limit)

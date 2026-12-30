@@ -57,7 +57,7 @@ async def list_lookup_values(
     list_key: str,
     include_inactive: bool = Query(False),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[LookupValueRead]:
     """Values of a managed list (any signed-in role; codes and names only, no money).
 
@@ -82,7 +82,7 @@ async def lookup_filter_options(
     source: Literal["employees", "job_items"] = Query(...),
     worksite_id: UUID | None = Query(None, description="job_items: one worksite's items"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[LookupFilterOption]:
     """Options for a filter (owner, 1 Dec 2026): the distinct values present in the data being
     filtered, each flagged ``retired`` when the list has it deactivated. Create and edit dropdowns
@@ -107,7 +107,7 @@ async def lookup_value_usage(
     list_key: str,
     value_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LookupValueUsage:
     """What uses a value (Admin, shown in the deactivate confirm): active employees, active job
     items on active worksites, and the countries whose budget-only roles list it."""
@@ -148,7 +148,7 @@ async def add_lookup_value(
     list_key: str,
     payload: LookupValueCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LookupValueRead:
     """Add a staff type (Admin, Settings > Managed Lists). Duplicates are refused; near matches
     need ``confirm_near_match``. Grade codes are refused (422 ``GRADE_FROM_REVISION_ONLY``)."""
@@ -169,7 +169,7 @@ async def update_lookup_value(
     value_id: UUID,
     payload: LookupValueUpdate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LookupValueRead:
     """Deactivate or reactivate a staff type (Admin). Never deleted; records keep theirs.
 

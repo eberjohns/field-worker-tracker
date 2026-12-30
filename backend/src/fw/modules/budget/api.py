@@ -35,7 +35,7 @@ async def get_budget_vs_actual(
     date_to: date | None = Query(None, alias="to"),
     as_of: date | None = None,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[WorksiteBudgetVsActualItem]:
     """Planned vs actual hours and cost for all active worksites.
 
@@ -53,7 +53,7 @@ async def get_worksite_planned_vs_actual(
     date_from: date | None = Query(None, alias="from"),
     date_to: date | None = Query(None, alias="to"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> WorksiteBudgetVsActualItem:
     """Planned vs actual for one worksite, per job item and month. Hours for every role that
     can see the worksite (DEC-57); money only for Admin."""
@@ -75,7 +75,7 @@ async def preview_job_item_budget(
     worksite_id: UUID,
     payload: JobItemCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> JobItemBudget:
     """Man-hours (and, for Admin, cost) of an unsaved job item on a worksite. Saves nothing."""
     ws = await _visible_worksite_or_404(session, current_user, worksite_id)
@@ -88,7 +88,7 @@ async def preview_job_item_budget(
 async def preview_new_worksite_item_budget(
     payload: NewWorksiteBudgetPreview,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> JobItemBudget:
     """Same, for a job item of a worksite that is not saved yet (Add Worksite form)."""
     return await BudgetService.preview_item(

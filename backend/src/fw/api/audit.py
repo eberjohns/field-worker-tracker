@@ -171,7 +171,7 @@ async def list_audit_logs(
     limit: int = 50,
     offset: int = 0,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[AuditLogRead]:
     logs = await AuditService.list_logs(
         session=session,

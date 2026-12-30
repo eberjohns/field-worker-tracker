@@ -60,7 +60,7 @@ def token_is_for_device(payload: dict[str, Any], device: RegisteredDevice) -> bo
 
 async def get_mobile_auth_context(
     authorization: str | None = Header(None),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
     allow_password_change_pending: bool = False,
 ) -> tuple[User, Employee, RegisteredDevice]:
     """Validate Bearer token and ensure active device binding for mobile endpoints."""
@@ -156,7 +156,7 @@ async def get_current_mobile_worker(
 
 async def get_mobile_worker_for_password_change(
     authorization: str | None = Header(None),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> tuple[User, Employee, RegisteredDevice]:
     return await get_mobile_auth_context(
         authorization=authorization,
@@ -169,7 +169,7 @@ async def get_mobile_worker_for_password_change(
 @router.post("/auth/login", response_model=MobileLoginResponse)
 async def mobile_login(
     request: MobileLoginRequest,
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> MobileLoginResponse:
     (
         user,
@@ -198,7 +198,7 @@ async def mobile_login(
 async def mobile_change_password(
     request: MobileChangePasswordRequest,
     ctx: tuple[User, Employee, RegisteredDevice] = Depends(get_mobile_worker_for_password_change),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     user, _emp, _dev = ctx
     await SyncService.change_mobile_password(
@@ -212,7 +212,7 @@ async def mobile_change_password(
 @router.post("/auth/refresh")
 async def mobile_refresh(
     request: MobileRefreshRequest,
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     device = await _device_for_refresh(session, request.refresh_token)
     _user, access_token, new_refresh_token = await AuthService.refresh_tokens(
@@ -263,7 +263,7 @@ async def _device_for_refresh(
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def mobile_logout(
     request: MobileRefreshRequest,
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     await AuthService.revoke_session(session=session, raw_refresh_token=request.refresh_token)
 
@@ -273,7 +273,7 @@ async def mobile_logout(
 async def mobile_record_consent(
     request: MobileConsentRequest,
     ctx: tuple[User, Employee, RegisteredDevice] = Depends(get_current_mobile_worker),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     _user, emp, _dev = ctx
     await SyncService.record_consent(
@@ -289,7 +289,7 @@ async def mobile_record_consent(
 async def mobile_withdraw_consent(
     request: MobileConsentWithdrawRequest | None = None,
     ctx: tuple[User, Employee, RegisteredDevice] = Depends(get_current_mobile_worker),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     """Worker withdraws tracking consent; stops tracking and notifies Admin."""
     _user, emp, _dev = ctx
@@ -305,7 +305,7 @@ async def mobile_withdraw_consent(
 @router.get("/policy/location", response_model=MobilePolicyResponse)
 async def get_mobile_location_policy(
     language: str = Query(default="en"),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> MobilePolicyResponse:
     return await SyncService.get_consent_policy(session=session, language=language)
 
@@ -315,7 +315,7 @@ async def get_mobile_location_policy(
 async def update_mobile_device(
     request: MobileDeviceUpdateRequest,
     ctx: tuple[User, Employee, RegisteredDevice] = Depends(get_current_mobile_worker),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     _user, emp, _dev = ctx
     await SyncService.update_device_info(
@@ -330,7 +330,7 @@ async def update_mobile_device(
 async def mobile_heartbeat(
     request: MobileHeartbeatRequest,
     ctx: tuple[User, Employee, RegisteredDevice] = Depends(get_current_mobile_worker),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> MobileHeartbeatResponse:
     _user, emp, _dev = ctx
     return await SyncService.record_heartbeat(
@@ -344,7 +344,7 @@ async def mobile_heartbeat(
 @router.get("/sync/snapshot", response_model=SyncSnapshotResponse)
 async def get_sync_snapshot(
     ctx: tuple[User, Employee, RegisteredDevice] = Depends(get_current_mobile_worker),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> SyncSnapshotResponse:
     _user, emp, _dev = ctx
     return await SyncService.build_snapshot(
@@ -359,7 +359,7 @@ async def get_sync_changes(
     cursor: int = Query(default=0, ge=0),
     limit: int = Query(default=200, ge=1, le=500),
     ctx: tuple[User, Employee, RegisteredDevice] = Depends(get_current_mobile_worker),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> SyncChangesResponse:
     _user, emp, _dev = ctx
     return await SyncService.get_changes(
@@ -374,7 +374,7 @@ async def get_sync_changes(
 async def post_sync_ack(
     request: SyncAckRequest,
     ctx: tuple[User, Employee, RegisteredDevice] = Depends(get_current_mobile_worker),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> SyncAckResponse:
     _user, emp, _dev = ctx
     return await SyncService.acknowledge_sync(
@@ -389,7 +389,7 @@ async def post_sync_ack(
 async def ingest_event_batch(
     batch: EventBatchRequest,
     ctx: tuple[User, Employee, RegisteredDevice] = Depends(get_current_mobile_worker),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EventBatchResponse:
     """Ingest a batch of up to 200 raw location events from a mobile device."""
     _user, employee, device = ctx

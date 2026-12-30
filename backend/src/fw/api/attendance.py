@@ -171,7 +171,7 @@ async def list_attendance(
     limit: int = Query(50, le=200),
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AttendanceListResponse:
     """List attendance records with filtering and scope restrictions."""
     scope = await AccessScope.resolve(session, current_user)
@@ -235,7 +235,7 @@ async def list_attendance_exceptions(
     limit: int = Query(50, le=200),
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AttendanceListResponse:
     """List attendance records requiring review (exceptions queue)."""
     return await list_attendance(
@@ -253,7 +253,7 @@ async def list_attendance_exceptions(
 async def get_attendance_detail(
     attendance_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AttendanceRecordResponse:
     """Get complete attendance record details, calculations, comments, and approvals."""
     q = (
@@ -286,7 +286,7 @@ async def get_attendance_detail(
 async def list_attendance_calculations(
     attendance_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[AttendanceCalculationSnapshot]:
     """Get all calculation versions of an attendance record."""
     rec_q = select(AttendanceRecord).where(AttendanceRecord.id == attendance_id)
@@ -316,7 +316,7 @@ async def list_attendance_calculations(
 async def get_attendance_timeline(
     attendance_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AttendanceTimelineResponse:
     """Get derived timeline with observed and inferred items."""
     rec_q = select(AttendanceRecord).where(AttendanceRecord.id == attendance_id)
@@ -335,7 +335,7 @@ async def add_attendance_comment(
     attendance_id: UUID,
     request: AttendanceCommentCreateRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AttendanceCommentResponse:
     """Add a supervisor or engineer comment on an attendance record."""
     rec_q = select(AttendanceRecord).where(AttendanceRecord.id == attendance_id)
@@ -370,7 +370,7 @@ async def record_attendance_decision(
     attendance_id: UUID,
     request: AttendanceDecisionRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AttendanceApprovalResponse:
     """Record an Engineer or Admin approval/rejection decision on an attendance record."""
     rec_q = select(AttendanceRecord).where(AttendanceRecord.id == attendance_id)
@@ -413,7 +413,7 @@ async def record_attendance_decision(
 async def set_attendance_manual_times(
     request: AttendanceManualTimesRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AttendanceRecordResponse:
     """Enter the times for a day the phone did not record (Admin; Engineer for their crew).
 
@@ -464,7 +464,7 @@ async def set_attendance_manual_times(
 async def recalculate_attendance(
     request: AttendanceRecalculateRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AttendanceRecalculateResponse:
     """Admin manual trigger to recalculate attendance for an employee or date range."""
     count = 0
@@ -504,7 +504,7 @@ async def list_events(
     flag: str | None = None,
     limit: int = Query(100, le=200),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[MobileEventResponse]:
     """Query verified raw event logs (read-only audit).
 

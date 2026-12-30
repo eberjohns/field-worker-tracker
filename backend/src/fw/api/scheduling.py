@@ -77,7 +77,7 @@ async def get_weekly_roster(
     problems_only: bool = Query(False),
     format: str | None = Query(None, description="Set to 'xlsx' for Excel export"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> Response | RosterResponse:
     """Fetch weekly roster grid (Workers x Days) or export Excel spreadsheet."""
     service = SchedulingService(session)
@@ -124,7 +124,7 @@ async def get_occurrence_recommendations(
     weekday: str | None = Query(None),
     all_roles: bool = Query(False),
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[CandidateRecommendationRead]:
     """Ranked worker candidates for an occurrence by grade group, exact staff type first."""
     service = SchedulingService(session)
@@ -140,7 +140,7 @@ async def get_job_item_recommendations(
     weekday: str | None = Query(None),
     all_roles: bool = Query(False),
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[CandidateRecommendationRead]:
     """Ranked worker candidates for a job item by grade group, exact staff type first."""
     service = SchedulingService(session)
@@ -159,7 +159,7 @@ async def list_standing_assignments(
     job_item_id: UUID | None = Query(None),
     employee_id: UUID | None = Query(None),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[StandingAssignmentRead]:
     """List active standing team assignments."""
     service = SchedulingService(session)
@@ -176,7 +176,7 @@ async def list_standing_assignments(
 async def create_standing_assignment(
     payload: StandingAssignmentCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> StandingAssignmentRead:
     """Create standing assignment and materialize daily ScheduledWork for 13 months."""
     service = SchedulingService(session)
@@ -190,7 +190,7 @@ async def end_standing_assignment(
     id: UUID,
     payload: StandingAssignmentEndRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> StandingAssignmentRead:
     """End a standing assignment from a date and cancel future unstarted scheduled work."""
     service = SchedulingService(session)
@@ -208,7 +208,7 @@ async def end_standing_assignment(
 async def validate_scheduled_work(
     payload: ScheduledWorkValidateRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ValidationReportRead:
     """Dry-run validation for a proposed assignment (returns errors and warnings)."""
     service = SchedulingService(session)
@@ -224,7 +224,7 @@ async def validate_scheduled_work(
 async def create_scheduled_work(
     payload: ScheduledWorkCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ScheduledWorkRead:
     """Create direct scheduled work assignment (with warnings check)."""
     service = SchedulingService(session)
@@ -242,7 +242,7 @@ async def create_scheduled_work(
 async def create_scheduled_work_batch(
     payload: ScheduledWorkBatchCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[ScheduledWorkRead]:
     """Batch assign multiple workers to a job item on a work date."""
     service = SchedulingService(session)
@@ -256,7 +256,7 @@ async def create_scheduled_work_batch(
 async def cancel_scheduled_work(
     id: UUID,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """Cancel / unassign a scheduled work assignment."""
     service = SchedulingService(session)
@@ -268,7 +268,7 @@ async def update_scheduled_work(
     id: UUID,
     payload: ScheduledWorkUpdate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ScheduledWorkRead:
     """Update assigned hours, sequence, or cancel scheduled work."""
     service = SchedulingService(session)
@@ -282,7 +282,7 @@ async def update_scheduled_work(
 async def reorder_scheduled_work(
     payload: ScheduledWorkReorderRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[ScheduledWorkRead]:
     """Reorder multiple daily visits for an employee on a work date."""
     service = SchedulingService(session)
@@ -298,7 +298,7 @@ async def reorder_scheduled_work(
 async def get_base_planner_worksites(
     group_id: UUID | None = Query(None),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> BasePlannerResponse:
     """Fetch worksites and items with base roster templates for Base Planner."""
     service = SchedulingService(session)
@@ -309,7 +309,7 @@ async def get_base_planner_worksites(
 async def get_base_template(
     job_item_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> BaseRosterTemplateRead | None:
     """Fetch active Base Roster Template for a job item: only for a worksite in the user's scope
     (DEC-57; audit 2026-12-09 L1), else 404 as on the worksite."""
@@ -330,7 +330,7 @@ async def get_base_template(
 async def save_base_template(
     payload: BaseRosterTemplateCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> BaseRosterTemplateRead:
     """Create or update active Base Roster Template for a job item (Admin, Engineer, Superintendent)."""
     service = SchedulingService(session)
@@ -347,7 +347,7 @@ async def get_operational_coverage(
     week_start: date = Query(..., description="Start date of the week (Monday)"),
     group_id: UUID | None = Query(None),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> OperationalCoverageResponse:
     """Fetch weekly operational coverage matrix (job items x 7 days) with base blueprint & overrides."""
     service = SchedulingService(session)
@@ -361,7 +361,7 @@ async def get_operational_roster(
     week_start: date = Query(..., description="Start date of the week (Monday)"),
     group_id: UUID | None = Query(None),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> OperationalRosterResponse:
     """Fetch weekly operational worker roster (workers x 7 days)."""
     service = SchedulingService(session)
@@ -378,7 +378,7 @@ async def get_operational_roster(
 async def create_operational_shift(
     payload: OperationalShiftCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ScheduledWorkRead:
     """Create a single-day operational shift or cover replacement (Admin, Engineer, Superintendent)."""
     service = SchedulingService(session)
@@ -389,7 +389,7 @@ async def create_operational_shift(
 async def delete_operational_shift(
     shift_id: UUID,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """Cancel an operational shift (Admin, Engineer, Superintendent)."""
     service = SchedulingService(session)
@@ -409,7 +409,7 @@ async def delete_operational_shift(
 async def create_leave_request(
     payload: LeaveRequestCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LeaveRequestResponse:
     """Record a new leave request (>= 3 days notice for supervisors)."""
     service = SchedulingService(session)
@@ -421,7 +421,7 @@ async def get_leave_taken_summary(
     year: int = Query(..., description="Calendar year for leave taken count"),
     employee_id: UUID | None = Query(None),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[LeaveTakenWorkerSummary]:
     """Get leave taken summary per worker, leave type, and calendar year (working vs calendar days)."""
     service = SchedulingService(session)
@@ -438,7 +438,7 @@ async def get_cover_availability(
         None, description="The leave being covered, so its own cover worker isn't excluded"
     ),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, dict[str, str]]:
     """Workers who can't be picked as cover for these dates: `{unavailable: {employee_id: reason}}`.
 
@@ -458,7 +458,7 @@ async def get_cover_availability(
 @router.get("/leave-requests/template.xlsx")
 async def download_leave_template(
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> Response:
     """Download sample Leave import template Excel file (Admin only)."""
     service = SchedulingService(session)
@@ -474,7 +474,7 @@ async def download_leave_template(
 async def import_leaves_excel(
     request: Request,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     """Import leaves from Excel spreadsheet (Admin only)."""
     service = SchedulingService(session)
@@ -516,7 +516,7 @@ async def export_planner_assignments(
     from_date: date = Query(...),
     to_date: date = Query(...),
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> Response:
     """Job item assignments in the range (at most 92 days), on the user's worksites (DEC-57).
 
@@ -547,7 +547,7 @@ async def import_planner_assignments(
     request: Request,
     dry_run: bool = Query(True, description="Check only; nothing is written"),
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     """Add the sheet's assignments that don't exist yet, as planner shifts (DIRECT).
 
@@ -566,7 +566,7 @@ async def list_leave_requests(
     from_date: date | None = Query(None),
     to_date: date | None = Query(None),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[LeaveRequestResponse]:
     """List leave requests in user's reporting scope."""
     service = SchedulingService(session)
@@ -583,7 +583,7 @@ async def list_leave_requests(
 async def get_leave_request(
     leave_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LeaveRequestResponse:
     """Fetch single leave request by ID."""
     service = SchedulingService(session)
@@ -594,7 +594,7 @@ async def get_leave_request(
 async def approve_leave_request(
     leave_id: UUID,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LeaveRequestResponse:
     """Approve a leave request (Admin, Engineer, or Superintendent)."""
     service = SchedulingService(session)
@@ -606,7 +606,7 @@ async def reject_leave_request(
     leave_id: UUID,
     payload: LeaveDecisionRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LeaveRequestResponse:
     """Reject a leave request with mandatory reason."""
     service = SchedulingService(session)
@@ -620,7 +620,7 @@ async def bulk_cover_leave_request(
     leave_id: UUID,
     payload: LeaveBulkCoverRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LeaveBulkCoverResponse:
     """Assign one cover worker to every remaining TO_BE_COVERED slot of an approved leave."""
     service = SchedulingService(session)
@@ -635,7 +635,7 @@ async def bulk_cover_leave_request(
 async def cancel_leave_request(
     leave_id: UUID,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LeaveRequestResponse:
     """Cancel an approved or requested leave."""
     service = SchedulingService(session)
@@ -655,7 +655,7 @@ async def cancel_leave_request(
 async def create_reassignment_request(
     payload: ReassignmentRequestCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReassignmentResponse:
     """Create a temporary reassignment request (strictly >= 3 days notice)."""
     service = SchedulingService(session)
@@ -666,7 +666,7 @@ async def create_reassignment_request(
 async def preview_reassignment(
     payload: ReassignmentPreviewRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReassignmentPreviewResponse:
     """Preview worker hours impact and constraint warnings."""
     service = SchedulingService(session)
@@ -679,7 +679,7 @@ async def list_reassignment_requests(
     date_from: date | None = Query(None),
     date_to: date | None = Query(None),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[ReassignmentResponse]:
     """List reassignment requests in user scope."""
     service = SchedulingService(session)
@@ -695,7 +695,7 @@ async def list_reassignment_requests(
 async def get_reassignment_request(
     request_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReassignmentResponse:
     """Fetch reassignment request by ID."""
     service = SchedulingService(session)
@@ -710,7 +710,7 @@ async def get_reassignment_request(
 async def create_reassignment_batch(
     payload: ReassignmentBatchCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReassignmentBatchResponse:
     """Submit multiple temporary reassignment proposals together as one grouped approval batch."""
     service = SchedulingService(session)
@@ -722,7 +722,7 @@ async def approve_reassignment_batch(
     batch_id: UUID,
     payload: ReassignmentDecisionRequest | None = None,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReassignmentBatchResponse:
     """Approve all pending reassignment items in a batch (Admin, Engineer, or Superintendent)."""
     service = SchedulingService(session)
@@ -738,7 +738,7 @@ async def reject_reassignment_batch(
     batch_id: UUID,
     payload: ReassignmentDecisionRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReassignmentBatchResponse:
     """Reject all pending reassignment items in a batch with mandatory reason."""
     service = SchedulingService(session)
@@ -754,7 +754,7 @@ async def approve_reassignment_request(
     request_id: UUID,
     payload: ReassignmentDecisionRequest | None = None,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReassignmentResponse:
     """Approve a reassignment request (Admin, Engineer, or Superintendent)."""
     service = SchedulingService(session)
@@ -770,7 +770,7 @@ async def reject_reassignment_request(
     request_id: UUID,
     payload: ReassignmentDecisionRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReassignmentResponse:
     """Reject a reassignment request with mandatory reason."""
     service = SchedulingService(session)
@@ -785,7 +785,7 @@ async def reject_reassignment_request(
 async def cancel_reassignment_request(
     request_id: UUID,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReassignmentResponse:
     """Cancel a pending reassignment request."""
     service = SchedulingService(session)
@@ -800,7 +800,7 @@ async def cancel_reassignment_request(
 @router.get("/approvals/counts", response_model=ApprovalsCounts)
 async def get_approvals_counts(
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ApprovalsCounts:
     """Pending approvals per kind, for badges. Count queries only; same scope as the inbox."""
     from fw.modules.attendance import AttendanceService
@@ -827,7 +827,7 @@ async def get_approvals_inbox(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ApprovalsInboxResponse:
     """One page of approvals inbox items in scope (leave, reassignments, attendance).
 
@@ -870,7 +870,7 @@ async def get_staffing_gaps(
     from_date: date = Query(..., description="Start of date range"),
     to_date: date = Query(..., description="End of date range"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> StaffingGapsResponse:
     """Get staffing gaps (TO_BE_COVERED slots from leave) needing cover in scope."""
     service = SchedulingService(session)

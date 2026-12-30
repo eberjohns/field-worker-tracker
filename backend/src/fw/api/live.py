@@ -163,7 +163,7 @@ async def get_live_positions(
         None, description="Filter by live state (ACTIVE, OFFLINE, NOT_SCHEDULED)"
     ),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LivePositionsResponse:
     """Get last known verified positions of in-scope workers with calculated live state."""
     client_ip = request.client.host if request.client else None
@@ -302,7 +302,7 @@ async def get_worker_day_trail(
     request: Request,
     date: str | None = Query(None, description="Date YYYY-MM-DD (defaults to today)"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[dict[str, Any]]:
     """Retrieve chronological event trail for a worker on a given date (for route drawing)."""
     country = await _employee_country(session, employee_id)
@@ -377,7 +377,7 @@ class LiveBoundariesResponse(BaseModel):
 @router.get("/boundaries", response_model=LiveBoundariesResponse)
 async def get_live_boundaries(
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> LiveBoundariesResponse:
     """Every boundary the live map can show the caller (DEC-57).
 
@@ -450,7 +450,7 @@ async def get_worker_trail_days(
     employee_id: UUID,
     month: str = Query(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="YYYY-MM"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> TrailDaysResponse:
     """The site-local dates in a month with recorded positions for one worker (to shade the
     trail date picker). Scoped like the trail: each date is kept only if the caller may open

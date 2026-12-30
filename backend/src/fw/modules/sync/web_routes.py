@@ -15,7 +15,7 @@ router = APIRouter(prefix="/devices", tags=["devices"])
 @router.get("", response_model=list[DeviceStatusRead])
 async def list_devices(
     _current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERINTENDENT")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[DeviceStatusRead]:
     """List all registered devices with their sync lag and client versions."""
     return await SyncService.list_devices_status(session=session)
@@ -26,7 +26,7 @@ async def list_devices(
 async def reset_device_binding(
     device_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     """Admin resets or revokes a device binding so a worker can bind a new device on next login."""
     device = await SyncService.reset_device_binding(

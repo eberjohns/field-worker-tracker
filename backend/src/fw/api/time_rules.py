@@ -225,7 +225,7 @@ async def list_time_rules(
     employee_id: UUID | None = Query(None, description="Employee rules for this person"),
     current_only: bool = Query(False, description="Leave out rules that have ended"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[TimeRuleRead]:
     """Active rules the user may see (DEC-71)."""
     rules = await SettingsService.list_time_rules(
@@ -243,7 +243,7 @@ async def list_time_rules(
 async def create_time_rule(
     payload: TimeRuleCreate,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> TimeRuleRead:
     scope = SettingsService.scope_for_level(payload.level, payload.scope_type, payload.end_date)
     await _check_edit(session, current_user, scope, payload.scope_employee_id, payload.worksite_ids)
@@ -290,7 +290,7 @@ async def update_time_rule(
     rule_id: UUID,
     payload: TimeRuleUpdate,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[TimeRuleRead]:
     """Edit a rule; returns the edited rule and, when ``effective_from`` split it, the new
     version that carries the edit from that day."""
@@ -358,7 +358,7 @@ async def update_time_rule(
 async def delete_time_rule(
     rule_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> TimeRuleRead:
     """Deactivate a rule (its whole range). A rule reaching into an approved payroll period
     can't be deactivated; end it instead (an end date)."""
@@ -388,7 +388,7 @@ async def resolve_time_rules(
     employee_id: UUID = Query(...),
     date_val: date = Query(default_factory=lambda: datetime.now(UTC).date(), alias="date"),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> TimeRuleResolveResponse:
     """The worker's planned day as attendance and the phone compute it (shared resolver), with
     the day's scheduled sites, the crew break, and which rule supplied each time."""

@@ -33,7 +33,7 @@ async def list_expiring_documents(
         False, description="Only expired and expiring documents (the dashboard's list)"
     ),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ExpiringDocumentsResponse:
     """Documents with validity indicators, expired first. Lead days default to the company
     setting (returned as ``within_days``)."""
@@ -50,7 +50,7 @@ async def list_expiring_documents(
 @router.post("/check-alerts")
 async def trigger_document_expiry_alerts(
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, int]:
     """Admin-triggered job to scan documents and raise DOC_EXPIRY alerts."""
     count = await NotificationService.check_document_expiry_alerts(session)

@@ -1,7 +1,9 @@
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as package_version
+from pathlib import Path
 
+from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -23,6 +25,20 @@ def app_version() -> str:
         return "unknown"
 
 
+# backend/migrations in a checkout, /app/migrations in the image (beside src/).
+MIGRATIONS_DIR = Path(__file__).resolve().parents[3] / "migrations"
+
+
+@lru_cache
+def migration_head() -> str:
+    """The newest migration this code has, or "unknown" where the folder isn't shipped."""
+    try:
+        heads = ScriptDirectory(str(MIGRATIONS_DIR)).get_heads()
+    except Exception:
+        return "unknown"
+    return ",".join(sorted(heads)) or "unknown"
+
+
 class HealthResponse(BaseModel):
     status: str
     country: str
@@ -33,6 +49,8 @@ class HealthResponse(BaseModel):
 class ReadinessResponse(BaseModel):
     status: str
     database: str
+    migration: str = ""
+    migration_head: str = ""
 
 
 @router.api_route(
@@ -78,12 +96,25 @@ async def health(settings: Settings = Depends(get_settings)) -> HealthResponse:
 # HEAD is served but kept out of the schema: a route with two methods gets an operationId
 # from a set, which changes between runs and broke the "API schema unchanged" CI check.
 @router.api_route("/health/readiness", methods=["HEAD"], include_in_schema=False)
-async def health_ready(db: AsyncSession = Depends(get_db)) -> JSONResponse:
+async def health_ready(db: AsyncSession = Depends(get_db, scope="function")) -> JSONResponse:
     try:
         await db.execute(text("SELECT 1;"))
+        # The database's migration beside the code's newest (the Render demo was on 0035 for
+        # three weeks while the code needed 0041). Information only: the status doesn't change,
+        # because the client server's container health check reads this endpoint.
+        migration = None
+        if await db.scalar(text("SELECT to_regclass('alembic_version') IS NOT NULL")):
+            migration = await db.scalar(
+                text("SELECT string_agg(version_num, ',') FROM alembic_version")
+            )
         return JSONResponse(
             status_code=status.HTTP_200_OK,
-            content={"status": "ready", "database": "connected"},
+            content={
+                "status": "ready",
+                "database": "connected",
+                "migration": migration or "none",
+                "migration_head": migration_head(),
+            },
         )
     except Exception as exc:
         return JSONResponse(
