@@ -9,4 +9,5 @@ One file per release delivered to the client's server: `vX.Y.Z.md`, written **fo
 
 | Release | Date | Summary |
 |---|---|---|
-| [v1.88.0](v1.88.0.md) (release 1.0) | 22 Dec 2026 (prepared) | Report downloads work again: the export 500s and the downloaded web page. Previous: v1.83.0, deployed automatically before the release process. |
+| [v1.90.0](v1.90.0.md) | 31 Dec 2026 (prepared) | Saves are confirmed only after they're stored (website and phones). Previous: v1.88.0. |
+| [v1.88.0](v1.88.0.md) (release 1.0) | 30 Dec 2026 (released) | Report downloads work again: the export 500s and the downloaded web page. Previous: v1.83.0, deployed automatically before the release process. |

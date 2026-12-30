@@ -1,6 +1,10 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.90.0] - 2026-12-31
+
+A client release on its own (owner, 31 Dec): notes `docs/releases/v1.90.0.md`. The same code as 1.89.1. The release workflow tags only main's latest commit, and the notes' commit is that commit, so it carries the next version.
+
 ## [1.89.1] - 2026-12-31
 
 ### Fixed

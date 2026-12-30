@@ -161,3 +161,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.88.0** | 2026-12-22 | `fix/report-downloads` | `1b27609` | New branch 'fix/report-downloads' |
 | **v1.89.0** | 2026-12-30 | `fix/demo-deploy` | `0d2219a` | New branch 'fix/demo-deploy' |
 | **v1.89.1** | 2026-12-30 | `fix/demo-deploy` | `927d1ee` | Commit on 'fix/demo-deploy' |
+| **v1.90.0** | 2026-12-30 | `release/v1.90.0` | `fc77fb3` | New branch 'release/v1.90.0' |
