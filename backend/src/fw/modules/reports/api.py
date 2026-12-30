@@ -37,7 +37,7 @@ async def get_report_data(
     key: str,
     filters: ReportFilterParams = Depends(),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReportDataResponse:
     """Run a report with filter parameters (paginated, scope applied)."""
     return await ReportService.get_report_data(
@@ -57,7 +57,7 @@ async def request_report_export(
     key: str,
     payload: ReportExportRequest,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReportExportResponse:
     """Trigger report export as a background job (supports xlsx, csv, pdf)."""
     return await ReportService.create_export_job(
@@ -73,7 +73,7 @@ async def request_report_export(
 async def get_export_status(
     export_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReportExportResponse:
     """Check status of a requested report export job."""
     return await ReportService.get_export_status(
@@ -87,7 +87,7 @@ async def get_export_status(
 async def download_export_file(
     export_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Download the completed export file."""
     content, file_name, mime_type = await ReportService.download_export(
@@ -106,7 +106,7 @@ async def download_export_file(
 async def list_generated_reports(
     filters: GeneratedReportFilterParams = Depends(),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[GeneratedReportRead]:
     """List archived month-end and on-demand report history files."""
     return await ReportService.list_generated_reports(
@@ -120,7 +120,7 @@ async def list_generated_reports(
 async def download_generated_report(
     report_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Re-download an archived generated report file."""
     content, file_name, mime_type = await ReportService.download_generated_report(

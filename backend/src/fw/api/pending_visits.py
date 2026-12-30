@@ -38,7 +38,7 @@ async def list_pending_visits(
         None, ge=1, le=500, description="Return at most this many items; counts cover all"
     ),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> PendingVisitListResponse:
     """List pending visits with filtering and escalation status."""
     return await PendingVisitsService.get_pending_visits(
@@ -59,7 +59,7 @@ async def explain_pending_visit(
     id: UUID,
     payload: PendingVisitExplainRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER", "SUPERVISOR")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
     """Supervisor/Engineer adds a pending visit explanation comment; moves status to EXPLAINED."""
     await PendingVisitsService.explain_pending_visit(
@@ -76,7 +76,7 @@ async def reschedule_pending_visit(
     id: UUID,
     payload: PendingVisitRescheduleRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
     """Engineer reschedules pending visit, creating Scheduled Work with source FOLLOW_UP."""
     await PendingVisitsService.reschedule_pending_visit(
@@ -94,7 +94,7 @@ async def close_pending_visit(
     id: UUID,
     payload: PendingVisitCloseRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
     """Engineer closes pending visit with a required explanation reason."""
     await PendingVisitsService.close_pending_visit(
@@ -112,7 +112,7 @@ async def trigger_detect_pending_visits(
         None, description="Date to run day-close detection on (defaults to yesterday)"
     ),
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     """Trigger day-close pending visit detection job on demand."""
     if not target_date:

@@ -16,7 +16,7 @@ router = APIRouter(prefix="/alerts", tags=["alerts"])
 @router.get("", response_model=list[AlertResponse])
 async def list_alerts(
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[AlertResponse]:
     """List open alerts visible to current user (scoped)."""
     alerts = await NotificationService.get_open_alerts(session, current_user)
@@ -28,7 +28,7 @@ async def resolve_alert(
     alert_id: UUID,
     payload: AlertResolveRequest | None = None,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AlertResponse:
     """Resolve an open alert."""
     alert = await NotificationService.resolve_alert(

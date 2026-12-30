@@ -1,6 +1,19 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.89.1] - 2026-12-31
+
+### Fixed
+- **Every endpoint answered before its database commit.** FastAPI ends a dependency with `yield` *after* the response is sent unless it is declared `scope="function"`, and `get_db` commits after its `yield`.
+  - **Effects:** a request straight after a save could read the old data, and a commit that failed couldn't reach a client already told 200. The *E2E* run on #107's merge signed in a role user a second after the import, missed the account and failed. Render then skipped the commit, so the demo never got 1.88.0.
+  - **Fix:** all 255 uses are `Depends(get_db, scope="function")`. `test_db_session_scope.py` walks every route and fails on any other form, and proves the behaviour through a real server. Rule added to the conventions and the add-endpoint skill.
+- **The Render demo never migrated its database.** It ran the image's own start (uvicorn only), so the database stayed on 0035 from 10 Dec while the code needed 0041, and every sign-in answered 500. The runbook's `sh -c "alembic upgrade head && uvicorn ..."` failed on Render, which ran it without a shell.
+  - **Fix:** `render.yaml` starts `python tools/render_start.py`, which migrates, then becomes uvicorn. Runbook 09 §2 has the one Render setting.
+
+### Added
+- **`/health/ready` reports the database's migration (`migration`) and the code's newest (`migration_head`).** The status code is unchanged, because the client server's container health check reads it.
+- **The *Render demo check* fails when those two differ.** When the demo is behind main, it names any failed check on main's latest commit, because Render skips such a commit (runbook 09 §6 step 6).
+
 ## [1.88.0] - 2026-12-22
 
 Release 1.0 for the client (`docs/releases/v1.88.0.md`).

@@ -19,7 +19,7 @@ async def list_background_jobs(
     active: bool = Query(False, description="Only QUEUED or RUNNING jobs"),
     limit: int = Query(20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[BackgroundJobRead]:
     """Recent jobs, newest first: all of them for an Admin, otherwise the caller's own."""
     jobs = await BackgroundJobService.list_recent(
@@ -36,7 +36,7 @@ async def list_background_jobs(
 async def get_background_job(
     job_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> BackgroundJobRead:
     """One job's status and progress. An Admin sees any job; others only their own."""
     job = await BackgroundJobService.get(session, job_id)

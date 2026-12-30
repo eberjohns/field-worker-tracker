@@ -65,14 +65,15 @@ services:
     dockerContext: ./backend
     plan: free
     healthCheckPath: /health/liveness
-    # Free plan (owner, 25 Nov 2026): there is no pre-deploy command, so migrations run at the
-    # start of every instance, before uvicorn, in the image's /app folder (where alembic.ini
-    # is). If the migration fails, the server doesn't start and the deploy fails.
-    dockerCommand: sh -c "uv run alembic upgrade head && uv run uvicorn fw.main:app --host 0.0.0.0 --port $PORT"
+    # Free plan (owner, 25 Nov 2026): there is no pre-deploy command, so every instance migrates
+    # the database, then starts uvicorn: backend/tools/render_start.py, in the image's /app
+    # folder. If the migration fails, the server doesn't start and the deploy fails. A Python
+    # file, not `sh -c "... && ..."`: Render ran that without a shell, alembic got the `&&` as
+    # arguments, and every deploy failed (30 Dec 2026).
+    dockerCommand: python tools/render_start.py
     # On a paid plan, use the pre-deploy command instead (the old version keeps serving if it
-    # fails) and drop the migration from dockerCommand (or remove dockerCommand to use the
-    # Dockerfile's CMD):
-    # preDeployCommand: uv run alembic upgrade head
+    # fails) and remove dockerCommand to use the Dockerfile's CMD:
+    # preDeployCommand: alembic upgrade head
     envVars:
       - key: APP_ENV # staging: Render is the staging / demo site, demo data only (runbook 09)
         sync: false

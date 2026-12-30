@@ -125,7 +125,7 @@ async def _system_problems(session: AsyncSession, now: datetime) -> list[SystemP
 @router.get("/summary", response_model=DashboardSummaryResponse)
 async def get_dashboard_summary(
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> DashboardSummaryResponse:
     """Get role-aware overview statistics: today's attendance, live workers, pending visits, late arrivals, OT."""
     now = datetime.now(UTC)

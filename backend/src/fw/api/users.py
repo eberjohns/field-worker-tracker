@@ -28,7 +28,7 @@ async def list_users(
     limit: int = 50,
     offset: int = 0,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[UserRead]:
     users = await UserService.list_users(
         session=session,
@@ -57,7 +57,7 @@ async def update_user(
     user_id: UUID,
     request: UserUpdate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> UserRead:
     user, diff = await UserService.update_user(
         session=session,
@@ -81,7 +81,7 @@ async def update_user(
 async def unlock_user(
     user_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> UserRead:
     """Clear a sign-in lock and the failed-attempt count (Batch 7, DEC-66)."""
     user, before = await UserService.unlock(session=session, user_id=user_id)
@@ -102,7 +102,7 @@ async def unlock_user(
 async def reset_password(
     user_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ResetPasswordResponse:
     """Back to the company default password, to be changed at the next sign-in (owner,
     7 Dec 2026). Not for the Admin account itself: that one is reset on the server (runbook 11).

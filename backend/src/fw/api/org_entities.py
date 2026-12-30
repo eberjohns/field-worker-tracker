@@ -27,7 +27,7 @@ router = APIRouter(tags=["org_entities"])
 @router.get("/groups", response_model=list[GroupRead])
 async def list_groups(
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[GroupRead]:
     groups = await OrgService.list_groups(session)
     return [GroupRead.model_validate(g) for g in groups]
@@ -37,7 +37,7 @@ async def list_groups(
 async def create_group(
     request: GroupCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> GroupRead:
     group = await OrgService.create_group(
         session, request, actor_user_id=current_user.id, actor_role=current_user.role
@@ -50,7 +50,7 @@ async def update_group(
     group_id: UUID,
     request: GroupUpdate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> GroupRead:
     group = await OrgService.update_group(
         session, group_id, request, actor_user_id=current_user.id, actor_role=current_user.role
@@ -62,7 +62,7 @@ async def update_group(
 @router.get("/zones", response_model=list[ZoneRead])
 async def list_zones(
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[ZoneRead]:
     zones = await OrgService.list_zones(session)
     return [ZoneRead.model_validate(z) for z in zones]
@@ -72,7 +72,7 @@ async def list_zones(
 async def create_zone(
     request: ZoneCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ZoneRead:
     zone = await OrgService.create_zone(
         session, request, actor_user_id=current_user.id, actor_role=current_user.role
@@ -85,7 +85,7 @@ async def update_zone(
     zone_id: UUID,
     request: ZoneUpdate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ZoneRead:
     zone = await OrgService.update_zone(
         session, zone_id, request, actor_user_id=current_user.id, actor_role=current_user.role
@@ -98,7 +98,7 @@ async def update_zone(
 async def list_accommodations(
     is_active: bool | None = True,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[AccommodationRead]:
     # Non-admins can only view active accommodations
     effective_is_active = is_active if current_user.role == "ADMIN" else True
@@ -115,7 +115,7 @@ async def list_accommodations(
 @router.get("/accommodations/next-code", response_model=dict[str, str])
 async def suggest_accommodation_code(
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
     """The next free accommodation code, active or not, for the New accommodation form
     (owner, 7 Dec 2026). Only a suggestion: the form lets you change it."""
@@ -126,7 +126,7 @@ async def suggest_accommodation_code(
 async def create_accommodation(
     request: AccommodationCreate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AccommodationRead:
     acc = await OrgService.create_accommodation(
         session, request, actor_user_id=current_user.id, actor_role=current_user.role
@@ -139,7 +139,7 @@ async def update_accommodation(
     acc_id: UUID,
     request: AccommodationUpdate,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AccommodationRead:
     if request.is_active is not None and current_user.role != "ADMIN":
         # Every deactivation and reactivation is Admin-only (DEC-61).

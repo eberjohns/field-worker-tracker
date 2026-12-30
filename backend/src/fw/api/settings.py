@@ -61,7 +61,7 @@ router = APIRouter(tags=["settings"])
 async def record_map_usage(
     payload: MapUsageIncrement,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """The browser reports a Google map it created or a place search it sent."""
     await MapUsageService.record(session, get_settings().APP_ENV, payload.kind, payload.count)
@@ -71,7 +71,7 @@ async def record_map_usage(
 async def get_map_usage(
     months: int = Query(6, ge=1, le=24),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> MapUsageSummary:
     """Map loads and place searches per month for this environment, with the soft limits."""
     return await MapUsageService.summary(session, get_settings().APP_ENV, months)
@@ -85,7 +85,7 @@ async def list_resolved_settings(
     country: str | None = None,
     as_of: date | None = None,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[CompanySettingRead]:
     settings = await SettingsService.list_settings_resolved(
         session=session, country=country, as_of=as_of
@@ -120,7 +120,7 @@ def _require_readable(key: str, user: User) -> None:
 @router.get("/settings/staff-grades", response_model=list[str])
 async def list_staff_grades(
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[str]:
     """Staff types for the budget-only checklist: the managed list (DEC-60).
 
@@ -138,7 +138,7 @@ async def list_staff_grades(
 @router.get("/settings/default-password", response_model=DefaultPasswordStatus)
 async def get_default_password_status(
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> DefaultPasswordStatus:
     row = await get_default_password(session)
     on_default = await session.scalar(
@@ -158,7 +158,7 @@ async def get_default_password_status(
 async def put_default_password(
     payload: DefaultPasswordUpdate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> DefaultPasswordStatus:
     """Set the company default password. Every account still on the default moves to the new
     one, and its expiry window restarts."""
@@ -181,7 +181,7 @@ async def update_setting(
     key: str,
     payload: CompanySettingUpdate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> CompanySettingRead:
     if key in RETIRED_SETTING_KEYS:
         raise AppError(
@@ -244,7 +244,7 @@ async def get_setting_history(
     key: str,
     country: str | None = None,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[CompanySettingRead]:
     _require_readable(key, current_user)
     rows = await SettingsService.get_setting_history(session=session, key=key, country=country)
@@ -259,7 +259,7 @@ async def list_public_holidays(
     country: str | None = None,
     year: int | None = None,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[PublicHolidayRead]:
     holidays = await SettingsService.list_public_holidays(
         session=session, country=country, year=year
@@ -309,7 +309,7 @@ def _holiday_diff(rows: list) -> dict:
 async def create_public_holiday(
     payload: PublicHolidayCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[PublicHolidayRead]:
     """Add a holiday: one day, or one row per day up to ``to_date`` (DEC-67: Admin only)."""
     dates = SettingsService.holiday_dates(payload.holiday_date, payload.to_date)
@@ -335,7 +335,7 @@ async def create_public_holiday(
 async def update_public_holiday_group(
     payload: PublicHolidayGroupUpdate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[PublicHolidayRead]:
     """Edit one holiday (its days, name and moon-sighting flag) in one step."""
     before = await SettingsService.get_public_holidays(session, payload.ids)
@@ -369,7 +369,7 @@ async def update_public_holiday_group(
 async def delete_public_holiday_group(
     ids: list[UUID] = Query(..., description="The holiday rows to remove (one holiday's days)"),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """Remove one holiday shown as a range (all its days) in one step."""
     rows = await SettingsService.get_public_holidays(session, ids)
@@ -400,7 +400,7 @@ async def delete_public_holiday_group(
 async def delete_public_holiday(
     holiday_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     (holiday,) = await SettingsService.get_public_holidays(session, [holiday_id])
     await _refuse_if_payroll_locked(session, holiday.country, [holiday.holiday_date])
@@ -426,7 +426,7 @@ async def delete_public_holiday(
 async def list_consent_policies(
     language: str | None = None,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[ConsentPolicyRead]:
     policies = await SettingsService.list_consent_policies(session=session, language=language)
     return [ConsentPolicyRead.model_validate(p) for p in policies]
@@ -438,7 +438,7 @@ async def list_consent_policies(
 async def create_consent_policy(
     payload: ConsentPolicyCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ConsentPolicyRead:
     policy = await SettingsService.create_consent_policy(
         session=session, payload=payload, user_id=current_user.id
@@ -487,7 +487,7 @@ async def reset_database_status(
 async def reset_database(
     payload: ResetDatabaseRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
     """Reset database to clean bootstrap state. Retains only ADMIN001 and company settings.
 

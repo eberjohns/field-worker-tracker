@@ -50,7 +50,7 @@ PAYROLL_DRAFT_JOB = "payroll_draft"
 async def generate_payroll_run(
     payload: PayrollRunCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> PayrollRunDetailRead:
     """Generate or re-run a DRAFT payroll run for a month."""
     return await PayrollService.generate_draft_run(
@@ -69,7 +69,7 @@ async def generate_payroll_run(
 async def start_payroll_run_job(
     payload: PayrollRunCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> BackgroundJobRead:
     """Generate the DRAFT run (and its month-end reports) in the background (Batch 9 step 4).
 
@@ -102,7 +102,7 @@ async def list_payroll_runs(
     country: str | None = None,
     status_filter: str | None = Query(None, alias="status"),
     current_user: User = Depends(require_role("ADMIN")),  # DEC-47: salary and cost
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[PayrollRunRead]:
     """List payroll runs with status, totals, and run counts."""
     return await PayrollService.list_runs(
@@ -116,7 +116,7 @@ async def list_payroll_runs(
 async def get_payroll_run(
     run_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),  # DEC-47: salary and cost
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> PayrollRunDetailRead:
     """Get payroll run detail with worker records."""
     return await PayrollService.get_payroll_run_detail(
@@ -130,7 +130,7 @@ async def get_payroll_run(
 async def get_payroll_run_issues(
     run_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),  # DEC-47: salary and cost
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> PayrollRunIssuesResponse:
     """List issues needing review before approval (unapproved OT, missing salary structures)."""
     return await PayrollService.get_run_issues(session=session, run_id=run_id)
@@ -141,7 +141,7 @@ async def approve_payroll_run(
     run_id: UUID,
     notes: str | None = None,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> PayrollRunRead:
     """Approve a DRAFT payroll run: freeze it, snapshot records, and lock month attendance."""
     return await PayrollService.approve_run(
@@ -157,7 +157,7 @@ async def cancel_payroll_run(
     run_id: UUID,
     payload: PayrollRunCancel | None = None,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> PayrollRunRead:
     """Cancel a DRAFT run (DEC-79): kept for history, ignored everywhere else; the month can be
     generated again. 409 for an approved run."""
@@ -174,7 +174,7 @@ async def cancel_payroll_run(
 async def list_payroll_records(
     run_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),  # DEC-47: salary and cost
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[PayrollRecordRead]:
     """List payroll records for a run (Admin only)."""
     detail = await PayrollService.get_payroll_run_detail(
@@ -193,7 +193,7 @@ async def list_payroll_records(
 async def get_mobile_payroll(
     period: str | None = Query(None, pattern=r"^\d{4}-\d{2}$"),
     current_user: User = Depends(get_current_user_any_role),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> WorkerMobilePayrollSlip | list[WorkerMobilePayrollSlip]:
     """Worker's own approved monthly payroll records (employer provisions stripped).
 
@@ -230,7 +230,7 @@ async def get_mobile_payroll(
 )
 async def get_my_payroll_records(
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[WorkerMobilePayrollSlip]:
     """Worker's own approved monthly payroll records for web view."""
     if not current_user.employee_id:
@@ -249,7 +249,7 @@ async def get_my_payroll_records(
 @router.get("/grades", response_model=list[str])
 async def list_grade_codes(
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[str]:
     """Grade codes for dropdowns: base codes with a line in an active revision (DEC-58, DEC-60).
 
@@ -265,7 +265,7 @@ async def list_grade_codes(
 async def list_salary_revisions(
     country: str | None = None,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[SalaryRevisionRead]:
     """List all salary revisions."""
     return await PayrollService.list_revisions(session=session, country=country)
@@ -275,7 +275,7 @@ async def list_salary_revisions(
 async def get_salary_revision_detail(
     code: str,
     current_user: User = Depends(require_role("ADMIN")),  # DEC-47: salary and cost
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> SalaryRevisionDetailRead:
     """Get full details of a salary revision with grade lines and calculated planned rates."""
     return await PayrollService.get_revision_detail(session=session, code=code)
@@ -285,7 +285,7 @@ async def get_salary_revision_detail(
 async def export_salary_revision_template(
     code: str,
     current_user: User = Depends(require_role("ADMIN")),  # DEC-47: salary and cost
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> StreamingResponse:
     """Download professionally formatted Excel (.xlsx) template pre-populated with revision lines."""
     xlsx_bytes = await PayrollService.export_salary_revision_template(
@@ -316,7 +316,7 @@ async def export_salary_revision_template(
 async def create_salary_revision(
     payload: SalaryRevisionCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> SalaryRevisionDetailRead:
     """Create a new salary revision with grade lines."""
     return await PayrollService.create_revision(
@@ -332,7 +332,7 @@ async def diff_salary_revision(
     incoming_lines: list[SalaryRevisionLineCreate],
     base_revision_code: str | None = None,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> SalaryRevisionImportDiffResponse:
     """Produce a side-by-side diff comparing incoming revision lines against a base revision."""
     return await PayrollService.diff_salary_revision_import(
@@ -349,7 +349,7 @@ async def preview_salary_revision_file(
     target_revision_code: str | None = Query(None, description="Target revision code to create"),
     base_revision_code: str | None = Query(None, description="Base revision code for comparison"),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> SalaryRevisionImportDiffResponse:
     """Upload Excel (.xlsx/.xls) or CSV template to parse and calculate side-by-side diff against base revision."""
     content_type = request.headers.get("content-type", "")
@@ -404,7 +404,7 @@ async def update_worksite_revision(
     revision_code: str | None = Query(
         None, description="Salary revision code to bind, or empty/null to clear"
     ),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
     current_user: User = Depends(require_role("ADMIN")),
 ):
     """Bind a specific salary revision code to a worksite for job budget calculation."""
@@ -427,7 +427,7 @@ async def update_worksite_revision(
 async def trigger_auto_draft_check(
     as_of: date | None = None,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[PayrollRunRead]:
     """Check for completed previous calendar months past delay days and auto-generate draft."""
     return await PayrollService.check_auto_draft_runs(session=session, as_of_date=as_of)

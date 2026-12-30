@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 22 Dec 2026, v1.88.0 (`fix/report-downloads`, release 1.0)._
+_Last updated: 31 Dec 2026, v1.89.1 (`fix/demo-deploy`)._
 
 ## 0. Handover for the next developer (17 Dec 2026)
 
@@ -160,6 +160,11 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
   - export links carry `/api/v1` (one helper for both links the server builds; the web builds all its other links with `/api/v1` already);
   - the reports e2e test no longer allows these.
   Months approved between 2 Dec and the update have no stored month-end reports (the notes say so).
+- **The Render demo deploys again** (`fix/demo-deploy`, v1.89.1, owner 30–31 Dec). The demo stayed on 1.87.2 and the scheduled *Render demo check* failed from 22 Dec 10:38 on. Three causes:
+  - **Every endpoint answered before its commit:** FastAPI ends a `yield` dependency after the response unless it is `scope="function"`, so `get_db` committed after the 200 went out. The *E2E* run on #107's merge signed in a role user one second after the import and missed the account, the run failed, and Render (*After CI Checks Pass*) skipped the commit. Now all 255 uses are `Depends(get_db, scope="function")`, with `test_db_session_scope.py` checking every route. The same race could make a save look lost on reload, and could report success for a commit that then failed.
+  - **The demo never migrated:** the service used the image's own start (uvicorn only), so its database stayed on 0035 from 10 Dec while the code needed 0041, and every sign-in answered 500 (`user_sessions.family_id`). Applied by hand on 30 Dec with the owner's permission (0036 → 0041). The runbook's `sh -c "... && ..."` command then failed on Render, which ran it without a shell. Now `dockerCommand: python tools/render_start.py` migrates, then starts uvicorn (runbook 09 §2).
+  - **Nothing noticed:** `/health/ready` now reports `migration` and `migration_head`, and the demo check fails when they differ. When the demo is behind, it also names the failed checks on main's latest commit (runbook 09 §6 step 6).
+- **Next (owner, 31 Dec):** a manual workflow *Refresh Render demo* that fills the demo with the E2E run's demo data (reset, the demo workbook, activity from the 1st of last month), refusing anything but the demo; the Admin password from a GitHub secret, never through chat. **Queued (low):** GitHub Actions on Node 24 versions (the Node 20 deprecation warning on every run).
 - **Owner answers, 22 Dec (release 1):** **join date** required for new employees (form, import, API), no default; existing employees without one get a payroll draft issue "No join date: set it, then re-run", never a guessed date. The **attendance decision comment** is shown with the decision, the decider's name, designation and date/time on the day's details, done with the approver-details item.
 - **Phase 1, release 1** (client feedback of 22 Dec): the variation sign bug (−9 h for an 8 h plan), the 3+ days escalation filter and rule, the Daily Attendance Excel download (owner, 22 Dec: the client's heading was "Invalid report generation date"; test Daily Attendance in every format with a future date, today before day close, a date with no attendance, a date before any data, and from/to reversed; any invalid date must give a clear 4xx message on screen, never a 500 or "An unexpected error occurred"; the other date-based reports the same way; plus the download URL found by 0.4), approval only after the scheduled end plus grace; Settings side menu, sticky table headers and first column, a clearer employee search, deactivated accommodations with Reactivate.
 - **Phase 2, release 2** (rules and validation): grade codes mapped from designations, accommodation required only for workers, allowed role/designation combinations, approver details on attendance, a mandatory comment beyond per-country limits, Settings › Countries, the testing setting for locations outside operating countries.

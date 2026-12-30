@@ -29,7 +29,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 async def login(
     request: LoginRequest,
     response: Response,
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> TokenResponse:
     # Resolve default_password_max_days from settings
     max_days = await SettingsService.get_setting(
@@ -93,7 +93,7 @@ async def login(
 async def change_password(
     request: PasswordChangeRequest,
     current_user: User = Depends(get_current_user_password_pending),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> UserRead:
     updated_user = await AuthService.change_password(
         session=session,
@@ -116,7 +116,7 @@ async def change_password(
 async def refresh_tokens(
     response: Response,
     refresh_token: str | None = Cookie(None),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> TokenResponse:
     if not refresh_token:
         raise AppError(
@@ -152,7 +152,7 @@ async def logout(
     response: Response,
     refresh_token: str | None = Cookie(None),
     current_user: User = Depends(get_current_user_password_pending),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
     if refresh_token:
         await AuthService.revoke_session(session, refresh_token)
@@ -172,7 +172,7 @@ async def logout(
 @router.get("/me")
 async def get_me(
     current_user: User = Depends(get_current_user_password_pending),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, object]:
     scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
     return {

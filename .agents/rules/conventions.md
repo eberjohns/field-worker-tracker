@@ -2,6 +2,7 @@
 - Python 3.12, full type hints, `ruff` clean, `pyright` clean. No bare `except`. No `print` (use `structlog`).
 - Pydantic v2 models for all request/response bodies. Never return ORM objects from routes.
 - SQLAlchemy 2.0 async. Every schema change is an Alembic migration with a working `downgrade`.
+- Routes take the session as `Depends(get_db, scope="function")`: it commits before the answer is sent. FastAPI's default ends it after the response, so a client could be told 200 before the commit (31 Dec 2026; `tests/test_db_session_scope.py`).
 - Primary keys are UUIDs, except `sync_changes.id` (bigint identity, used as the sync cursor).
 - Records are deactivated (`is_active = false`), not deleted. Editable records carry a `version` integer for optimistic locking.
 - Every state-changing service function writes an audit entry (actor, action, entity, safe diff, reason).

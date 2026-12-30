@@ -28,10 +28,8 @@ The current Render deployment (owner, 25 Nov 2026):
   - six security headers on `/*` (audit 2026-12-01 M7), the same values as the VPS edge proxy (`infra/edge/sites/fwt-app.conf`): `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`. The API sends its own headers on its responses.
 - **Docker web service `field-worker-tracker-2`:**
   - built from `backend/Dockerfile` with context `backend`, on `plan: free`, with health check `/health/liveness`;
-  - start command, with the migration first because the free plan has no pre-deploy command (section 5):
-    ```sh
-    sh -c "uv run alembic upgrade head && uv run uvicorn fw.main:app --host 0.0.0.0 --port $PORT"
-    ```
+  - start command `python tools/render_start.py` (`backend/tools/render_start.py`): it migrates first, because the free plan has no pre-deploy command (section 5), then starts uvicorn;
+  - it's a Python file, not `sh -c "alembic upgrade head && uvicorn ..."`: Render ran that form without a shell, alembic got the `&&` as arguments, and every deploy failed (30 Dec 2026);
   - the paid-plan `preDeployCommand` is kept as a comment.
 - **Variables:** every one is `sync: false` with no value. Render asks for each value when the Blueprint is created and never reads one from the file. Never put a value in `render.yaml`.
 - **Not included:** push, email, MapTiler or Nominatim (DEC-62, DEC-64, ADR-033), and `VITE_API_URL` (section 4).
@@ -41,16 +39,17 @@ Apply these once in the Render dashboard. Nothing here needs the Blueprint.
 
 **Backend `field-worker-tracker-2`: migrations on every deploy (free plan)**
 1. Render → `field-worker-tracker-2` → **Settings → Build & Deploy → Docker Command**.
-2. Set it to:
+2. Set it to exactly this (no quotes, no `sh -c`, no `&&`):
    ```sh
-   sh -c "uv run alembic upgrade head && uv run uvicorn fw.main:app --host 0.0.0.0 --port $PORT"
+   python tools/render_start.py
    ```
-   - The image's working folder is `/app`, which holds `alembic.ini`, so no `cd` is needed.
-   - If the service is a native Python service rather than Docker (Settings → Runtime), put `uv run alembic upgrade head && ` in front of the existing **Start Command** instead, run from the folder that has `alembic.ini` (`backend`).
-3. Save. Render redeploys. In the logs, the start must show `alembic.runtime.migration` lines (or nothing to upgrade), then uvicorn starting.
+   - The script runs in the image's `/app` folder, which holds `alembic.ini` and `migrations/`.
+   - **Without it** the image's own start runs uvicorn only and never migrates: the demo stayed on migration 0035 from 10 to 30 Dec 2026, and every sign-in failed with a 500.
+3. Save. Render redeploys. In the logs, the start must show `render_start: migrating`, the `alembic.runtime.migration` lines, then `render_start: starting the API` and uvicorn.
+   - The *Render demo check* reports the database's migration beside the code's (`/health/ready`) and fails when they differ.
 4. **If you move to a paid plan later:**
-   - put `uv run alembic upgrade head` in **Pre-Deploy Command**;
-   - remove the migration part from the Docker Command, or clear it to use the Dockerfile's CMD.
+   - put `alembic upgrade head` in **Pre-Deploy Command**;
+   - clear the Docker Command to use the Dockerfile's CMD.
 
    The pre-deploy command is better: if it fails, the old version keeps serving.
 5. **Set `APP_ENV` = `staging`** (Environment): Render is the staging / demo site. **Add `RUN_SCHEDULER_IN_API` = `true`** (Environment). Without it the timed jobs never run on Render (section 8).
@@ -103,16 +102,17 @@ Because of rule 1, the browser calls its own origin (`/api/...`), and Render for
 
 ## 6. If a deploy fails
 1. Render → `field-worker-tracker-2` → **Logs**. Find the start output: an Alembic traceback means the migration failed.
-2. **See where the database is.** The free plan has no Render shell, so run these locally from `backend/`:
+2. **See where the database is.** `/health/ready` on the API shows `migration` (the database's) and `migration_head` (the code's). For more, the free plan has no Render shell, so run these locally from `backend/`:
    ```sh
    uv run alembic current        # revision the database is at
    uv run alembic heads          # revision the code expects
    uv run alembic history -r -3:head
    ```
-   Point them at the Render database with its **external** connection string, set as `DATABASE_MIGRATOR_URL` (and `DATABASE_URL`) in that shell session only, never in a file. On a paid plan, use **Shell** on the service instead.
+   Point them at the Render database with its **external** connection string, set as **both** `DATABASE_MIGRATOR_URL` and `DATABASE_URL` in that shell session only, never in a file. Setting both matters: alembic prefers `DATABASE_MIGRATOR_URL`, and the repo-root `.env` sets it to your local database, so an `unset` sends alembic there (30 Dec 2026). On a paid plan, use **Shell** on the service instead.
 3. **`current` is behind `heads`:** the migration failed partway or didn't run. Fix the cause shown in the log (for example a missing permission for the migrator role, or data that breaks a new constraint), then redeploy.
 4. **`current` equals `heads` but the app fails:** the migration isn't the problem. Check the uvicorn part of the log and the environment variables.
 5. Don't run `alembic downgrade` on the hosted database without the owner's go-ahead (runbook 01 §4).
+6. **The demo is behind main but no deploy failed:** Render deploys a commit only once all its GitHub checks have passed ("After CI Checks Pass"). A failed check on main's latest commit (the *E2E* run on 22 Dec) means Render skips it; the *Render demo check* names the failed checks. Re-run the failed check from its run page (**Re-run failed jobs**), or deploy anyway: Render → `field-worker-tracker-2` → **Manual Deploy → Deploy latest commit**.
 
 ## 7. Not in the Blueprint
 - **The database:** managed separately, and referenced through `DATABASE_URL`.

@@ -56,6 +56,15 @@ async_session_factory = async_sessionmaker(
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """The request's session: committed when the endpoint returns, rolled back on an error.
+
+    Always use it as ``Depends(get_db, scope="function")``. FastAPI's default scope for a
+    dependency with ``yield`` ends it *after* the response is sent, so the client was told 200
+    before the commit: a request straight after a save could still read the old data (the
+    E2E run of 22 Dec: a sign-in a second after an import), and a failed commit couldn't reach
+    the client, which had already been told it worked. ``test_db_session_scope.py`` checks
+    every route.
+    """
     async with async_session_factory() as session:
         try:
             yield session

@@ -7,9 +7,12 @@ name: Render demo check
 # 22 Dec 2026, v1.86.0). Each run probes once and ends:
 #   1. the API's /health version against main's version.json. Behind main is "deploy pending"
 #      for the first 60 minutes after main's latest commit, and a FAILURE after that;
-#   2. /health/ready: the database answers;
+#   2. /health/ready: the database answers, and it is on the code's newest migration (the demo
+#      sat on 0035 for three weeks while the code needed 0041, and every sign-in failed);
 #   3. the web site serves the app, and its /api rewrite reaches the API (a JSON reply);
 #   4. a warning if the API's APP_ENV isn't staging (runbook 09 §2 step 5).
+# When the demo is behind, the report names any failed check on main's latest commit: Render
+# skips a commit whose checks failed (the E2E failure on 22 Dec kept 1.88.0 off the demo).
 # Until main's latest commit is 60 minutes old every run only reports, never fails: a failed run
 # on that commit would stop Render from deploying it (even a fix). After that, the runs every 20
 # minutes raise the alarm.
@@ -27,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  checks: read
 
 concurrency:
   group: demo-check
@@ -44,6 +48,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
+      GH_TOKEN: ${{ github.token }}
       API: ${{ vars.FWT_DEMO_API_URL || 'https://field-worker-tracker-2.onrender.com' }}
       WEB: ${{ vars.FWT_DEMO_WEB_URL || 'https://field-worker-tracker-1.onrender.com' }}
     steps:
@@ -73,10 +78,26 @@ jobs:
             note "- version: FAILED, the API runs '${have:-no answer}', main is $want (merged $age_min min ago; Render dashboard › field-worker-tracker-2 › Events)"
             fails=1
           fi
+          if [ -n "$have" ] && ! newer_or_same "$have"; then
+            # Render deploys a commit only once all its checks passed (this check aside).
+            failed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$(git rev-parse HEAD)/check-runs?per_page=100"               --jq '[.check_runs[] | select(.conclusion == "failure" and .name != "Check the Render demo") | .name] | unique | join(", ")' 2> /dev/null || true)
+            if [ -n "$failed" ]; then
+              note "- why: main's latest commit has failed checks ($failed), so Render won't deploy it. Re-run them, or Render › field-worker-tracker-2 › Manual Deploy › Deploy latest commit (runbook 09 §7)"
+            fi
+          fi
 
           # 2. The database.
           code=$(curl -s -m 60 -o ready.json -w '%{http_code}' "$API/health/ready" || echo 000)
           if [ "$code" = 200 ]; then note "- database: ok"; else note "- database: FAILED, /health/ready answered $code"; fails=1; fi
+          rfield() { python3 -c "import json,sys; print(json.load(open('ready.json')).get('$1',''))" 2> /dev/null || true; }
+          db_rev=$(rfield migration) code_rev=$(rfield migration_head)
+          if [ "$code" != 200 ]; then :
+          elif [ -z "$code_rev" ]; then note "- migrations: not reported by this API version"
+          elif [ "$db_rev" = "$code_rev" ]; then note "- migrations: ok, $db_rev"
+          else
+            note "- migrations: FAILED, the database is on '$db_rev', the API's code needs '$code_rev' (the start command migrates: runbook 09 §2)"
+            fails=1
+          fi
 
           # 3. The web site and its /api rewrite.
           code=$(curl -s -m 60 -o index.html -w '%{http_code}' "$WEB/" || echo 000)

@@ -37,7 +37,7 @@ async def list_archives(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     _user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[ArchiveRecord]:
     """List yearly archive records with SHA-256 checksums, encryption algorithm, and status."""
     return await ArchiveRepository.list_archives(session, limit=limit, offset=offset)
@@ -47,7 +47,7 @@ async def list_archives(
 async def generate_archive(
     req: ArchiveTriggerRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ArchiveRecord:
     """Archive a year (events, visits, tracking gaps), encrypt with AES-256-GCM, verify; purge only when confirmed."""
     return await ArchiveService.create_yearly_archive(
@@ -63,7 +63,7 @@ async def generate_archive(
 async def get_archive_record(
     archive_id: UUID,
     _user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ArchiveRecord:
     """Retrieve details for a single archive record."""
     record = await ArchiveRepository.get_by_id(session, archive_id)
@@ -78,7 +78,7 @@ async def get_archive_record(
 async def download_encrypted_archive(
     archive_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> FileResponse:
     """Download the encrypted yearly archive file with integrity headers."""
     record = await ArchiveRepository.get_by_id(session, archive_id)
@@ -121,7 +121,7 @@ async def download_encrypted_archive(
 async def verify_archive_integrity(
     archive_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ArchiveVerificationResult:
     """Verify archive SHA-256 checksum and sample decryption to ensure file is uncorrupted and recoverable."""
     return await ArchiveService.verify_archive(
@@ -138,7 +138,7 @@ async def verify_archive_integrity(
 async def run_retention_purge(
     req: RetentionPurgeRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> RetentionPurgeResult:
     """Execute scheduled retention cleanup: purge sync_changes (>60d) and notifications (>6mo)."""
     return await ArchiveService.run_retention_purge(
@@ -153,7 +153,7 @@ async def run_retention_purge(
 async def run_employee_anonymisation(
     req: AnonymisationRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> AnonymisationResult:
     """Anonymise workers whose employment ended past the statutory retention window (default 2 years)."""
     return await ArchiveService.anonymise_expired_employees(

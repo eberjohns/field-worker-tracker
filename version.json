@@ -1,9 +1,9 @@
 {
-  "version": "1.88.0",
+  "version": "1.89.1",
   "major": 1,
-  "minor": 88,
-  "patch": 0,
-  "last_branch": "fix/report-downloads",
-  "last_commit": "1b27609",
-  "updated_at": "2026-12-22T09:29:02.009452+00:00"
+  "minor": 89,
+  "patch": 1,
+  "last_branch": "fix/demo-deploy",
+  "last_commit": "927d1ee",
+  "updated_at": "2026-12-30T19:04:53.303162+00:00"
 }

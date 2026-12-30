@@ -175,7 +175,7 @@ async def list_employees(
     limit: int = 50,
     offset: int = 0,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[EmployeeRead]:
     # DEC-57: crew + workers on my worksites (read-only); one scope service for every route.
     scope = await AccessScope.resolve(session, current_user)
@@ -209,7 +209,7 @@ async def export_employees_directory(
     country: str | None = None,
     is_active: bool | None = None,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Export filtered employee directory as an Excel spreadsheet."""
     # DEC-57: crew + workers on my worksites (read-only); one scope service for every route.
@@ -286,7 +286,7 @@ async def export_employees_directory(
 async def export_employee_dsar(
     employee_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Export complete Subject Access Request (DSAR) multi-sheet Excel file for an employee."""
     if current_user.role != "ADMIN" and current_user.employee_id != employee_id:
@@ -334,7 +334,7 @@ async def admin_withdraw_consent(
     employee_id: UUID,
     request: MobileConsentWithdrawRequest | None = None,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Administrator records worker consent withdrawal."""
     reason = (
@@ -350,7 +350,7 @@ async def admin_withdraw_consent(
 async def reset_employee_password(
     employee_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ResetPasswordResponse:
     """Admin puts the employee's account back on the company default password (owner,
     7 Dec 2026). It must be changed at the next sign-in. Creates the account if there is none."""
@@ -376,7 +376,7 @@ async def reset_employee_password(
 async def create_employee(
     request: EmployeeCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EmployeeCreatedRead:
     """Creates the employee and its account, on the company default password (owner,
     7 Dec 2026): the person signs in with it and must change it."""
@@ -400,7 +400,7 @@ async def create_employee(
 @router.get("/hierarchy", response_model=list[HierarchyTreeNode])
 async def get_hierarchy(
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[HierarchyTreeNode]:
     scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
     return await OrgService.get_hierarchy_tree(session=session, scoped_ids=scoped_ids)
@@ -410,7 +410,7 @@ async def get_hierarchy(
 async def bulk_update_employees(
     request: EmployeeBulkUpdateRequest,
     current_user: User = Depends(require_role("ADMIN", "ENGINEER")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, int]:
     scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
     updated_count = await OrgService.bulk_update(
@@ -442,7 +442,7 @@ async def bulk_update_employees(
 @router.get("/hierarchy-violations", response_model=list[HierarchyViolationItem])
 async def get_hierarchy_violations(
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[HierarchyViolationItem]:
     """Admin-only audit endpoint listing reporting lines that violate the fixed crew structure."""
     return await OrgService.get_hierarchy_violations(session=session)
@@ -451,7 +451,7 @@ async def get_hierarchy_violations(
 @router.get("/hierarchy-violations/export")
 async def export_hierarchy_violations(
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> Response:
     """Admin-only export of hierarchy violations to Excel (.xlsx)."""
     violations = await OrgService.get_hierarchy_violations(session=session)
@@ -474,7 +474,7 @@ async def export_hierarchy_violations(
 async def deactivate_hierarchy_violation_line(
     line_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
     """Deactivate a non-conforming reporting line."""
     await OrgService.remove_reporting_line(
@@ -490,7 +490,7 @@ async def deactivate_hierarchy_violation_line(
 async def move_hierarchy_violation_to_supervisor(
     line_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
     """Move a worker's direct supt/eng link to their supervisor, then deactivate the worker link."""
     await OrgService.move_reporting_line_to_supervisor(
@@ -507,7 +507,7 @@ async def check_tally_id(
     tally_id: str = Query(..., min_length=1),
     exclude_employee_id: UUID | None = Query(None),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> TallyIdCheckResponse:
     """Check whether a Tally ID is available and whether it was previously held by another employee."""
     return await OrgService.check_tally_id(
@@ -521,7 +521,7 @@ async def check_tally_id(
 async def get_employee(
     employee_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EmployeeRead:
     scope = await AccessScope.resolve(session, current_user)
     if not scope.unrestricted and await scope.directory_access(session, employee_id) is None:
@@ -539,7 +539,7 @@ async def change_employee_tally_id(
     employee_id: UUID,
     request: TallyIdChangeRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EmployeeRead:
     """Admin updates an employee's Tally ID (e.g. temporary probation ID -> permanent ID) and login username."""
     employee = await OrgService.change_tally_id(
@@ -559,7 +559,7 @@ async def get_employee_deactivation_impact(
     last_working_day: date | None = Query(None),
     effective_date: date | None = Query(None, deprecated=True),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EmployeeDeactivationImpactResponse:
     """Preview scheduling and reporting-line impact before deactivating an employee (Admin only).
 
@@ -609,7 +609,7 @@ async def deactivate_employee(
     employee_id: UUID,
     payload: EmployeeDeactivateRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EntityLifecycleResponse:
     """Admin-only deactivation with DEACTIVATE confirmation + admin password + cascading schedule cleanup."""
     if payload.confirmation_text.strip() != "DEACTIVATE":
@@ -739,7 +739,7 @@ async def reactivate_employee(
     employee_id: UUID,
     payload: ReactivateRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EntityLifecycleResponse:
     """Admin-only clean reactivation (Option A): re-enables account & visibility without restoring old schedules."""
     if payload.confirmation_text.strip() != "REACTIVATE":
@@ -819,7 +819,7 @@ async def update_employee(
     employee_id: UUID,
     request: EmployeeUpdate,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EmployeeRead:
     # Role permissions:
     # Admin: all fields.
@@ -880,7 +880,7 @@ async def change_employee_grade(
     employee_id: UUID,
     request: GradeChangeRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EmployeeRead:
     employee = await OrgService.change_grade(
         session=session,
@@ -897,7 +897,7 @@ async def update_employee_profile_details(
     employee_id: UUID,
     request: EmployeeProfileDetailsUpdate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EmployeeRead:
     """Update employee trade designation, grade code, or driver status with immutable audit history."""
     employee = await OrgService.update_profile_details(
@@ -915,7 +915,7 @@ async def move_employee_country(
     employee_id: UUID,
     request: CountryMoveRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> CountryMoveResponse:
     """Move a worker to another country (DEC-86, Admin only).
 
@@ -962,7 +962,7 @@ async def check_employee_country_correction(
         None, description="The corrected country: also lists the drafts the worker joins."
     ),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> CountryCorrectionCheckResponse:
     """Can this worker's country be corrected (DEC-87, Admin only)? Only with no attendance
     days, phone events, approved payroll or move; lists the draft runs to re-run after it."""
@@ -982,7 +982,7 @@ async def correct_employee_country(
     employee_id: UUID,
     request: CountryCorrectionRequest,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> CountryCorrectionResponse:
     """Correct a country entered by mistake (DEC-87, Admin only).
 
@@ -1020,7 +1020,7 @@ async def list_pending_profile_changes(
     employee_id: UUID,
     include_resolved: bool = Query(False),
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[PendingProfileChangeRead]:
     """Future-dated grade code, staff type, driver and country changes (PENDING; all with
     include_resolved)."""
@@ -1037,7 +1037,7 @@ async def cancel_pending_profile_change(
     employee_id: UUID,
     change_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> PendingProfileChangeRead:
     """Cancel a PENDING future-dated profile change (audited). A country move takes the salary
     row it added with it (DEC-86)."""
@@ -1058,7 +1058,7 @@ async def cancel_pending_profile_change(
 async def list_employee_attribute_history(
     employee_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[EmployeeAttributeHistoryRead]:
     """List immutable attribute history records (grade, designation, driver) for an employee."""
     scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
@@ -1071,7 +1071,7 @@ async def list_employee_attribute_history(
 async def list_reporting_lines(
     employee_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[ReportingLineRead]:
     scope = await AccessScope.resolve(session, current_user)
     if not scope.unrestricted and await scope.directory_access(session, employee_id) is None:
@@ -1085,7 +1085,7 @@ async def add_reporting_line(
     employee_id: UUID,
     request: ReportingLineCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> ReportingLineRead:
     res = await OrgService.add_reporting_line(
         session=session,
@@ -1113,7 +1113,7 @@ async def remove_reporting_line(
     employee_id: UUID,
     line_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
     await OrgService.remove_reporting_line(
         session=session,
@@ -1128,7 +1128,7 @@ async def remove_reporting_line(
 async def list_employee_documents(
     employee_id: UUID,
     current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[EmployeeDocumentRead]:
     scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
     if scoped_ids is not None and employee_id not in scoped_ids:
@@ -1142,7 +1142,7 @@ async def add_or_update_employee_document(
     employee_id: UUID,
     request: EmployeeDocumentCreate,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> EmployeeDocumentRead:
     doc = await OrgService.add_or_update_document(
         session=session,
@@ -1160,7 +1160,7 @@ async def add_or_update_employee_document(
 async def list_employee_devices(
     employee_id: UUID,
     current_user: User = Depends(require_role("ADMIN")),
-    session: AsyncSession = Depends(get_db),
+    session: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[RegisteredDeviceRead]:
     devices = await OrgService.list_devices(session, employee_id)
     return [RegisteredDeviceRead.model_validate(d) for d in devices]
