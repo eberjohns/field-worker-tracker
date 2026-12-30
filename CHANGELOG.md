@@ -1,7 +1,7 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
-## [1.89.0] - 2026-12-31
+## [1.89.1] - 2026-12-31
 
 ### Fixed
 - **Every endpoint answered before its database commit.** FastAPI ends a dependency with `yield` *after* the response is sent unless it is declared `scope="function"`, and `get_db` commits after its `yield`.

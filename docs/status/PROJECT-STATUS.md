@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 31 Dec 2026, v1.89.0 (`fix/demo-deploy`)._
+_Last updated: 31 Dec 2026, v1.89.1 (`fix/demo-deploy`)._
 
 ## 0. Handover for the next developer (17 Dec 2026)
 
@@ -160,7 +160,7 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
   - export links carry `/api/v1` (one helper for both links the server builds; the web builds all its other links with `/api/v1` already);
   - the reports e2e test no longer allows these.
   Months approved between 2 Dec and the update have no stored month-end reports (the notes say so).
-- **The Render demo deploys again** (`fix/demo-deploy`, v1.89.0, owner 30–31 Dec). The demo stayed on 1.87.2 and the scheduled *Render demo check* failed from 22 Dec 10:38 on. Three causes:
+- **The Render demo deploys again** (`fix/demo-deploy`, v1.89.1, owner 30–31 Dec). The demo stayed on 1.87.2 and the scheduled *Render demo check* failed from 22 Dec 10:38 on. Three causes:
   - **Every endpoint answered before its commit:** FastAPI ends a `yield` dependency after the response unless it is `scope="function"`, so `get_db` committed after the 200 went out. The *E2E* run on #107's merge signed in a role user one second after the import and missed the account, the run failed, and Render (*After CI Checks Pass*) skipped the commit. Now all 255 uses are `Depends(get_db, scope="function")`, with `test_db_session_scope.py` checking every route. The same race could make a save look lost on reload, and could report success for a commit that then failed.
   - **The demo never migrated:** the service used the image's own start (uvicorn only), so its database stayed on 0035 from 10 Dec while the code needed 0041, and every sign-in answered 500 (`user_sessions.family_id`). Applied by hand on 30 Dec with the owner's permission (0036 → 0041). The runbook's `sh -c "... && ..."` command then failed on Render, which ran it without a shell. Now `dockerCommand: python tools/render_start.py` migrates, then starts uvicorn (runbook 09 §2).
   - **Nothing noticed:** `/health/ready` now reports `migration` and `migration_head`, and the demo check fails when they differ. When the demo is behind, it also names the failed checks on main's latest commit (runbook 09 §6 step 6).

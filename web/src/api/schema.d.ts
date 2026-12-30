@@ -9536,6 +9536,16 @@ export interface components {
             status: string;
             /** Database */
             database: string;
+            /**
+             * Migration
+             * @default
+             */
+            migration: string;
+            /**
+             * Migration Head
+             * @default
+             */
+            migration_head: string;
         };
         /**
          * ReassignmentBatchCreate

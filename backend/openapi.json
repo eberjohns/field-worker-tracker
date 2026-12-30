@@ -30753,6 +30753,16 @@
           "database": {
             "type": "string",
             "title": "Database"
+          },
+          "migration": {
+            "type": "string",
+            "title": "Migration",
+            "default": ""
+          },
+          "migration_head": {
+            "type": "string",
+            "title": "Migration Head",
+            "default": ""
           }
         },
         "type": "object",
