@@ -167,3 +167,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.93.0** | 2026-12-31 | `fix/variation-sign` | `2b3a1df` | New branch 'fix/variation-sign' |
 | **v1.94.0** | 2026-12-31 | `fix/escalation-filter` | `0997d40` | New branch 'fix/escalation-filter' |
 | **v1.95.0** | 2026-12-31 | `fix/report-dates` | `96cd4a8` | New branch 'fix/report-dates' |
+| **v1.96.0** | 2026-12-31 | `fix/approval-after-shift` | `90d7382` | New branch 'fix/approval-after-shift' |

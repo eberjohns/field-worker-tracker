@@ -5258,6 +5258,8 @@ export interface components {
             comments?: components["schemas"]["AttendanceCommentResponse"][];
             /** Approvals */
             approvals?: components["schemas"]["AttendanceApprovalResponse"][];
+            /** Decision Opens At */
+            decision_opens_at?: string | null;
         };
         /** AttendanceSummaryItem */
         AttendanceSummaryItem: {

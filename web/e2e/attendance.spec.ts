@@ -15,14 +15,24 @@ test("engineer approves an attendance day", async ({ page }) => {
   await expect(rows.first()).toBeVisible();
   const count = Math.min(await rows.count(), 15);
   const approve = page.getByRole("button", { name: "Approve", exact: true });
+  const wait = page.getByRole("status").filter({ hasText: /Can be decided from/ });
   let opened = false;
+  let waited = false;
   for (let i = 0; i < count && !opened; i++) {
     await rows.nth(i).click();
     await page.getByRole("button", { name: /Review & Comments/ }).click();
-    // A day outside the engineer's crew chain is read-only: try the next one.
-    if (await approve.isVisible()) {
+    // A day outside the engineer's crew chain is read-only, and a day before its scheduled end
+    // plus grace can't be decided yet (client feedback, 22 Dec 2026): try the next one.
+    if ((await approve.isVisible()) && (await approve.isEnabled())) {
       opened = true;
     } else {
+      if (await approve.isVisible()) {
+        // Today's day, still running: the drawer says from when it can be decided.
+        await expect(wait).toBeVisible();
+        await expect(page.getByRole("button", { name: "Reject", exact: true })).toBeDisabled();
+        if (!waited) await shot(page, "23-attendance-day-not-over");
+        waited = true;
+      }
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: /close/i }).first().click({ trial: false }).catch(() => {});
     }

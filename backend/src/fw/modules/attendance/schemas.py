@@ -110,6 +110,9 @@ class AttendanceRecordResponse(BaseModel):
     current_calculation: AttendanceCalculationSnapshot | None = None
     comments: list[AttendanceCommentResponse] = Field(default_factory=list)
     approvals: list[AttendanceApprovalResponse] = Field(default_factory=list)
+    # From when the day may be approved or rejected: its scheduled end plus grace, in the
+    # employee's country time (client feedback, 22 Dec 2026). Before it, decisions get 409.
+    decision_opens_at: datetime | None = None
 
 
 class AttendanceListResponse(BaseModel):

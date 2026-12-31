@@ -95,6 +95,8 @@ export interface AttendanceRecord {
   current_calculation: AttendanceCalculationSnapshot | null;
   comments: AttendanceComment[];
   approvals: AttendanceApproval[];
+  /** From when the day may be decided: its scheduled end plus grace (409 before). */
+  decision_opens_at?: string | null;
 }
 
 export interface AttendanceListResponse {

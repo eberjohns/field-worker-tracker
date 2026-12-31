@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.96.0] - 2026-12-31
+
+### Fixed
+- **Attendance could be approved before the day was over** (release 1; client feedback of 22 Dec, "Premature attendance approval"). A day can now be approved or rejected only from its scheduled end (the planned return to accommodation, else the last site end) plus its grace minutes, in the employee's country time. An overnight shift opens the next morning; a day with no scheduled times when its date is over. Earlier decisions get 409 `DAY_NOT_OVER` with the time it opens (`attendance/decision_window.py`).
+- **Screens:** the attendance day's Review panel and the Approvals page say "Can be decided from 17:10 Dubai time on …" and keep Approve and Reject disabled until then.
+
+### Added
+- `decision_opens_at` on attendance records and the Approvals inbox's attendance rows (also `time_zone`); additive, web only.
+- Tests: `test_decision_window.py` (day shift in Dubai and Riyadh, overnight, last-site end, no times; the API refuses at 17:09 and accepts at 17:10, approve and reject, the record and the inbox carry the time). The Playwright `attendance.spec.ts` skips days still running and checks their message.
+
 ## [1.95.0] - 2026-12-31
 
 ### Fixed

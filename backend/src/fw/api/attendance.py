@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from fw.core.db import get_db
 from fw.core.errors import AppError
+from fw.modules.attendance.decision_window import decision_opens_at
 from fw.modules.attendance.models import (
     AttendanceCalculation,
     AttendanceRecord,
@@ -156,6 +157,7 @@ def _to_record_response(
         current_calculation=calc_snap,
         comments=comments,
         approvals=approvals,
+        decision_opens_at=decision_opens_at(rec.work_date, rec.current_calculation, day_country),
     )
 
 

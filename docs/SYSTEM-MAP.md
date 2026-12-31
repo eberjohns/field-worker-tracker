@@ -148,6 +148,7 @@ The life of a working day, from setup to the archive. Each step names its code, 
 
 ### 2.7 Approvals
 - **Attendance:** days with overtime, a variation or flags wait in review. Approve or reject (with a reason) in Attendance or Approvals: `attendance_approvals`, the record's review state, audited.
+- **Not before the day is over** (`attendance/decision_window.py`, client feedback 22 Dec 2026): a decision opens at the scheduled end (planned return to accommodation, else last site end) plus the day's grace minutes, in the employee's country time on that day; an end at or before the start is the next morning; no scheduled times: when the date is over. Earlier: 409 `DAY_NOT_OVER`. Applies to approve and reject, every role.
 - **Who may approve** follows the crew chain (DEC-10). Visibility through a worksite is read-only (DEC-57, `rules/scope.py`, `scheduling/scope.py`). Admin-only actions: DEC-61.
 - A short day is deducted only once approved (DEC-85). Approved overtime is paid.
 - **The inbox:** `/approvals` and `/approvals/counts` (leave, reassignments, attendance), with the top bar's badge.

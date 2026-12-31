@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { decisionWait } from "./decisionWindow";
 import {
   X,
   Clock,
@@ -63,6 +64,8 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
   const [decisionComment, setDecisionComment] = useState<string>("");
   const [submittingDecision, setSubmittingDecision] = useState(false);
   const [decisionError, setDecisionError] = useState<string | null>(null);
+  // Not before the day's scheduled end plus grace (client feedback, 22 Dec 2026).
+  const waitMessage = decisionWait(record?.decision_opens_at, tz);
   const [manualTimesOpen, setManualTimesOpen] = useState(false);
 
   useEffect(() => {
@@ -560,6 +563,12 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
                   </div>
                 )}
 
+                {waitMessage && (
+                  <div className="p-2 rounded bg-amber-50 border border-amber-200 text-amber-900 text-xs" role="status">
+                    {waitMessage}
+                  </div>
+                )}
+
                 {decisionError && (
                   <div className="p-2 rounded bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                     {decisionError}
@@ -578,7 +587,7 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => handleRecordDecision("REJECTED")}
-                    disabled={submittingDecision}
+                    disabled={submittingDecision || waitMessage !== null}
                     className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 font-medium transition-colors"
                   >
                     Reject
@@ -586,7 +595,7 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => handleRecordDecision("APPROVED")}
-                    disabled={submittingDecision}
+                    disabled={submittingDecision || waitMessage !== null}
                     className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium transition-colors"
                   >
                     Approve
