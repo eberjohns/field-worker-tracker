@@ -1,6 +1,15 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.101.1] - 2027-01-01
+
+### Changed
+- **Deactivated accommodations** (release 1; client feedback of 22 Dec, "Deactivated accommodations should remain visible, with an option to reactivate them"). On the Accommodations tab the Admin gets an **Active / Deactivated / All** switch with counts, a line saying how many deactivated ones are hidden (*Show deactivated*), greyed rows with a *Deactivated* badge, and a **Reactivate** button (was "Activate"), with a confirmation that says what each action does. Before, "Status: All" showed only the active ones, because the page didn't ask for the others. The API already allowed reactivation (Admin, DEC-61).
+- **An accommodation can't be deactivated while active employees live there** (owner, 1 Jan 2027). Deactivating used to move no one, so they kept a closed camp. `PATCH /accommodations/{id}` with `is_active: false` now returns 409 `ACCOMMODATION_HAS_RESIDENTS` naming up to 5 Tally IDs; `GET /accommodations` rows carry `resident_count`, shown in a new Employees column, and Deactivate is off with a tooltip while it isn't 0.
+
+### Added
+- Tests: the Playwright `accommodation-status.spec.ts`; `test_an_accommodation_with_residents_cannot_be_deactivated`.
+
 ## [1.100.2] - 2026-12-31
 
 ### Changed

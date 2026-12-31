@@ -4718,6 +4718,11 @@ export interface components {
             is_active: boolean;
             /** Version */
             version: number;
+            /**
+             * Resident Count
+             * @default 0
+             */
+            resident_count: number;
         };
         /** AccommodationUpdate */
         AccommodationUpdate: {

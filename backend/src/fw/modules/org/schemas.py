@@ -114,6 +114,9 @@ class AccommodationRead(BaseModel):
     boundary_geojson: dict[str, Any] | None = None
     is_active: bool
     version: int
+    # Active employees who live there (the list only); an accommodation with any can't be
+    # deactivated (owner, 1 Jan 2027).
+    resident_count: int = 0
 
 
 class EmployeeCreate(BaseModel):
