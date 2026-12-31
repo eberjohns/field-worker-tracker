@@ -4968,6 +4968,10 @@ export interface components {
             reviewer_user_id: string;
             /** Reviewer Name */
             reviewer_name: string;
+            /** Reviewer Role */
+            reviewer_role?: string | null;
+            /** Reviewer Designation */
+            reviewer_designation?: string | null;
             /** Decision */
             decision: string;
             /** Comment */
@@ -5120,6 +5124,10 @@ export interface components {
             author_user_id: string;
             /** Author Name */
             author_name: string;
+            /** Author Role */
+            author_role?: string | null;
+            /** Author Designation */
+            author_designation?: string | null;
             /** Comment Type */
             comment_type: string;
             /** Comment Text */

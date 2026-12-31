@@ -19424,6 +19424,28 @@
             "type": "string",
             "title": "Reviewer Name"
           },
+          "reviewer_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer Role"
+          },
+          "reviewer_designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer Designation"
+          },
           "decision": {
             "type": "string",
             "title": "Decision"
@@ -19826,6 +19848,28 @@
           "author_name": {
             "type": "string",
             "title": "Author Name"
+          },
+          "author_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Role"
+          },
+          "author_designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Designation"
           },
           "comment_type": {
             "type": "string",

@@ -74,6 +74,10 @@ class AttendanceCommentResponse(BaseModel):
     attendance_id: UUID
     author_user_id: UUID
     author_name: str
+    # Who wrote it (client feedback, 22 Dec 2026): role, and designation (the employee's
+    # Trade/Designation, else the role's name).
+    author_role: str | None = None
+    author_designation: str | None = None
     comment_type: str
     comment_text: str
     scheduled_work_id: UUID | None = None
@@ -85,6 +89,9 @@ class AttendanceApprovalResponse(BaseModel):
     attendance_id: UUID
     reviewer_user_id: UUID
     reviewer_name: str
+    # The approver's details shown with the decision (client feedback, 22 Dec 2026).
+    reviewer_role: str | None = None
+    reviewer_designation: str | None = None
     decision: str
     comment: str | None = None
     calculation_id: UUID

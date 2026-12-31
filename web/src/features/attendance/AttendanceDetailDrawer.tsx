@@ -604,6 +604,40 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
               </div>
             )}
 
+            {/* Decisions: who decided, their designation, when (the employee's time) and why
+                (client feedback, 22 Dec 2026). Newest first. */}
+            {record.approvals.length > 0 && (
+              <div className="space-y-2" data-testid="attendance-decisions">
+                <h4 className="font-semibold text-slate-800 text-xs">Decisions</h4>
+                {[...record.approvals]
+                  .sort((a, b) => b.created_at.localeCompare(a.created_at))
+                  .map((a) => (
+                    <div
+                      key={a.id}
+                      className={`p-3 rounded-lg border space-y-1 ${
+                        a.decision === "APPROVED" ? "border-emerald-200 bg-emerald-50/60" : "border-rose-200 bg-rose-50/60"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-1.5 py-0.5 text-[10px] font-semibold rounded ${
+                            a.decision === "APPROVED" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+                          }`}
+                        >
+                          {a.decision === "APPROVED" ? "Approved" : "Rejected"}
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-mono">{formatDateTimeIn(a.created_at, tz)}</span>
+                      </div>
+                      <div className="text-slate-800">
+                        by <span className="font-semibold">{a.reviewer_name}</span>
+                        {a.reviewer_designation && <span className="text-slate-500"> · {a.reviewer_designation}</span>}
+                      </div>
+                      {a.comment && <p className="text-slate-700">{a.comment}</p>}
+                    </div>
+                  ))}
+              </div>
+            )}
+
             {/* Existing Comments */}
             <div className="space-y-3">
               <h4 className="font-semibold text-slate-800 text-xs">Activity & Explanations</h4>
@@ -613,7 +647,12 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
                 record.comments.map((c) => (
                   <div key={c.id} className="p-3 rounded-lg border border-slate-200 bg-white space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-slate-900">{c.author_name}</span>
+                      <span className="font-semibold text-slate-900">
+                        {c.author_name}
+                        {c.author_designation && (
+                          <span className="font-normal text-slate-500"> · {c.author_designation}</span>
+                        )}
+                      </span>
                       <span className="text-[10px] text-slate-400 font-mono">
                         {formatDateTimeIn(c.created_at, tz)}
                       </span>

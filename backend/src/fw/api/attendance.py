@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, cast
 from uuid import UUID
@@ -103,11 +104,63 @@ async def _require_record_access(
     return scope
 
 
+ROLE_NAMES = {
+    "ADMIN": "Administrator",
+    "ENGINEER": "Engineer",
+    "SUPERINTENDENT": "Superintendent",
+    "SUPERVISOR": "Supervisor",
+    "WORKER": "Worker",
+}
+
+
+@dataclass(frozen=True)
+class Person:
+    """A user as shown next to their comment or decision: name, role, designation."""
+
+    name: str
+    role: str | None
+    designation: str | None
+
+
+def _person(user: User, employee: Employee | None) -> Person:
+    role = user.role
+    designation = (employee.staff_grade_description if employee else None) or ROLE_NAMES.get(
+        role, role.title()
+    )
+    return Person(
+        name=employee.name if employee else user.username, role=role, designation=designation
+    )
+
+
+async def _people(session: AsyncSession, user_ids: set[UUID]) -> dict[UUID, Person]:
+    """Names and designations of the users who commented on or decided these days."""
+    if not user_ids:
+        return {}
+    rows = await session.execute(
+        select(User, Employee)
+        .outerjoin(Employee, Employee.id == User.employee_id)
+        .where(User.id.in_(user_ids))
+    )
+    return {user.id: _person(user, emp) for user, emp in rows.all()}
+
+
+def _record_user_ids(records: list[AttendanceRecord]) -> set[UUID]:
+    ids: set[UUID] = set()
+    for rec in records:
+        ids.update(c.author_user_id for c in rec.comments or [])
+        ids.update(a.reviewer_user_id for a in rec.approvals or [])
+    return ids
+
+
+_UNKNOWN = Person(name="Unknown user", role=None, designation=None)
+
+
 def _to_record_response(
     rec: AttendanceRecord,
     employee: Employee | None,
     supervisor_name: str | None = None,
     timeline: CountryTimeline | None = None,
+    people: dict[UUID, Person] | None = None,
 ) -> AttendanceRecordResponse:
     """``timeline``: the workers' country moves, so a day before a move keeps its country's
     times (DEC-86); without it, the current country."""
@@ -119,7 +172,9 @@ def _to_record_response(
             id=c.id,
             attendance_id=c.attendance_id,
             author_user_id=c.author_user_id,
-            author_name="User",
+            author_name=(people or {}).get(c.author_user_id, _UNKNOWN).name,
+            author_role=(people or {}).get(c.author_user_id, _UNKNOWN).role,
+            author_designation=(people or {}).get(c.author_user_id, _UNKNOWN).designation,
             comment_type=c.comment_type,
             comment_text=c.comment_text,
             scheduled_work_id=c.scheduled_work_id,
@@ -132,7 +187,9 @@ def _to_record_response(
             id=a.id,
             attendance_id=a.attendance_id,
             reviewer_user_id=a.reviewer_user_id,
-            reviewer_name="Reviewer",
+            reviewer_name=(people or {}).get(a.reviewer_user_id, _UNKNOWN).name,
+            reviewer_role=(people or {}).get(a.reviewer_user_id, _UNKNOWN).role,
+            reviewer_designation=(people or {}).get(a.reviewer_user_id, _UNKNOWN).designation,
             decision=a.decision,
             comment=a.comment,
             calculation_id=a.calculation_id,
@@ -224,7 +281,8 @@ async def list_attendance(
     rows = res.all()
 
     timeline = await CountryTimeline.load(session, [rec.employee_id for rec, _ in rows])
-    items = [_to_record_response(rec, emp, timeline=timeline) for rec, emp in rows]
+    people = await _people(session, _record_user_ids([rec for rec, _ in rows]))
+    items = [_to_record_response(rec, emp, timeline=timeline, people=people) for rec, emp in rows]
     for item in items:
         item.read_only = scope.is_read_only(item.employee_id)
     return AttendanceListResponse(items=items, total=total)
@@ -277,7 +335,8 @@ async def get_attendance_detail(
     scope = await _require_record_access(session, current_user, record)
 
     timeline = await CountryTimeline.load(session, [record.employee_id])
-    result = _to_record_response(record, employee, timeline=timeline)
+    people = await _people(session, _record_user_ids([record]))
+    result = _to_record_response(record, employee, timeline=timeline, people=people)
     result.read_only = scope.is_read_only(record.employee_id)
     return result
 
@@ -355,11 +414,14 @@ async def add_attendance_comment(
         request=request,
     )
 
+    me = (await _people(session, {current_user.id})).get(current_user.id, _UNKNOWN)
     return AttendanceCommentResponse(
         id=comment.id,
         attendance_id=comment.attendance_id,
         author_user_id=comment.author_user_id,
-        author_name=current_user.username,
+        author_name=me.name,
+        author_role=me.role,
+        author_designation=me.designation,
         comment_type=comment.comment_type,
         comment_text=comment.comment_text,
         scheduled_work_id=comment.scheduled_work_id,
@@ -399,11 +461,14 @@ async def record_attendance_decision(
     except ValueError as e:
         raise AppError(code="VALIDATION_ERROR", message=str(e), status_code=422) from e
 
+    me = (await _people(session, {current_user.id})).get(current_user.id, _UNKNOWN)
     return AttendanceApprovalResponse(
         id=approval.id,
         attendance_id=approval.attendance_id,
         reviewer_user_id=approval.reviewer_user_id,
-        reviewer_name=current_user.username,
+        reviewer_name=me.name,
+        reviewer_role=me.role,
+        reviewer_designation=me.designation,
         decision=approval.decision,
         comment=approval.comment,
         calculation_id=approval.calculation_id,
@@ -457,7 +522,8 @@ async def set_attendance_manual_times(
     )
     loaded, employee = (await session.execute(q)).one()
     timeline = await CountryTimeline.load(session, [loaded.employee_id])
-    result = _to_record_response(loaded, employee, timeline=timeline)
+    people = await _people(session, _record_user_ids([loaded]))
+    result = _to_record_response(loaded, employee, timeline=timeline, people=people)
     result.read_only = scope.is_read_only(loaded.employee_id)
     return result
 

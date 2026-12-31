@@ -58,6 +58,9 @@ export interface AttendanceComment {
   attendance_id: string;
   author_user_id: string;
   author_name: string;
+  author_role?: string | null;
+  /** The author's Trade/Designation, else their role's name. */
+  author_designation?: string | null;
   comment_type: string;
   comment_text: string;
   scheduled_work_id: string | null;
@@ -69,6 +72,9 @@ export interface AttendanceApproval {
   attendance_id: string;
   reviewer_user_id: string;
   reviewer_name: string;
+  reviewer_role?: string | null;
+  /** The approver's Trade/Designation, else their role's name ("Administrator"). */
+  reviewer_designation?: string | null;
   decision: "APPROVED" | "REJECTED";
   comment: string;
   calculation_id: string;

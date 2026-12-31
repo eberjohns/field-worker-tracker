@@ -82,7 +82,7 @@ Each widget links to the filtered list.
 | Unassigned worksites | worksites with no supervisor (DEC-57) | Worksites | Admin |
 | Device & tracking alerts | `TRACKING_INTERRUPTED`, `STALE_DEVICE`, `NO_ACTIVITY`, `CONSENT_WITHDRAWN` alerts | Devices | Admin, Engineer, Superintendent |
 
-**Attendance decisions wait for the day to end** (release 1, client feedback 22 Dec 2026): until the scheduled end plus grace, in the employee's country time, the day's Review panel and the Approvals row say *Can be decided from HH:MM City time on …*, and Approve and Reject are disabled.
+**Attendance decisions wait for the day to end** (release 1, client feedback 22 Dec 2026): until the scheduled end plus grace, in the employee's country time, the day's Review panel and the Approvals row say *Can be decided from HH:MM City time on …*, and Approve and Reject are disabled. Under *Review & Comments*, **Decisions** lists each decision (newest first): Approved or Rejected, by the approver's name · designation, the date and time in the employee's zone, and the decision comment. Comments show their author's name · designation.
 
 ### 3.3 Employees
 **List** (`/employees`): the staff type and grade filters list the values employees have, retired ones marked "(retired)" (v1.44.1). grouped by Supervisor (toggle to flat). Columns: Tally ID, name, role, SGD, grade code (Admin/Engineer), supervisor, superintendent, engineer, weekly off, accommodation, active. Bulk-select -> **Bulk update** dialog (accommodation, break minutes, weekly off day).
