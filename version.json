@@ -1,9 +1,9 @@
 {
-  "version": "1.94.0",
+  "version": "1.95.0",
   "major": 1,
-  "minor": 94,
+  "minor": 95,
   "patch": 0,
-  "last_branch": "fix/escalation-filter",
-  "last_commit": "0997d40",
-  "updated_at": "2026-12-31T13:05:41.560457+00:00"
+  "last_branch": "fix/report-dates",
+  "last_commit": "96cd4a8",
+  "updated_at": "2026-12-31T14:39:19.362624+00:00"
 }

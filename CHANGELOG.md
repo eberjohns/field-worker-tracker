@@ -1,6 +1,15 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.95.0] - 2026-12-31
+
+### Fixed
+- **Report downloads with a bad date answered "An unexpected error occurred"** (release 1; client feedback of 22 Dec, "Invalid report generation date", Daily Attendance in Excel). The export read its filters inside the job, so a date it couldn't read failed as a 500, on every date report and every format. Now every report run and export checks its filters first (`reports/checks.py`) and answers **422** `INVALID_REPORT_FILTERS` with a clear message: a date it can't read, From after To, more than 366 days, attendance history starting after today, a month outside 1–12. A refused export leaves no FAILED job. Valid dates with no data (before any data, today before day close) still give a file.
+- **Reports page:** Run Preview and the exports wait for a valid range ("The From date is after the To date."); a 422 shows the server's message, or each field's reason. The year list was fixed at 2026 and 2025; it now shows the last three years (2027 starts tomorrow).
+
+### Added
+- Tests: `test_report_dates.py` (every date report, every format: unreadable, reversed, over 366 days, future; Daily Attendance before any data, today, and today to next week in xlsx, csv and pdf) and the Playwright `report-dates.spec.ts`.
+
 ## [1.94.0] - 2026-12-31
 
 ### Fixed

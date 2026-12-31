@@ -273,7 +273,7 @@ async def _recorded_day(session: Any, emp: Employee) -> AttendanceRecord:
     return rec
 
 
-async def test_days_before_a_move_keep_the_old_country() -> None:
+async def test_days_before_a_move_keep_the_old_country(monkeypatch: pytest.MonkeyPatch) -> None:
     headers = await _admin_headers()
     async with async_session_factory() as session:
         admin, _ = await get_admin_user_and_token(session)
@@ -338,7 +338,9 @@ async def test_days_before_a_move_keep_the_old_country() -> None:
         sa = await PayrollRepository.get_attendance_calculations_for_period(session, *march, "SA")
         assert rec_id in {r.id for r, _ in ae} and rec_id not in {r.id for r, _ in sa}
 
-    # The past day reads as it did: the UAE's zone in the API and the reports.
+    # The past day reads as it did: the UAE's zone in the API and the reports. The reports
+    # refuse attendance after today (reports/checks.py), and this test lives in 2031.
+    monkeypatch.setattr("fw.modules.reports.checks.report_today", lambda _country: MOVE)
     day = {"date_from": str(PREV), "date_to": str(PREV), "page_size": 1000}
     async with _client() as c:
         r = await c.get(f"/api/v1/attendance/{rec_id}", headers=headers)

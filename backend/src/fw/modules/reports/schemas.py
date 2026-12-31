@@ -25,8 +25,8 @@ class ReportFilterParams(BaseModel):
     # None = all countries (client feedback, 11 Dec 2026): the default for every report except
     # the money reports, which need one country for their currency (ReportService fills it).
     country: str | None = None
-    month: int | None = None
-    year: int | None = None
+    month: int | None = Field(default=None, ge=1, le=12)
+    year: int | None = Field(default=None, ge=2000, le=2100)
     week_start: date | None = None
     payroll_run_id: UUID | None = None
     page: int = Field(default=1, ge=1)

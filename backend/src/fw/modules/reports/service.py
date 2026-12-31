@@ -18,6 +18,7 @@ from fw.modules.audit import AuditService
 from fw.modules.identity.models import User
 from fw.modules.notifications import NotificationService
 from fw.modules.payroll.models import PayrollRun
+from fw.modules.reports.checks import check_report_dates, parse_report_filters
 from fw.modules.reports.formatters.csv_formatter import generate_csv_report
 from fw.modules.reports.formatters.excel import generate_excel_report
 from fw.modules.reports.formatters.pdf_formatter import generate_pdf_report
@@ -142,6 +143,7 @@ class ReportService:
 
         # 3. Handler execution
         filters = with_report_country(spec, filters)
+        check_report_dates(spec, filters)
         all_rows = await handler(session=session, filters=filters, scope=scope)
 
         total_rows = len(all_rows)
@@ -184,6 +186,10 @@ class ReportService:
                 status_code=400,
             )
 
+        # A bad date is a 422 with the field's name, before any export row (it was a 500).
+        filter_obj = with_report_country(spec, parse_report_filters(params))
+        check_report_dates(spec, filter_obj)
+
         export = ReportExport(
             report_key=report_key,
             format=fmt,
@@ -196,7 +202,6 @@ class ReportService:
 
         # Execute export
         try:
-            filter_obj = with_report_country(spec, ReportFilterParams(**params))
             scope = await AccessScope.resolve(session, current_user)
             handler = HANDLERS[report_key]
             rows = await handler(session=session, filters=filter_obj, scope=scope)

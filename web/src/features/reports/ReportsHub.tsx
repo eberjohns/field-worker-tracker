@@ -18,14 +18,30 @@ import {
   triggerExportJob,
   getExportStatus,
   downloadFile,
+  dateRangeProblem,
+  isExpiryReport,
+  isMonthlyReport,
+  usesDateRange,
 } from "./api";
-import { DatePicker, EmptyState, SkeletonText, dates } from "../../ui";
+import { DatePicker, EmptyState, SkeletonText, dates, describeError } from "../../ui";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../countries";
 
 /** The filters a report runs with: a money report always names its one country (its currency). */
 function paramsFor(report: ReportMetadata, filters: ReportFilterParams): ReportFilterParams {
   return report.is_cost_report && !filters.country ? { ...filters, country: DEFAULT_COUNTRY } : filters;
 }
+
+/** The server's message; for a request it couldn't read, each field's reason. */
+function errorText(err: unknown, fallback: string): string {
+  const info = describeError(err, fallback);
+  if (info.code === "VALIDATION_ERROR" && info.fields.length) {
+    return info.fields.map((f) => `${f.field}: ${f.reason}`).join(" ");
+  }
+  return info.message;
+}
+
+/** The last three years, newest first (the year list said 2026 and 2025 only). */
+const YEARS = Array.from({ length: 3 }, (_, i) => new Date().getFullYear() - i);
 
 export const ReportsHub: React.FC = () => {
   const { token, user } = useAuth();
@@ -75,16 +91,19 @@ export const ReportsHub: React.FC = () => {
     loadCatalog();
   }, [loadCatalog]);
 
+  const dateProblem =
+    selectedReport && usesDateRange(selectedReport) ? dateRangeProblem(filterParams) : null;
+
   // Run report preview
   const handleRunReport = async () => {
-    if (!selectedReport) return;
+    if (!selectedReport || dateProblem) return;
     setRunningReport(true);
     setReportError(null);
     try {
       const data = await fetchReportData(selectedReport.key, paramsFor(selectedReport, filterParams), token);
       setReportData(data);
     } catch (err: any) {
-      setReportError(err.message || "Failed to generate report data preview");
+      setReportError(errorText(err, "Failed to generate report data preview"));
       setReportData(null);
     } finally {
       setRunningReport(false);
@@ -93,7 +112,8 @@ export const ReportsHub: React.FC = () => {
 
   // Trigger file export and poll
   const handleExport = async (format: "xlsx" | "csv" | "pdf") => {
-    if (!selectedReport) return;
+    if (!selectedReport || dateProblem) return;
+    setReportError(null);
     setExportingFormat(format);
     setExportMessage(`Initiating ${format.toUpperCase()} export job...`);
     try {
@@ -128,7 +148,7 @@ export const ReportsHub: React.FC = () => {
         setReportError("Export took too long. Check the background jobs queue.");
       }
     } catch (err: any) {
-      setReportError(err.message || "Export failed");
+      setReportError(errorText(err, "Export failed"));
     } finally {
       setExportingFormat(null);
       setExportMessage(null);
@@ -247,7 +267,7 @@ export const ReportsHub: React.FC = () => {
                   {selectedReport.supported_formats.includes("xlsx") && (
                     <button
                       onClick={() => handleExport("xlsx")}
-                      disabled={exportingFormat !== null}
+                      disabled={exportingFormat !== null || dateProblem !== null}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition disabled:opacity-50 shadow-sm"
                     >
                       {exportingFormat === "xlsx" ? (
@@ -261,7 +281,7 @@ export const ReportsHub: React.FC = () => {
                   {selectedReport.supported_formats.includes("csv") && (
                     <button
                       onClick={() => handleExport("csv")}
-                      disabled={exportingFormat !== null}
+                      disabled={exportingFormat !== null || dateProblem !== null}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 text-white hover:bg-slate-800 transition disabled:opacity-50 shadow-sm"
                     >
                       {exportingFormat === "csv" ? (
@@ -275,7 +295,7 @@ export const ReportsHub: React.FC = () => {
                   {selectedReport.supported_formats.includes("pdf") && (
                     <button
                       onClick={() => handleExport("pdf")}
-                      disabled={exportingFormat !== null}
+                      disabled={exportingFormat !== null || dateProblem !== null}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition disabled:opacity-50 shadow-sm"
                     >
                       {exportingFormat === "pdf" ? (
@@ -291,18 +311,9 @@ export const ReportsHub: React.FC = () => {
 
               {/* Dynamic Filter Controls */}
               {(() => {
-                const schema = selectedReport.filter_schema || {};
-                const isMonthly = Boolean(
-                  schema["year"] ||
-                    schema["month"] ||
-                    ["monthly-attendance", "payroll", "provisions-staff-cost", "job-costing", "employee-utilization"].includes(
-                      selectedReport.key
-                    )
-                );
-                const isExpiry = Boolean(
-                  schema["days_ahead"] || selectedReport.key === "document-expiry"
-                );
-                const isDateRange = !isMonthly && !isExpiry;
+                const isMonthly = isMonthlyReport(selectedReport);
+                const isExpiry = isExpiryReport(selectedReport);
+                const isDateRange = usesDateRange(selectedReport);
 
                 return (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 items-end">
@@ -322,6 +333,7 @@ export const ReportsHub: React.FC = () => {
                             label="To Date"
                             value={filterParams.date_to || ""}
                             onChange={(iso) => setFilterParams((prev) => ({ ...prev, date_to: iso }))}
+                            error={dateProblem}
                             size="lg"
                           />
                         </div>
@@ -334,14 +346,17 @@ export const ReportsHub: React.FC = () => {
                         <div>
                           <label className="block text-xs font-medium text-slate-700 mb-1">Year</label>
                           <select
-                            value={filterParams.year || 2026}
+                            value={filterParams.year || YEARS[0]}
                             onChange={(e) =>
                               setFilterParams((prev) => ({ ...prev, year: Number(e.target.value) }))
                             }
                             className="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                           >
-                            <option value={2026}>2026</option>
-                            <option value={2025}>2025</option>
+                            {YEARS.map((y) => (
+                              <option key={y} value={y}>
+                                {y}
+                              </option>
+                            ))}
                           </select>
                         </div>
                         <div>
@@ -413,7 +428,7 @@ export const ReportsHub: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={handleRunReport}
-                        disabled={runningReport}
+                        disabled={runningReport || dateProblem !== null}
                         className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition disabled:opacity-50 shadow-sm"
                       >
                         {runningReport ? (

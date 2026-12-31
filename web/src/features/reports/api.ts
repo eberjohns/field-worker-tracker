@@ -139,6 +139,37 @@ export function exportRequestBody(
   return { format, params };
 }
 
+type ReportKind = Pick<ReportMetadata, "key" | "filter_schema">;
+
+const MONTHLY_KEYS = ["monthly-attendance", "payroll", "provisions-staff-cost", "job-costing", "employee-utilization"];
+
+/** A report run by year and month. */
+export function isMonthlyReport(report: ReportKind): boolean {
+  const schema = report.filter_schema || {};
+  return Boolean(schema["year"] || schema["month"] || MONTHLY_KEYS.includes(report.key));
+}
+
+/** Document Expiry: run by days ahead. */
+export function isExpiryReport(report: ReportKind): boolean {
+  return Boolean((report.filter_schema || {})["days_ahead"] || report.key === "document-expiry");
+}
+
+/** Every other report is run for a From and To date. */
+export function usesDateRange(report: ReportKind): boolean {
+  return !isMonthlyReport(report) && !isExpiryReport(report);
+}
+
+/**
+ * Why a date-range report can't run with these dates, or null (client feedback, 22 Dec 2026:
+ * an export with bad dates answered "An unexpected error occurred"). The server checks the same
+ * and more (at most 366 days; attendance history can't start after today).
+ */
+export function dateRangeProblem(filters: Pick<ReportFilterParams, "date_from" | "date_to">): string | null {
+  if (!filters.date_from || !filters.date_to) return "Choose a From date and a To date.";
+  if (filters.date_from > filters.date_to) return "The From date is after the To date.";
+  return null;
+}
+
 export async function triggerExportJob(
   key: string,
   filters: ReportFilterParams,
