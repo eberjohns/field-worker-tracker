@@ -206,7 +206,7 @@ export const Devices: React.FC = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="fw-table-scroll fw-sticky-first">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold text-xs uppercase tracking-wider">

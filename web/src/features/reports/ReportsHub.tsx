@@ -474,7 +474,7 @@ export const ReportsHub: React.FC = () => {
               </div>
 
               {/* Scrolls only when there is a table: an empty preview shows no scrollbar (Batch 10 B). */}
-              <div className={reportData && reportData.data.length > 0 && !runningReport ? "flex-1 overflow-auto fw-scroll max-h-[600px]" : "flex-1"}>
+              <div className={reportData && reportData.data.length > 0 && !runningReport ? "flex-1 fw-table-scroll fw-sticky-first" : "flex-1"}>
                 {runningReport ? (
                   <div className="py-20 flex flex-col items-center justify-center gap-2 text-slate-400">
                     <Loader2 className="w-6 h-6 animate-spin text-blue-600" />

@@ -1234,7 +1234,7 @@ export const Payroll: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div className="fw-table-scroll fw-sticky-first">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50/70 border-b border-slate-200 text-3xs font-bold uppercase text-slate-500">
@@ -1479,7 +1479,7 @@ export const Payroll: React.FC = () => {
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="fw-table-scroll fw-sticky-first">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50/70 border-b border-slate-200 text-3xs font-bold uppercase text-slate-500">
@@ -1621,7 +1621,7 @@ export const Payroll: React.FC = () => {
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="fw-table-scroll fw-sticky-first">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50/70 border-b border-slate-200 text-3xs font-bold uppercase text-slate-500">

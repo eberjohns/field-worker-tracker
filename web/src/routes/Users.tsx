@@ -122,6 +122,7 @@ export const UsersAdmin: React.FC = () => {
         {loading ? (
           <SkeletonTable rows={6} columns={5} className="p-2" />
         ) : (
+          <div className="fw-table-scroll fw-sticky-first">
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
               <tr>
@@ -202,6 +203,7 @@ export const UsersAdmin: React.FC = () => {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>

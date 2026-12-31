@@ -144,6 +144,7 @@ export const AuditLogs: React.FC = () => {
         ) : logs.length === 0 ? (
           <EmptyState compact title="No audit logs recorded yet." />
         ) : (
+          <div className="fw-table-scroll fw-sticky-first">
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
               <tr>
@@ -202,6 +203,7 @@ export const AuditLogs: React.FC = () => {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>
