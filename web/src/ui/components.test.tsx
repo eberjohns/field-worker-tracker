@@ -28,6 +28,7 @@ import {
   Modal,
   NumberField,
   PageHeader,
+  SearchField,
   ScrollArea,
   Select,
   Skeleton,
@@ -461,5 +462,19 @@ describe("ConfirmDialog type-to-confirm", () => {
     );
     assert.match(out, /DEACTIVATE/);
     assert.match(out, /disabled/);
+  });
+});
+
+describe("SearchField", () => {
+  it("is a labelled search box with no clear button while empty", () => {
+    const html = renderToStaticMarkup(<SearchField label="Search employees" value="" onChange={() => {}} />);
+    assert.match(html, /role="searchbox"/);
+    assert.match(html, /aria-label="Search employees"/);
+    assert.doesNotMatch(html, /Clear search/);
+  });
+  it("offers a clear button once there is text", () => {
+    const html = renderToStaticMarkup(<SearchField label="Search employees" value="ravi" onChange={() => {}} />);
+    assert.match(html, /aria-label="Clear search"/);
+    assert.match(html, /value="ravi"/);
   });
 });

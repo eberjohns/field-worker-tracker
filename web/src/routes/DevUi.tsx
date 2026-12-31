@@ -34,6 +34,7 @@ import {
   TabPanel,
   Tabs,
   TextArea,
+  SearchField,
   TextField,
   Tooltip,
   useDialogs,
@@ -49,6 +50,7 @@ export const GALLERY_SECTIONS = [
   "modal",
   "confirm-dialog",
   "status-dialog",
+  "search-field",
   "text-field",
   "number-field",
   "select",
@@ -102,6 +104,7 @@ export const DevUi: React.FC = () => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lastAnswer, setLastAnswer] = useState("");
+  const [search, setSearch] = useState("Ravi");
   const [name, setName] = useState("Al Wasl Park");
   const [hours, setHours] = useState<number | null>(8);
   const [grade, setGrade] = useState("G3C");
@@ -345,6 +348,10 @@ export const DevUi: React.FC = () => {
           <SidePanel open={panelOpen} onClose={() => setPanelOpen(false)} title="Tue 12 May" description="2 job items due">
             <p className="text-fw-sm">A day&apos;s details slide in from the right.</p>
           </SidePanel>
+        </Section>
+
+        <Section id="search-field" title="SearchField">
+          <SearchField label="Search employees" placeholder="Search by name or Tally ID..." value={search} onChange={setSearch} className="w-80" />
         </Section>
 
         <Section id="text-field" title="TextField and TextArea">

@@ -39,6 +39,7 @@ export { Select, type SelectOption, type SelectProps } from "./Select";
 export { SidePanel, type SidePanelProps } from "./SidePanel";
 export { Skeleton, SkeletonTable, SkeletonText, type SkeletonProps } from "./Skeleton";
 export { TabPanel, Tabs, tabPanelId, type TabItem, type TabsProps } from "./Tabs";
+export { SearchField, type SearchFieldProps } from "./SearchField";
 export { TextArea, TextField, type TextAreaProps, type TextFieldProps } from "./TextField";
 export { Tooltip, type TooltipProps } from "./Tooltip";
 export { UiProvider, errorDialogOptions, useDialogs, useToast, type Dialogs, type Toasts } from "./UiProvider";

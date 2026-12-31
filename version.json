@@ -1,9 +1,9 @@
 {
-  "version": "1.99.3",
+  "version": "1.100.0",
   "major": 1,
-  "minor": 99,
-  "patch": 3,
-  "last_branch": "feat/sticky-tables",
-  "last_commit": "3336737",
-  "updated_at": "2026-12-31T16:56:27.197402+00:00"
+  "minor": 100,
+  "patch": 0,
+  "last_branch": "feat/employee-search",
+  "last_commit": "748031a",
+  "updated_at": "2026-12-31T17:21:12.210563+00:00"
 }
