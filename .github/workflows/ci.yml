@@ -6,10 +6,21 @@ on:
   pull_request:
     branches: [main, master]
 
+# Read-only token for every job (audit TEST-9).
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the older run. Never on main: each merge
+# keeps its checks, which Render waits for before it deploys (runbook 09).
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   backend-lint-and-test:
     name: Backend Lint, Types & Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       # The tests create, empty and migrate their own database (fw_test); see tests/conftest.py.
       db:
@@ -29,10 +40,10 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.6"
           enable-cache: true
@@ -80,6 +91,7 @@ jobs:
   migration-check:
     name: Database Migration Check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       db:
         image: postgis/postgis:16-3.4
@@ -99,10 +111,10 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.6"
           enable-cache: true
@@ -134,20 +146,21 @@ jobs:
   frontend-check:
     name: Frontend Lint & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12.16.1
 
@@ -175,9 +188,10 @@ jobs:
   deploy-files:
     name: Deploy files
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Script syntax, the SSH gate, the deploy script, the compose files, the edge proxy and the
       # host nginx site (runbook 11 §10).
@@ -189,14 +203,15 @@ jobs:
     # secrets anywhere in the history. Findings checked as harmless are listed in .gitleaksignore.
     name: Security scans
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository (full history, for the secret scan)
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.6"
 
@@ -207,12 +222,12 @@ jobs:
           uvx pip-audit@2.10.1 -r "$RUNNER_TEMP/requirements.txt" --disable-pip --progress-spinner off
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12.16.1
 

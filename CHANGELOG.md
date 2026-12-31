@@ -1,6 +1,12 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.92.0] - 2026-12-31
+
+### Changed
+- **GitHub Actions on Node 24** (audit TEST-9; the Node 20 deprecation warning on every run). Each action is at its newest major, pinned by commit SHA with the version in a comment: `actions/checkout` v7.0.1, `actions/setup-node` v7.2.0, `actions/upload-artifact` v7.0.2, `astral-sh/setup-uv` v10.4.2, `pnpm/action-setup` v6.1.1. The inputs we use are unchanged in those versions; setup-uv keeps its cache because we set `enable-cache: true`.
+- **CI:** a read-only token (`permissions: contents: read`), a timeout on each job, and concurrency: a newer push to the same branch or pull request cancels the older run, never on main (Render waits for main's checks).
+
 ## [1.91.0] - 2026-12-31
 
 ### Added

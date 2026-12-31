@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 31 Dec 2026, v1.91.0 (`feat/refresh-render-demo`)._
+_Last updated: 31 Dec 2026, v1.92.0 (`chore/actions-node24`)._
 
 ## 0. Handover for the next developer (17 Dec 2026)
 
@@ -169,7 +169,8 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
 - ***Refresh Render demo*** (`feat/refresh-render-demo`, v1.91.0, owner 31 Dec; runbook 09 §9.1). A manual workflow that fills the demo with the E2E run's data (the shared `.github/actions/demo-stack`).
   - **How:** built on the runner, then copied to Neon in one transaction.
   - **Refuses:** unless the input is `REFRESH`, the demo API answers staging with the same migration head, and the database is a Neon host.
-  - **Passwords:** the Admin and role users' and the default/worker one come from the `render-demo` environment's secrets. The owner sets those up, then it is run once. **Queued (low):** GitHub Actions on Node 24 versions (the Node 20 deprecation warning on every run).
+  - **Passwords:** the Admin and role users' and the default/worker one come from the `render-demo` environment's secrets. Set up by the owner; first run on 31 Dec (run 52953317368): migrations 0041, ADMIN001 signs in, 32 employees.
+- **GitHub Actions on Node 24** (`chore/actions-node24`, v1.92.0; audit TEST-9): every action at its newest major, pinned by commit SHA (checkout v7.0.1, setup-node v7.2.0, upload-artifact v7.0.2, setup-uv v10.4.2, pnpm/action-setup v6.1.1). CI now has a read-only token, job timeouts and concurrency (an older run of the same branch or pull request is cancelled; never on main).
 - **Owner answers, 22 Dec (release 1):** **join date** required for new employees (form, import, API), no default; existing employees without one get a payroll draft issue "No join date: set it, then re-run", never a guessed date. The **attendance decision comment** is shown with the decision, the decider's name, designation and date/time on the day's details, done with the approver-details item.
 - **Phase 1, release 1** (client feedback of 22 Dec): the variation sign bug (−9 h for an 8 h plan), the 3+ days escalation filter and rule, the Daily Attendance Excel download (owner, 22 Dec: the client's heading was "Invalid report generation date"; test Daily Attendance in every format with a future date, today before day close, a date with no attendance, a date before any data, and from/to reversed; any invalid date must give a clear 4xx message on screen, never a 500 or "An unexpected error occurred"; the other date-based reports the same way; plus the download URL found by 0.4), approval only after the scheduled end plus grace; Settings side menu, sticky table headers and first column, a clearer employee search, deactivated accommodations with Reactivate.
 - **Phase 2, release 2** (rules and validation): grade codes mapped from designations, accommodation required only for workers, allowed role/designation combinations, approver details on attendance, a mandatory comment beyond per-country limits, Settings › Countries, the testing setting for locations outside operating countries.

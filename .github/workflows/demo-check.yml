@@ -52,7 +52,7 @@ jobs:
       API: ${{ vars.FWT_DEMO_API_URL || 'https://field-worker-tracker-2.onrender.com' }}
       WEB: ${{ vars.FWT_DEMO_WEB_URL || 'https://field-worker-tracker-1.onrender.com' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 1
