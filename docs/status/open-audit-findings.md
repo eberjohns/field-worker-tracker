@@ -19,6 +19,7 @@ Every finding of the [pre-pilot audit](../audit/2026-12-pre-pilot-audit.md) that
 | PAY-2 | #100 (v1.81.2, DEC-90): joiners and leavers prorated |
 | REL-2 | #101 (v1.82.0): failed jobs and backups on the Admin dashboard (an outside monitor, disk space and email are not built; UptimeRobot on /health is set up by the owner) |
 | REL-3 | #101 (v1.82.0): one alert per job, a retry wait, day close worker by worker |
+| TEST-9 | v1.92.0: actions on Node 24, pinned by SHA; CI permissions, timeouts and concurrency |
 
 ## Critical and High (6 open)
 
@@ -31,7 +32,7 @@ Every finding of the [pre-pilot audit](../audit/2026-12-pre-pilot-audit.md) that
 | TEST-4 | Tests | High | Import rollback and the import error report are never tested | A test that imports, rolls back and asserts what changed. A test that downloads the error report and checks its columns. | S–M | Open |
 | PRIV-11 | Privacy | High | The documents describe a different server; the server's country and the Saudi transfer basis are not recorded | Owner and counsel: record the server's country and the hosting provider's data-processing terms, and decide the Saudi transfer basis. Update the legal docs, DEC-55, ADR-009, doc 14 and the runbooks. Not legal advice. | S (docs) + decision | Docs note it in v1.83.0 (doc 14 §11, legal docs, DEC-55, ADR-009). **Open, owner and counsel:** the server's country, Contabo's data-processing terms, the Saudi transfer basis (O16). |
 
-## Medium (73 open)
+## Medium (72 open)
 
 | ID | Area | Title | Suggested fix | Effort |
 |---|---|---|---|---|
@@ -97,7 +98,6 @@ Every finding of the [pre-pilot audit](../audit/2026-12-pre-pilot-audit.md) that
 | TEST-6 | Tests | 26 of 101 test files fail when run alone | Import `fw.main` and `configure_mappers()` in conftest. Add a DB marker. | S |
 | TEST-7 | Tests | A salary test fails on the last evening of each month | A frozen clock. Ban `date.today()` in tests. | S |
 | TEST-8 | Tests | CI doesn't check the lockfile; a manual staging deploy skips CI; the migration check never upgrades back | `uv sync --locked`. The dispatch checks CI. Re-upgrade after the downgrade. | S |
-| TEST-9 | Tests | Deprecated Node 20 actions; CI has no permissions, timeouts or concurrency | Upgrade and pin by SHA. Add `permissions`, timeouts and concurrency. | S |
 | TEST-10 | Tests | actionlint isn't in CI; the docs promise update PRs and an image build that don't exist | actionlint, dependabot and a `docker build` step. Fix doc 15. | S |
 | TEST-11 | Tests | The scheduler failure path, app startup and the live-map listener are never run | Tests for a failing job, the lifespan, NOTIFY and the 500 handler. | M |
 | TEST-12 | Tests | The log redaction filter and the anonymisation route are untested | Unit and API tests. | S |
