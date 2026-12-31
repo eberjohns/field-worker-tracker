@@ -126,6 +126,89 @@
   background-color: rgb(var(--fw-scrollbar) / 0.6);
 }
 
+/*
+ * Long tables (client feedback, 22 Dec 2026: "Horizontal scrollbars are only at the bottom of
+ * lengthy tables; provide fixed table headers and columns"). A `.fw-table-scroll` wrapper
+ * scrolls both ways inside the window's height, so its sideways scrollbar is always on screen;
+ * the header row stays at the top, and with `.fw-sticky-first` the first column stays at the
+ * left. Its scrollbars are always shown (the blend-in rule above hides them until hover).
+ */
+.fw-table-scroll {
+  overflow: auto;
+  max-height: var(--fw-table-max-height, calc(100vh - 16rem));
+  min-height: 8rem;
+  scrollbar-color: rgb(var(--fw-scrollbar) / 0.6) transparent;
+  overscroll-behavior: contain;
+}
+.fw-table-scroll::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--fw-scrollbar) / 0.6);
+}
+.fw-table-scroll > table > thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  box-shadow: inset 0 -1px 0 rgb(var(--fw-border));
+}
+/* A header cell's own colour class wins; others get the page colour so rows don't show through. */
+:where(.fw-table-scroll > table > thead th) {
+  background-color: rgb(var(--fw-bg));
+}
+/* Two header rows (Attendance): the whole header block stays at the top. */
+.fw-table-scroll.fw-head-block > table > thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.fw-table-scroll.fw-head-block > table > thead th {
+  position: static;
+}
+.fw-table-scroll.fw-head-block.fw-sticky-first > table > thead > tr:last-child > th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+}
+.fw-table-scroll.fw-sticky-first > table > thead th:first-child {
+  left: 0;
+  z-index: 3;
+}
+.fw-table-scroll.fw-sticky-first > table > tbody > tr > td:first-child:not([colspan]) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: rgb(var(--fw-surface));
+  box-shadow: inset -1px 0 0 rgb(var(--fw-border));
+}
+.fw-table-scroll.fw-sticky-first > table > tbody > tr:hover > td:first-child:not([colspan]) {
+  background-color: rgb(var(--fw-bg));
+}
+
+/* A list whose first column is a 3rem checkbox (Employees) keeps the checkbox and the name. */
+.fw-table-scroll.fw-sticky-check > table > thead th:nth-child(-n + 2) {
+  z-index: 3;
+}
+.fw-table-scroll.fw-sticky-check > table > thead th:first-child,
+.fw-table-scroll.fw-sticky-check > table > tbody > tr > td:first-child:not([colspan]) {
+  position: sticky;
+  left: 0;
+  width: 3rem;
+  min-width: 3rem;
+}
+.fw-table-scroll.fw-sticky-check > table > thead th:nth-child(2),
+.fw-table-scroll.fw-sticky-check > table > tbody > tr > td:nth-child(2):not([colspan]) {
+  position: sticky;
+  left: 3rem;
+}
+.fw-table-scroll.fw-sticky-check > table > tbody > tr > td:nth-child(-n + 2):not([colspan]) {
+  z-index: 1;
+  background-color: rgb(var(--fw-surface));
+}
+.fw-table-scroll.fw-sticky-check > table > tbody > tr > td:nth-child(2):not([colspan]) {
+  box-shadow: inset -1px 0 0 rgb(var(--fw-border));
+}
+.fw-table-scroll.fw-sticky-check > table > tbody > tr:hover > td:nth-child(-n + 2):not([colspan]) {
+  background-color: rgb(var(--fw-bg));
+}
+
 /* Horizontal strips: no scrollbar at all; <HScroll> adds the edge fade and wheel/drag/keys. */
 .fw-hscroll {
   scrollbar-width: none;

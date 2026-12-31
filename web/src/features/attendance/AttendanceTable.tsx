@@ -122,7 +122,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
           ? "Times are each employee's local time; the zone is under the date."
           : `Times are ${dates.zoneCity(zones[0])} time.`}
       </div>
-      <div className="overflow-x-auto">
+      <div className="fw-table-scroll fw-sticky-first fw-head-block">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
             {/* Top Header Grouping */}

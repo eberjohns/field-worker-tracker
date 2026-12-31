@@ -10,6 +10,7 @@ Plan item 0.4 (owner, 22 Dec 2026). The web app driven in a real browser (Chromi
 | `employees.spec.ts` | The Admin adds a worker (Add Employee) and finds them by Tally ID |
 | `attendance.spec.ts` | The engineer opens *Needs Review*, picks a day in their own crew chain that is over (scheduled end plus grace), and approves it with a comment, then sees the decision with the approver's name, designation and comment; a day still running shows *Can be decided from …* with Approve and Reject disabled (release 1) |
 | `payroll.spec.ts` | The Admin generates last month's draft (a background job), then approves it (type APPROVE) |
+| `sticky-tables.spec.ts` | At 1000×700, Employees and Attendance scroll inside the window: the box ends on screen (its sideways scrollbar visible), the header row stays at the top, the first column (Employees: after the checkbox) stays at the left (release 1) |
 | `settings.spec.ts` | The Admin's Settings side menu lists every section in view at 1280 px with no sideways scrolling; Passwords opens from it (`?tab=password`); at 768 px the menu still fits (release 1) |
 | `report-dates.spec.ts` | Daily Attendance with a future From date: *Export Excel* gets a 422 and the page says "There is no attendance yet", never "unexpected error"; From after To disables Run and the exports (release 1) |
 | `pending-visits.spec.ts` | The Admin turns on *N+ Days Escalated Only*: every row left is OPEN, escalated and at least N days old (release 1) |

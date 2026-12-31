@@ -378,7 +378,7 @@ export const Approvals: React.FC = () => {
           ) : leaves.length === 0 ? (
             <EmptyState icon={<CheckCircle2 className="h-6 w-6" />} title="No leave requests to review" description="All scoped leave requests have been decided." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="fw-table-scroll fw-sticky-first">
               <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
                 <thead className="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
                   <tr>
@@ -514,7 +514,7 @@ export const Approvals: React.FC = () => {
               }
 
               const renderRowsTable = (rows: ReassignmentItem[]) => (
-                <div className="overflow-x-auto">
+                <div className="fw-table-scroll fw-sticky-first">
                   <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
                     <thead className="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
                       <tr>
@@ -747,7 +747,7 @@ export const Approvals: React.FC = () => {
           ) : attendanceRows.length === 0 ? (
             <EmptyState icon={<CheckCircle2 className="h-6 w-6" />} title="No pending attendance exceptions requiring approval." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="fw-table-scroll fw-sticky-first">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider">

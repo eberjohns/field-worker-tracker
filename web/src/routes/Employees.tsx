@@ -1139,6 +1139,7 @@ export const Employees: React.FC = () => {
         ) : employees.length === 0 ? (
           <EmptyState compact title="No employees found." />
         ) : (
+          <div className="fw-table-scroll fw-sticky-check">
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
               <tr>
@@ -1636,6 +1637,7 @@ export const Employees: React.FC = () => {
               )}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 
