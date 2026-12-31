@@ -5,7 +5,6 @@ import { Link } from "@tanstack/react-router";
 import { useAuth } from "../context/AuthContext";
 import { createdOutcome } from "../features/admin/defaultPassword";
 import {
-  Search,
   Filter,
   Layers,
   CheckSquare,
@@ -29,7 +28,7 @@ import {
 import { useFilterOptions } from "../features/lookups/useLookup";
 import { filterOptionLabel } from "../features/lookups/lookupUtils";
 import { LookupSelect } from "../components/lookups/LookupSelect";
-import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SkeletonTable, useToast, dates } from "../ui";
+import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SearchField, SkeletonTable, useToast, dates } from "../ui";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../features/countries";
 
 interface Employee {
@@ -1007,17 +1006,16 @@ export const Employees: React.FC = () => {
       )}
 
       {/* Filter Bar */}
-      <div className="flex items-center gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-        <div className="relative flex-1">
-          <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search by name or Tally ID..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
+      {/* The search has its own full-width line, with a clear button (client feedback, 22 Dec
+          2026: it was squeezed between the filters and had no way to clear it). */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+        <SearchField
+          className="basis-full"
+          label="Search employees"
+          placeholder="Search by name or Tally ID..."
+          value={search}
+          onChange={setSearch}
+        />
 
         <div className="flex items-center gap-2">
           <Filter className="h-4 w-4 text-slate-400" />

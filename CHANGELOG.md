@@ -1,6 +1,14 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.100.2] - 2026-12-31
+
+### Changed
+- **Employees search** (release 1; client feedback of 22 Dec, "Improve the search bar width, appearance and clear-search functionality"). The search was squeezed between four filters and had no way to clear it. It now has its own full-width line above the filters, a clearer 40px box, and a *Clear search* (x) button once there is text; Esc clears it too. A new `SearchField` in the ui layer (shown in /dev/ui) so other lists can use the same box.
+
+### Added
+- Tests: `SearchField` component tests and the Playwright `employee-search.spec.ts`.
+
 ## [1.99.3] - 2026-12-31
 
 ### Changed
