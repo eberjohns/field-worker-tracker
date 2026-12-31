@@ -39,6 +39,7 @@ async def fetch_daily_attendance(
             "worked_minutes",
             "ot1_minutes",
             "ot2_minutes",
+            "variation_minutes",
             "flags",
         ),
         employee_fields=("tally_id", "name", "accommodation_id", "country"),
@@ -94,9 +95,12 @@ async def fetch_daily_attendance(
         act_total = calc.shift_span_minutes if calc else 0
         act_worked = calc.worked_minutes if calc else 0
 
-        # Variations
+        # Variations. Worked time: the engine's (worked - required), the one behind grace, the
+        # review flags and approvals, also on the web's day details. Working it out again from
+        # the time rule's site hours gave -9 h for an 8 h plan (client feedback, 22 Dec 2026),
+        # a driver's camp-to-camp day as overtime (DEC-76) and a worked holiday as 0 (DEC-89).
         var_total = act_total - pl_total if calc else 0
-        var_worked = act_worked - pl_worked if calc else 0
+        var_worked = calc.variation_minutes if calc else 0
 
         # Overtime
         ot1_hrs = round(calc.ot1_minutes / 60.0, 2) if calc else 0.0

@@ -1,6 +1,12 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.93.0] - 2026-12-31
+
+### Fixed
+- **Daily Attendance report: the worked-time variation** (release 1; client feedback of 22 Dec, "−9 h for an 8 h plan"). The report worked it out again, as worked minutes minus the time rule's planned site hours. It now shows the attendance engine's variation (worked − required), the number behind grace, the review flags and approvals, and the one on the web's day details and Approvals. A driver measured camp to camp (DEC-76) no longer shows overtime as variation, and a worked holiday (DEC-89) shows its +8 h.
+- **The golden-month test** no longer ends xfailed: every day's report row must match the hand-worked table. A new test in `test_reports_api.py` covers the client's case (an absent day on an 8 h job with 9 h of site hours: −8 h).
+
 ## [1.92.0] - 2026-12-31
 
 ### Changed
