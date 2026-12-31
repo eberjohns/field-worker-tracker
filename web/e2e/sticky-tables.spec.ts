@@ -10,9 +10,12 @@ test.use({ storageState: authFile("admin") });
 async function checkSticky(page: Page, box: Locator, name: string, firstCol = 1) {
   await expect(box, `${name}: the table scrolls in its own box`).toBeVisible();
   const viewport = page.viewportSize()!;
+  // The box is never taller than the window: scrolled to it, the whole box (and its sideways
+  // scrollbar) is on screen, however long the list. Before, the box was as tall as the list.
+  await box.evaluate((el) => el.scrollIntoView({ block: "start" }));
   const area = (await box.boundingBox())!;
-  // The box ends inside the window, so its sideways scrollbar is on screen.
-  expect(area.y + area.height, `${name}: scrollbar on screen`).toBeLessThanOrEqual(viewport.height + 1);
+  expect(area.height, `${name}: the box fits the window`).toBeLessThanOrEqual(viewport.height);
+  expect(area.y + area.height, `${name}: its scrollbar is on screen`).toBeLessThanOrEqual(viewport.height + 1);
 
   // The top header row (Attendance has two, kept together).
   const header = box.locator("thead tr").first().locator("th").first();

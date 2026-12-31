@@ -1,9 +1,9 @@
 {
-  "version": "1.99.0",
+  "version": "1.99.1",
   "major": 1,
   "minor": 99,
-  "patch": 0,
+  "patch": 1,
   "last_branch": "feat/sticky-tables",
-  "last_commit": "7a36e8f",
-  "updated_at": "2026-12-31T16:39:12.684006+00:00"
+  "last_commit": "13380dc",
+  "updated_at": "2026-12-31T16:45:39.037443+00:00"
 }
