@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { formatMinutes, formatSignedMinutes, formatDate } from "../features/attendance/formatters";
+import { decisionWait } from "../features/attendance/decisionWindow";
 
 interface LeaveRequestItem {
   id: string;
@@ -81,6 +82,9 @@ interface AttendanceInboxRow {
   review_reasons: string[];
   worked_minutes: number;
   variation_minutes: number;
+  /** From when the day may be decided (scheduled end plus grace), and the employee's zone. */
+  decision_opens_at?: string | null;
+  time_zone?: string | null;
 }
 
 interface ApprovalsCounts {
@@ -759,6 +763,7 @@ export const Approvals: React.FC = () => {
                 <tbody className="divide-y divide-slate-100">
                   {attendanceRows.map((att) => {
                     const isPending = att.review_status === "PENDING_REVIEW";
+                    const wait = decisionWait(att.decision_opens_at, att.time_zone);
                     return (
                       <tr key={att.id} className="hover:bg-slate-50/80 transition text-xs">
                         <td className="py-3.5 px-4">
@@ -797,7 +802,11 @@ export const Approvals: React.FC = () => {
                           {att.review_status}
                         </td>
                         <td className="py-3.5 px-4 text-right">
-                          {isPending ? (
+                          {isPending && wait ? (
+                            <span className="text-amber-800 font-medium" title={wait}>
+                              {wait}
+                            </span>
+                          ) : isPending ? (
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => handleOpenDecision("ATTENDANCE", "APPROVE", att)}

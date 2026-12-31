@@ -9,6 +9,11 @@ from sqlalchemy.orm import selectinload
 
 from fw.core.clock import get_country_timezone
 from fw.core.errors import AppError
+from fw.modules.attendance.decision_window import (
+    decision_is_open,
+    decision_opens_at,
+    decision_wait_message,
+)
 from fw.modules.attendance.models import (
     AttendanceApproval,
     AttendanceCalculation,
@@ -761,6 +766,20 @@ class AttendanceService:
                 status_code=409,
             )
 
+        # Client feedback, 22 Dec 2026: not before the scheduled end plus grace (country time).
+        emp_country = (
+            await session.execute(select(Employee.country).where(Employee.id == record.employee_id))
+        ).scalar_one_or_none()
+        day_country = await country_on(session, record.employee_id, emp_country, record.work_date)
+        opens_at = decision_opens_at(record.work_date, record.current_calculation, day_country)
+        if not decision_is_open(opens_at):
+            raise AppError(
+                code="DAY_NOT_OVER",
+                message=decision_wait_message(opens_at, record.work_date, day_country),
+                status_code=409,
+                extra={"decision_opens_at": opens_at.isoformat()},
+            )
+
         approval = AttendanceApproval(
             attendance_id=attendance_id,
             reviewer_user_id=reviewer_user_id,
@@ -1030,7 +1049,7 @@ class AttendanceService:
         norm_status = (status or "PENDING").upper()
         scoped_ids = await ScopeService.get_scoped_employee_ids(session, current_user)
         att_q = (
-            select(AttendanceRecord, Employee.name, AttendanceCalculation)
+            select(AttendanceRecord, Employee.name, AttendanceCalculation, Employee.country)
             .join(Employee, Employee.id == AttendanceRecord.employee_id)
             .outerjoin(
                 AttendanceCalculation,
@@ -1062,8 +1081,14 @@ class AttendanceService:
                 "variation_minutes": calc.variation_minutes if calc else 0,
                 "ot1_minutes": calc.ot1_minutes if calc else 0,
                 "ot2_minutes": calc.ot2_minutes if calc else 0,
+                # The employee's current country (a move mid-month is rare; the decision
+                # itself checks the day's own country).
+                "decision_opens_at": decision_opens_at(
+                    rec.work_date, calc, emp_country
+                ).isoformat(),
+                "time_zone": time_zone_for(emp_country),
             }
-            for rec, emp_name, calc in att_rows_db
+            for rec, emp_name, calc, emp_country in att_rows_db
         ]
         pending_att_count = await AttendanceService.count_attendance_reviews(
             session, current_user, "PENDING", scope_resolved=True, scoped_ids=scoped_ids

@@ -1,9 +1,9 @@
 {
-  "version": "1.95.0",
+  "version": "1.96.0",
   "major": 1,
-  "minor": 95,
+  "minor": 96,
   "patch": 0,
-  "last_branch": "fix/report-dates",
-  "last_commit": "96cd4a8",
-  "updated_at": "2026-12-31T14:39:19.362624+00:00"
+  "last_branch": "fix/approval-after-shift",
+  "last_commit": "90d7382",
+  "updated_at": "2026-12-31T15:07:21.282516+00:00"
 }

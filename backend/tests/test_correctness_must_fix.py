@@ -85,6 +85,8 @@ async def test_decision_refused_on_payroll_locked_day(ctx, monkeypatch) -> None:
     assert resp.json()["code"] == "PAYROLL_LOCKED"
 
     monkeypatch.undo()
+    # The day is today: let it be decided (the scheduled-end rule has its own tests).
+    monkeypatch.setattr("fw.modules.attendance.service.decision_is_open", lambda _at: True)
     ok = await client.post(
         f"/api/v1/attendance/{s.rec_wa.id}/decisions",
         headers=_h(s.eng_token),

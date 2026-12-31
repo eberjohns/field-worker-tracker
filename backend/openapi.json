@@ -20123,6 +20123,18 @@
             },
             "type": "array",
             "title": "Approvals"
+          },
+          "decision_opens_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Opens At"
           }
         },
         "type": "object",
