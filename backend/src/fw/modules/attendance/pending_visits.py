@@ -1,12 +1,14 @@
 """Service layer for pending visits detection and follow-up lifecycle."""
 
-from datetime import UTC, date, datetime
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 from typing import cast
 from uuid import UUID
 
 import structlog
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, and_, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from fw.core.clock import get_system_clock, site_today
 from fw.core.errors import AppError
@@ -26,8 +28,46 @@ from fw.modules.notifications import NotificationService
 from fw.modules.org import Employee, EmployeeReportingLine
 from fw.modules.scheduling import AccessScope, LeaveRequest, ScheduledWork
 from fw.modules.settings import SettingsService
+from fw.rules.countries import COUNTRY_CODES
 
 logger = structlog.get_logger(__name__)
+
+
+@dataclass(frozen=True)
+class VisitEscalation:
+    """The one escalation rule for pending visits, used by the list and its filter, the
+    dashboard count and the Pending Visits report (client feedback, 22 Dec 2026).
+
+    A visit's age is the days since its due date, counted in its worksite's country date. An
+    OPEN visit is escalated once its age reaches ``pending_visit_escalation_days`` (3 by
+    default): with 3, a visit pending 3, 4, 5 or 6 days is escalated, one pending 2 is not.
+    """
+
+    days: int
+    today: dict[str, date]
+
+    @classmethod
+    async def load(cls, session: AsyncSession) -> "VisitEscalation":
+        days = await PendingVisitsService.escalation_days(session)
+        return cls(days=days, today={c: site_today(c) for c in COUNTRY_CODES})
+
+    def age_days(self, due_date: date, country: str | None) -> int:
+        today = self.today.get(country or "") or site_today(country)
+        return max(0, (today - due_date).days)
+
+    def is_escalated(self, status: str, due_date: date, country: str | None) -> bool:
+        return status == "OPEN" and self.age_days(due_date, country) >= self.days
+
+    def clause(self) -> ColumnElement[bool]:
+        """The same rule as SQL, on ``pending_visits`` (no join needed; an alias, so a query
+        that already joins ``worksites`` doesn't swallow the subquery)."""
+        site = aliased(Worksite)
+        country = select(site.country).where(site.id == PendingVisit.worksite_id).scalar_subquery()
+        due_by = [
+            and_(country == c, PendingVisit.due_date <= today - timedelta(days=self.days))
+            for c, today in self.today.items()
+        ]
+        return and_(PendingVisit.status == "OPEN", or_(*due_by) if due_by else false())
 
 
 async def _require_visible(session: AsyncSession, user: User, pv: PendingVisit) -> None:
@@ -423,16 +463,15 @@ class PendingVisitsService:
         supervisor_id: UUID | None = None,
         employee_id: UUID | None = None,
         limit: int | None = None,
+        escalated_only: bool = False,
     ) -> PendingVisitListResponse:
         """Query pending visits with filtering, scoping, and escalation indicators.
 
         `limit` caps the returned items (newest due date first); the counts, including
         `total_count`, still cover every matching visit (dashboard preview, Batch 10 B).
+        `escalated_only` keeps the escalated visits (`VisitEscalation`), as every count does.
         """
-        today = datetime.now(UTC).date()
-
-        # 1. Resolve escalation days setting
-        esc_days = await PendingVisitsService.escalation_days(session)
+        rule = await VisitEscalation.load(session)
 
         # 2. Build query
         stmt = (
@@ -447,6 +486,7 @@ class PendingVisitsService:
                 AttendanceComment.comment_text.label("latest_explanation"),
                 User.username.label("closed_by_name"),
                 ScheduledWork.job_item_id,
+                Worksite.country.label("worksite_country"),
             )
             .join(Employee, PendingVisit.employee_id == Employee.id)
             .join(Worksite, PendingVisit.worksite_id == Worksite.id)
@@ -475,6 +515,8 @@ class PendingVisitsService:
             stmt = stmt.where(PendingVisit.due_date <= to_date)
         if status:
             stmt = stmt.where(PendingVisit.status == status.upper())
+        if escalated_only:
+            stmt = stmt.where(rule.clause())
 
         rows = (await session.execute(stmt)).all()
 
@@ -517,6 +559,7 @@ class PendingVisitsService:
             explanation: str | None = row[7]
             closed_by_user_name: str | None = row[8]
             ji_id: UUID | None = row[9]
+            site_country = cast(str | None, row[10])
 
             sup_info = sup_lookup.get(pv.employee_id)
             sup_id = sup_info[0] if sup_info else None
@@ -527,8 +570,8 @@ class PendingVisitsService:
                 continue
 
             pv_due_date = cast(date, pv.due_date)
-            age_days = max(0, (today - pv_due_date).days)
-            is_escalated = bool(pv.status == "OPEN" and age_days >= esc_days)
+            age_days = rule.age_days(pv_due_date, site_country)
+            is_escalated = rule.is_escalated(str(pv.status), pv_due_date, site_country)
 
             # Tallies
             if pv.status == "OPEN":
@@ -586,4 +629,5 @@ class PendingVisitsService:
             closed_count=closed_count,
             escalated_count=escalated_count,
             total_count=total_count,
+            escalation_days=rule.days,
         )

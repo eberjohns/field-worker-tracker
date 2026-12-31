@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fw.core.clock import site_today
+from fw.modules.attendance import VisitEscalation
 from fw.modules.attendance.models import AttendanceComment, PendingVisit
 from fw.modules.jobs.models import Worksite
 from fw.modules.org.models import Employee
@@ -66,13 +66,14 @@ async def fetch_pending_visits(
         )
         comment_map = {c.id: c.comment_text for c in cres.scalars().all()}
 
-    today = site_today()
+    rule = await VisitEscalation.load(session)
     rows: list[dict[str, Any]] = []
     for p in pending_items:
         emp = emp_map.get(p.employee_id)
         ws = ws_map.get(p.worksite_id)
-        age_days = (today - p.due_date).days if p.due_date else 0
-        is_escalated = age_days > 3 and p.status == "OPEN"
+        country = ws.country if ws else None
+        age_days = rule.age_days(p.due_date, country)
+        is_escalated = rule.is_escalated(p.status, p.due_date, country)
         expl_text = (
             comment_map.get(p.explanation_comment_id, p.closed_reason or "")
             if p.explanation_comment_id
@@ -87,7 +88,7 @@ async def fetch_pending_visits(
                 "assigned_workers": emp.name if emp else "",
                 "supervisor_name": "Supervisor",
                 "due_date": p.due_date,
-                "age_days": max(0, age_days),
+                "age_days": age_days,
                 "status": p.status,
                 "latest_explanation": expl_text,
                 "is_escalated": "YES" if is_escalated else "NO",

@@ -16580,6 +16580,18 @@
             "description": "Return at most this many items; counts cover all"
           },
           {
+            "name": "escalated_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only escalated visits: OPEN and at least escalation_days past due",
+              "default": false,
+              "title": "Escalated Only"
+            },
+            "description": "Only escalated visits: OPEN and at least escalation_days past due"
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -30011,6 +30023,11 @@
           "total_count": {
             "type": "integer",
             "title": "Total Count"
+          },
+          "escalation_days": {
+            "type": "integer",
+            "title": "Escalation Days",
+            "default": 3
           }
         },
         "type": "object",

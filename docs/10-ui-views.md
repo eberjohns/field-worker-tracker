@@ -206,7 +206,7 @@ Near-real-time view of in-scope workers' **last known verified position** (not a
 - **Trail date picker:** days with recorded positions for the selected worker are shaded (one request per visible month, scoped like the trail); other days stay plain and selectable.
 
 ### 3.14 Pending Visits (`/pending-visits`)
-The follow-up list from `12-reports.md` 3.10: filters by status, date, worksite, supervisor; rows show worksite, job item, assignee, due date, age, status and the latest explanation. Actions: Supervisor **Explain** (comment); Engineer **Reschedule** (opens the assign panel pre-filled, source FOLLOW_UP) or **Close** (reason required). Escalation badge after N days. Excel export.
+The follow-up list from `12-reports.md` 3.10: filters by status, date, worksite, supervisor; rows show worksite, job item, assignee, due date, age, status and the latest explanation. Actions: Supervisor **Explain** (comment); Engineer **Reschedule** (opens the assign panel pre-filled, source FOLLOW_UP) or **Close** (reason required). Escalation badge once an OPEN visit is `pending_visit_escalation_days` (3) old; the **N+ Days Escalated Only** filter (N from the setting) asks the server for exactly those. Excel export.
 
 ### 3.16 Approvals inbox (`/approvals`)   (design: D2)
 One list for Engineers (Admin sees all): **leave requests**, **temporary reassignment requests**, **overtime and variation rows** from attendance. Tabs with counts, bulk approve for attendance rows, reason required to reject, links to the cell or the attendance timeline. Badge in the top bar.

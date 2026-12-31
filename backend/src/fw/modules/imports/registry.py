@@ -1542,7 +1542,7 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
             },
             {
                 "setting_key": "pending_visit_escalation_days",
-                "value": "7",
+                "value": "3",
                 "unit": "days",
                 "country": None,
                 "effective_from": "2026-01-01",

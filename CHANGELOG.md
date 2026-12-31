@@ -1,6 +1,17 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.94.0] - 2026-12-31
+
+### Fixed
+- **Pending visits: "3+ Days Escalated Only" showed visits under 3 days** (release 1; client feedback of 22 Dec). The web sent `escalated_only=true` and the API ignored it. `GET /pending-visits` now takes `escalated_only` and filters in SQL.
+- **Visits pending 3 to 6 days weren't marked escalated in some places:** the list, the dashboard count and the Pending Visits report each had their own rule. The report used more than a fixed 3 days, the list the UTC date, the dashboard the server's date. One rule, `VisitEscalation` (`attendance/pending_visits.py`), is now used by all of them: OPEN and at least `pending_visit_escalation_days` (3) past due, counted in the worksite's country date.
+- **The Company_Settings import template's example row** gave `pending_visit_escalation_days` 7, against the documented 3 (doc 16). It now says 3.
+
+### Added
+- `GET /pending-visits` returns `escalation_days` (additive; web only). The filter's label shows it: *N+ Days Escalated Only*.
+- Tests: `test_pending_visit_escalation.py` (visits 0 to 11 days old through the list, the filter, the dashboard and the report; with the old code the filter returned the 0 and 2 day ones) and the Playwright `pending-visits.spec.ts`.
+
 ## [1.93.0] - 2026-12-31
 
 ### Fixed

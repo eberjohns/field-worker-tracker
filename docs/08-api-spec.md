@@ -155,7 +155,7 @@ The phone routes keep their own checks (sync contract), and `GET /mobile/me/payr
 | GET | /attendance/exceptions | A E (scope) | PENDING_REVIEW queue |
 | GET | /alerts | scope | open alerts |
 | POST | /alerts/{id}/resolve | A E V | |
-| GET | /pending-visits | A E S V scope | follow-up list; filters `status, from, to, worksite_id, supervisor_id`; optional `limit` (1–500) returns the newest N items while the counts still cover every match (dashboard preview) |
+| GET | /pending-visits | A E S V scope | follow-up list; filters `status, from, to, worksite_id, supervisor_id, escalated_only`; optional `limit` (1–500) returns the newest N items while the counts still cover every match (dashboard preview). `escalated_only=true` keeps OPEN visits at least `escalation_days` (in the response; the setting `pending_visit_escalation_days`, 3) past due in the worksite's country date: the rule behind `is_escalated`, `escalated_count`, the dashboard's `pending_visits_escalated_count` and the report's Escalated column |
 | POST | /pending-visits/{id}/explain | A E V | adds a PENDING_VISIT_EXPLANATION comment; status EXPLAINED |
 | POST | /pending-visits/{id}/reschedule | A E | `{ work_date, employee_ids }` creates Scheduled Work (source FOLLOW_UP); status RESCHEDULED |
 | POST | /pending-visits/{id}/close | A E | `{ reason }`; status CLOSED |
