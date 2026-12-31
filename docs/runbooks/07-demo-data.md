@@ -19,7 +19,7 @@ Use the local docker database only: `docker compose up -d db` from the repo root
 
 To keep your own data, point `DATABASE_URL` and `DATABASE_MIGRATOR_URL` at a separate local database (for example `fw_demo`) and run `uv run --directory backend alembic upgrade head` once.
 
-**Both tools refuse** `APP_ENV=production`. The generator also refuses a database that is not on this machine, unless it is a staging database named on purpose: `APP_ENV=staging` and `--remote-staging <its host>`. That is the VPS staging stack (runbook 12 §17.5) or Render's Neon database (runbook 09 §9). Demo data only.
+**Both tools refuse** `APP_ENV=production`. The generator also refuses a database that is not on this machine, unless it is a staging database named on purpose: `APP_ENV=staging` and `--remote-staging <its host>`. That is the VPS staging stack (runbook 12 §17.5) or Render's Neon database (runbook 09 §9.2). Demo data only. For the Render demo, the *Refresh Render demo* workflow is the usual way (runbook 09 §9.1).
 
 ## 2. Reset
 

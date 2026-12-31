@@ -36,7 +36,7 @@ None are allowed now. The reports test used this until release 1.0 fixed two exp
 ## The database
 The tests change it: they approve a day, add an employee and approve last month's payroll. Approving the month locks it, so the suite needs a **freshly prepared** database. A second run on the same one fails at the payroll test, with a message saying so.
 
-The preparation, in order (CI does exactly this):
+The preparation, in order (CI does exactly this, in `.github/actions/demo-stack`, which *Refresh Render demo* also uses to fill the Render demo: runbook 09 §9):
 1. `tools/reset_database.py`: the bootstrap state, with `ADMIN001`.
 2. `tools/e2e/prepare_demo.py --base-url <web>`:
    - sets the company default password;

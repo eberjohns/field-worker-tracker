@@ -10,8 +10,9 @@ running web site (its ``/api`` rewrite) or the API:
 4. Signs in as one engineer, superintendent and supervisor of the demo and moves each from the
    default to the e2e password, as their first web sign-in does.
 
-The passwords are throwaway values for a throwaway database; ``FW_E2E_PASSWORD`` overrides
-the e2e one. Refuses any address that isn't this machine.
+The passwords are throwaway values for a throwaway database. ``FW_E2E_PASSWORD`` overrides the
+e2e one and ``FW_E2E_DEFAULT_PASSWORD`` the company default: the *Refresh Render demo* workflow
+sets both from its secrets, because that data is copied to the demo (runbook 09 §9). Refuses any address that isn't this machine.
 
     uv run --directory backend python ../tools/e2e/prepare_demo.py --base-url http://localhost:5173
 """
@@ -29,8 +30,8 @@ import httpx
 ROOT = Path(__file__).resolve().parents[2]
 WORKBOOK = ROOT / "tools" / "demo_data" / "FieldWorkerTracker_Demo_Import.xlsx"
 RESET_ADMIN_PASSWORD = "ChangeMe123!"  # tools/reset_database.py
-DEFAULT_PASSWORD = "E2e-Default-2026!"
-E2E_PASSWORD = os.environ.get("FW_E2E_PASSWORD", "E2e-Pass-2026!")
+DEFAULT_PASSWORD = os.environ.get("FW_E2E_DEFAULT_PASSWORD") or "E2e-Default-2026!"
+E2E_PASSWORD = os.environ.get("FW_E2E_PASSWORD") or "E2e-Pass-2026!"
 # One of each web role in the demo import (runbook 07 §5).
 ROLE_USERS = {"ENGINEER": "2901", "SUPERINTENDENT": "2801", "SUPERVISOR": "2701"}
 

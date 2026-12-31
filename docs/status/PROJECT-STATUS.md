@@ -2,7 +2,7 @@
 
 **The living status document.** It replaces `handover-2026-11-19.md` and `handover-addendum-batches-8-10.md` (now in `../archive/`). **Every batch PR updates it**: what's built, the queue, the open questions.
 
-_Last updated: 31 Dec 2026, v1.90.0 (`release/v1.90.0`)._
+_Last updated: 31 Dec 2026, v1.91.0 (`feat/refresh-render-demo`)._
 
 ## 0. Handover for the next developer (17 Dec 2026)
 
@@ -165,7 +165,11 @@ PR numbers are GitHub pull requests; versions are in `CHANGELOG.md`.
   - **The demo never migrated:** the service used the image's own start (uvicorn only), so its database stayed on 0035 from 10 Dec while the code needed 0041, and every sign-in answered 500 (`user_sessions.family_id`). Applied by hand on 30 Dec with the owner's permission (0036 → 0041). The runbook's `sh -c "... && ..."` command then failed on Render, which ran it without a shell. Now `dockerCommand: python tools/render_start.py` migrates, then starts uvicorn (runbook 09 §2).
   - **Nothing noticed:** `/health/ready` now reports `migration` and `migration_head`, and the demo check fails when they differ. When the demo is behind, it also names the failed checks on main's latest commit (runbook 09 §6 step 6).
 - **Release v1.90.0 (owner, 31 Dec: v1.89.1's fix as a client release on its own):** notes `docs/releases/v1.90.0.md`. Saves are confirmed only after they're stored; demo fixes not mentioned. The same code as 1.89.1, versioned 1.90.0 because the notes' commit is the tagged one. v1.88.0 went to the client on 30 Dec (smoke test passed). After #108 the demo deployed 1.89.1 and the demo check passed with migrations 0041.
-- **Next (owner, 31 Dec):** a manual workflow *Refresh Render demo* that fills the demo with the E2E run's demo data (reset, the demo workbook, activity from the 1st of last month), refusing anything but the demo; the Admin password from a GitHub secret, never through chat. **Queued (low):** GitHub Actions on Node 24 versions (the Node 20 deprecation warning on every run).
+- **v1.90.0 released to the client on 30 Dec** (run 52826044668): 1.88.0 → 1.90.0, smoke test passed, every job ok.
+- ***Refresh Render demo*** (`feat/refresh-render-demo`, v1.91.0, owner 31 Dec; runbook 09 §9.1). A manual workflow that fills the demo with the E2E run's data (the shared `.github/actions/demo-stack`).
+  - **How:** built on the runner, then copied to Neon in one transaction.
+  - **Refuses:** unless the input is `REFRESH`, the demo API answers staging with the same migration head, and the database is a Neon host.
+  - **Passwords:** the Admin and role users' and the default/worker one come from the `render-demo` environment's secrets. The owner sets those up, then it is run once. **Queued (low):** GitHub Actions on Node 24 versions (the Node 20 deprecation warning on every run).
 - **Owner answers, 22 Dec (release 1):** **join date** required for new employees (form, import, API), no default; existing employees without one get a payroll draft issue "No join date: set it, then re-run", never a guessed date. The **attendance decision comment** is shown with the decision, the decider's name, designation and date/time on the day's details, done with the approver-details item.
 - **Phase 1, release 1** (client feedback of 22 Dec): the variation sign bug (−9 h for an 8 h plan), the 3+ days escalation filter and rule, the Daily Attendance Excel download (owner, 22 Dec: the client's heading was "Invalid report generation date"; test Daily Attendance in every format with a future date, today before day close, a date with no attendance, a date before any data, and from/to reversed; any invalid date must give a clear 4xx message on screen, never a 500 or "An unexpected error occurred"; the other date-based reports the same way; plus the download URL found by 0.4), approval only after the scheduled end plus grace; Settings side menu, sticky table headers and first column, a clearer employee search, deactivated accommodations with Reactivate.
 - **Phase 2, release 2** (rules and validation): grade codes mapped from designations, accommodation required only for workers, allowed role/designation combinations, approver details on attendance, a mandatory comment beyond per-country limits, Settings › Countries, the testing setting for locations outside operating countries.

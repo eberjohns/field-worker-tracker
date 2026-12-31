@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.91.0] - 2026-12-31
+
+### Added
+- **Workflow *Refresh Render demo*** (manual; owner, 31 Dec; runbook 09 §9.1). It fills the Render demo with the E2E run's demo data: reset, the demo workbook, activity from the first day of last month, no payroll.
+  - **How:** built on the runner, then copied to the demo's Neon database in one transaction (`tools/render_demo/wipe_public.sql`, then a dump of the public schema without owners, grants or PostGIS's rows). Sign-in sessions are cleared.
+  - **Refuses:** unless the input is `REFRESH`, the demo API answers `staging` with the same migration head, and the database secret is a Neon host (`tools/render_demo/target_url.py`).
+  - **Passwords:** from the `render-demo` environment's secrets. `RENDER_DEMO_ADMIN_PASSWORD` covers ADMIN001 and the three role users; `RENDER_DEMO_DEFAULT_PASSWORD` is the company default and the workers' phone password.
+- **`.github/actions/demo-stack`:** E2E's demo-stack steps, now shared by both workflows.
+- **`prepare_demo.py`** takes the company default from `FW_E2E_DEFAULT_PASSWORD`.
+
 ## [1.90.0] - 2026-12-31
 
 A client release on its own (owner, 31 Dec): notes `docs/releases/v1.90.0.md`. The same code as 1.89.1. The release workflow tags only main's latest commit, and the notes' commit is that commit, so it carries the next version.
