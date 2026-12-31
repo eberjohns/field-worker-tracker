@@ -169,3 +169,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.95.0** | 2026-12-31 | `fix/report-dates` | `96cd4a8` | New branch 'fix/report-dates' |
 | **v1.96.0** | 2026-12-31 | `fix/approval-after-shift` | `90d7382` | New branch 'fix/approval-after-shift' |
 | **v1.97.0** | 2026-12-31 | `feat/approver-details` | `720743a` | New branch 'feat/approver-details' |
+| **v1.98.0** | 2026-12-31 | `feat/settings-side-menu` | `7a8f5f2` | New branch 'feat/settings-side-menu' |

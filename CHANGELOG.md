@@ -1,6 +1,17 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.98.0] - 2026-12-31
+
+### Changed
+- **Settings has a side menu** (release 1; client feedback of 22 Dec, "Horizontal scrolling in Settings" and "Default password management"). The 12-tab strip scrolled sideways, so Passwords and the Admin's sections were out of sight. Every section is now listed on the left in four groups (Company & rules, Lists & pay, Access & privacy, System), and stays in view while the section scrolls. In a narrow window the menu sits above the content. Opening a section keeps `?tab=` in the address.
+
+### Fixed
+- `backend/uv.lock` named the backend 1.96.0 in v1.97.0; it follows the version again.
+
+### Added
+- Tests: the Playwright `settings.spec.ts` (every section in view without sideways scrolling, Passwords opens from the menu, the menu fits a narrow window).
+
 ## [1.97.0] - 2026-12-31
 
 ### Added

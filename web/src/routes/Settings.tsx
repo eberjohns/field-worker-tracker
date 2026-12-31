@@ -33,7 +33,7 @@ import { TimeRulesPanel } from "../features/timeRules/TimeRulesPanel";
 import { levelLabel } from "../features/timeRules/timeRules";
 import { addLookupValue, lookupLoaded, useLookup } from "../features/lookups/useLookup";
 import { isBudgetOnly, splitBudgetOnly, valueKey } from "../features/lookups/lookupUtils";
-import { ApiError, DatePicker, EmptyState, HScroll, Modal, problemFromBody, SkeletonText, useDialogs, useToast, dates } from "../ui";
+import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SkeletonText, useDialogs, useToast, dates } from "../ui";
 import { COUNTRY_CODES } from "../features/countries";
 
 interface SettingItem {
@@ -108,18 +108,80 @@ interface ResolvedSchedule {
 // never show in clear.
 const SECRET_KEYS = new Set(["default_password"]);
 
+type SettingsTab =
+  | "company" | "timerules" | "checktool" | "holidays" | "budget" | "lists" | "leave"
+  | "password" | "consent" | "database" | "archive" | "system";
+
+const SETTINGS_TABS: readonly SettingsTab[] = [
+  "company", "timerules", "checktool", "holidays", "budget", "lists", "leave",
+  "password", "consent", "database", "archive", "system",
+];
+
+interface MenuItem {
+  id: SettingsTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+/** The Settings side menu, grouped; items a role can't use are left out. */
+export function settingsMenu(role: string | undefined, resetAllowed: boolean): { title: string; items: MenuItem[] }[] {
+  const admin = role === "ADMIN";
+  const groups: { title: string; items: MenuItem[] }[] = [
+    {
+      title: "Company & rules",
+      items: [
+        { id: "company", label: "Company Settings", icon: Building2 },
+        { id: "timerules", label: "Time Rules", icon: Clock },
+        { id: "checktool", label: "Resolver Check Tool", icon: Sparkles },
+        { id: "holidays", label: "Public Holidays", icon: Calendar },
+      ],
+    },
+    {
+      title: "Lists & pay",
+      items: [
+        { id: "budget", label: "Budget-Only Roles", icon: Users },
+        { id: "lists", label: "Managed Lists", icon: ListChecks },
+        // Which leave types payroll pays (DEC-78): a pay rule, Admin only.
+        ...(admin ? [{ id: "leave" as const, label: "Leave Types", icon: CalendarCheck }] : []),
+      ],
+    },
+    {
+      title: "Access & privacy",
+      items: [
+        { id: "password", label: "Passwords", icon: KeyRound },
+        { id: "consent", label: "Consent Notice", icon: ShieldCheck },
+      ],
+    },
+  ];
+  if (admin) {
+    groups.push({
+      title: "System",
+      items: [
+        { id: "system", label: "System", icon: Server },
+        { id: "archive", label: "Archive & Retention", icon: Archive },
+        ...(resetAllowed ? [{ id: "database" as const, label: "Clear Database", icon: Database }] : []),
+      ],
+    });
+  }
+  return groups;
+}
+
 export const Settings: React.FC = () => {
   const dialogs = useDialogs();
   const toast = useToast();
   const { token, user } = useAuth();
-  const [activeTab, setActiveTab] = useState<
-    "company" | "timerules" | "checktool" | "holidays" | "budget" | "lists" | "leave" | "password" | "consent" | "database" | "archive" | "system"
-  >(() => {
-    // ?tab=password etc. opens a tab directly (the import page links to Passwords).
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
+    // ?tab=password etc. opens a section directly (the import page links to Passwords).
     const t = new URLSearchParams(window.location.search).get("tab");
-    const tabs = ["company", "timerules", "checktool", "holidays", "budget", "lists", "leave", "password", "consent", "database", "archive", "system"] as const;
-    return (tabs as readonly string[]).includes(t ?? "") ? (t as (typeof tabs)[number]) : "company";
+    return (SETTINGS_TABS as readonly string[]).includes(t ?? "") ? (t as SettingsTab) : "company";
   });
+  // Opening a section keeps ?tab= in the address, so a section can be linked and reloaded.
+  const openTab = (tab: SettingsTab) => {
+    setActiveTab(tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    window.history.replaceState(window.history.state, "", url);
+  };
 
   // Reset database state. Clear Database is never offered in production (owner, 9 Dec 2026, O8):
   // the server refuses it there (403 RESET_DISABLED), and the tab stays hidden until the server
@@ -553,45 +615,46 @@ export const Settings: React.FC = () => {
         </div>
       </div>
 
-      {/* Tabs navigation */}
-      <HScroll className="border-b border-slate-200 bg-white px-3 rounded-t-xl" aria-label="Settings sections">
-        {[
-          { id: "company", label: "Company Settings", icon: Building2 },
-          { id: "timerules", label: "Time Rules", icon: Clock },
-          { id: "checktool", label: "Resolver Check Tool", icon: Sparkles },
-          { id: "holidays", label: "Public Holidays", icon: Calendar },
-          { id: "budget", label: "Budget-Only Roles", icon: Users },
-          { id: "lists", label: "Managed Lists", icon: ListChecks },
-          // Which leave types payroll pays (DEC-78): a pay rule, Admin only.
-          ...(user?.role === "ADMIN" ? [{ id: "leave", label: "Leave Types", icon: CalendarCheck }] : []),
-          { id: "password", label: "Passwords", icon: KeyRound },
-          { id: "consent", label: "Consent Notice", icon: ShieldCheck },
-          ...(user?.role === "ADMIN"
-            ? [
-                { id: "system", label: "System", icon: Server },
-                { id: "archive", label: "Archive & Retention", icon: Archive },
-                ...(resetAllowed ? [{ id: "database", label: "Clear Database", icon: Database }] : []),
-              ]
-            : []),
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`flex shrink-0 items-center gap-2 py-3 px-4 text-sm font-medium border-b-2 whitespace-nowrap transition ${
-                isActive
-                  ? "border-indigo-600 text-indigo-600"
-                  : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </HScroll>
+      {/* Side menu (client feedback, 22 Dec 2026: the tab strip scrolled sideways and Passwords
+          was hard to find). Every section is listed, grouped, with the content beside it. */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <nav
+          aria-label="Settings sections"
+          className="shrink-0 rounded-xl border border-slate-200 bg-white p-2 lg:sticky lg:top-4 lg:w-60"
+        >
+          {settingsMenu(user?.role, resetAllowed).map((group) => (
+            <div key={group.title} className="py-1">
+              <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                {group.title}
+              </div>
+              <ul className="grid grid-cols-1 gap-0.5 sm:grid-cols-2 lg:grid-cols-1">
+                {group.items.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <li key={tab.id}>
+                      <button
+                        type="button"
+                        onClick={() => openTab(tab.id)}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
+                          isActive
+                            ? "bg-indigo-50 text-indigo-700"
+                            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span>{tab.label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        <div className="min-w-0 flex-1 space-y-6">
 
       {/* Status & Error Alerts */}
       {errorMessage && (
@@ -1137,6 +1200,9 @@ export const Settings: React.FC = () => {
           </div>
         </div>
       )}
+
+        </div>
+      </div>
 
       {/* MODAL: Edit Setting */}
       {editSettingModal && (
