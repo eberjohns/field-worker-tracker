@@ -165,3 +165,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.91.0** | 2026-12-31 | `feat/refresh-render-demo` | `6a10009` | New branch 'feat/refresh-render-demo' |
 | **v1.92.0** | 2026-12-31 | `chore/actions-node24` | `5cba451` | New branch 'chore/actions-node24' |
 | **v1.93.0** | 2026-12-31 | `fix/variation-sign` | `2b3a1df` | New branch 'fix/variation-sign' |
+| **v1.94.0** | 2026-12-31 | `fix/escalation-filter` | `0997d40` | New branch 'fix/escalation-filter' |

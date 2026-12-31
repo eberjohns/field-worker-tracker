@@ -10,6 +10,7 @@ Plan item 0.4 (owner, 22 Dec 2026). The web app driven in a real browser (Chromi
 | `employees.spec.ts` | The Admin adds a worker (Add Employee) and finds them by Tally ID |
 | `attendance.spec.ts` | The engineer opens *Needs Review*, picks a day in their own crew chain, and approves it with a comment |
 | `payroll.spec.ts` | The Admin generates last month's draft (a background job), then approves it (type APPROVE) |
+| `pending-visits.spec.ts` | The Admin turns on *N+ Days Escalated Only*: every row left is OPEN, escalated and at least N days old (release 1) |
 | `reports.spec.ts` | Every report in the catalog, downloaded in every format it offers; each file must be the format asked for |
 
 **Every test fails on:**

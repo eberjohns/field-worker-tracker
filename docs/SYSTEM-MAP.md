@@ -143,7 +143,7 @@ The life of a working day, from setup to the archive. Each step names its code, 
 ### 2.6 Day close and the daily follow-up jobs
 - **`day_close_<country>`** (`attendance/day_close.py`, `rules/attendance/day_close.py`) runs after the country's day ends, plus `day_close_delay_minutes` (default 120). Each planned worker-day with no attendance is calculated: no visits → **ABSENT**, flagged `NO_ATTENDANCE_EVENTS`, sent to review. Leave, weekly offs and public holidays are skipped (DEC-89).
   - Each worker-day runs in its own savepoint. Failures raise one `DAY_CLOSE_INCOMPLETE` alert per country and day (v1.82.0).
-- **`pending_visits_<country>`** (`attendance/pending_visits.py`): a planned site visit that didn't happen becomes a `pending_visits` row (DEC-32), explained, rescheduled or closed in the web. *Escalated* means OPEN and at least `pending_visit_escalation_days` past due. **Known issue (release 1):** the age and escalation are worked out in the service's list, in the dashboard count (`api/dashboard.py`) and in the report handler separately. They will become one rule.
+- **`pending_visits_<country>`** (`attendance/pending_visits.py`): a planned site visit that didn't happen becomes a `pending_visits` row (DEC-32), explained, rescheduled or closed in the web. *Escalated* means OPEN and at least `pending_visit_escalation_days` (3) past due, the age counted in the worksite's country date. **One rule:** `VisitEscalation` (`attendance/pending_visits.py`) is used by the list and its `escalated_only` filter, the dashboard count (`api/dashboard.py`) and the Pending Visits report (v1.94.0).
 - **`watchdogs`** (every 15 minutes, `attendance/watchdogs.py`): no-activity and silent or stale phone alerts.
 
 ### 2.7 Approvals

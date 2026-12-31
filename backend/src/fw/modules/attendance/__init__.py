@@ -13,7 +13,7 @@ from fw.modules.attendance.models import (
     SiteVisit,
     TrackingGap,
 )
-from fw.modules.attendance.pending_visits import PendingVisitsService
+from fw.modules.attendance.pending_visits import PendingVisitsService, VisitEscalation
 from fw.modules.attendance.schemas import (
     PendingVisitCloseRequest,
     PendingVisitExplainRequest,
@@ -44,6 +44,7 @@ __all__ = [
     "PendingVisitRescheduleRequest",
     "PendingVisitResponse",
     "PendingVisitsService",
+    "VisitEscalation",
     "SiteVisit",
     "TrackingGap",
     "approved_attended_minutes",

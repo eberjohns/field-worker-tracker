@@ -9242,6 +9242,11 @@ export interface components {
             escalated_count: number;
             /** Total Count */
             total_count: number;
+            /**
+             * Escalation Days
+             * @default 3
+             */
+            escalation_days: number;
         };
         /** PendingVisitRescheduleRequest */
         PendingVisitRescheduleRequest: {
@@ -20145,6 +20150,8 @@ export interface operations {
                 employee_id?: string | null;
                 /** @description Return at most this many items; counts cover all */
                 limit?: number | null;
+                /** @description Only escalated visits: OPEN and at least escalation_days past due */
+                escalated_only?: boolean;
             };
             header?: {
                 authorization?: string | null;

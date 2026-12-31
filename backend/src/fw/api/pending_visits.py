@@ -37,6 +37,10 @@ async def list_pending_visits(
     limit: int | None = Query(
         None, ge=1, le=500, description="Return at most this many items; counts cover all"
     ),
+    escalated_only: bool = Query(
+        False,
+        description="Only escalated visits: OPEN and at least escalation_days past due",
+    ),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db, scope="function"),
 ) -> PendingVisitListResponse:
@@ -51,6 +55,7 @@ async def list_pending_visits(
         supervisor_id=supervisor_id,
         employee_id=employee_id,
         limit=limit,
+        escalated_only=escalated_only,
     )
 
 

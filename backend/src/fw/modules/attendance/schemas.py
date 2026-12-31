@@ -228,3 +228,5 @@ class PendingVisitListResponse(BaseModel):
     closed_count: int
     escalated_count: int
     total_count: int
+    # pending_visit_escalation_days: an OPEN visit this many days past due is escalated.
+    escalation_days: int = 3

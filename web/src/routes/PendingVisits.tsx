@@ -48,6 +48,8 @@ export const PendingVisits: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [escalatedOnly, setEscalatedOnly] = useState(false);
+  // pending_visit_escalation_days, from the list (the server applies the rule).
+  const [escalationDays, setEscalationDays] = useState(3);
 
   // Modals state
   const [explainingItem, setExplainingItem] = useState<PendingVisitItem | null>(null);
@@ -84,6 +86,7 @@ export const PendingVisits: React.FC = () => {
         const data = await res.json();
         setItems(data.items || []);
         setTotalCount(data.total_count || 0);
+        if (typeof data.escalation_days === "number") setEscalationDays(data.escalation_days);
       } else {
         const err = await res.json().catch(() => ({}));
         setErrorMsg(problemFromBody(null, err, "Failed to load pending visits.").message);
@@ -351,7 +354,7 @@ export const PendingVisits: React.FC = () => {
               onChange={(e) => setEscalatedOnly(e.target.checked)}
               className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
             />
-            <span>3+ Days Escalated Only</span>
+            <span>{escalationDays}+ Days Escalated Only</span>
           </label>
         </div>
       </div>

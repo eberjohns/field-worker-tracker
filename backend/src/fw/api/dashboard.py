@@ -1,6 +1,6 @@
 """Dashboard management summary statistics API endpoint."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -14,7 +14,7 @@ from fw.core.clock import site_today
 from fw.core.config import get_settings
 from fw.core.db import get_db
 from fw.job_health import system_problems
-from fw.modules.attendance import PendingVisitsService
+from fw.modules.attendance import VisitEscalation
 from fw.modules.attendance.models import (
     AttendanceCalculation,
     AttendanceRecord,
@@ -214,8 +214,7 @@ async def get_dashboard_summary(
     if pv_clause is not None:
         pv_q = pv_q.where(pv_clause)
     pending_visits_count = (await session.execute(pv_q)).scalar() or 0
-    esc_days = await PendingVisitsService.escalation_days(session)
-    esc_q = pv_q.where(PendingVisit.due_date <= now.date() - timedelta(days=esc_days))
+    esc_q = pv_q.where((await VisitEscalation.load(session)).clause())
     pending_visits_escalated_count = (await session.execute(esc_q)).scalar() or 0
 
     # 5. Overtime hours today & Late arrivals
