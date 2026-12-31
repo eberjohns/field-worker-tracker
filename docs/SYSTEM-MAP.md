@@ -178,6 +178,7 @@ The life of a working day, from setup to the archive. Each step names its code, 
   - `GET /reports/{key}` returns data on screen;
   - `POST /reports/{key}/export` creates a `report_exports` row (202), then `/exports/{id}/download`;
   - stored month-end reports are under `/generated-reports`.
+- **Filters are checked first** (`reports/checks.py`, both routes): an unreadable date, From after To, over 366 days, attendance history starting after today, or a bad month is a 422 `INVALID_REPORT_FILTERS`, before any export row. Only `weekly-roster` and `staffing-gaps` may look ahead (`FUTURE_DATE_REPORT_KEYS`).
 - **Visibility:** salary and cost reports are Admin only (DEC-47). The others are scoped (DEC-57). Reports history: DEC-46.
 
 ### 2.10 Archive and retention

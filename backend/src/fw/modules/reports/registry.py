@@ -496,6 +496,10 @@ REPORTS_REGISTRY: dict[str, ReportSpec] = {
     ),
 }
 
+# Reports about the plan, which may look ahead; every other date report is history, so it
+# can't start after today (fw.modules.reports.checks).
+FUTURE_DATE_REPORT_KEYS = frozenset({"staffing-gaps", "weekly-roster"})
+
 # The 11 reports auto-generated at month-end
 MONTH_END_REPORT_KEYS: list[str] = [
     "payroll",

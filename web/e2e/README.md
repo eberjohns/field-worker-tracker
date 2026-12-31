@@ -10,6 +10,7 @@ Plan item 0.4 (owner, 22 Dec 2026). The web app driven in a real browser (Chromi
 | `employees.spec.ts` | The Admin adds a worker (Add Employee) and finds them by Tally ID |
 | `attendance.spec.ts` | The engineer opens *Needs Review*, picks a day in their own crew chain, and approves it with a comment |
 | `payroll.spec.ts` | The Admin generates last month's draft (a background job), then approves it (type APPROVE) |
+| `report-dates.spec.ts` | Daily Attendance with a future From date: *Export Excel* gets a 422 and the page says "There is no attendance yet", never "unexpected error"; From after To disables Run and the exports (release 1) |
 | `pending-visits.spec.ts` | The Admin turns on *N+ Days Escalated Only*: every row left is OPEN, escalated and at least N days old (release 1) |
 | `reports.spec.ts` | Every report in the catalog, downloaded in every format it offers; each file must be the format asked for |
 
