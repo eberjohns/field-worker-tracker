@@ -1,9 +1,9 @@
 {
-  "version": "1.100.1",
+  "version": "1.100.2",
   "major": 1,
   "minor": 100,
-  "patch": 1,
+  "patch": 2,
   "last_branch": "feat/employee-search",
-  "last_commit": "6133b7e",
-  "updated_at": "2026-12-31T17:28:08.967207+00:00"
+  "last_commit": "e67463b",
+  "updated_at": "2026-12-31T17:34:10.184031+00:00"
 }

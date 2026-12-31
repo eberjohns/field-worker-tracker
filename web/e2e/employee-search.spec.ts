@@ -19,15 +19,11 @@ test("employees: a wide search box that clears with its button or Esc", async ({
 
   const rows = page.locator("tbody tr");
   const all = await rows.count();
-  // Search for a person in the list: the first worker row's name cell (after the checkbox).
+  // Search for a person in the list by Tally ID: the first worker row's second cell (after the
+  // checkbox), which starts with the supervisor group's "└".
   const first = rows.filter({ has: page.locator("td:nth-child(3)") }).first();
-  // The cell may start with the group tree's "└"; take the first line with letters in it.
-  const name =
-    (await first.locator("td").nth(1).innerText())
-      .split("\n")
-      .map((line) => line.replace(/^[^\p{L}\p{N}]+/u, "").trim())
-      .find((line) => /\p{L}/u.test(line)) ?? "";
-  expect(name, "a name to search for").not.toBe("");
+  const name = (await first.locator("td").nth(1).innerText()).replace(/[^\p{L}\p{N}_-]+/gu, " ").trim();
+  expect(name, "a Tally ID to search for").not.toBe("");
   await search.fill(name);
   await expect(rows.filter({ hasText: name }).first()).toBeVisible();
   const clear = page.getByRole("button", { name: "Clear search" });
