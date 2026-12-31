@@ -1,9 +1,9 @@
 {
-  "version": "1.97.0",
+  "version": "1.98.0",
   "major": 1,
-  "minor": 97,
+  "minor": 98,
   "patch": 0,
-  "last_branch": "feat/approver-details",
-  "last_commit": "720743a",
-  "updated_at": "2026-12-31T16:01:11.079370+00:00"
+  "last_branch": "feat/settings-side-menu",
+  "last_commit": "7a8f5f2",
+  "updated_at": "2026-12-31T16:16:13.114251+00:00"
 }
