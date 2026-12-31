@@ -1,7 +1,7 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
-## [1.99.2] - 2026-12-31
+## [1.99.3] - 2026-12-31
 
 ### Changed
 - **Long tables keep their header row and first column in view** (release 1; client feedback of 22 Dec, "Horizontal scrolling across pages"). The sideways scrollbar was only at the bottom of a long table, so on a long list you had to scroll to the end of the page to move sideways. A long list now scrolls inside a box that fits the window, so its sideways scrollbar is always on screen (and always shown, not only on hover); the header row stays at the top and the first column (the worker) at the left. Employees keeps the checkbox and the name; Attendance keeps both header rows. Used on Employees, Attendance, Reports results, Payroll, Pending Visits, Approvals, Documents, Users, Devices and Audit Logs (`tokens.css`, `.fw-table-scroll`).

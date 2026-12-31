@@ -19,7 +19,8 @@ async function checkSticky(page: Page, box: Locator, name: string, firstCol = 1)
 
   // The top header row (Attendance has two, kept together).
   const header = box.locator("thead tr").first().locator("th").first();
-  const cell = box.locator("tbody tr").first().locator("td").nth(firstCol);
+  // A worker row (Employees also has supervisor group rows: one cell across the table).
+  const cell = box.locator("tbody tr:has(> td:nth-child(3))").first().locator("td").nth(firstCol);
   const scroll = await box.evaluate((el) => ({
     down: el.scrollHeight > el.clientHeight,
     across: el.scrollWidth > el.clientWidth,
