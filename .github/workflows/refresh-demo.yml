@@ -1,0 +1,145 @@
+name: Refresh Render demo
+
+# Fills the Render demo (our internal test environment, runbook 09 §9) with the same demo data
+# as the E2E run: reset, the demo workbook (MOCK people only), activity from the first day of
+# last month to yesterday. It REPLACES everything in the demo's database. Manual only.
+#
+# Built here on the runner (.github/actions/demo-stack, as E2E does), then copied to the demo's
+# Neon database in one transaction: the generator over the internet takes hours (runbook 09).
+#
+# Only ever the demo. It refuses to run unless:
+#   - the input says REFRESH;
+#   - the demo API (fixed URL below) answers environment "staging";
+#   - the demo API runs the same migration head as this run's code;
+#   - the database secret is a Neon host (*.neon.tech): the client's server never uses Neon.
+#
+# Passwords come from the "render-demo" environment's secrets, never from chat or the log:
+#   RENDER_DEMO_DATABASE_URL      Render's DATABASE_URL of field-worker-tracker-2 (same role)
+#   RENDER_DEMO_ADMIN_PASSWORD    ADMIN001, and the engineer 2901, superintendent 2801 and
+#                                 supervisor 2701 (no forced change)
+#   RENDER_DEMO_DEFAULT_PASSWORD  the company default, and the demo workers' phone password
+#                                 (must differ from the Admin one)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type REFRESH: every record in the Render demo's database is replaced"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-render-demo
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh the Render demo's data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: render-demo
+    env:
+      DEMO_API: https://field-worker-tracker-2.onrender.com
+      # The runner's own stack, where the data is built (as in E2E).
+      APP_ENV: local
+      DATABASE_URL: postgresql+asyncpg://fw_app:fw_secret@localhost:5432/fw_db
+      DATABASE_MIGRATOR_URL: postgresql+asyncpg://fw_migrator:fw_migrator_secret@localhost:5432/fw_db
+      E2E_BASE_URL: http://localhost:5173
+      OPENBLAS_NUM_THREADS: "1"
+      FW_E2E_PASSWORD: ${{ secrets.RENDER_DEMO_ADMIN_PASSWORD }}
+      FW_E2E_DEFAULT_PASSWORD: ${{ secrets.RENDER_DEMO_DEFAULT_PASSWORD }}
+      FW_DEMO_WORKER_PASSWORD: ${{ secrets.RENDER_DEMO_DEFAULT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refuse anything but the demo
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          RENDER_DEMO_DATABASE_URL: ${{ secrets.RENDER_DEMO_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          [ "$CONFIRM" = REFRESH ] || { echo "::error::Type REFRESH to confirm"; exit 1; }
+          [ -n "$FW_E2E_PASSWORD" ] || { echo "::error::Secret RENDER_DEMO_ADMIN_PASSWORD is missing (environment render-demo)"; exit 1; }
+          [ -n "$FW_E2E_DEFAULT_PASSWORD" ] || { echo "::error::Secret RENDER_DEMO_DEFAULT_PASSWORD is missing (environment render-demo)"; exit 1; }
+          [ "$FW_E2E_PASSWORD" != "$FW_E2E_DEFAULT_PASSWORD" ] || { echo "::error::The Admin and default passwords must differ"; exit 1; }
+          host=$(python3 tools/render_demo/target_url.py host)
+          echo "database: $host (Neon)"
+          env=$(curl -s -m 120 "$DEMO_API/health" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("environment",""))' || true)
+          [ "$env" = staging ] || { echo "::error::$DEMO_API answers environment '$env', not staging: refused"; exit 1; }
+          echo "demo API: $DEMO_API (staging)"
+
+      - name: The demo stack (shared with E2E)
+        uses: ./.github/actions/demo-stack
+
+      - name: The demo runs this code's migrations
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          ours=$(uv run alembic heads 2> /dev/null | awk '{print $1}' | sort | paste -sd, -)
+          theirs=$(curl -s -m 60 "$DEMO_API/health/ready" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("migration_head",""))')
+          echo "this run: $ours; the demo's code: $theirs"
+          [ "$ours" = "$theirs" ] || { echo "::error::The demo runs other code (migration head $theirs, here $ours): wait for its deploy, then run again"; exit 1; }
+
+      - name: Dump the demo data (public schema; no owners or grants)
+        run: |
+          set -euo pipefail
+          docker compose stop api web
+          docker compose exec -T db pg_dump -U postgres -d fw_db --schema=public --format=custom --no-owner --no-acl -f /tmp/demo.dump
+          # The public schema itself, and PostGIS's spatial_ref_sys rows, exist on Neon already
+          # (only the extension's owner may write that table).
+          docker compose exec -T db sh -c "pg_restore -l /tmp/demo.dump | grep -vE ' SCHEMA - public | COMMENT - SCHEMA public | spatial_ref_sys ' > /tmp/demo.list"
+          docker compose exec -T db pg_restore --no-owner --no-acl -L /tmp/demo.list -f /tmp/demo.sql /tmp/demo.dump
+          docker compose exec -T db sh -c 'echo "demo data: $(wc -c < /tmp/demo.sql) bytes of SQL"'
+
+      - name: Replace the demo's data (one transaction)
+        env:
+          RENDER_DEMO_DATABASE_URL: ${{ secrets.RENDER_DEMO_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          PGURL=$(python3 tools/render_demo/target_url.py libpq)
+          echo "::add-mask::$PGURL"
+          export PGURL
+          # Clear the app's objects (PostGIS stays), restore, and drop the runner's sign-in
+          # sessions; all or nothing.
+          { cat tools/render_demo/wipe_public.sql
+            docker compose exec -T db cat /tmp/demo.sql
+            echo "TRUNCATE public.user_sessions;"
+          } | docker compose exec -T -e PGURL db sh -c 'psql "$PGURL" --single-transaction -v ON_ERROR_STOP=1 -q -o /dev/null'
+          echo "replaced"
+
+      - name: Check the demo
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, urllib.request
+
+          api = os.environ["DEMO_API"]
+
+          def call(path, body=None, token=None):
+              req = urllib.request.Request(api + path, data=json.dumps(body).encode() if body else None)
+              req.add_header("Content-Type", "application/json")
+              if token:
+                  req.add_header("Authorization", f"Bearer {token}")
+              with urllib.request.urlopen(req, timeout=120) as res:
+                  return json.load(res)
+
+          ready = call("/health/ready")
+          assert ready["migration"] == ready["migration_head"], ready
+          login = call("/api/v1/auth/login", {"username": "ADMIN001", "password": os.environ["FW_E2E_PASSWORD"]})
+          assert login["user"]["role"] == "ADMIN" and not login["must_change_password"], "ADMIN001 sign-in"
+          employees = call("/api/v1/employees?limit=500", token=login["access_token"])
+          lines = [
+              f"- migrations: {ready['migration']}",
+              "- ADMIN001 signs in with RENDER_DEMO_ADMIN_PASSWORD (no forced change)",
+              f"- employees: {len(employees)}",
+          ]
+          print("\n".join(lines))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("## Render demo refreshed\n\n" + "\n".join(lines) + "\n")
+          PY
+
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose logs --tail 120 api web

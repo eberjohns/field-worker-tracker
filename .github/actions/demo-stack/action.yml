@@ -1,0 +1,53 @@
+name: Demo stack
+description: >-
+  The repo's docker stack (database, API and web images; no worker) filled with the demo data
+  (MOCK people, runbook 07): reset, the demo workbook imported through the API, the role users'
+  passwords, then the activity generator from the first day of last month to yesterday. Used by
+  the E2E workflow and by Refresh Render demo, so both have the same data. The calling job sets
+  APP_ENV=local and DATABASE_URL / DATABASE_MIGRATOR_URL to the stack's fw_db on localhost, and
+  E2E_BASE_URL; FW_E2E_PASSWORD, FW_E2E_DEFAULT_PASSWORD and FW_DEMO_WORKER_PASSWORD optionally.
+
+runs:
+  using: composite
+  steps:
+    - name: Start the database
+      shell: bash
+      run: |
+        cp .env.example .env
+        docker compose up -d --wait db
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v3
+      with:
+        version: "0.13.6"
+        enable-cache: true
+
+    - name: Migrate and reset (bootstrap state, ADMIN001)
+      shell: bash
+      working-directory: backend
+      run: |
+        uv python install 3.12
+        uv sync --frozen
+        uv run alembic upgrade head
+        uv run python ../tools/reset_database.py
+
+    - name: Start the API and the web (no worker; the generator closes the days itself)
+      shell: bash
+      run: |
+        docker compose up -d --build api web
+        for _ in $(seq 1 60); do
+          # The web answers and its /api rewrite reaches the API (401: signed out).
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$E2E_BASE_URL/api/v1/auth/me" || true)
+          [ "$code" = 401 ] && echo "stack up" && exit 0
+          sleep 3
+        done
+        docker compose logs api web | tail -80
+        exit 1
+
+    - name: Demo data (import through the API, role passwords, activity)
+      shell: bash
+      working-directory: backend
+      run: |
+        uv run python ../tools/e2e/prepare_demo.py --base-url "$E2E_BASE_URL"
+        from=$(date -d "$(date +%Y-%m-01) -1 month" +%F)
+        uv run python ../tools/seed_demo_activity.py --from "$from" --no-payroll | tail -40

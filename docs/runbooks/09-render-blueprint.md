@@ -136,6 +136,37 @@ The timed jobs normally run in the separate worker process (`python -m fw.worker
 
 **Demo data only:** the mock people in `tools/demo_data/`. **Never import real client data into Render or Neon.** The client's data lives only on the client's server (runbook 11).
 
+### 9.1 The workflow (owner, 31 Dec 2026)
+**Actions › Refresh Render demo › Run workflow**, branch `main`, type `REFRESH`. It takes about 15 minutes.
+- **What you get:** exactly the E2E run's data (`.github/actions/demo-stack`, shared by both workflows):
+  - the demo workbook (34 mock employees);
+  - activity from the first day of last month to yesterday, with no payroll run;
+  - **ADMIN001** and the engineer **2901**, superintendent **2801** and supervisor **2701** sign in with `RENDER_DEMO_ADMIN_PASSWORD`, with no forced change;
+  - workers sign in on the phone with `RENDER_DEMO_DEFAULT_PASSWORD`, which is also the company default, and must change it.
+- **How:** the data is built on the runner, then copied to Neon **in one transaction** (`tools/render_demo/wipe_public.sql`, then the dump). Either all of it is replaced or nothing is. The generator over the internet would take hours.
+  - PostGIS stays as it is.
+  - Every sign-in session is cleared, so everyone signs in again.
+  - Uploaded files on Render's disk aren't touched; the demo data has none.
+- **It refuses** unless:
+  - the input is `REFRESH`;
+  - `https://field-worker-tracker-2.onrender.com` answers `environment: staging`;
+  - the demo runs the same migration head as `main`. Wait for a deploy to finish first;
+  - the database secret is a Neon host (`*.neon.tech`). The client's server never uses Neon.
+- **Afterwards:** the run's summary shows the migration, the Admin sign-in check and the employee count.
+
+**Setting it up (once; the passwords never go through chat):**
+1. GitHub › the repository › **Settings › Environments › New environment**, named `render-demo`.
+   - Optional: under *Deployment protection rules*, add yourself as a required reviewer, so every run waits for your click.
+2. In `render-demo`, under **Environment secrets › Add secret**, add three:
+
+   | Secret | Value |
+   |---|---|
+   | `RENDER_DEMO_DATABASE_URL` | Copy it from Render › `field-worker-tracker-2` › **Environment** › `DATABASE_URL` (the same role the API uses). The `-pooler` host is fine: the workflow uses the direct one. |
+   | `RENDER_DEMO_ADMIN_PASSWORD` | A password you choose, for ADMIN001 and the three role users (at least 8 characters; the site is public, so use 16 or more). |
+   | `RENDER_DEMO_DEFAULT_PASSWORD` | A different one: the company default and the workers' phone password. |
+3. **After rotating the Neon password:** update `RENDER_DEMO_DATABASE_URL` too.
+
+### 9.2 By hand (if the workflow can't be used)
 1. **Clear.** Sign in as the Admin on the Render site, then **Settings → Clear Database**.
    - It is on here (`APP_ENV=staging`); it is off only in production.
    - It leaves `ADMIN001` and the default settings.

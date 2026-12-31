@@ -1,9 +1,9 @@
 {
-  "version": "1.90.0",
+  "version": "1.91.0",
   "major": 1,
-  "minor": 90,
+  "minor": 91,
   "patch": 0,
-  "last_branch": "release/v1.90.0",
-  "last_commit": "fc77fb3",
-  "updated_at": "2026-12-30T19:22:30.110786+00:00"
+  "last_branch": "feat/refresh-render-demo",
+  "last_commit": "6a10009",
+  "updated_at": "2026-12-31T06:53:17.018373+00:00"
 }
