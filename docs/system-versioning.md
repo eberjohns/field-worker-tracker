@@ -172,3 +172,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.98.0** | 2026-12-31 | `feat/settings-side-menu` | `7a8f5f2` | New branch 'feat/settings-side-menu' |
 | **v1.99.0** | 2026-12-31 | `feat/sticky-tables` | `7a36e8f` | New branch 'feat/sticky-tables' |
 | **v1.99.1** | 2026-12-31 | `feat/sticky-tables` | `13380dc` | Commit on 'feat/sticky-tables' |
+| **v1.99.2** | 2026-12-31 | `feat/sticky-tables` | `c1410d8` | Commit on 'feat/sticky-tables' |
