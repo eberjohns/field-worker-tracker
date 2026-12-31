@@ -10,6 +10,7 @@ Plan item 0.4 (owner, 22 Dec 2026). The web app driven in a real browser (Chromi
 | `employees.spec.ts` | The Admin adds a worker (Add Employee) and finds them by Tally ID |
 | `attendance.spec.ts` | The engineer opens *Needs Review*, picks a day in their own crew chain that is over (scheduled end plus grace), and approves it with a comment, then sees the decision with the approver's name, designation and comment; a day still running shows *Can be decided from …* with Approve and Reject disabled (release 1) |
 | `payroll.spec.ts` | The Admin generates last month's draft (a background job), then approves it (type APPROVE) |
+| `accommodation-status.spec.ts` | Admin deactivates an accommodation: it leaves Active, the page says how many are hidden, Deactivated lists it with its badge, All shows both, and Reactivate brings it back to Active (release 1) |
 | `employee-search.spec.ts` | The Employees search box is wide (over 60% of the page), finds a person from the list by Tally ID, shows a *Clear search* button that empties it and keeps focus, and Esc clears it (release 1) |
 | `sticky-tables.spec.ts` | At 1000×700, Employees and Attendance scroll inside the window: the box ends on screen (its sideways scrollbar visible), the header row stays at the top, the first column (Employees: after the checkbox) stays at the left (release 1) |
 | `settings.spec.ts` | The Admin's Settings side menu lists every section in view at 1280 px with no sideways scrolling; Passwords opens from it (`?tab=password`); at 768 px the menu still fits (release 1) |

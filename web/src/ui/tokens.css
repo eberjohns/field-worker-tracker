@@ -182,7 +182,7 @@
   background-color: rgb(var(--fw-bg));
 }
 
-/* A list whose first column is a 3rem checkbox (Employees) keeps the checkbox and the name. */
+/* A list whose first column is a 3rem checkbox (Employees) keeps the checkbox and the Tally ID. */
 .fw-table-scroll.fw-sticky-check > table > thead th:nth-child(-n + 2) {
   z-index: 3;
 }

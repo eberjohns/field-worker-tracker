@@ -1,6 +1,14 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.101.0] - 2027-01-01
+
+### Changed
+- **Deactivated accommodations** (release 1; client feedback of 22 Dec, "Deactivated accommodations should remain visible, with an option to reactivate them"). On the Accommodations tab the Admin gets an **Active / Deactivated / All** switch with counts, a line saying how many deactivated ones are hidden (*Show deactivated*), greyed rows with a *Deactivated* badge, and a **Reactivate** button (was "Activate"), with a confirmation that says what each action does. Before, "Status: All" showed only the active ones, because the page didn't ask for the others. Web only; the API already allowed reactivation (Admin, DEC-61).
+
+### Added
+- Test: the Playwright `accommodation-status.spec.ts`.
+
 ## [1.100.2] - 2026-12-31
 
 ### Changed

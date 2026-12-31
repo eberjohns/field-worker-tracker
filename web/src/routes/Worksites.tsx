@@ -20,6 +20,7 @@ import {
   ArrowUpDown,
   Edit2,
   PowerOff,
+  RotateCcw,
 } from "lucide-react";
 import { MapContainer, PolygonEditor, PlaceSearch } from "../features/map/lazy";
 import type { MapPort } from "../features/map/port";
@@ -163,21 +164,19 @@ export const Worksites: React.FC = () => {
       if (boundaryFilter === "UNSET") params.set("has_boundary", "false");
       if (user?.role === "ADMIN" && unassignedOnly) params.set("unassigned", "true");
 
-      const accParams = new URLSearchParams();
       if (user?.role === "ADMIN") {
         if (statusFilter === "active") {
           params.set("is_active", "true");
-          accParams.set("is_active", "true");
         } else if (statusFilter === "inactive") {
           params.set("is_active", "false");
-          accParams.set("is_active", "false");
         }
       } else {
         params.set("is_active", "true");
-        accParams.set("is_active", "true");
       }
-
-      const accQs = accParams.toString() ? `?${accParams.toString()}` : "";
+      // Accommodations: the Admin always gets the active and the deactivated ones, so the tab can
+      // count both and filter on the page (client feedback, 22 Dec 2026). Before, "Status: All"
+      // showed only the active ones (the API's default).
+      const isAdminUser = user?.role === "ADMIN";
       // Batch 9 step 3: cached results show at once; stale ones refresh in the background.
       let applied = false;
       const done = loadAll(
@@ -185,15 +184,16 @@ export const Worksites: React.FC = () => {
           `/api/v1/worksites?${params.toString()}`,
           { path: "/api/v1/groups", staleTime: REFERENCE_STALE_MS },
           { path: "/api/v1/zones", staleTime: REFERENCE_STALE_MS },
-          `/api/v1/accommodations${accQs}`,
+          "/api/v1/accommodations?is_active=true",
           { path: "/api/v1/salary-revisions", staleTime: REFERENCE_STALE_MS },
+          ...(isAdminUser ? ["/api/v1/accommodations?is_active=false"] : []),
         ],
-        ([ws, g, z, acc, rev]) => {
+        ([ws, g, z, acc, rev, accOff]) => {
           applied = true;
           if (ws) setWorksites(ws);
           if (g) setGroups(g);
           if (z) setZones(z);
-          if (acc) setAccommodations(acc);
+          if (acc) setAccommodations(isAdminUser ? [...acc, ...((accOff as AccommodationItem[] | undefined) ?? [])] : acc);
           if (rev) setRevisions(rev);
           setLoading(false);
         },
@@ -238,7 +238,10 @@ export const Worksites: React.FC = () => {
 
   const handleToggleAccommodationActive = async (acc: AccommodationItem) => {
     const action = acc.is_active ? "deactivate" : "reactivate";
-    if (!(await dialogs.confirm({ title: "Change accommodation status?", message: `Are you sure you want to ${action} accommodation '${acc.name}' (${acc.accommodation_code})?`, confirmLabel: "Confirm" }))) return;
+    const message = acc.is_active
+      ? `Deactivate '${acc.name}' (${acc.accommodation_code})? It can no longer be chosen for employees. You can reactivate it later from Deactivated.`
+      : `Reactivate '${acc.name}' (${acc.accommodation_code})? It can be chosen for employees again.`;
+    if (!(await dialogs.confirm({ title: acc.is_active ? "Deactivate accommodation?" : "Reactivate accommodation?", message, confirmLabel: acc.is_active ? "Deactivate" : "Reactivate" }))) return;
     try {
       const res = await fetch(`/api/v1/accommodations/${acc.id}`, {
         method: "PATCH",
@@ -269,8 +272,12 @@ export const Worksites: React.FC = () => {
     }
     if (boundaryFilter === "SET" && !acc.has_boundary) return false;
     if (boundaryFilter === "UNSET" && acc.has_boundary) return false;
+    if (statusFilter === "active" && !acc.is_active) return false;
+    if (statusFilter === "inactive" && acc.is_active) return false;
     return true;
   });
+  const activeAccommodations = accommodations.filter((a) => a.is_active).length;
+  const deactivatedAccommodations = accommodations.length - activeAccommodations;
 
   const filteredWorksites = worksites.filter((ws) => {
     if (revisionFilter) {
@@ -453,7 +460,7 @@ export const Worksites: React.FC = () => {
             <option value="UNSET">No Boundary</option>
           </select>
 
-          {user?.role === "ADMIN" && (
+          {user?.role === "ADMIN" && activeTab === "worksites" && (
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as "active" | "inactive" | "all")}
@@ -710,6 +717,41 @@ export const Worksites: React.FC = () => {
           </div>
         </div>
       ) : (
+        <div className="space-y-3">
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-3">
+            <div role="radiogroup" aria-label="Accommodation status" className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
+              {(
+                [
+                  ["active", `Active (${activeAccommodations})`],
+                  ["inactive", `Deactivated (${deactivatedAccommodations})`],
+                  ["all", `All (${accommodations.length})`],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={statusFilter === value}
+                  onClick={() => setStatusFilter(value)}
+                  className={`rounded-md px-3 py-1.5 font-medium transition ${
+                    statusFilter === value ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {statusFilter === "active" && deactivatedAccommodations > 0 && (
+              <p className="text-sm text-slate-600">
+                {deactivatedAccommodations} deactivated {deactivatedAccommodations === 1 ? "accommodation is" : "accommodations are"} hidden.{" "}
+                <button type="button" onClick={() => setStatusFilter("inactive")} className="font-semibold text-indigo-700 hover:underline">
+                  Show deactivated
+                </button>
+              </p>
+            )}
+          </div>
+        )}
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm border-collapse">
@@ -741,12 +783,20 @@ export const Worksites: React.FC = () => {
                     <tr
                       key={acc.id}
                       onClick={() => setDrawingAccommodation(acc)}
-                      className="hover:bg-indigo-50/50 cursor-pointer transition"
+                      className={`cursor-pointer transition ${acc.is_active ? "hover:bg-indigo-50/50" : "bg-slate-50 text-slate-500 hover:bg-slate-100"}`}
+                      data-status={acc.is_active ? "active" : "deactivated"}
                     >
                       <td className="py-3.5 px-4 font-mono font-medium text-slate-900">
                         {acc.accommodation_code}
                       </td>
-                      <td className="py-3.5 px-4 font-medium text-slate-800">{acc.name}</td>
+                      <td className="py-3.5 px-4 font-medium text-slate-800">
+                        <span className={acc.is_active ? "" : "text-slate-500"}>{acc.name}</span>
+                        {!acc.is_active && (
+                          <span className="ml-2 inline-flex items-center rounded-full border border-slate-300 bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                            Deactivated
+                          </span>
+                        )}
+                      </td>
                       <td className="py-3.5 px-4 text-xs text-slate-600">{acc.address || "—"}</td>
                       <td className="py-3.5 px-4 text-xs font-mono text-slate-500">
                         {acc.rep_latitude && acc.rep_longitude
@@ -812,8 +862,8 @@ export const Worksites: React.FC = () => {
                               }`}
                               title={acc.is_active ? "Deactivate Accommodation" : "Reactivate Accommodation"}
                             >
-                              <PowerOff className="h-3 w-3" />
-                              {acc.is_active ? "Deactivate" : "Activate"}
+                              {acc.is_active ? <PowerOff className="h-3 w-3" /> : <RotateCcw className="h-3 w-3" />}
+                              {acc.is_active ? "Deactivate" : "Reactivate"}
                             </button>
                             )}
                           </>
@@ -825,6 +875,7 @@ export const Worksites: React.FC = () => {
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       )}
 
