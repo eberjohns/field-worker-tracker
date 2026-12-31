@@ -18876,6 +18876,11 @@
           "version": {
             "type": "integer",
             "title": "Version"
+          },
+          "resident_count": {
+            "type": "integer",
+            "title": "Resident Count",
+            "default": 0
           }
         },
         "type": "object",

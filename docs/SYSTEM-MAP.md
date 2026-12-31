@@ -94,6 +94,7 @@ The life of a working day, from setup to the archive. Each step names its code, 
 ### 2.2 Sites, job items and boundaries
 - **Code:** `jobs` service. Job items generate `job_occurrences` from their frequency: `rules/jobs/frequency.py` and `occurrences.py` (DEC-11, DEC-09, DEC-48). Boundaries are PostGIS polygons on `worksites` and `accommodations`. `worksite_supervisors` drives scope (DEC-57).
 - **Budget:** `budget` with `rules/jobs/budget.py` (DEC-29, DEC-37, DEC-59).
+- **Accommodations:** `org` service (`update_accommodation`). One can't be deactivated while active employees live there (409 `ACCOMMODATION_HAS_RESIDENTS`; owner, 1 Jan 2027); the list carries each one's `resident_count`.
 
 ### 2.3 Schedules and day plans
 - **Base Planner** (the standing weekly pattern): `base_roster_templates` and `base_roster_entries`. The daily **`roster_materialise`** job (and every template save or leave decision) turns them into `scheduled_work` rows, `source = TEMPLATE`, from tomorrow to `roster_materialise_weeks` ahead (`scheduling/materialise.py`, ADR-032).

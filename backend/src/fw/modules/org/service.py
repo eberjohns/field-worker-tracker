@@ -1870,15 +1870,33 @@ class OrgService:
     async def list_accommodations(
         session: AsyncSession,
         is_active: bool | None = True,
-    ) -> list[tuple[Accommodation, str | None]]:
+    ) -> list[tuple[Accommodation, str | None, int]]:
+        """Each accommodation, its boundary as GeoJSON, and how many active employees live there."""
+        residents = (
+            select(func.count(Employee.id))
+            .where(Employee.accommodation_id == Accommodation.id, Employee.is_active.is_(True))
+            .correlate(Accommodation)
+            .scalar_subquery()
+        )
         stmt = select(
             Accommodation,
             func.ST_AsGeoJSON(Accommodation.boundary).label("geojson_str"),
+            residents.label("resident_count"),
         )
         if is_active is not None:
             stmt = stmt.where(Accommodation.is_active.is_(is_active))
         result = await session.execute(stmt.order_by(Accommodation.name.asc()))
-        return list(result.all())
+        return [(acc, geojson, int(count or 0)) for acc, geojson, count in result.all()]
+
+    @staticmethod
+    async def accommodation_residents(session: AsyncSession, acc_id: UUID) -> list[str]:
+        """Tally IDs of the active employees who live in an accommodation."""
+        rows = await session.execute(
+            select(Employee.tally_id)
+            .where(Employee.accommodation_id == acc_id, Employee.is_active.is_(True))
+            .order_by(Employee.tally_id)
+        )
+        return list(rows.scalars().all())
 
     @staticmethod
     async def create_accommodation(
@@ -1934,6 +1952,28 @@ class OrgService:
             raise AppError(code="NOT_FOUND", message="Accommodation not found.", status_code=404)
         if acc.version != data.version:
             raise AppError(code="VERSION_CONFLICT", message="Conflict.", status_code=409)
+        if data.is_active is False and acc.is_active:
+            # Owner, 1 Jan 2027: an accommodation can't be deactivated while active employees
+            # live there; move them first (deactivating moved no one, so they kept a closed camp).
+            residents = await OrgService.accommodation_residents(session, acc.id)
+            if residents:
+                shown = ", ".join(residents[:5]) + (
+                    f" and {len(residents) - 5} more" if len(residents) > 5 else ""
+                )
+                people = (
+                    "1 active employee lives"
+                    if len(residents) == 1
+                    else f"{len(residents)} active employees live"
+                )
+                raise AppError(
+                    code="ACCOMMODATION_HAS_RESIDENTS",
+                    message=(
+                        f"{people} in {acc.name} ({shown}). Move them to another accommodation "
+                        "first, then deactivate it."
+                    ),
+                    status_code=409,
+                    extra={"resident_count": len(residents), "tally_ids": residents[:50]},
+                )
 
         diff: dict[str, Any] = {}
         changes = data.model_dump(exclude_unset=True, exclude={"version"})

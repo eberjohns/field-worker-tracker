@@ -104,8 +104,9 @@ async def list_accommodations(
     effective_is_active = is_active if current_user.role == "ADMIN" else True
     rows = await OrgService.list_accommodations(session, is_active=effective_is_active)
     items: list[AccommodationRead] = []
-    for acc, geojson_str in rows:
+    for acc, geojson_str, resident_count in rows:
         read = AccommodationRead.model_validate(acc)
+        read.resident_count = resident_count
         if geojson_str:
             read.boundary_geojson = json.loads(geojson_str)
         items.append(read)

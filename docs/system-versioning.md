@@ -178,3 +178,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.100.1** | 2026-12-31 | `feat/employee-search` | `6133b7e` | Commit on 'feat/employee-search' |
 | **v1.100.2** | 2026-12-31 | `feat/employee-search` | `e67463b` | Commit on 'feat/employee-search' |
 | **v1.101.0** | 2026-12-31 | `feat/accommodation-reactivate` | `16d1337` | New branch 'feat/accommodation-reactivate' |
+| **v1.101.1** | 2026-12-31 | `feat/accommodation-reactivate` | `1380d70` | Commit on 'feat/accommodation-reactivate' |

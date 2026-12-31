@@ -448,3 +448,75 @@ async def test_accommodation_next_code_sees_inactive_codes() -> None:
         assert after["code"] != code  # the inactive one still counts
         denied = await c.get("/api/v1/accommodations/next-code", headers=_h(supervisor))
         assert denied.status_code == 403
+
+
+@db_required
+@pytest.mark.asyncio
+async def test_an_accommodation_with_residents_cannot_be_deactivated(client) -> None:
+    """Owner, 1 Jan 2027: move the active employees out first; deactivated ones don't count."""
+    async with async_session_factory() as session:
+        _, admin = await get_admin_user_and_token(session)
+    code = f"ACR-{uuid4().hex[:6].upper()}"
+    res = await client.post(
+        "/api/v1/accommodations",
+        headers=_h(admin),
+        json={"accommodation_code": code, "name": "Camp Resident"},
+    )
+    assert res.status_code == 201, res.text
+    acc = res.json()
+
+    async with async_session_factory() as session:
+        living = Employee(
+            tally_id=f"AR{uuid4().hex[:7].upper()}",
+            name="Resident One",
+            role="WORKER",
+            country="AE",
+            is_active=True,
+            accommodation_id=acc["id"],
+        )
+        left = Employee(
+            tally_id=f"AL{uuid4().hex[:7].upper()}",
+            name="Former Resident",
+            role="WORKER",
+            country="AE",
+            is_active=False,
+            accommodation_id=acc["id"],
+        )
+        session.add_all([living, left])
+        await session.commit()
+        living_id, living_tally = living.id, living.tally_id
+
+    listed = await client.get("/api/v1/accommodations", headers=_h(admin))
+    assert next(a for a in listed.json() if a["id"] == acc["id"])["resident_count"] == 1
+
+    refused = await client.patch(
+        f"/api/v1/accommodations/{acc['id']}",
+        headers=_h(admin),
+        json={"is_active": False, "version": acc["version"]},
+    )
+    assert refused.status_code == 409, refused.text
+    body = refused.json()
+    assert body["code"] == "ACCOMMODATION_HAS_RESIDENTS"
+    assert body["resident_count"] == 1 and body["tally_ids"] == [living_tally]
+    assert living_tally in body["detail"] and "Move them" in body["detail"]
+
+    # An edit that doesn't deactivate still works.
+    renamed = await client.patch(
+        f"/api/v1/accommodations/{acc['id']}",
+        headers=_h(admin),
+        json={"name": "Camp R", "version": acc["version"]},
+    )
+    assert renamed.status_code == 200, renamed.text
+
+    async with async_session_factory() as session:
+        await session.execute(
+            text("UPDATE employees SET accommodation_id = NULL WHERE id = :id"), {"id": living_id}
+        )
+        await session.commit()
+    off = await client.patch(
+        f"/api/v1/accommodations/{acc['id']}",
+        headers=_h(admin),
+        json={"is_active": False, "version": renamed.json()["version"]},
+    )
+    assert off.status_code == 200, off.text
+    assert off.json()["is_active"] is False

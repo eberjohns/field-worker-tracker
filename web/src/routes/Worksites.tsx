@@ -65,6 +65,8 @@ interface AccommodationItem {
   boundary_geojson?: GeoJSON.Polygon | null;
   is_active: boolean;
   version: number;
+  /** Active employees who live there; with any, it can't be deactivated (owner, 1 Jan 2027). */
+  resident_count?: number;
 }
 
 interface Group {
@@ -760,6 +762,7 @@ export const Worksites: React.FC = () => {
                   <th className="py-3 px-4">Camp Code</th>
                   <th className="py-3 px-4">Accommodation Name</th>
                   <th className="py-3 px-4">Address / Area</th>
+                  <th className="py-3 px-4 text-right">Employees</th>
                   <th className="py-3 px-4">Coordinates</th>
                   <th className="py-3 px-4">Boundary Status</th>
                   <th className="py-3 px-4 text-right">Action</th>
@@ -768,13 +771,13 @@ export const Worksites: React.FC = () => {
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="p-2">
-                      <SkeletonTable rows={6} columns={6} />
+                    <td colSpan={7} className="p-2">
+                      <SkeletonTable rows={6} columns={7} />
                     </td>
                   </tr>
                 ) : filteredAccommodations.length === 0 ? (
                   <tr>
-                    <td colSpan={6}>
+                    <td colSpan={7}>
                       <EmptyState compact title="No accommodations found matching your filter criteria." />
                     </td>
                   </tr>
@@ -798,6 +801,9 @@ export const Worksites: React.FC = () => {
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-600">{acc.address || "—"}</td>
+                      <td className="py-3.5 px-4 text-right tabular-nums" data-testid="resident-count">
+                        {acc.resident_count ?? 0}
+                      </td>
                       <td className="py-3.5 px-4 text-xs font-mono text-slate-500">
                         {acc.rep_latitude && acc.rep_longitude
                           ? `${Number(acc.rep_latitude).toFixed(4)}, ${Number(acc.rep_longitude).toFixed(4)}`
@@ -849,23 +855,35 @@ export const Worksites: React.FC = () => {
                               Edit
                             </button>
 
-                            {isAdmin && (
+                            {isAdmin && (() => {
+                            const residents = acc.resident_count ?? 0;
+                            const blocked = acc.is_active && residents > 0;
+                            return (
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleToggleAccommodationActive(acc);
+                                if (!blocked) handleToggleAccommodationActive(acc);
                               }}
-                              className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 transition ${
+                              disabled={blocked}
+                              aria-disabled={blocked}
+                              className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 transition disabled:cursor-not-allowed disabled:opacity-50 ${
                                 acc.is_active
-                                  ? "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"
+                                  ? "bg-rose-50 enabled:hover:bg-rose-100 text-rose-700 border border-rose-200"
                                   : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200"
                               }`}
-                              title={acc.is_active ? "Deactivate Accommodation" : "Reactivate Accommodation"}
+                              title={
+                                blocked
+                                  ? `${residents} active ${residents === 1 ? "employee lives" : "employees live"} here: move them to another accommodation first`
+                                  : acc.is_active
+                                    ? "Deactivate Accommodation"
+                                    : "Reactivate Accommodation"
+                              }
                             >
                               {acc.is_active ? <PowerOff className="h-3 w-3" /> : <RotateCcw className="h-3 w-3" />}
                               {acc.is_active ? "Deactivate" : "Reactivate"}
                             </button>
-                            )}
+                            );
+                            })()}
                           </>
                         )}
                       </td>

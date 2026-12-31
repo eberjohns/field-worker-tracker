@@ -15,9 +15,31 @@ test("accommodations: a deactivated one stays visible and can be reactivated", a
 
   const rows = page.locator('tbody tr[data-status="active"]');
   await expect(rows.first()).toBeVisible();
-  const row = rows.last();
-  const code = (await row.locator("td").first().innerText()).trim();
-  expect(code).not.toBe("");
+
+  // With employees living there, Deactivate is off and says why (owner, 1 Jan 2027).
+  const lived = rows.filter({ has: page.locator('[data-testid="resident-count"]:not(:text-is("0"))') }).first();
+  if (await lived.count()) {
+    await expect(lived.getByRole("button", { name: "Deactivate" })).toBeDisabled();
+    await expect(lived.getByRole("button", { name: "Deactivate" })).toHaveAttribute("title", /move them to another accommodation first/);
+  }
+
+  // An empty accommodation for this test, so no one has to move.
+  const code = `E2E-${Date.now().toString(36).toUpperCase()}`;
+  const made = await page.evaluate(async (c) => {
+    const res = await fetch("/api/v1/accommodations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("fwt_token")}` },
+      body: JSON.stringify({ accommodation_code: c, name: `E2E camp ${c}` }),
+    });
+    return res.status;
+  }, code);
+  expect(made).toBe(201);
+  await page.reload();
+  await settle(page);
+  await page.locator("select").filter({ has: page.locator('option[value="UNSET"]') }).selectOption("ALL");
+  const row = rows.filter({ hasText: code });
+  await expect(row).toBeVisible();
+  await expect(row.getByTestId("resident-count")).toHaveText("0");
 
   // Deactivate it: it leaves the Active list, and the page says one more is hidden.
   await row.getByRole("button", { name: "Deactivate" }).click();
