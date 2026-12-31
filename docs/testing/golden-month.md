@@ -35,12 +35,8 @@ The expected attendance days and payroll records are written out in the test mod
 
 **Never change an expected number to make the test pass.** Change it only when a confirmed rule changes, and update the docstring's working in the same PR.
 
-## Known failure (release 1)
-The test ends as **xfailed** while the **Daily Attendance report shows a variation different from the engine's**. The report computes it again, as actual worked minutes minus the time rule's planned site hours:
-- **a driver**, measured camp to camp (DEC-76): the report shows +120 and the engine 0;
-- **a worked public holiday**, with nothing required (DEC-89): the report shows 0 and the engine +480.
-
-This is the client's "−9 h for an 8 h plan" feedback of 22 Dec. Release 1 decides the one definition and shows it everywhere. It then empties `REPORT_VARIATION_KNOWN_WRONG` and removes the `pytest.xfail` at the end of the test. Any **other** mismatch fails the test outright, and everything else is checked before the xfail.
+## The report's variation (fixed in v1.93.0)
+Until v1.93.0 the test ended **xfailed**: the Daily Attendance report worked the variation out again, as actual worked minutes minus the time rule's planned site hours. That gave the client's "−9 h for an 8 h plan" (22 Dec), a driver measured camp to camp (DEC-76) at +120 instead of 0, and a worked public holiday (DEC-89) at 0 instead of +480. The report now shows the engine's variation (worked − required), and the test checks every day's report row against `EXPECTED_DAYS` with no exceptions.
 
 ## Running it
 ```bash

@@ -307,11 +307,6 @@ EXPECTED_DAYS: dict[tuple[str, date], tuple[int, int, int, int, str]] = {
 }
 
 
-# Days whose variation the Daily Attendance report shows differently from the engine (see
-# _every_report). Release 1 empties this.
-REPORT_VARIATION_KNOWN_WRONG = {("DRV", date(2026, 8, 3)), ("W3", HOLIDAY)}
-
-
 def _h(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
@@ -354,13 +349,10 @@ async def test_golden_month() -> None:
             with pinned_clock(_utc(MONTH_END + timedelta(days=2), 9)):
                 run_id = await _payroll(c, admin)
                 await _payslip(c)
-                known_wrong = await _every_report(c, admin, site, run_id)
+                await _every_report(c, admin, site, run_id)
     finally:
         await _restore_job_runs(saved_runs)
     assert item_id
-    if known_wrong:
-        # Everything else passed. Remove this when release 1 fixes the report's variation.
-        pytest.xfail("Known bug, release 1: Daily Attendance variation; " + "; ".join(known_wrong))
 
 
 async def _setup(c: AsyncClient, admin: dict[str, str], tag: str) -> tuple[str, str, str]:
@@ -830,9 +822,7 @@ async def _payslip(c: AsyncClient) -> None:
     assert Decimal(str(slip["salary_portion"])) == Decimal("3100.00"), slip
 
 
-async def _every_report(
-    c: AsyncClient, admin: dict[str, str], site_id: str, run_id: str
-) -> list[str]:
+async def _every_report(c: AsyncClient, admin: dict[str, str], site_id: str, run_id: str) -> None:
     """Every report in every format it offers: the export completes and the file opens. The
     payroll report's file carries the hand-worked gross pay."""
     params = {
@@ -888,18 +878,12 @@ async def _every_report(
         for r in daily["data"]
         if r["worker_id"] in {p.tally for p in PEOPLE}
     }
-    known_wrong: list[str] = []
     for (who, day), (worked, variation, _ot1, _ot2, status) in EXPECTED_DAYS.items():
         row = by_day[(BY_KEY[who].tally, str(day))]
-        assert (row["actual_worked_time"], row["status"]) == (worked, status), (who, day, row)
-        if row["var_worked_time"] != variation:
-            # KNOWN BUG (release 1, client feedback of 22 Dec: "-9 h for an 8 h plan"): the
-            # report works the variation out again (actual worked - the time rule's site hours)
-            # instead of showing the engine's. A driver (measured camp to camp, DEC-76): report
-            # +120, engine 0. A worked holiday (nothing required, DEC-89): report 0, engine +480.
-            # Release 1 decides the one definition and shows it everywhere.
-            assert (who, day) in REPORT_VARIATION_KNOWN_WRONG, (who, day, row)
-            known_wrong.append(f"{who} {day}: report {row['var_worked_time']}, engine {variation}")
+        # The report shows the engine's variation (worked - required): a driver measured camp
+        # to camp (DEC-76) is 0, a worked holiday with nothing required (DEC-89) is +480.
+        got = (row["actual_worked_time"], row["var_worked_time"], row["status"])
+        assert got == (worked, variation, status), (who, day, row)
     assert by_day[(BY_KEY["W3"].tally, str(HOLIDAY))]["ot2_hours"] == 8
     assert by_day[(BY_KEY["W3"].tally, str(W3_OVERTIME))]["ot1_hours"] == 2
     # The month-end reports stored at approval (DEC-46).
@@ -926,7 +910,6 @@ async def _every_report(
     for r in stored:
         file = await c.get(r["download_url"], headers=admin)
         assert file.status_code == 200 and file.content, (r["report_key"], file.status_code)
-    return known_wrong
 
 
 def _check_payroll_csv(rows: list[list[str]]) -> None:

@@ -252,6 +252,66 @@ async def test_daily_attendance_query_and_calculations(
 
 
 @pytest.mark.asyncio
+async def test_daily_attendance_variation_is_the_engines(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Client feedback, 22 Dec 2026: "-9 h for an 8 h plan". An absent day on an 8 h job whose
+    time rule has 9 h of site hours: the engine's variation (worked - required) is -8 h, and the
+    report shows that one, not worked minus the site hours (-9 h)."""
+    uid = uuid4().hex[:6]
+    emp, _, _ = await _create_employee_with_user(db_session, f"W_{uid}", "Worker", role="WORKER")
+    _, _, adm_token = await _create_employee_with_user(
+        db_session, f"A_{uid}", "Admin User", role="ADMIN"
+    )
+    rec = AttendanceRecord(
+        id=uuid4(),
+        employee_id=emp.id,
+        work_date=date(2026, 11, 4),
+        business_status="ABSENT",
+        review_status="PENDING",
+    )
+    db_session.add(rec)
+    await db_session.flush()
+    calc = AttendanceCalculation(
+        id=uuid4(),
+        attendance_record_id=rec.id,
+        version_no=1,
+        input_hash="hash_absent",
+        planned_first_site_start=time(6, 0),
+        planned_break_minutes=0,
+        planned_last_site_end=time(15, 0),
+        planned_total_minutes=540,
+        planned_worked_minutes=540,
+        break_minutes_used=0,
+        shift_span_minutes=0,
+        worked_minutes=0,
+        required_minutes=480,
+        variation_minutes=-480,
+        shortfall_minutes=480,
+        productive_minutes=0,
+        transit_minutes=0,
+        idle_minutes=0,
+        ot1_minutes=0,
+        ot2_minutes=0,
+        flags=["SHORTFALL_BEYOND_GRACE"],
+    )
+    db_session.add(calc)
+    await db_session.flush()
+    rec.current_calculation_id = calc.id
+    await db_session.commit()
+
+    resp = await client.get(
+        "/api/v1/reports/daily-attendance",
+        params={"date_from": "2026-11-04", "date_to": "2026-11-04"},
+        headers={"Authorization": f"Bearer {adm_token}"},
+    )
+    assert resp.status_code == 200
+    row = next(r for r in resp.json()["data"] if r["worker_id"] == emp.tally_id)
+    assert row["planned_worked_time"] == 540
+    assert row["var_worked_time"] == -480
+
+
+@pytest.mark.asyncio
 async def test_excel_export_and_inspection(client: AsyncClient, db_session: AsyncSession) -> None:
     """Verify that export to Excel produces a valid workbook with single header and Filters sheet."""
     uid = uuid4().hex[:6]

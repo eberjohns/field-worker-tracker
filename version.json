@@ -1,9 +1,9 @@
 {
-  "version": "1.92.0",
+  "version": "1.93.0",
   "major": 1,
-  "minor": 92,
+  "minor": 93,
   "patch": 0,
-  "last_branch": "chore/actions-node24",
-  "last_commit": "5cba451",
-  "updated_at": "2026-12-31T11:49:40.303862+00:00"
+  "last_branch": "fix/variation-sign",
+  "last_commit": "2b3a1df",
+  "updated_at": "2026-12-31T12:18:55.612331+00:00"
 }
