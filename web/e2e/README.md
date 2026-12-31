@@ -8,7 +8,7 @@ Plan item 0.4 (owner, 22 Dec 2026). The web app driven in a real browser (Chromi
 | `auth.setup.ts` | Signs in through the login page as each web role and saves the session: Admin `ADMIN001`, engineer `2901`, superintendent `2801`, supervisor `2701` |
 | `roles.spec.ts` | Each role's main screen, with the menu items that role must and must not see (`components/layout/nav.ts`) |
 | `employees.spec.ts` | The Admin adds a worker (Add Employee) and finds them by Tally ID |
-| `attendance.spec.ts` | The engineer opens *Needs Review*, picks a day in their own crew chain that is over (scheduled end plus grace), and approves it with a comment; a day still running shows *Can be decided from …* with Approve and Reject disabled (release 1) |
+| `attendance.spec.ts` | The engineer opens *Needs Review*, picks a day in their own crew chain that is over (scheduled end plus grace), and approves it with a comment, then sees the decision with the approver's name, designation and comment; a day still running shows *Can be decided from …* with Approve and Reject disabled (release 1) |
 | `payroll.spec.ts` | The Admin generates last month's draft (a background job), then approves it (type APPROVE) |
 | `report-dates.spec.ts` | Daily Attendance with a future From date: *Export Excel* gets a 422 and the page says "There is no attendance yet", never "unexpected error"; From after To disables Run and the exports (release 1) |
 | `pending-visits.spec.ts` | The Admin turns on *N+ Days Escalated Only*: every row left is OPEN, escalated and at least N days old (release 1) |

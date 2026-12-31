@@ -1,9 +1,9 @@
 {
-  "version": "1.96.0",
+  "version": "1.97.0",
   "major": 1,
-  "minor": 96,
+  "minor": 97,
   "patch": 0,
-  "last_branch": "fix/approval-after-shift",
-  "last_commit": "90d7382",
-  "updated_at": "2026-12-31T15:07:21.282516+00:00"
+  "last_branch": "feat/approver-details",
+  "last_commit": "720743a",
+  "updated_at": "2026-12-31T16:01:11.079370+00:00"
 }

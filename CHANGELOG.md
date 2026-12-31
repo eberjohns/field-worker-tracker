@@ -1,6 +1,14 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.97.0] - 2026-12-31
+
+### Added
+- **Attendance approver details** (release 1; client feedback of 22 Dec: "Display the name, designation, approval date and time of the user who approved the attendance"). The day's *Review & Comments* tab lists every decision: Approved or Rejected, the approver's name and designation (the employee's Trade/Designation, else the role's name; the standalone Admin is "Administrator"), the date and time in the employee's time zone, and the decision comment. Before, decisions weren't shown anywhere and the API named every reviewer "Reviewer".
+- Comments name their author with a designation; the API said "User" for every author.
+- API (additive, web only): `reviewer_role` and `reviewer_designation` on a record's approvals, `author_role` and `author_designation` on its comments.
+- Tests: `test_approver_details.py` (an engineer with a Trade/Designation and the standalone Admin, through the decision, comment and day responses); the Playwright `attendance.spec.ts` checks the decision with its approver and comment after approving.
+
 ## [1.96.0] - 2026-12-31
 
 ### Fixed

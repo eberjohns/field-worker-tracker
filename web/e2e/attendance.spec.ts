@@ -46,5 +46,12 @@ test("engineer approves an attendance day", async ({ page }) => {
   await approve.click();
   expect((await decided).status()).toBeLessThan(300);
   await expect(page.getByText("Current: APPROVED")).toBeVisible();
+  // The decision with the approver's name, designation, time and comment (client feedback,
+  // 22 Dec 2026): it used to show nowhere, and the comments said "User".
+  const decisions = page.getByTestId("attendance-decisions");
+  await expect(decisions.getByText("Approved", { exact: true }).first()).toBeVisible();
+  await expect(decisions.getByText("Checked with the supervisor (e2e).").first()).toBeVisible();
+  await expect(decisions.getByText(/^by /).first()).not.toContainText("Reviewer");
+  await expect(decisions.getByText(/ · /).first()).toBeVisible();
   await shot(page, "22-attendance-approved");
 });
