@@ -464,6 +464,14 @@ class OrgService:
                 status_code=422,
             )
 
+        if "join_date" in data.model_fields_set and data.join_date is None:
+            # Owner, 22 Dec 2026: the join date is required and never guessed.
+            raise AppError(
+                code="JOIN_DATE_REQUIRED",
+                message="The join date can't be cleared: payroll pays from it. Enter the right date instead.",
+                status_code=422,
+            )
+
         diff: dict[str, Any] = {}
         # Apply fields
         for field, value in data.model_dump(

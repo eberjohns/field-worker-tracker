@@ -253,8 +253,8 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "join_date",
                 "date",
                 False,
-                "Optional",
-                description="YYYY-MM-DD.",
+                "Conditional",
+                description="YYYY-MM-DD. Required for a new employee; blank keeps an existing one's.",
                 example="2024-01-15",
             ),
             ColumnDef(

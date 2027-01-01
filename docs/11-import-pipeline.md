@@ -122,6 +122,7 @@ Stable codes shown in the preview and error report.
 | SALARY_MISSING | warning | an employee with no salary structure (payroll will flag it) |
 | STANDARD_HOURS_MISSING | info | salary row without standard hours (default 8 used) |
 | INVALID_SETTING_VALUE | error | Company_Settings: `paid_leave_types` with an unknown leave type (DEC-78), or `day_close_delay_minutes` not whole minutes from 0 to 720 |
+| JOIN_DATE_REQUIRED | error | Employees: a new employee (Tally ID not in the database) has no `join_date`, or an existing one's is cleared. A blank cell keeps an existing employee's date (owner, 22 Dec 2026: required, never guessed) |
 | COUNTRY_MOVE_NOT_IMPORTED | warning | Employees: an existing worker's `country` differs from the database and the worker has something on record in it (attendance days, phone events, approved payroll, a move); the message says what. The rest of the row is imported, the country is kept. A move is made on the worker's Profile, from the 1st of a month with the salary in the new currency (DEC-86) |
 | COUNTRY_CORRECTED | warning | Employees: an existing worker's `country` differs and nothing depends on it yet, so the commit **corrects** it (DEC-87): every day reads the new country. "Salary now read in <currency>, check it." |
 

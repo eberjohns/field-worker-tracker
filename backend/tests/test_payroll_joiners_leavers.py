@@ -517,3 +517,44 @@ async def test_one_off_moves_old_deactivation_end_dates_to_the_last_working_day(
 def test_the_one_off_is_scheduled_once() -> None:
     assert "shift_end_dates_dec90" in ONE_OFF_JOBS
     assert "shift_end_dates_dec90" in WorkerScheduler.due_jobs({}, "AE")
+
+
+@pytest.mark.asyncio
+async def test_a_worker_with_no_join_date_is_listed_and_paid_the_month(
+    db_session: AsyncSession, admin: dict[str, str]
+) -> None:
+    """Owner, 22 Dec 2026: the join date is never guessed. The draft keeps paying the whole
+    month, as before, and lists the worker until the join date is set and the draft re-run."""
+    session = db_session
+    await _cleanup_period(session, *SEP)
+    emp_id, tally = await _worker(session, join=None)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        run = (await c.post("/api/v1/payroll/runs", headers=admin, json=MONTH)).json()
+        assert _m(_rows(run)[str(emp_id)]["salary_portion"]) == FULL
+        issues = (await c.get(f"/api/v1/payroll/runs/{run['id']}/issues", headers=admin)).json()
+        mine = [
+            i
+            for i in issues["issues"]
+            if i["employee_id"] == str(emp_id) and i["issue_type"] == "NO_JOIN_DATE"
+        ]
+        assert len(mine) == 1
+        assert mine[0]["tally_id"] == tally
+        assert mine[0]["details"].startswith("No join date: set it, then re-run")
+        assert issues["no_join_date_count"] >= 1
+
+        # Set it (a joiner on the 10th), re-run: prorated, and no longer listed.
+        emp = (await c.get(f"/api/v1/employees/{emp_id}", headers=admin)).json()
+        r = await c.patch(
+            f"/api/v1/employees/{emp_id}",
+            headers=admin,
+            json={"join_date": "2027-09-10", "version": emp["version"]},
+        )
+        assert r.status_code == 200, r.text
+        rerun = (await c.post("/api/v1/payroll/runs", headers=admin, json=MONTH)).json()
+        assert _m(_rows(rerun)[str(emp_id)]["salary_portion"]) == Decimal("2170.00")
+        issues = (await c.get(f"/api/v1/payroll/runs/{rerun['id']}/issues", headers=admin)).json()
+        assert "NO_JOIN_DATE" not in {
+            i["issue_type"] for i in issues["issues"] if i["employee_id"] == str(emp_id)
+        }
+
+    await _cleanup_period(session, *SEP)

@@ -16,6 +16,11 @@ test("admin creates an employee", async ({ page }) => {
   // A worker lives in a camp: pick the first accommodation of the demo.
   const camp = form.locator("select").filter({ hasText: "None / Self Accommodation" });
   await camp.selectOption({ index: 1 });
+  // The join date is required (owner, 22 Dec 2026): the form won't submit without it.
+  const joinDate = form.getByLabel(/^Join Date/);
+  await expect(joinDate).toHaveAttribute("required", "");
+  await joinDate.fill("01/01/2026");
+  await joinDate.press("Enter");
   await shot(page, "11-employee-create-form");
   await form.getByRole("button", { name: "Create Employee" }).click();
 

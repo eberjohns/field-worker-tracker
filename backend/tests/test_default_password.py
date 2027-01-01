@@ -154,6 +154,7 @@ async def test_new_employee_signs_in_with_the_default_and_must_change_it(client)
             "name": "New Supervisor",
             "role": "SUPERVISOR",
             "country": "AE",
+            "join_date": "2024-01-01",
         },
     )
     assert res.status_code == 201, res.text
@@ -337,7 +338,12 @@ async def test_imported_accounts_sign_in_with_the_default(client) -> None:
     admin = await _admin()
     async with async_session_factory() as session:
         admin_user, _ = await get_admin_user_and_token(session)
-    base = {"role": "WORKER", "country": "AE", "staff_grade_description": "Gardener Helper"}
+    base = {
+        "role": "WORKER",
+        "country": "AE",
+        "staff_grade_description": "Gardener Helper",
+        "join_date": "2024-01-01",
+    }
     tallies = [f"DI{uuid4().hex[:6].upper()}" for _ in range(2)]
     content = _workbook(
         {

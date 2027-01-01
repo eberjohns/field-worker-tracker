@@ -1203,6 +1203,30 @@ class ImportService:
                         if row_action != "REACTIVATED" and not row_diff:
                             row_action = "UNCHANGED"
 
+                    # Join date (owner, 22 Dec 2026): required for a new employee, never
+                    # guessed; an existing one's can be changed but not cleared.
+                    jd = normalized_dict["join_date"]
+                    if tally_id in existing_employees:
+                        jd_problem = (
+                            "Join date can't be cleared." if jd["action"] == "CLEAR" else None
+                        )
+                    else:
+                        jd_problem = (
+                            None
+                            if jd["action"] == "SET" and jd["value"]
+                            else "Join date is required for a new employee (YYYY-MM-DD)."
+                        )
+                    if jd_problem:
+                        row_codes.append("JOIN_DATE_REQUIRED")
+                        row_messages.append(
+                            {
+                                "field": "join_date",
+                                "code": "JOIN_DATE_REQUIRED",
+                                "message": jd_problem,
+                            }
+                        )
+                        row_status = "ERROR"
+
                     # Accommodation reference check (applies to both new and existing employees)
                     acc_code_act = normalized_dict["accommodation_code"]["action"]
                     acc_code_v = normalized_dict["accommodation_code"]["value"]

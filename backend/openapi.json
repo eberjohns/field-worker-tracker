@@ -22985,15 +22985,8 @@
             "title": "Break Override Minutes"
           },
           "join_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "format": "date",
             "title": "Join Date"
           },
           "employment_end_date": {
@@ -23018,7 +23011,8 @@
         "required": [
           "tally_id",
           "name",
-          "role"
+          "role",
+          "join_date"
         ],
         "title": "EmployeeCreate"
       },
@@ -29674,6 +29668,11 @@
           "inactive_no_last_working_day_count": {
             "type": "integer",
             "title": "Inactive No Last Working Day Count",
+            "default": 0
+          },
+          "no_join_date_count": {
+            "type": "integer",
+            "title": "No Join Date Count",
             "default": 0
           },
           "issues": {

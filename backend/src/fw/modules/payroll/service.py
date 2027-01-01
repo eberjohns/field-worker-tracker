@@ -2172,6 +2172,7 @@ class PayrollService:
         joined_count = 0
         left_count = 0
         no_end_date_count = 0
+        no_join_date_count = 0
 
         # 1. Unapproved overtime records (status == PENDING_REVIEW with OT minutes)
         att_pairs = await PayrollRepository.get_attendance_calculations_for_period(
@@ -2250,6 +2251,22 @@ class PayrollService:
             session, [e.id for e in employees], run.period_end
         )
         for emp in employees:
+            if emp.join_date is None:
+                # Owner, 22 Dec 2026: the join date is never guessed. Paid for the whole month
+                # as before; listed so it is set before approval.
+                no_join_date_count += 1
+                issues.append(
+                    PayrollIssueItem(
+                        issue_type="NO_JOIN_DATE",
+                        employee_id=emp.id,
+                        tally_id=emp.tally_id,
+                        employee_name=emp.name,
+                        details=(
+                            "No join date: set it, then re-run (Employees › the worker › "
+                            "Profile). Until then this draft pays the whole month."
+                        ),
+                    )
+                )
             sal = sal_by_emp.get(emp.id)
             if not sal:
                 missing_sal_count += 1
@@ -2410,6 +2427,7 @@ class PayrollService:
             joined_in_month_count=joined_count,
             left_in_month_count=left_count,
             inactive_no_last_working_day_count=no_end_date_count,
+            no_join_date_count=no_join_date_count,
             issues=issues,
         )
 

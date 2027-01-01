@@ -1,9 +1,9 @@
 {
-  "version": "1.101.1",
+  "version": "1.102.0",
   "major": 1,
-  "minor": 101,
-  "patch": 1,
-  "last_branch": "feat/accommodation-reactivate",
-  "last_commit": "1380d70",
-  "updated_at": "2026-12-31T20:34:50.126363+00:00"
+  "minor": 102,
+  "patch": 0,
+  "last_branch": "feat/join-date-required",
+  "last_commit": "3b1e683",
+  "updated_at": "2027-01-01T05:40:18.939575+00:00"
 }

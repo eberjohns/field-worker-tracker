@@ -132,7 +132,8 @@ class EmployeeCreate(BaseModel):
     is_driver: bool = False
     country: CountryCode = "AE"
     break_override_minutes: int | None = None
-    join_date: date | None = None
+    # Required, no default (owner, 22 Dec 2026): payroll pays from it, so it is never guessed.
+    join_date: date
     employment_end_date: date | None = None
     confirm_reuse: bool = False
 
