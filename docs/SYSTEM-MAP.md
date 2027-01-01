@@ -189,7 +189,7 @@ The life of a working day, from setup to the archive. Each step names its code, 
 - **Visibility:** salary and cost reports are Admin only (DEC-47). The others are scoped (DEC-57). Reports history: DEC-46.
 
 ### 2.10 Archive and retention
-- **`yearly_archive`** (daily; acts once a year is over): it encrypts the previous year's events into an archive (`archive_records`, `archive/crypto.py`, key `ARCHIVE_ENCRYPTION_KEY`) **without purging**. Purging a year is a separate, confirmed Admin action, allowed from 1 Feb of the year after next (`purge_allowed_from`).
+- **`yearly_archive`** (daily; acts once a year is over): it encrypts the previous year's events into an archive (`archive_records`, `archive/crypto.py`, key `ARCHIVE_ENCRYPTION_KEY`) **without purging**. Purging a year is a separate, confirmed Admin action, allowed from 1 Feb of the year after next (`purge_allowed_from`). The year's rows (`archive/repository.py`, `_year_event_ids`): visits and gaps by `work_date`, events by their date in the worker's country, less any event a visit or gap of another year points at; the purge also deletes last positions copied from purged events (PRIV-5). The five foreign keys to `mobile_event_logs` are indexed (migration 0047, PERF-1).
 - **`retention_purge`** (daily): `sync_changes` older than 60 days, expired alerts after 6 months, old stream tickets (DEC-38).
 - **The data export for a worker** (DSAR): `archive/dsar.py`. Anonymising expired employees: `ArchiveService.anonymise_expired_employees`.
 - **Open before 1 Feb 2027:** PERF-1 and PRIV-5 (PROJECT-STATUS §0.2).

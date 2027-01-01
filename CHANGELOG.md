@@ -1,6 +1,12 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.112.0] - 2027-01-02
+
+### Fixed
+- **The yearly purge can finish (PERF-1):** migration `0047_purge_indexes` adds indexes, concurrently, on the five foreign keys to `mobile_event_logs` (`site_visits` entry and exit, `tracking_gaps` disabled and enabled, `employee_last_position.last_event_id`). 100 k events purge in about 4 s on a test database; the audit measured 61 k in 702 s.
+- **The yearly purge no longer aborts (PRIV-5):** it deletes the last known positions copied from the purged events; events belong to the year of their date in the worker's country, the rule visits and gaps use; an event a visit or gap of another year still points at stays. The archive holds the same events. New `test_yearly_purge.py`.
+
 ## [1.111.0] - 2027-01-02
 
 ### Added
