@@ -1,9 +1,9 @@
 {
-  "version": "1.105.0",
+  "version": "1.106.0",
   "major": 1,
-  "minor": 105,
+  "minor": 106,
   "patch": 0,
-  "last_branch": "feat/role-designation-rules",
-  "last_commit": "25c9c2c",
-  "updated_at": "2027-01-01T16:43:40.847854+00:00"
+  "last_branch": "feat/supervisor-comment-limits",
+  "last_commit": "ec1cdc4",
+  "updated_at": "2027-01-01T17:11:51.296599+00:00"
 }

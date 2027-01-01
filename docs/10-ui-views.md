@@ -83,6 +83,8 @@ Each widget links to the filtered list.
 | Unassigned worksites | worksites with no supervisor (DEC-57) | Worksites | Admin |
 | Device & tracking alerts | `TRACKING_INTERRUPTED`, `STALE_DEVICE`, `NO_ACTIVITY`, `CONSENT_WITHDRAWN` alerts | Devices | Admin, Engineer, Superintendent |
 
+**Explanation beyond the limits** (owner, 2 Jan 2027; client feedback 22 Dec 2026, DEC-95): a day whose worked time, start, end or break differs from the plan by more than its limit (15 min by default) shows *Waiting for the supervisor's explanation: started 25 min late (limit 15 min); …* in the Review panel, and Approve is disabled (Reject isn't). Under *Review & Comments* the comment form says *Explanation needed before approval* and starts at the *Explanation* type; once the supervisor, or anyone above them, posts one, Approve is enabled.
+
 **Attendance decisions wait for the day to end** (release 1, client feedback 22 Dec 2026): until the scheduled end plus grace, in the employee's country time, the day's Review panel and the Approvals row say *Can be decided from HH:MM City time on …*, and Approve and Reject are disabled. Under *Review & Comments*, **Decisions** lists each decision (newest first): Approved or Rejected, by the approver's name · designation, the date and time in the employee's zone, and the decision comment. Comments show their author's name · designation.
 
 ### 3.3 Employees

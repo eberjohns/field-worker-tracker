@@ -704,6 +704,15 @@ async def _check_days(c: AsyncClient, admin: dict[str, str]) -> None:
 
 async def _decide(c: AsyncClient, admin: dict[str, str], who: str, day: date) -> None:
     rec = await _day(c, admin, who, day)
+    if rec.get("explanation_needed") and not rec.get("explanation_given"):
+        # Beyond a permitted limit, approval waits for an explanation (owner, 2 Jan 2027).
+        _ok(
+            await c.post(
+                f"/api/v1/attendance/{rec['id']}/comments",
+                headers=admin,
+                json={"comment_type": "EXPLANATION", "comment_text": "Golden month"},
+            )
+        )
     _ok(
         await c.post(
             f"/api/v1/attendance/{rec['id']}/decisions",

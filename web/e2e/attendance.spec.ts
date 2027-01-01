@@ -23,6 +23,16 @@ test("engineer approves an attendance day", async ({ page }) => {
     await page.getByRole("button", { name: /Review & Comments/ }).click();
     // A day outside the engineer's crew chain is read-only, and a day before its scheduled end
     // plus grace can't be decided yet (client feedback, 22 Dec 2026): try the next one.
+    const needs = page.getByTestId("explanation-needed");
+    if ((await approve.isVisible()) && (await needs.isVisible())) {
+      // Beyond a permitted limit (owner, 2 Jan 2027): approval waits for an explanation, which
+      // the supervisor or anyone above them (this engineer) writes.
+      await expect(approve).toBeDisabled();
+      await shot(page, "68-attendance-explanation-needed");
+      await page.getByPlaceholder(/Explain late arrival/).fill("Traffic at the site gate (e2e).");
+      await page.getByRole("button", { name: "Post" }).click();
+      await expect(needs).toBeHidden();
+    }
     if ((await approve.isVisible()) && (await approve.isEnabled())) {
       opened = true;
     } else {

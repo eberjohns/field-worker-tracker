@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { decisionWait } from "./decisionWindow";
+import { explanationPending, explanationSummary } from "./explanation";
 import {
   X,
   Clock,
@@ -66,6 +67,11 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
   const [decisionError, setDecisionError] = useState<string | null>(null);
   // Not before the day's scheduled end plus grace (client feedback, 22 Dec 2026).
   const waitMessage = decisionWait(record?.decision_opens_at, tz);
+  // Beyond a permitted limit, approval waits for the supervisor's explanation (owner, 2 Jan 2027).
+  const needsExplanation = explanationPending(record);
+  useEffect(() => {
+    if (needsExplanation) setCommentType("EXPLANATION");
+  }, [needsExplanation, record?.id]);
   const [manualTimesOpen, setManualTimesOpen] = useState(false);
 
   useEffect(() => {
@@ -569,6 +575,18 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
                   </div>
                 )}
 
+                {needsExplanation && (
+                  <div
+                    className="p-2 rounded bg-amber-50 border border-amber-200 text-amber-900 text-xs"
+                    role="status"
+                    data-testid="explanation-needed"
+                  >
+                    Waiting for the supervisor&apos;s explanation: {explanationSummary(record)}. The supervisor, or
+                    anyone above them, adds an <strong>Explanation</strong> comment (Review &amp; Comments); then the
+                    day can be approved. Rejecting is still possible.
+                  </div>
+                )}
+
                 {decisionError && (
                   <div className="p-2 rounded bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                     {decisionError}
@@ -595,7 +613,7 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => handleRecordDecision("APPROVED")}
-                    disabled={submittingDecision || waitMessage !== null}
+                    disabled={submittingDecision || waitMessage !== null || needsExplanation}
                     className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium transition-colors"
                   >
                     Approve
@@ -669,6 +687,14 @@ export const AttendanceDetailDrawer: React.FC<AttendanceDetailDrawerProps> = ({
             {/* Post new comment */}
             <form onSubmit={handleAddComment} className="space-y-3 pt-3 border-t border-slate-200">
               <h4 className="font-semibold text-slate-800 text-xs">Add Explanation or Comment</h4>
+              {needsExplanation && (
+                <p
+                  className="p-2 rounded bg-amber-50 border border-amber-200 text-amber-900 text-xs"
+                  data-testid="explanation-prompt"
+                >
+                  Explanation needed before approval: {explanationSummary(record)}.
+                </p>
+              )}
               <div className="flex gap-2">
                 <select
                   value={commentType}

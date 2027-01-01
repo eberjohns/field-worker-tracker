@@ -120,6 +120,20 @@ class AttendanceRecordResponse(BaseModel):
     # From when the day may be approved or rejected: its scheduled end plus grace, in the
     # employee's country time (client feedback, 22 Dec 2026). Before it, decisions get 409.
     decision_opens_at: datetime | None = None
+    # Owner, 2 Jan 2027: what varies beyond its limit (undecided days only), and whether the
+    # supervisor (or anyone above) has explained it. Approval waits while needed and not given.
+    explanation_needed: list["ExplanationReasonRead"] = Field(default_factory=list)
+    explanation_given: bool = False
+
+
+class ExplanationReasonRead(BaseModel):
+    kind: str = Field(description="WORKED, START, END or BREAK")
+    minutes: int = Field(description="Signed: positive = later / more than planned")
+    limit: int
+    text: str
+
+
+AttendanceRecordResponse.model_rebuild()
 
 
 class AttendanceListResponse(BaseModel):

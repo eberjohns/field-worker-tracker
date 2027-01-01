@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.106.0] - 2027-01-03
+
+### Added
+- **Mandatory explanation beyond the permitted limits** (release 2; client feedback of 22 Dec, "Require supervisors to provide explanations whenever planned and actual working hours, start time, end time or break duration vary beyond permitted limits"; owner, 2 Jan 2027, DEC-95).
+  - Four per-country settings, 15 minutes each way: `explanation_limit_worked_minutes`, `_start_`, `_end_`, `_break_` (migration `0044_explanation_limits`).
+  - A day beyond one can't be approved until the crew supervisor, or anyone above them, adds an **Explanation** comment: 409 `EXPLANATION_REQUIRED` with the reasons. Rejecting stays possible.
+  - The day's drawer says what is beyond its limit ("started 25 min late (limit 15 min)") and disables Approve; the comment form starts at *Explanation*.
+  - `GET /attendance` and `/attendance/{id}` carry `explanation_needed` and `explanation_given`.
+- Tests: `test_explanation_limits.py`, the Playwright `explanation.spec.ts`; `attendance.spec.ts` explains a day when needed before approving.
+
 ## [1.105.0] - 2027-01-03
 
 ### Changed

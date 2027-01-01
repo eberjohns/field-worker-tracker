@@ -140,10 +140,18 @@ Flags that route to review: `SHORTFALL_BEYOND_GRACE`, `MISSING_EXIT`, `INFERRED_
 | From | To | Who | Rule |
 |---|---|---|---|
 | AUTO | (none) | - | no action |
-| PENDING_REVIEW | APPROVED | Engineer or Superintendent (scope), Admin | optional comment |
+| PENDING_REVIEW | APPROVED | Engineer or Superintendent (scope), Admin | optional comment; beyond a permitted limit, only after an Explanation comment (below) |
 | PENDING_REVIEW | REJECTED | Engineer or Superintendent (scope), Admin | reason required (returned for correction) |
 | REJECTED | PENDING_REVIEW | Supervisor adds a comment, or a recalculation | automatic |
 | APPROVED | PENDING_REVIEW | system | a new version changes worked minutes, OT minutes or business status |
+**Explanation beyond the permitted limits** (owner, 2 Jan 2027; client feedback 22 Dec 2026, DEC-95): "Require supervisors to provide explanations whenever planned and actual working hours, start time, end time or break duration vary beyond permitted limits." An undecided day needs an explanation when, either way (late or early, over or under):
+- worked minus required (the variation) is beyond `explanation_limit_worked_minutes`;
+- the start (first site entry; a driver's accommodation departure) differs from the planned one by more than `explanation_limit_start_minutes`;
+- the end (last site exit; a driver's accommodation return; an end at or before the start is the next morning) by more than `explanation_limit_end_minutes`;
+- the break used differs from the planned break by more than `explanation_limit_break_minutes`.
+
+Each is 15 minutes by default, per country (a country's own value wins), read when deciding. Times are compared in the country's time. Until the crew supervisor, or anyone above them (Superintendent, Engineer, Admin) with access to the day, adds an **Explanation** comment, approving answers 409 `EXPLANATION_REQUIRED` with the reasons; rejecting stays possible. A General comment doesn't count. Rule: `rules/attendance/explanation.py`.
+
 Supervisor comments never change events or master data. Overtime counts for payroll only when its row is APPROVED (or AUTO with no OT).
 
 ### Review reasons (named)

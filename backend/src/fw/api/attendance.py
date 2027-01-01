@@ -11,6 +11,7 @@ from sqlalchemy.orm import selectinload
 from fw.core.db import get_db
 from fw.core.errors import AppError
 from fw.modules.attendance.decision_window import decision_opens_at
+from fw.modules.attendance.explanation import LimitsCache, reasons_for
 from fw.modules.attendance.models import (
     AttendanceCalculation,
     AttendanceRecord,
@@ -27,6 +28,7 @@ from fw.modules.attendance.schemas import (
     AttendanceRecalculateResponse,
     AttendanceRecordResponse,
     AttendanceTimelineResponse,
+    ExplanationReasonRead,
 )
 from fw.modules.attendance.service import AttendanceService
 from fw.modules.events.models import MobileEventLog
@@ -35,6 +37,7 @@ from fw.modules.identity import User, get_current_user, require_role
 from fw.modules.org import CountryTimeline
 from fw.modules.org.models import Employee
 from fw.modules.scheduling import AccessScope
+from fw.rules.attendance.explanation import has_explanation
 from fw.rules.countries import country_or_default, time_zone_for
 
 router = APIRouter(tags=["attendance"])
@@ -153,6 +156,36 @@ def _record_user_ids(records: list[AttendanceRecord]) -> set[UUID]:
 
 
 _UNKNOWN = Person(name="Unknown user", role=None, designation=None)
+
+
+async def _fill_explanations(
+    session: AsyncSession,
+    rows: list[tuple[AttendanceRecordResponse, AttendanceRecord, Employee | None]],
+    people: dict[UUID, Person],
+) -> None:
+    """Set ``explanation_needed`` and ``explanation_given`` on undecided days (owner, 2 Jan 2027)."""
+    cache = LimitsCache()
+    for item, rec, emp in rows:
+        if rec.review_status not in ("PENDING_REVIEW", "REJECTED"):
+            continue
+        limits = await cache.get(session, item.employee_country)
+        reasons = reasons_for(
+            rec.work_date,
+            rec.current_calculation,
+            bool(emp and emp.is_driver),
+            limits,
+            item.employee_country,
+        )
+        item.explanation_needed = [
+            ExplanationReasonRead(kind=r.kind, minutes=r.minutes, limit=r.limit, text=r.text)
+            for r in reasons
+        ]
+        item.explanation_given = has_explanation(
+            [
+                (c.comment_type, people.get(c.author_user_id, _UNKNOWN).role)
+                for c in rec.comments or []
+            ]
+        )
 
 
 def _to_record_response(
@@ -283,6 +316,9 @@ async def list_attendance(
     timeline = await CountryTimeline.load(session, [rec.employee_id for rec, _ in rows])
     people = await _people(session, _record_user_ids([rec for rec, _ in rows]))
     items = [_to_record_response(rec, emp, timeline=timeline, people=people) for rec, emp in rows]
+    await _fill_explanations(
+        session, [(item, rec, emp) for item, (rec, emp) in zip(items, rows, strict=True)], people
+    )
     for item in items:
         item.read_only = scope.is_read_only(item.employee_id)
     return AttendanceListResponse(items=items, total=total)
@@ -337,6 +373,7 @@ async def get_attendance_detail(
     timeline = await CountryTimeline.load(session, [record.employee_id])
     people = await _people(session, _record_user_ids([record]))
     result = _to_record_response(record, employee, timeline=timeline, people=people)
+    await _fill_explanations(session, [(result, record, employee)], people)
     result.read_only = scope.is_read_only(record.employee_id)
     return result
 
@@ -524,6 +561,7 @@ async def set_attendance_manual_times(
     timeline = await CountryTimeline.load(session, [loaded.employee_id])
     people = await _people(session, _record_user_ids([loaded]))
     result = _to_record_response(loaded, employee, timeline=timeline, people=people)
+    await _fill_explanations(session, [(result, loaded, employee)], people)
     result.read_only = scope.is_read_only(loaded.employee_id)
     return result
 

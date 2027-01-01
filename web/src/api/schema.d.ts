@@ -5338,6 +5338,13 @@ export interface components {
             approvals?: components["schemas"]["AttendanceApprovalResponse"][];
             /** Decision Opens At */
             decision_opens_at?: string | null;
+            /** Explanation Needed */
+            explanation_needed?: components["schemas"]["ExplanationReasonRead"][];
+            /**
+             * Explanation Given
+             * @default false
+             */
+            explanation_given: boolean;
         };
         /** AttendanceSummaryItem */
         AttendanceSummaryItem: {
@@ -7072,6 +7079,23 @@ export interface components {
              * @default 30
              */
             within_days: number;
+        };
+        /** ExplanationReasonRead */
+        ExplanationReasonRead: {
+            /**
+             * Kind
+             * @description WORKED, START, END or BREAK
+             */
+            kind: string;
+            /**
+             * Minutes
+             * @description Signed: positive = later / more than planned
+             */
+            minutes: number;
+            /** Limit */
+            limit: number;
+            /** Text */
+            text: string;
         };
         /** GenerateOccurrencesRequest */
         GenerateOccurrencesRequest: {
