@@ -53,6 +53,7 @@ from fw.modules.org.schemas import (
     ZoneUpdate,
 )
 from fw.modules.settings import SettingsService
+from fw.rules.accommodation import ACCOMMODATION_CHOICE_REQUIRED, accommodation_answer_required
 from fw.rules.codes import next_code
 from fw.rules.countries import get_country
 from fw.rules.groups import (
@@ -379,6 +380,26 @@ class OrgService:
                     "Confirm reuse explicitly to create an employee with this ID."
                 ),
                 status_code=409,
+            )
+
+        if (
+            accommodation_answer_required(data.role)
+            and data.accommodation_id is None
+            and not data.self_accommodation
+        ):
+            raise AppError(
+                code=ACCOMMODATION_CHOICE_REQUIRED,
+                message=(
+                    "Choose the worker's accommodation, or Self accommodation if the company "
+                    "doesn't house them."
+                ),
+                status_code=422,
+            )
+        if data.self_accommodation and data.accommodation_id is not None:
+            raise AppError(
+                code="VALIDATION_ERROR",
+                message="Choose an accommodation or Self accommodation, not both.",
+                status_code=422,
             )
 
         grade_code = await LookupService.ensure_value(session, GRADE_CODE, data.grade_code)

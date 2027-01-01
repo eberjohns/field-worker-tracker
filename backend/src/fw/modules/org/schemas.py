@@ -135,6 +135,9 @@ class EmployeeCreate(BaseModel):
     # Required, no default (owner, 22 Dec 2026): payroll pays from it, so it is never guessed.
     join_date: date
     employment_end_date: date | None = None
+    # A new WORKER needs an accommodation answer (owner, 2 Jan 2027): ``accommodation_id``, or
+    # ``self_accommodation`` true for no company accommodation. Other roles may leave both out.
+    self_accommodation: bool = False
     confirm_reuse: bool = False
 
 

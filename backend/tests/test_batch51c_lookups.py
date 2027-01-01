@@ -181,6 +181,7 @@ async def test_grade_list_follows_active_revisions() -> None:
         "tally_id": f"T{uuid4().hex[:7]}",
         "name": "Grade Worker",
         "role": "WORKER",
+        "self_accommodation": True,
         "grade_code": code,
         "staff_grade_description": "Gardener Helper",
         "country": "AE",
@@ -345,6 +346,7 @@ async def test_job_items_and_employees_use_the_lists() -> None:
             "tally_id": f"T{uuid4().hex[:7]}",
             "name": "Lookup Worker",
             "role": "WORKER",
+            "self_accommodation": True,
             "grade_code": "G1A",
             "staff_grade_description": "Not A Listed Type",
             "country": "AE",
@@ -409,6 +411,7 @@ async def test_import_reads_the_lists() -> None:
         "country": "AE",
         "grade_code": "G1A",
         "join_date": "2024-01-01",
+        "accommodation_code": "SELF",
     }
     tallies = [f"T{uuid4().hex[:7].upper()}" for _ in range(3)]
     content = _employees_workbook(

@@ -1,6 +1,19 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.104.0] - 2027-01-03
+
+### Changed
+- **Accommodation: required for a new Worker, optional for the other roles** (release 2; client feedback of 22 Dec, "Make accommodation selection optional for Engineers and other roles that do not require location tracking"; owner, 2 Jan 2027).
+  - Before, every role had the same field, defaulting to "None / Self Accommodation", so a worker could be saved with no camp by leaving it.
+  - Now a new Worker needs an answer: a camp, or *Self accommodation*. This applies on the form, in the API (`self_accommodation: true`, else 422 `ACCOMMODATION_CHOICE_REQUIRED`) and in the import (`SELF`, else `ACCOMMODATION_CHOICE_REQUIRED`).
+  - Supervisors, Superintendents and Engineers: the field is marked *(optional)* and blank by default.
+  - Self accommodation is stored as no accommodation, as before.
+- **Import:** an existing employee's camp change (a new code, or `SELF`) is now an UPDATED row and is applied. Before, it was left out unless another column changed too.
+
+### Added
+- Tests: `test_accommodation_answer.py` (rule, API, import), the Playwright `accommodation-optional.spec.ts`; the Employees Playwright test checks the required field.
+
 ## [1.103.1] - 2027-01-02
 
 ### Added

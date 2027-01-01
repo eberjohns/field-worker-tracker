@@ -775,7 +775,7 @@ async def test_first_import_and_reimport_crew_break_idempotency():
     ws_emp.cell(row=5, column=5, value="G1C")
     ws_emp.cell(row=5, column=6, value="Gardener Helper")
     ws_emp.cell(row=5, column=7, value="AE")
-    ws_emp.cell(row=5, column=10, value="")
+    ws_emp.cell(row=5, column=10, value="SELF")  # a new worker needs an answer (2 Jan 2027)
 
     # Employee_Reporting sheet
     ws_rep = wb["Employee_Reporting"]

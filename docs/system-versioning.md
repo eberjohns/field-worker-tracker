@@ -182,3 +182,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.102.0** | 2027-01-01 | `feat/join-date-required` | `3b1e683` | New branch 'feat/join-date-required' |
 | **v1.103.0** | 2027-01-01 | `feat/grade-by-designation` | `530bce4` | New branch 'feat/grade-by-designation' |
 | **v1.103.1** | 2027-01-01 | `feat/grade-by-designation` | `8d9a8bf` | Commit on 'feat/grade-by-designation' |
+| **v1.104.0** | 2027-01-01 | `feat/accommodation-optional` | `5e6b12f` | New branch 'feat/accommodation-optional' |

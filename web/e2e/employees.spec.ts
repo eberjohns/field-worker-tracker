@@ -13,9 +13,11 @@ test("admin creates an employee", async ({ page }) => {
   const form = page.locator("form").filter({ has: page.getByPlaceholder("e.g. 1205 or W_101") });
   await form.getByPlaceholder("e.g. 1205 or W_101").fill(tally);
   await form.getByPlaceholder("e.g. Ravi Varghese").fill("E2E Test Worker");
-  // A worker lives in a camp: pick the first accommodation of the demo.
-  const camp = form.locator("select").filter({ hasText: "None / Self Accommodation" });
-  await camp.selectOption({ index: 1 });
+  // A new worker needs an answer, a camp or Self (owner, 2 Jan 2027): pick the demo's first camp.
+  const camp = form.locator("#create-accommodation");
+  await expect(camp).toHaveAttribute("required", "");
+  await expect(camp.locator("option").nth(1)).toHaveText("Self accommodation");
+  await camp.selectOption({ index: 2 });
   // The join date is required (owner, 22 Dec 2026): the form won't submit without it.
   const joinDate = form.getByLabel(/^Join Date/);
   await expect(joinDate).toHaveAttribute("required", "");

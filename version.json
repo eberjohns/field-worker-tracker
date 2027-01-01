@@ -1,9 +1,9 @@
 {
-  "version": "1.103.1",
+  "version": "1.104.0",
   "major": 1,
-  "minor": 103,
-  "patch": 1,
-  "last_branch": "feat/grade-by-designation",
-  "last_commit": "8d9a8bf",
-  "updated_at": "2027-01-01T07:06:56.170617+00:00"
+  "minor": 104,
+  "patch": 0,
+  "last_branch": "feat/accommodation-optional",
+  "last_commit": "5e6b12f",
+  "updated_at": "2027-01-01T16:13:53.498331+00:00"
 }

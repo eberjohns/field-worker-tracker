@@ -343,6 +343,7 @@ async def test_imported_accounts_sign_in_with_the_default(client) -> None:
         "country": "AE",
         "staff_grade_description": "Gardener Helper",
         "join_date": "2024-01-01",
+        "accommodation_code": "SELF",
     }
     tallies = [f"DI{uuid4().hex[:6].upper()}" for _ in range(2)]
     content = _workbook(
