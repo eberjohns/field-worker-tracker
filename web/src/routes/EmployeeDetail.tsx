@@ -92,6 +92,8 @@ export const EmployeeDetail: React.FC = () => {
   // Profile edit state
   const [editWeeklyOff, setEditWeeklyOff] = useState("");
   const [editBreakOverride, setEditBreakOverride] = useState<number | "">("");
+  // Admin only; required and never guessed (owner, 22 Dec 2026).
+  const [editJoinDate, setEditJoinDate] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editAccommodationId, setEditAccommodationId] = useState("");
@@ -403,6 +405,7 @@ export const EmployeeDetail: React.FC = () => {
         setEmployee(empData);
         setEditWeeklyOff(empData.weekly_off_day || "");
         setEditBreakOverride(empData.break_override_minutes ?? "");
+        setEditJoinDate(empData.join_date || "");
         setEditPhone(empData.phone || "");
         setEditEmail(empData.email || "");
         setEditAccommodationId(empData.accommodation_id || "");
@@ -478,6 +481,9 @@ export const EmployeeDetail: React.FC = () => {
         phone: editPhone || null,
         email: editEmail || null,
       };
+      if (user?.role === "ADMIN" && editJoinDate && editJoinDate !== (employee.join_date || "")) {
+        payload.join_date = editJoinDate;
+      }
 
       const res = await fetch(`/api/v1/employees/${employeeId}`, {
         method: "PATCH",
@@ -1264,6 +1270,18 @@ export const EmployeeDetail: React.FC = () => {
                   <option value="SATURDAY">Saturday</option>
                 </select>
               </div>
+
+              {user?.role === "ADMIN" && (
+                <div data-testid="profile-join-date">
+                  <DatePicker
+                    label="Join date"
+                    required
+                    value={editJoinDate}
+                    onChange={(iso) => setEditJoinDate(iso)}
+                    error={!employee.join_date && !editJoinDate ? "Not set: payroll drafts list this worker until it is." : undefined}
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Break Override (Minutes)</label>

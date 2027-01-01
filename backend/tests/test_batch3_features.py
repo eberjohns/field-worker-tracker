@@ -684,6 +684,7 @@ async def test_tally_id_change_and_previously_used_guardrail():
                     "name": "New Temp Worker",
                     "role": "WORKER",
                     "country": "AE",
+                    "join_date": "2024-01-01",
                 },
                 headers=admin_headers,
             )
@@ -698,6 +699,7 @@ async def test_tally_id_change_and_previously_used_guardrail():
                     "name": "New Temp Worker",
                     "role": "WORKER",
                     "country": "AE",
+                    "join_date": "2024-01-01",
                     "confirm_reuse": True,
                 },
                 headers=admin_headers,
@@ -1012,6 +1014,7 @@ async def test_single_standalone_admin_guardrails():
                     "name": "Second Admin",
                     "role": "ADMIN",
                     "country": "AE",
+                    "join_date": "2024-01-01",
                 },
                 headers=admin_headers,
             )
@@ -1025,6 +1028,7 @@ async def test_single_standalone_admin_guardrails():
                     "name": "Fake Admin001",
                     "role": "WORKER",
                     "country": "AE",
+                    "join_date": "2024-01-01",
                 },
                 headers=admin_headers,
             )

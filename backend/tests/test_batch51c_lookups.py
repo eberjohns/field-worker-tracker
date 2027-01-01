@@ -184,6 +184,7 @@ async def test_grade_list_follows_active_revisions() -> None:
         "grade_code": code,
         "staff_grade_description": "Gardener Helper",
         "country": "AE",
+        "join_date": "2024-01-01",
     }
     async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://t") as c:
         # Grades cannot be added or deactivated as list values.
@@ -347,6 +348,7 @@ async def test_job_items_and_employees_use_the_lists() -> None:
             "grade_code": "G1A",
             "staff_grade_description": "Not A Listed Type",
             "country": "AE",
+            "join_date": "2024-01-01",
         }
         r = await c.post("/api/v1/employees", headers=admin, json=emp)
         assert r.status_code == 422 and r.json()["code"] == "INVALID_STAFF_GRADE_DESCRIPTION"
@@ -401,7 +403,13 @@ async def test_import_reads_the_lists() -> None:
         )
         await session.commit()
     new_grade = await _unused_grade()
-    base = {"name": "Imp Worker", "role": "WORKER", "country": "AE", "grade_code": "G1A"}
+    base = {
+        "name": "Imp Worker",
+        "role": "WORKER",
+        "country": "AE",
+        "grade_code": "G1A",
+        "join_date": "2024-01-01",
+    }
     tallies = [f"T{uuid4().hex[:7].upper()}" for _ in range(3)]
     content = _employees_workbook(
         [

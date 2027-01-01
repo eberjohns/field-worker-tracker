@@ -6442,8 +6442,11 @@ export interface components {
             country: string;
             /** Break Override Minutes */
             break_override_minutes?: number | null;
-            /** Join Date */
-            join_date?: string | null;
+            /**
+             * Join Date
+             * Format: date
+             */
+            join_date: string;
             /** Employment End Date */
             employment_end_date?: string | null;
             /**
@@ -9036,6 +9039,11 @@ export interface components {
              * @default 0
              */
             inactive_no_last_working_day_count: number;
+            /**
+             * No Join Date Count
+             * @default 0
+             */
+            no_join_date_count: number;
             /** Issues */
             issues?: components["schemas"]["PayrollIssueItem"][];
         };

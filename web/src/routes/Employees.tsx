@@ -424,8 +424,12 @@ export const Employees: React.FC = () => {
     const trimmedTallyId = createFormData.tally_id.trim();
     const trimmedName = createFormData.name.trim();
 
-    if (!trimmedTallyId || !trimmedName) {
-      setCreateError("Tally ID and Full Name are required.");
+    if (!trimmedTallyId || !trimmedName || !createFormData.join_date) {
+      setCreateError(
+        !createFormData.join_date && trimmedTallyId && trimmedName
+          ? "Join date is required: payroll pays from it."
+          : "Tally ID, Full Name and Join date are required."
+      );
       setCreateLoading(false);
       return;
     }
@@ -447,7 +451,7 @@ export const Employees: React.FC = () => {
           createFormData.break_override_minutes !== ""
             ? Number(createFormData.break_override_minutes)
             : null,
-        join_date: createFormData.join_date || null,
+        join_date: createFormData.join_date,
         confirm_reuse: createConfirmReuse,
       };
 
@@ -1918,6 +1922,8 @@ export const Employees: React.FC = () => {
                 <div>
                   <DatePicker
                     label="Join Date"
+                    required
+                    hint="Payroll pays from this date."
                     value={createFormData.join_date}
                     onChange={(iso) => setCreateFormData({ ...createFormData, join_date: iso })}
                     size="lg"

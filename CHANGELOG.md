@@ -1,6 +1,18 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.102.0] - 2027-01-02
+
+### Changed
+- **The join date is required and never guessed** (owner answer, 22 Dec 2026; release 1). Payroll pays from it, and a missing one silently paid the whole month.
+  - New employees: required on the form, by `POST /employees` (422 without it) and by the import (`JOIN_DATE_REQUIRED` error for a new Tally ID; a blank cell keeps an existing employee's date).
+  - It can be changed but not cleared (`PATCH /employees/{id}` with `join_date: null`: 422 `JOIN_DATE_REQUIRED`). The Admin now has a *Join date* field on the Profile tab.
+  - Existing employees without one: the payroll draft still pays the whole month and lists them (`NO_JOIN_DATE`, "No join date: set it, then re-run"; `no_join_date_count`), shown in the draft's issues panel.
+- **Demo workbook:** the 32 mock employees have join dates (2021 to 2025), so it still imports with no errors.
+
+### Added
+- Tests: `test_join_date_required.py` (API and import), the `NO_JOIN_DATE` draft issue and its re-run, and the Employees Playwright test fills the required date.
+
 ## [1.101.1] - 2027-01-01
 
 ### Changed

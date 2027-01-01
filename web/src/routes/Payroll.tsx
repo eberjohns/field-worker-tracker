@@ -123,6 +123,8 @@ interface RunIssuesData {
   left_in_month_count?: number;
   /** Inactive with no last working day: not in the draft until it is set (DEC-90). */
   inactive_no_last_working_day_count?: number;
+  /** No join date (owner, 22 Dec 2026): paid the whole month until it is set. */
+  no_join_date_count?: number;
   issues: Array<{
     issue_type:
       | "UNAPPROVED_OVERTIME"
@@ -136,7 +138,8 @@ interface RunIssuesData {
       | "NO_SCHEDULED_WORK"
       | "JOINED_IN_MONTH"
       | "LEFT_IN_MONTH"
-      | "INACTIVE_NO_LAST_WORKING_DAY";
+      | "INACTIVE_NO_LAST_WORKING_DAY"
+      | "NO_JOIN_DATE";
     employee_id: string;
     employee_name: string;
     tally_id: string;
@@ -1095,7 +1098,7 @@ export const Payroll: React.FC = () => {
                 </div>
 
                 {/* Issues Notification Panel */}
-                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || (runIssues.pending_shortfall_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.cost_by_pool_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0 || joinersLeaversCount(runIssues) > 0 || (runIssues.inactive_no_last_working_day_count ?? 0) > 0) && (
+                {runIssues && (runIssues.unapproved_overtime_count > 0 || (runIssues.pending_absence_count ?? 0) > 0 || (runIssues.pending_shortfall_count ?? 0) > 0 || runIssues.missing_salary_structure_count > 0 || (runIssues.cost_by_schedule_count ?? 0) > 0 || (runIssues.cost_not_allocated_count ?? 0) > 0 || (runIssues.cost_by_pool_count ?? 0) > 0 || (runIssues.no_scheduled_work_count ?? 0) > 0 || joinersLeaversCount(runIssues) > 0 || (runIssues.inactive_no_last_working_day_count ?? 0) > 0 || (runIssues.no_join_date_count ?? 0) > 0) && (
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-amber-900 font-bold">
@@ -1106,6 +1109,7 @@ export const Payroll: React.FC = () => {
                           {(runIssues.pending_shortfall_count ?? 0) > 0 && `${runIssues.pending_shortfall_count} short days pending review, `}
                           {runIssues.missing_salary_structure_count} missing salary structure
                           {(runIssues.inactive_no_last_working_day_count ?? 0) > 0 && `, ${runIssues.inactive_no_last_working_day_count} inactive with no last working day`}
+                          {(runIssues.no_join_date_count ?? 0) > 0 && `, ${runIssues.no_join_date_count} with no join date`}
                           {(runIssues.cost_by_schedule_count ?? 0) > 0 && `, ${runIssues.cost_by_schedule_count} costed by schedule`}
                           {(runIssues.cost_not_allocated_count ?? 0) > 0 && `, ${runIssues.cost_not_allocated_count} cost not allocated`}
                           {(runIssues.cost_by_pool_count ?? 0) > 0 && `, ${runIssues.cost_by_pool_count} costed by the overhead pool`}
@@ -1152,6 +1156,18 @@ export const Payroll: React.FC = () => {
                           .join(", ")}
                         . Set it on the worker's page (Employees › the worker › Last working day), then re-run the draft
                         (DEC-90).
+                      </p>
+                    )}
+                    {(runIssues.no_join_date_count ?? 0) > 0 && (
+                      <p className="text-amber-900 leading-relaxed text-3xs font-semibold" data-testid="no-join-date">
+                        No join date: set it, then re-run. {runIssues.no_join_date_count} worker
+                        {runIssues.no_join_date_count === 1 ? " has" : "s have"} none:{" "}
+                        {runIssues.issues
+                          .filter((iss) => iss.issue_type === "NO_JOIN_DATE")
+                          .map((iss) => iss.tally_id)
+                          .join(", ")}
+                        . Until it is set this draft pays the whole month. Set it on the worker's page (Employees › the
+                        worker › Profile › Join date), then re-run the draft.
                       </p>
                     )}
                     {(runIssues.no_scheduled_work_count ?? 0) > 0 && (
