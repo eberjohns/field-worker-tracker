@@ -66,3 +66,55 @@ def grade_sort_key(code: str) -> tuple[int, str]:
     if not m:
         return (10_000, code or "")
     return (int(m.group(1)), m.group(2))
+
+
+# --- Designation grade levels (client feedback, 22 Dec 2026) ------------------------------------
+# A designation (staff grade description) can be mapped to a grade level, e.g. Team Leader -> G3.
+# Its grade dropdowns then offer that level and the adjacent ones: "if Team Leader is mapped to G3,
+# the dropdown should display only G2, G3 and G4". Adjacent means the next level below and above
+# among the levels that exist (G14 -> G11, G14, G16 when there is no G13 or G15).
+
+_LEVEL_RE = re.compile(r"^G(\d{1,2})$")
+
+
+def grade_level(code: str) -> str | None:
+    """The level of a base grade code: ``G3C`` -> ``G3``; None when it isn't one."""
+    match = _GRADE_RE.match((code or "").strip().upper())
+    return match.group(1) if match else None
+
+
+def is_grade_level(value: str | None) -> bool:
+    return bool(_LEVEL_RE.match(value or ""))
+
+
+def _level_number(level: str) -> int:
+    match = _LEVEL_RE.match(level)
+    if not match:
+        raise ValueError(level)
+    return int(match.group(1))
+
+
+def adjacent_levels(level: str, existing: list[str] | set[str]) -> list[str]:
+    """``level`` (if it exists) and the nearest existing level below and above it."""
+    n = _level_number(level)
+    numbers = sorted({_level_number(x) for x in existing if is_grade_level(x)})
+    below = [x for x in numbers if x < n]
+    above = [x for x in numbers if x > n]
+    picked = (
+        ([below[-1]] if below else [])
+        + ([n] if n in numbers else [])
+        + ([above[0]] if above else [])
+    )
+    return [f"G{x}" for x in picked]
+
+
+def grades_for_level(level: str | None, grade_codes: list[str]) -> list[str]:
+    """The grade codes a designation mapped to ``level`` offers: its level and the adjacent ones.
+
+    No level: every code (nothing mapped yet). Order is kept.
+    """
+    if not level:
+        return list(grade_codes)
+    levels = {lv for lv in (grade_level(c) for c in grade_codes) if lv}
+    keep = set(adjacent_levels(level, levels))
+    return [c for c in grade_codes if grade_level(c) in keep]

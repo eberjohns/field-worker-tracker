@@ -1845,6 +1845,7 @@ export const Employees: React.FC = () => {
                   <label className="block text-xs font-medium text-slate-700 mb-1">Grade Code</label>
                   <LookupSelect
                     listKey="grade_code"
+                    designation={createFormData.staff_grade_description || null}
                     value={createFormData.grade_code}
                     onChange={(v) => setCreateFormData({ ...createFormData, grade_code: v })}
                     placeholder="None / Unassigned"

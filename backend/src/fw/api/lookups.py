@@ -17,6 +17,8 @@ from fw.core.errors import AppError
 from fw.modules.identity import User, get_current_user, require_role
 from fw.modules.jobs import JobsService
 from fw.modules.lookups import (
+    DesignationGrades,
+    GradeLevelUpdate,
     LookupFilterOption,
     LookupService,
     LookupValueCreate,
@@ -50,6 +52,43 @@ async def lookup_options(session: AsyncSession, list_key: str) -> list[str]:
             known.add(value_key(v))
             values.append(v)
     return sort_values(list_key, values)
+
+
+@router.get("/lookups/grade_code/for-designation", response_model=DesignationGrades)
+async def grades_for_designation(
+    designation: str | None = Query(None, description="A staff grade description"),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db, scope="function"),
+) -> DesignationGrades:
+    """The active grade codes to offer for a designation (client feedback, 22 Dec 2026): its
+    grade level and the adjacent ones, e.g. Team Leader -> G3 offers G2, G3 and G4. A designation
+    with no level (or none given) offers every active grade."""
+    level, codes = await LookupService.grades_for_designation(session, designation)
+    return DesignationGrades(
+        designation=designation, grade_level=level, grade_codes=codes, filtered=level is not None
+    )
+
+
+@router.put(
+    "/lookups/staff_grade_description/{value_id}/grade-level", response_model=LookupValueRead
+)
+async def set_designation_grade_level(
+    value_id: UUID,
+    payload: GradeLevelUpdate,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db, scope="function"),
+) -> LookupValueRead:
+    """Map a designation to a grade level, or clear it (Admin, Settings > Managed Lists).
+    422 ``UNKNOWN_GRADE_LEVEL`` when no active grade code has that level."""
+    row = await LookupService.set_grade_level(
+        session,
+        value_id,
+        payload.grade_level,
+        payload.version,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+    )
+    return LookupValueRead.model_validate(row)
 
 
 @router.get("/lookups/{list_key}", response_model=list[LookupValueRead])

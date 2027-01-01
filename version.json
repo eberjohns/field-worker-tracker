@@ -1,9 +1,9 @@
 {
-  "version": "1.102.0",
+  "version": "1.103.0",
   "major": 1,
-  "minor": 102,
+  "minor": 103,
   "patch": 0,
-  "last_branch": "feat/join-date-required",
-  "last_commit": "3b1e683",
-  "updated_at": "2027-01-01T05:40:18.939575+00:00"
+  "last_branch": "feat/grade-by-designation",
+  "last_commit": "530bce4",
+  "updated_at": "2027-01-01T06:24:44.064662+00:00"
 }

@@ -6,6 +6,8 @@ import {
   deactivateLines,
   filterOptionLabel,
   displayGrade,
+  gradeLevelRange,
+  gradeLevels,
   isBudgetOnly,
   optionsWithCurrent,
   selectOptions,
@@ -115,5 +117,16 @@ describe("filters and the deactivate confirm (owner, 1 Dec 2026)", () => {
     assert.match(lines[1], /budget-only roles setting \(AE\)/);
     const none = deactivateLines({ value: "X", employees: 0, job_items: 0, budget_only_countries: [], is_last_active: false });
     assert.match(none[1], /not in the budget-only/);
+  });
+});
+
+describe("designation grade levels (client feedback 22 Dec 2026)", () => {
+  it("lists the levels the grades have, in order", () => {
+    assert.deepEqual(gradeLevels(["G3C", "G1A", "G16A", "G3A", "G11A"]), ["G1", "G3", "G11", "G16"]);
+  });
+  it("describes the span a designation's grades cover", () => {
+    assert.equal(gradeLevelRange(["G2A", "G3A", "G3B", "G4A"]), "G2–G4");
+    assert.equal(gradeLevelRange(["G16A"]), "G16");
+    assert.equal(gradeLevelRange([]), "");
   });
 });

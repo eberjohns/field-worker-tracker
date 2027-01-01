@@ -26,6 +26,11 @@ class LookupValue(ModelBase):
             "source IN ('SEED', 'SCREEN', 'IMPORT', 'REVISION')", name="ck_lookup_values_source"
         ),
         Index("ix_lookup_values_list_key_active", "list_key", "is_active"),
+        CheckConstraint(
+            "grade_level IS NULL OR (list_key = 'staff_grade_description' "
+            "AND grade_level ~ '^G[0-9]{1,2}$')",
+            name="ck_lookup_values_grade_level",
+        ),
     )
 
     list_key: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -39,3 +44,6 @@ class LookupValue(ModelBase):
     deactivated_by_user_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    # Designations only: the grade level it maps to (e.g. "G3"), so its grade dropdowns offer
+    # that level and the adjacent ones (client feedback, 22 Dec 2026). None: every grade.
+    grade_level: Mapped[str | None] = mapped_column(String(10), nullable=True)

@@ -21,7 +21,7 @@ from fw.core.errors import AppError
 from fw.modules.audit import AuditService
 from fw.modules.lookups.models import LookupValue
 from fw.modules.lookups.repository import LookupRepository
-from fw.rules.grades import InvalidGradeCodeError
+from fw.rules.grades import InvalidGradeCodeError, grade_level, grades_for_level, is_grade_level
 from fw.rules.lookups import (
     GRADE_CODE,
     GRADE_FROM_REVISION_ONLY,
@@ -265,6 +265,77 @@ class LookupService:
             actor_role=actor_role,
         )
         return row
+
+    @staticmethod
+    async def set_grade_level(
+        session: AsyncSession,
+        value_id: UUID,
+        level: str | None,
+        version: int,
+        actor_user_id: UUID | None,
+        actor_role: str | None,
+    ) -> LookupValue:
+        """Map a designation to a grade level, or clear it (Admin; client feedback 22 Dec 2026).
+
+        The level must be one an active grade code has (e.g. ``G3`` for ``G3A``).
+        """
+        row = await LookupRepository.get(session, STAFF_GRADE_DESCRIPTION, value_id)
+        if row is None:
+            raise AppError(code="NOT_FOUND", message="Value not found.", status_code=404)
+        if row.version != version:
+            raise AppError(
+                code="VERSION_CONFLICT",
+                message="The value was changed by someone else. Reload and try again.",
+                status_code=409,
+            )
+        cleaned = (level or "").strip().upper() or None
+        if cleaned is not None:
+            grades = await LookupRepository.list_values(session, GRADE_CODE, include_inactive=False)
+            levels = {lv for lv in (grade_level(g.value) for g in grades) if lv}
+            if not is_grade_level(cleaned) or cleaned not in levels:
+                raise AppError(
+                    code="UNKNOWN_GRADE_LEVEL",
+                    message=(
+                        f"'{level}' is not a grade level in the active salary revisions. "
+                        f"Choose one of: {', '.join(sorted(levels, key=lambda x: int(x[1:])))}."
+                    ),
+                    status_code=422,
+                )
+        if row.grade_level == cleaned:
+            return row
+        old = row.grade_level
+        row.grade_level = cleaned
+        row.version += 1
+        await session.flush()
+        await AuditService.log_action(
+            session=session,
+            action="LOOKUP_VALUE_GRADE_LEVEL",
+            entity_type="lookup_value",
+            entity_id=str(row.id),
+            diff={"value": row.value, "grade_level": {"old": old, "new": cleaned}},
+            actor_user_id=actor_user_id,
+            actor_role=actor_role,
+        )
+        return row
+
+    @staticmethod
+    async def grades_for_designation(
+        session: AsyncSession, designation: str | None
+    ) -> tuple[str | None, list[str]]:
+        """The designation's grade level and the active grade codes it offers (all when unmapped)."""
+        grades = [
+            g.value
+            for g in await LookupRepository.list_values(session, GRADE_CODE, include_inactive=False)
+        ]
+        grades = sort_values(GRADE_CODE, grades)
+        level = None
+        if designation:
+            key = value_key(designation)
+            rows = await LookupRepository.list_values(
+                session, STAFF_GRADE_DESCRIPTION, include_inactive=True
+            )
+            level = next((r.grade_level for r in rows if r.value_key == key), None)
+        return level, grades_for_level(level, grades)
 
     @staticmethod
     async def sync_grades(

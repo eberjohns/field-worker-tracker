@@ -1,7 +1,7 @@
 import React from "react";
 import { useAuth } from "../../context/AuthContext";
-import { lookupLoaded, useLookup } from "../../features/lookups/useLookup";
-import { LIST_LABELS, selectOptions, type ListKey } from "../../features/lookups/lookupUtils";
+import { lookupLoaded, useDesignationGrades, useLookup } from "../../features/lookups/useLookup";
+import { gradeLevelRange, LIST_LABELS, selectOptions, type ListKey } from "../../features/lookups/lookupUtils";
 
 interface Props {
   listKey: ListKey;
@@ -12,6 +12,11 @@ interface Props {
   placeholder?: string;
   inputClassName?: string;
   id?: string;
+  /**
+   * Grade codes only: the designation chosen on the same form. A designation mapped to a grade
+   * level offers that level and the adjacent ones (client feedback, 22 Dec 2026).
+   */
+  designation?: string | null;
 }
 
 /**
@@ -29,11 +34,18 @@ export const LookupSelect: React.FC<Props> = ({
   placeholder,
   inputClassName = "w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none",
   id,
+  designation,
 }) => {
   const { token } = useAuth();
-  const values = useLookup(listKey, token);
-  const options = selectOptions(listKey, values, value, lookupLoaded(listKey));
-  return (
+  const all = useLookup(listKey, token);
+  const byDesignation = listKey === "grade_code" && designation !== undefined;
+  // The hook always runs (rules of hooks); its result is used only for a grade with a designation.
+  const mapped = useDesignationGrades(byDesignation ? designation : null, token);
+  const filtered = byDesignation && mapped?.filtered ? mapped : null;
+  const values = filtered ? filtered.grade_codes : all;
+  // The current value stays selectable; outside the designation's grades it is not "not in list".
+  const options = selectOptions(listKey, values, value, lookupLoaded(listKey) && !filtered);
+  const select = (
     <select
       id={id}
       required={required}
@@ -49,5 +61,14 @@ export const LookupSelect: React.FC<Props> = ({
         </option>
       ))}
     </select>
+  );
+  if (!filtered) return select;
+  return (
+    <div>
+      {select}
+      <p className="mt-1 text-[11px] text-slate-500" data-testid="grade-by-designation">
+        {designation} is {filtered.grade_level}: showing {gradeLevelRange(filtered.grade_codes)}.
+      </p>
+    </div>
   );
 };

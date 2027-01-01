@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.103.0] - 2027-01-02
+
+### Added
+- **Grade codes filtered by designation** (release 2; client feedback of 22 Dec, "Grade code mapping": "if Team Leader is mapped to G3, the dropdown should display only G2, G3 and G4").
+  - The Admin maps a designation to a grade level in Settings › Managed Lists (*Grade level*).
+  - The Grade Code dropdowns (new employee, the employee's profile details, a job item's planned grade) then offer that level and the adjacent ones, with a line saying so. Adjacent means the next existing level below and above (G14 → G11, G14, G16).
+  - A designation with no level offers every grade, as before, and a record's current grade stays selectable.
+  - API: `GET /lookups/grade_code/for-designation`, `PUT /lookups/staff_grade_description/{id}/grade-level` (Admin, 422 `UNKNOWN_GRADE_LEVEL`), `grade_level` on staff type rows. Migration `0042_designation_grade_level` (a nullable column; nothing backfilled).
+- Tests: `test_designation_grades.py` (the rule and the API), lookup unit tests, the Playwright `grade-by-designation.spec.ts`.
+
 ## [1.102.0] - 2027-01-02
 
 ### Changed
