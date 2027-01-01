@@ -194,3 +194,7 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.111.0** | 2027-01-01 | `docs/release-2-notes` | `9fddae8` | New branch 'docs/release-2-notes' |
 | **v1.112.0** | 2027-01-01 | `fix/yearly-purge` | `350f894` | New branch 'fix/yearly-purge' |
 | **v1.113.0** | 2027-01-01 | `perf/archive-streaming` | `37abacb` | New branch 'perf/archive-streaming' |
+| **v1.114.0** | 2027-01-01 | `fix/web-token-refresh` | `db6b23b` | New branch 'fix/web-token-refresh' |
+| **v1.114.1** | 2027-01-01 | `fix/web-token-refresh` | `44f02b4` | Commit on 'fix/web-token-refresh' |
+| **v1.114.2** | 2027-01-01 | `fix/web-token-refresh` | `889189e` | Commit on 'fix/web-token-refresh' |
+| **v1.114.3** | 2027-01-01 | `fix/web-token-refresh` | `bc30c4f` | Commit on 'fix/web-token-refresh' |

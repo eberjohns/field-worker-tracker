@@ -58,7 +58,7 @@ The scope and role rules in `02-roles-and-permissions.md` apply to every screen:
 ## 3. Screens
 
 ### 3.1 Auth
-Login with username (the Tally ID; `ADMIN001` for the Admin) and password. New, imported and reset accounts sign in with the company default password (DEC-74) and must change it at first login; an Admin can reset a password (back to the default) or unlock a locked account (DEC-53, DEC-66). There are no invite or reset emails (DEC-62). Session expiry returns to login with the return URL.
+Login with username (the Tally ID; `ADMIN001` for the Admin) and password. New, imported and reset accounts sign in with the company default password (DEC-74) and must change it at first login; an Admin can reset a password (back to the default) or unlock a locked account (DEC-53, DEC-66). There are no invite or reset emails (DEC-62). **The session (FE-4):** the access token lasts 60 minutes; the web renews it through the httpOnly refresh cookie (30 days, DEC-83) about 2 minutes before it expires, and again when a call is answered 401, then sends that call once more, so the page and any unsaved form stay. One renewal at a time, across tabs, sent as `keepalive` so leaving the page doesn't cut it off after the server rotated the cookie, and tried once more after 1.5 s when refused (the next page may have raced it) (`web/src/api/sessionRefresh.ts`). Only when the renewal fails (the 30 days are over, or the user signed out or was revoked) does the web go to `/login?next=<the page>`, and signing in returns there (same-site paths only).
 
 ### 3.2 Overview (`/`)
 Role-aware widgets (derived or cached, never editable):
