@@ -11,6 +11,18 @@ export interface LookupValue {
   source: string;
   version: number | null;
   created_at?: string | null;
+  /** Designations only: the grade level it maps to, e.g. "G3" (client feedback, 22 Dec 2026). */
+  grade_level?: string | null;
+}
+
+/** The grade levels the active grade codes have, in order: ["G1", "G2", ..., "G16"]. */
+export function gradeLevels(codes: readonly string[]): string[] {
+  const nums = new Set<number>();
+  for (const c of codes) {
+    const m = /^G(\d{1,2})/.exec(c);
+    if (m) nums.add(Number(m[1]));
+  }
+  return [...nums].sort((a, b) => a - b).map((n) => `G${n}`);
 }
 
 export const LIST_LABELS: Record<ListKey, string> = {
@@ -192,4 +204,11 @@ export function deactivateLines(u: LookupUsage): string[] {
   );
   lines.push("Once retired it can't be chosen for new records. Filters still list it as \"(retired)\".");
   return lines;
+}
+
+/** "G2–G4" for the levels a designation's grades span; "" when there are none. */
+export function gradeLevelRange(codes: readonly string[]): string {
+  const levels = [...new Set(codes.map((c) => /^G(\d{1,2})/.exec(c)?.[1]).filter(Boolean))].map(Number).sort((a, b) => a - b);
+  if (levels.length === 0) return "";
+  return levels.length === 1 ? `G${levels[0]}` : `G${levels[0]}–G${levels[levels.length - 1]}`;
 }

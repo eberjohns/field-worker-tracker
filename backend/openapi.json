@@ -6252,6 +6252,144 @@
         }
       }
     },
+    "/api/v1/lookups/grade_code/for-designation": {
+      "get": {
+        "tags": [
+          "lookups"
+        ],
+        "summary": "Grades For Designation",
+        "description": "The active grade codes to offer for a designation (client feedback, 22 Dec 2026): its\ngrade level and the adjacent ones, e.g. Team Leader -> G3 offers G2, G3 and G4. A designation\nwith no level (or none given) offers every active grade.",
+        "operationId": "grades_for_designation_api_v1_lookups_grade_code_for_designation_get",
+        "parameters": [
+          {
+            "name": "designation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A staff grade description",
+              "title": "Designation"
+            },
+            "description": "A staff grade description"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignationGrades"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lookups/staff_grade_description/{value_id}/grade-level": {
+      "put": {
+        "tags": [
+          "lookups"
+        ],
+        "summary": "Set Designation Grade Level",
+        "description": "Map a designation to a grade level, or clear it (Admin, Settings > Managed Lists).\n422 ``UNKNOWN_GRADE_LEVEL`` when no active grade code has that level.",
+        "operationId": "set_designation_grade_level_api_v1_lookups_staff_grade_description__value_id__grade_level_put",
+        "parameters": [
+          {
+            "name": "value_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Value Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeLevelUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupValueRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lookups/{list_key}": {
       "get": {
         "tags": [
@@ -22546,6 +22684,48 @@
         ],
         "title": "DefaultPasswordUpdate"
       },
+      "DesignationGrades": {
+        "properties": {
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "grade_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Level"
+          },
+          "grade_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Grade Codes"
+          },
+          "filtered": {
+            "type": "boolean",
+            "title": "Filtered",
+            "description": "True when the designation has a grade level",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "DesignationGrades",
+        "description": "The grade codes a designation offers: its level and the adjacent ones, or every grade."
+      },
       "DeviceStatusRead": {
         "properties": {
           "device_id": {
@@ -24715,6 +24895,32 @@
           "reason"
         ],
         "title": "GradeChangeRequest"
+      },
+      "GradeLevelUpdate": {
+        "properties": {
+          "grade_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Level"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "GradeLevelUpdate",
+        "description": "Map a designation to a grade level (e.g. ``G3``), or clear it with null."
       },
       "GroupCreate": {
         "properties": {
@@ -27278,6 +27484,17 @@
               }
             ],
             "title": "Created At"
+          },
+          "grade_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Level"
           }
         },
         "type": "object",

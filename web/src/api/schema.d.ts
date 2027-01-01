@@ -1518,6 +1518,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lookups/grade_code/for-designation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Grades For Designation
+         * @description The active grade codes to offer for a designation (client feedback, 22 Dec 2026): its
+         *     grade level and the adjacent ones, e.g. Team Leader -> G3 offers G2, G3 and G4. A designation
+         *     with no level (or none given) offers every active grade.
+         */
+        get: operations["grades_for_designation_api_v1_lookups_grade_code_for_designation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lookups/staff_grade_description/{value_id}/grade-level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Designation Grade Level
+         * @description Map a designation to a grade level, or clear it (Admin, Settings > Managed Lists).
+         *     422 ``UNKNOWN_GRADE_LEVEL`` when no active grade code has that level.
+         */
+        put: operations["set_designation_grade_level_api_v1_lookups_staff_grade_description__value_id__grade_level_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lookups/{list_key}": {
         parameters: {
             query?: never;
@@ -6283,6 +6326,24 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * DesignationGrades
+         * @description The grade codes a designation offers: its level and the adjacent ones, or every grade.
+         */
+        DesignationGrades: {
+            /** Designation */
+            designation?: string | null;
+            /** Grade Level */
+            grade_level?: string | null;
+            /** Grade Codes */
+            grade_codes?: string[];
+            /**
+             * Filtered
+             * @description True when the designation has a grade level
+             * @default false
+             */
+            filtered: boolean;
+        };
         /** DeviceStatusRead */
         DeviceStatusRead: {
             /**
@@ -7033,6 +7094,16 @@ export interface components {
             effective_from: string;
             /** Reason */
             reason: string;
+        };
+        /**
+         * GradeLevelUpdate
+         * @description Map a designation to a grade level (e.g. ``G3``), or clear it with null.
+         */
+        GradeLevelUpdate: {
+            /** Grade Level */
+            grade_level?: string | null;
+            /** Version */
+            version: number;
         };
         /**
          * GroupCreate
@@ -8089,6 +8160,8 @@ export interface components {
             version?: number | null;
             /** Created At */
             created_at?: string | null;
+            /** Grade Level */
+            grade_level?: string | null;
         };
         /** LookupValueUpdate */
         LookupValueUpdate: {
@@ -15326,6 +15399,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimeRuleResolveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grades_for_designation_api_v1_lookups_grade_code_for_designation_get: {
+        parameters: {
+            query?: {
+                /** @description A staff grade description */
+                designation?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignationGrades"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_designation_grade_level_api_v1_lookups_staff_grade_description__value_id__grade_level_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                value_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GradeLevelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupValueRead"];
                 };
             };
             /** @description Validation Error */

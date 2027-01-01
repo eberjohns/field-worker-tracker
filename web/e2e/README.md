@@ -10,6 +10,7 @@ Plan item 0.4 (owner, 22 Dec 2026). The web app driven in a real browser (Chromi
 | `employees.spec.ts` | The Admin adds a worker (Add Employee) and finds them by Tally ID |
 | `attendance.spec.ts` | The engineer opens *Needs Review*, picks a day in their own crew chain that is over (scheduled end plus grace), and approves it with a comment, then sees the decision with the approver's name, designation and comment; a day still running shows *Can be decided from …* with Approve and Reject disabled (release 1) |
 | `payroll.spec.ts` | The Admin generates last month's draft (a background job), then approves it (type APPROVE) |
+| `grade-by-designation.spec.ts` | Admin maps Team Leader to G3 in Managed Lists; the new-employee Grade Code dropdown then offers only G2–G4 grades, with its line; the mapping is cleared (release 2) |
 | `accommodation-status.spec.ts` | One with residents has Deactivate off. Admin creates an empty accommodation and deactivates it: it leaves Active, the page says how many are hidden, Deactivated lists it with its badge, All shows both, and Reactivate brings it back to Active (release 1) |
 | `employees.spec.ts` (join date) | The new-employee form's Join Date is required; the test fills it before creating the employee |
 | `employee-search.spec.ts` | The Employees search box is wide (over 60% of the page), finds a person from the list by Tally ID, shows a *Clear search* button that empties it and keeps focus, and Esc clears it (release 1) |

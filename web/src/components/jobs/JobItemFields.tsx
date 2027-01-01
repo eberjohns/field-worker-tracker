@@ -89,6 +89,7 @@ export const JobItemFields: React.FC<JobItemFieldsProps> = ({
           <LookupSelect
             id={`${idPrefix}-grade`}
             listKey="grade_code"
+            designation={draft.staff_grade_description || null}
             required
             value={draft.planned_grade_code}
             onChange={(v) => onChange({ planned_grade_code: v })}

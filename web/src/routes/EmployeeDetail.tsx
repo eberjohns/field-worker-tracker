@@ -2420,6 +2420,7 @@ export const EmployeeDetail: React.FC = () => {
               </label>
               <LookupSelect
                 listKey="grade_code"
+                designation={detailDesig || null}
                 value={detailGrade}
                 onChange={setDetailGrade}
                 placeholder="None / Unassigned"

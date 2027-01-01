@@ -104,3 +104,39 @@ export function useFilterOptions(
   }, [listKey, source, token, worksiteId]);
   return options;
 }
+
+export interface DesignationGrades {
+  designation: string | null;
+  grade_level: string | null;
+  grade_codes: string[];
+  filtered: boolean;
+}
+
+/**
+ * The grade codes to offer for a designation (client feedback, 22 Dec 2026): its grade level and
+ * the adjacent ones, e.g. Team Leader -> G3 offers G2, G3 and G4. Null until loaded; a designation
+ * with no level comes back unfiltered (every active grade).
+ */
+export function useDesignationGrades(
+  designation: string | null | undefined,
+  token: string | null | undefined,
+): DesignationGrades | null {
+  const [result, setResult] = useState<DesignationGrades | null>(null);
+  useEffect(() => {
+    let live = true;
+    setResult(null);
+    const qs = designation ? `?designation=${encodeURIComponent(designation)}` : "";
+    fetch(`/api/v1/lookups/grade_code/for-designation${qs}`, { headers: authHeaders(token) })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: DesignationGrades | null) => {
+        if (live) setResult(data);
+      })
+      .catch(() => {
+        if (live) setResult(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [designation, token]);
+  return result;
+}

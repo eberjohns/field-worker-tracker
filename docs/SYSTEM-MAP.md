@@ -55,7 +55,7 @@ The details live elsewhere; this page points to them:
 |---|---|---|
 | `identity` | accounts, sign-in, sessions, lockout, the company default password | `users`, `user_sessions`, `company_default_password` |
 | `org` | employees and their history, reporting lines, documents, accommodations (camps), groups, zones, phones, future-dated changes, country moves | `employees`, `employee_reporting_lines`, `employee_attribute_history`, `employee_grade_history`, `employee_documents`, `pending_profile_changes`, `registered_devices`, `accommodations`, `groups`, `zones` |
-| `lookups` | managed lists (staff types, grade codes, designations…) | `lookup_values` |
+| `lookups` | managed lists (staff types, grade codes, designations…); a designation's grade level filters grade dropdowns (`rules/grades.py` `grades_for_level`) | `lookup_values` |
 | `settings` | company settings per country (effective-dated), public holidays, time rules, consent notices, map usage | `company_setting_values`, `public_holidays`, `time_rules`, `time_rule_worksites`, `consent_policies`, `map_usage_counters` |
 | `jobs` | worksites, job items, their occurrences, worksite supervisors | `worksites`, `job_items`, `job_occurrences`, `worksite_supervisors` |
 | `scheduling` | Base Planner templates, standing assignments, scheduled work (the day plan), leave, reassignments, the approvals inbox, access scope | `base_roster_templates`, `base_roster_entries`, `standing_assignments`, `scheduled_work`, `leave_requests`, `reassignment_requests` |

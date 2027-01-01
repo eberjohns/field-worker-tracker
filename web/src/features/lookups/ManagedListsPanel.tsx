@@ -3,11 +3,12 @@ import { EmptyState, problemFromBody, useDialogs } from "../../ui";
 import { ListChecks } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { AddLookupValueForm } from "../../components/lookups/AddLookupValueForm";
-import { refreshLookup } from "./useLookup";
+import { refreshLookup, useLookup } from "./useLookup";
 import {
   LIST_LABELS,
   canManageLists,
   deactivateLines,
+  gradeLevels,
   type ListKey,
   type LookupUsage,
   type LookupValue,
@@ -49,6 +50,31 @@ export const ManagedListsPanel: React.FC = () => {
   }, [listKey, token]);
 
   const canEdit = canManageLists(user?.role) && listKey === "staff_grade_description";
+  const isDesignations = listKey === "staff_grade_description";
+  const levels = gradeLevels(useLookup("grade_code", token));
+
+  // Map a designation to a grade level (client feedback, 22 Dec 2026): its grade dropdowns then
+  // offer that level and the adjacent ones.
+  const setLevel = async (row: LookupValue, level: string) => {
+    if (!row.id || row.version === null) return;
+    setBusyId(row.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/lookups/staff_grade_description/${row.id}/grade-level`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ grade_level: level || null, version: row.version }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(problemFromBody(res.status, body, "Update failed.").message);
+      setNotice(level ? `${row.value} is now ${level}: its grade dropdowns offer ${level} and the adjacent grades.` : `${row.value} offers every grade again.`);
+      await load();
+    } catch (e: any) {
+      setError(e.message || "Update failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -145,6 +171,13 @@ export const ManagedListsPanel: React.FC = () => {
         <span className="font-semibold text-slate-700">Deactivate means retired:</span> it can&apos;t be chosen for
         new records; existing records keep it. Filters still list a retired value, marked &quot;(retired)&quot;.
       </p>
+      {isDesignations && (
+        <p className="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+          <span className="font-semibold">Grade level:</span> map a designation to its grade (for example Team Leader
+          to G3) and its Grade Code dropdowns offer only that grade and the adjacent ones (G2, G3 and G4). Without a
+          level, every grade is offered.
+        </p>
+      )}
 
       {canEdit && (
         <div className="max-w-md">
@@ -166,6 +199,7 @@ export const ManagedListsPanel: React.FC = () => {
           <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider">
             <tr>
               <th className="px-3 py-2 text-left">Value</th>
+              {isDesignations && <th className="px-3 py-2 text-left">Grade level</th>}
               <th className="px-3 py-2 text-left">Source</th>
               <th className="px-3 py-2 text-left">Status</th>
               {canEdit && <th className="px-3 py-2 text-right">Action</th>}
@@ -175,6 +209,28 @@ export const ManagedListsPanel: React.FC = () => {
             {rows.map((r) => (
               <tr key={`${r.id ?? "in-use"}-${r.value}`} className={r.is_active ? "" : "text-slate-400"}>
                 <td className={`px-3 py-2 ${listKey === "grade_code" ? "font-mono" : ""}`}>{r.value}</td>
+                {isDesignations && (
+                  <td className="px-3 py-2">
+                    {canEdit && r.id ? (
+                      <select
+                        aria-label={`Grade level for ${r.value}`}
+                        value={r.grade_level ?? ""}
+                        disabled={busyId === r.id}
+                        onChange={(e) => void setLevel(r, e.target.value)}
+                        className="border border-slate-300 rounded px-2 py-1 font-mono bg-white"
+                      >
+                        <option value="">Any grade</option>
+                        {[...new Set([...levels, ...(r.grade_level ? [r.grade_level] : [])])].map((lv) => (
+                          <option key={lv} value={lv}>
+                            {lv}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="font-mono">{r.grade_level ?? "Any"}</span>
+                    )}
+                  </td>
+                )}
                 <td className="px-3 py-2">{SOURCE_LABEL[r.source] ?? r.source}</td>
                 <td className="px-3 py-2">{r.is_active ? "Active" : "Retired"}</td>
                 {canEdit && (
@@ -195,7 +251,7 @@ export const ManagedListsPanel: React.FC = () => {
             ))}
             {rows.length === 0 && !error && (
               <tr>
-                <td colSpan={canEdit ? 4 : 3}>
+                <td colSpan={(canEdit ? 4 : 3) + (isDesignations ? 1 : 0)}>
                   <EmptyState compact title="No values yet." />
                 </td>
               </tr>

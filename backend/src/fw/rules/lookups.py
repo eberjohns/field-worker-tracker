@@ -56,6 +56,29 @@ SEED_STAFF_TYPES: frozenset[str] = frozenset(
 )
 
 
+# Grade level of each seed designation (owner confirmation, 2 Jan 2027, from the grade titles in
+# the salary revisions). Its grade dropdowns offer that level and the adjacent ones; the Admin can
+# change any of them in Settings > Managed Lists. Migration 0042 keeps its own copy.
+SEED_GRADE_LEVELS: dict[str, str] = {
+    "Gardener Helper": "G1",
+    "Gardener - Hand Watering": "G1",
+    "Gardener Expert": "G2",
+    "Irrigation Technician": "G2",
+    "Palm Tree Technician": "G2",
+    "Team Leader": "G3",
+    "Foreman Without DL": "G5",
+    "Supervisor": "G5",
+    "Foreman With DL": "G6",
+    "Superintendent": "G7",
+    "Admin": "G11",
+    "Irrigation Engineer": "G16",
+    "Landscaping Engineer": "G16",
+    "HSE Engineer": "G16",
+    "Commercial - QS": "G16",
+    "Project Manager": "G20",
+}
+
+
 def is_list_key(list_key: str) -> bool:
     return list_key in LIST_KEYS
 
