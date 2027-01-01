@@ -145,7 +145,7 @@ Since v1.108.0 every country the system supports is a row of the **`countries` t
 | `code` | AE | SA | stored on employees, worksites, public holidays, salary revisions, payroll runs, time rules and country-scoped settings. Never changes |
 | `name` / `short_name` | United Arab Emirates / UAE | Saudi Arabia | every country picker and label on the web |
 | `currency_code` | AED | SAR | salary, payslips and payroll amounts; the `currency` setting of a new country |
-| `currency_symbol` | AED | SAR | shown next to amounts (the currency code until the Admin sets one) |
+| `currency_symbol` | AED | SAR | labels every amount on the web in that currency (v1.109.0; the currency code until the Admin sets one). Exports and payroll runs keep the currency code |
 | `time_zone` | Asia/Dubai | Asia/Riyadh | each country's "today", day close at its own midnight, event times |
 | `weekly_off_day` | SUNDAY | FRIDAY | anyone without their own weekly off; the `default_weekly_off_day` setting of a new country |
 | `map_bounds` | 51.0–56.6 E, 22.4–26.4 N | 34.4–55.8 E, 16.2–32.3 N | the boundary checks (`SWAPPED_AXES`, `OUTSIDE_COUNTRY`) on the server and in the web editor; empty: no check |
@@ -172,7 +172,7 @@ The API reloads the list after every change; the worker at the start of every pa
   - **the planner assignments import:** a row warning.
 
 ### 5.3 Adding, editing and deactivating a country (Admin)
-`POST /api/v1/countries` and `PATCH /api/v1/countries/{code}` (the Settings › Countries page comes in the next step).
+**Settings › Countries** (Admin; doc 10), on `POST /api/v1/countries` and `PATCH /api/v1/countries/{code}`.
 - **Add:** code (two letters), name, short name, currency code and symbol, time zone (IANA), weekly off, map area (optional), and **the country to copy from**. The new country starts with **every company setting** of that country (same values and dates) and its **company and drivers time rules**; its own currency and weekly off replace the copied ones. Worksite and employee time rules, public holidays and salary revisions aren't copied: they belong to the other country's sites, people and calendar.
 - **Edit:** name, short name, currency symbol, weekly off, map area and order any time. The **currency code and time zone** only while no employee, worksite or payroll run uses the country (`409 COUNTRY_IN_USE`): changing them would change past pay and past days. The code never changes.
 - **Deactivate:** refused for AE (the default country) and while active employees or worksites use it (`409 COUNTRY_IN_USE` with the counts). Reactivating is always allowed.

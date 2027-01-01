@@ -228,7 +228,7 @@ The life of a working day, from setup to the archive. Each step names its code, 
 - **A worker whose country differs from the worksite's** gets a warning, never a block (DEC-73).
 - **`DEPLOYMENT_COUNTRY`** (setting, default `AE`) is only a default: `/health`, a report filter default, the import default, lockout's home country, and the scheduled jobs view.
 - **Payroll rules per country:** every payroll money rule is a company setting read with the run's (or the worker's) country: overtime divisor and multipliers, HR overhead, provisions, gratuity days (`gratuity_days_per_year`), leave salary divisor (`leave_salary_divisor`), shortfall rules, paid leave types, currency. Checked 3 Jan 2027: gratuity, leave salary and the salary list's HR overhead were fixed numbers until v1.107.0.
-- **To be done in release 2:** the Settings › Countries page, and the currency symbol wherever money is shown (PROJECT-STATUS §3).
+- **Settings › Countries** (`web/src/features/countries/CountriesPanel.tsx`, Admin) edits the list; every amount on the web is labelled with its currency's symbol (`features/format/money.ts` `formatMoney` → `symbolForCurrency`).
 
 ## 4. Where to change what
 | To change… | Start in |
