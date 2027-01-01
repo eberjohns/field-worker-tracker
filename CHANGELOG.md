@@ -1,6 +1,19 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.105.0] - 2027-01-03
+
+### Changed
+- **Role and designation combinations** (release 2; client feedback of 22 Dec, "Restrict incompatible role and designation combinations by automatically disabling irrelevant options"; owner, 2 Jan 2027, DEC-94).
+  - **Designated Driver** only for Workers, Supervisors and Superintendents. On the new-employee form it is disabled for an Engineer; in the profile's details *Yes* is disabled. The API and the import refuse it (`DRIVER_NOT_FOR_ROLE`).
+  - **Designations by role:** Settings › Managed Lists has a *Roles* column; the new-employee *Trade / Designation* dropdown lists only the designations for the chosen role, and changing the role clears one that no longer fits. The API and the import refuse other pairs (`DESIGNATION_NOT_FOR_ROLE`). A designation with no roles fits every role.
+  - Existing employees are checked only when their role, designation or driver flag changes.
+- Migration `0043_designation_roles`: `lookup_values.roles`, with the owner's defaults for the seed designations.
+
+### Added
+- `PUT /lookups/staff_grade_description/{id}/roles` (Admin, audited `LOOKUP_VALUE_ROLES`).
+- Tests: `test_role_fit.py`, the Playwright `role-designation.spec.ts`, unit tests for the web rules.
+
 ## [1.104.0] - 2027-01-03
 
 ### Changed

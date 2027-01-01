@@ -1,9 +1,9 @@
 {
-  "version": "1.104.0",
+  "version": "1.105.0",
   "major": 1,
-  "minor": 104,
+  "minor": 105,
   "patch": 0,
-  "last_branch": "feat/accommodation-optional",
-  "last_commit": "5e6b12f",
-  "updated_at": "2027-01-01T16:13:53.498331+00:00"
+  "last_branch": "feat/role-designation-rules",
+  "last_commit": "25c9c2c",
+  "updated_at": "2027-01-01T16:43:40.847854+00:00"
 }

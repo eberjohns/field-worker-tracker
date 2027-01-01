@@ -6390,6 +6390,76 @@
         }
       }
     },
+    "/api/v1/lookups/staff_grade_description/{value_id}/roles": {
+      "put": {
+        "tags": [
+          "lookups"
+        ],
+        "summary": "Set Designation Roles",
+        "description": "Set the roles a designation fits, or [] for every role (Admin, Settings > Managed Lists;\nowner, 2 Jan 2027). The new-employee form lists a designation only for its roles, and the API\nand the import refuse other pairs. 422 ``INVALID_ROLE`` for an unknown role.",
+        "operationId": "set_designation_roles_api_v1_lookups_staff_grade_description__value_id__roles_put",
+        "parameters": [
+          {
+            "name": "value_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Value Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignationRolesUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupValueRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lookups/{list_key}": {
       "get": {
         "tags": [
@@ -22726,6 +22796,28 @@
         "title": "DesignationGrades",
         "description": "The grade codes a designation offers: its level and the adjacent ones, or every grade."
       },
+      "DesignationRolesUpdate": {
+        "properties": {
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Roles"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "DesignationRolesUpdate",
+        "description": "The roles a designation fits (WORKER, SUPERVISOR, SUPERINTENDENT, ENGINEER); empty: all."
+      },
       "DeviceStatusRead": {
         "properties": {
           "device_id": {
@@ -27500,6 +27592,13 @@
               }
             ],
             "title": "Grade Level"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles"
           }
         },
         "type": "object",

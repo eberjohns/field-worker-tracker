@@ -31,6 +31,8 @@ import {
 import { useFilterOptions } from "../features/lookups/useLookup";
 import { filterOptionLabel } from "../features/lookups/lookupUtils";
 import { LookupSelect } from "../components/lookups/LookupSelect";
+import { canBeDriver, designationFits } from "../features/lookups/lookupUtils";
+import { lookupRows } from "../features/lookups/useLookup";
 import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SearchField, SkeletonTable, useToast, dates } from "../ui";
 import { COUNTRIES, DEFAULT_COUNTRY } from "../features/countries";
 
@@ -1804,8 +1806,19 @@ export const Employees: React.FC = () => {
                   <select
                     value={createFormData.role}
                     onChange={(e) => {
-                      // The trade stays as picked: every role chooses from the managed list.
-                      setCreateFormData({ ...createFormData, role: e.target.value });
+                      // A designation or driver flag the new role doesn't fit is cleared
+                      // (owner, 2 Jan 2027).
+                      const role = e.target.value;
+                      const desig = lookupRows("staff_grade_description").find(
+                        (r) => r.value === createFormData.staff_grade_description,
+                      );
+                      setCreateFormData({
+                        ...createFormData,
+                        role,
+                        staff_grade_description:
+                          desig && !designationFits(role, desig.roles) ? "" : createFormData.staff_grade_description,
+                        is_driver: canBeDriver(role) ? createFormData.is_driver : false,
+                      });
                     }}
                     className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
@@ -1839,7 +1852,9 @@ export const Employees: React.FC = () => {
                     Trade / Designation
                   </label>
                   <LookupSelect
+                    id="create-designation"
                     listKey="staff_grade_description"
+                    role={createFormData.role}
                     value={createFormData.staff_grade_description}
                     onChange={(v) =>
                       setCreateFormData({ ...createFormData, staff_grade_description: v })
@@ -2050,10 +2065,16 @@ export const Employees: React.FC = () => {
               </div>
   
               <div className="pt-1">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
+                <label
+                  className={`flex items-center gap-2 text-xs font-medium ${
+                    canBeDriver(createFormData.role) ? "cursor-pointer text-slate-700" : "cursor-not-allowed text-slate-400"
+                  }`}
+                >
                   <input
                     type="checkbox"
+                    data-testid="create-is-driver"
                     checked={createFormData.is_driver}
+                    disabled={!canBeDriver(createFormData.role)}
                     onChange={(e) =>
                       setCreateFormData({ ...createFormData, is_driver: e.target.checked })
                     }
@@ -2061,6 +2082,9 @@ export const Employees: React.FC = () => {
                   />
                   <span>Designated Driver (eligible for site transport runs)</span>
                 </label>
+                {!canBeDriver(createFormData.role) && (
+                  <p className="mt-1 text-[11px] text-slate-500">An Engineer can't be a designated driver.</p>
+                )}
               </div>
   
               {/* Optional Initial Salary Structure Setup */}

@@ -13,6 +13,21 @@ export interface LookupValue {
   created_at?: string | null;
   /** Designations only: the grade level it maps to, e.g. "G3" (client feedback, 22 Dec 2026). */
   grade_level?: string | null;
+  /** Designations only: the roles it fits (owner, 2 Jan 2027); empty: every role. */
+  roles?: string[];
+}
+
+/** Employee roles, in the order the forms list them. */
+export const EMPLOYEE_ROLES = ["WORKER", "SUPERVISOR", "SUPERINTENDENT", "ENGINEER"] as const;
+
+/** Designated Driver: Workers, Supervisors and Superintendents only (owner, 2 Jan 2027). */
+export function canBeDriver(role: string | null | undefined): boolean {
+  return ["WORKER", "SUPERVISOR", "SUPERINTENDENT"].includes((role ?? "").toUpperCase());
+}
+
+/** A designation fits a role when it lists it, or lists no roles (owner, 2 Jan 2027). */
+export function designationFits(role: string | null | undefined, roles: readonly string[] | null | undefined): boolean {
+  return !roles || roles.length === 0 || roles.includes((role ?? "").toUpperCase());
 }
 
 /** The grade levels the active grade codes have, in order: ["G1", "G2", ..., "G16"]. */

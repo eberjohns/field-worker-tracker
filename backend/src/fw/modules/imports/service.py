@@ -111,6 +111,14 @@ from fw.rules.lookups import (
     value_key,
 )
 from fw.rules.payroll import compute_next_payroll_month_start
+from fw.rules.role_fit import (
+    DESIGNATION_NOT_FOR_ROLE,
+    DRIVER_NOT_FOR_ROLE,
+    can_be_driver,
+    designation_fits,
+    resulting_value,
+    role_label,
+)
 from fw.rules.scheduling.leave import normalize_paid_leave_types
 from fw.rules.settings_visibility import (
     RETIRED_SETTING_KEYS,
@@ -1228,6 +1236,58 @@ class ImportService:
                                 "field": "join_date",
                                 "code": "JOIN_DATE_REQUIRED",
                                 "message": jd_problem,
+                            }
+                        )
+                        row_status = "ERROR"
+
+                    # Role fit (owner, 2 Jan 2027): a driver flag and a designation the role
+                    # doesn't fit are refused. On an existing employee only what changes is checked.
+                    fit_emp = existing_employees.get(tally_id)
+                    is_new = fit_emp is None
+                    fit_role, role_changed = resulting_value(
+                        normalized_dict["role"], fit_emp.role if fit_emp else None, is_new
+                    )
+                    fit_sgd, sgd_changed = resulting_value(
+                        normalized_dict["staff_grade_description"],
+                        fit_emp.staff_grade_description if fit_emp else None,
+                        is_new,
+                    )
+                    fit_driver, driver_changed = resulting_value(
+                        normalized_dict["is_driver"],
+                        fit_emp.is_driver if fit_emp else False,
+                        is_new,
+                    )
+                    if (
+                        (role_changed or driver_changed)
+                        and fit_driver
+                        and not can_be_driver(fit_role)
+                    ):
+                        row_codes.append(DRIVER_NOT_FOR_ROLE)
+                        row_messages.append(
+                            {
+                                "field": "is_driver",
+                                "code": DRIVER_NOT_FOR_ROLE,
+                                "message": f"A {role_label(fit_role)} can't be a designated driver.",
+                            }
+                        )
+                        row_status = "ERROR"
+                    sgd_row = staff_rows.get(value_key(str(fit_sgd or "")))
+                    if (
+                        (role_changed or sgd_changed)
+                        and fit_sgd
+                        and sgd_row is not None
+                        and not designation_fits(fit_role, sgd_row.roles)
+                    ):
+                        row_codes.append(DESIGNATION_NOT_FOR_ROLE)
+                        row_messages.append(
+                            {
+                                "field": "staff_grade_description",
+                                "code": DESIGNATION_NOT_FOR_ROLE,
+                                "message": (
+                                    f"{sgd_row.value} is not a designation for a "
+                                    f"{role_label(fit_role)} (it is for: "
+                                    f"{', '.join(r.title() for r in sgd_row.roles or [])})."
+                                ),
                             }
                         )
                         row_status = "ERROR"

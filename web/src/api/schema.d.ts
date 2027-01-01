@@ -1561,6 +1561,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lookups/staff_grade_description/{value_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Designation Roles
+         * @description Set the roles a designation fits, or [] for every role (Admin, Settings > Managed Lists;
+         *     owner, 2 Jan 2027). The new-employee form lists a designation only for its roles, and the API
+         *     and the import refuse other pairs. 422 ``INVALID_ROLE`` for an unknown role.
+         */
+        put: operations["set_designation_roles_api_v1_lookups_staff_grade_description__value_id__roles_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lookups/{list_key}": {
         parameters: {
             query?: never;
@@ -6344,6 +6366,16 @@ export interface components {
              */
             filtered: boolean;
         };
+        /**
+         * DesignationRolesUpdate
+         * @description The roles a designation fits (WORKER, SUPERVISOR, SUPERINTENDENT, ENGINEER); empty: all.
+         */
+        DesignationRolesUpdate: {
+            /** Roles */
+            roles?: string[];
+            /** Version */
+            version: number;
+        };
         /** DeviceStatusRead */
         DeviceStatusRead: {
             /**
@@ -8167,6 +8199,8 @@ export interface components {
             created_at?: string | null;
             /** Grade Level */
             grade_level?: string | null;
+            /** Roles */
+            roles?: string[];
         };
         /** LookupValueUpdate */
         LookupValueUpdate: {
@@ -15465,6 +15499,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GradeLevelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupValueRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_designation_roles_api_v1_lookups_staff_grade_description__value_id__roles_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                value_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignationRolesUpdate"];
             };
         };
         responses: {

@@ -89,6 +89,7 @@ The life of a working day, from setup to the archive. Each step names its code, 
   - `rules/password.py`: passwords (DEC-72, DEC-74);
   - `rules/imports/`: import checks (DEC-51, DEC-65);
   - `rules/payroll/salary.py`: salary rows (DEC-06).
+- **Role fit:** Designated Driver only for Workers, Supervisors and Superintendents; a designation only for the roles it lists (`lookup_values.roles`, Settings › Managed Lists; none: every role). Rule in `rules/role_fit.py`; checked in the `org` service (create, edit, profile details, a due change) and the import; the web form filters the designation dropdown and disables the driver option (DEC-94).
 - **Accommodation:** a new Worker needs an answer, a camp or self accommodation (`rules/accommodation.py`; `org` service 422 `ACCOMMODATION_CHOICE_REQUIRED`; import `SELF`); other roles may be left without one (owner, 2 Jan 2027). Self is stored as no accommodation.
 - **Joining:** the join date is required for a new employee (form, `POST /employees`, import `JOIN_DATE_REQUIRED`) and can't be cleared (`org` service, 422 `JOIN_DATE_REQUIRED`); an older employee without one is paid the whole month and listed in the payroll draft's issues (`NO_JOIN_DATE`, `payroll` service `get_run_issues`; owner, 22 Dec 2026).
 - **Leaving:** deactivation with a last working day (`employment_end_date`), DEC-90. A country move or correction is in `org/country_history.py` and `payroll/country_correction.py` (DEC-86, DEC-87).

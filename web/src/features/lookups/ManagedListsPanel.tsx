@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { AddLookupValueForm } from "../../components/lookups/AddLookupValueForm";
 import { refreshLookup, useLookup } from "./useLookup";
 import {
+  EMPLOYEE_ROLES,
   LIST_LABELS,
   canManageLists,
   deactivateLines,
@@ -13,6 +14,9 @@ import {
   type LookupUsage,
   type LookupValue,
 } from "./lookupUtils";
+
+/** "SUPERINTENDENT" -> "Superintendent". */
+const roleName = (role: string) => role.charAt(0) + role.slice(1).toLowerCase();
 
 const SOURCE_LABEL: Record<string, string> = {
   SEED: "Seed / existing data",
@@ -69,6 +73,33 @@ export const ManagedListsPanel: React.FC = () => {
       if (!res.ok) throw new Error(problemFromBody(res.status, body, "Update failed.").message);
       setNotice(level ? `${row.value} is now ${level}: its grade dropdowns offer ${level} and the adjacent grades.` : `${row.value} offers every grade again.`);
       await load();
+    } catch (e: any) {
+      setError(e.message || "Update failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // The roles a designation fits (owner, 2 Jan 2027): the new-employee form lists it only for them.
+  const setRoles = async (row: LookupValue, roles: string[]) => {
+    if (!row.id || row.version === null) return;
+    setBusyId(row.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/lookups/staff_grade_description/${row.id}/roles`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ roles, version: row.version }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(problemFromBody(res.status, body, "Update failed.").message);
+      setNotice(
+        roles.length
+          ? `${row.value} is now for: ${roles.map(roleName).join(", ")}.`
+          : `${row.value} is offered for every role again.`,
+      );
+      await load();
+      await refreshLookup("staff_grade_description", token);
     } catch (e: any) {
       setError(e.message || "Update failed.");
     } finally {
@@ -175,7 +206,9 @@ export const ManagedListsPanel: React.FC = () => {
         <p className="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
           <span className="font-semibold">Grade level:</span> map a designation to its grade (for example Team Leader
           to G3) and its Grade Code dropdowns offer only that grade and the adjacent ones (G2, G3 and G4). Without a
-          level, every grade is offered.
+          level, every grade is offered. <span className="font-semibold">Roles:</span> tick the roles a designation is
+          for; the new-employee form lists it only for them, and the API and the import refuse other pairs. None
+          ticked: every role.
         </p>
       )}
 
@@ -200,6 +233,7 @@ export const ManagedListsPanel: React.FC = () => {
             <tr>
               <th className="px-3 py-2 text-left">Value</th>
               {isDesignations && <th className="px-3 py-2 text-left">Grade level</th>}
+              {isDesignations && <th className="px-3 py-2 text-left">Roles</th>}
               <th className="px-3 py-2 text-left">Source</th>
               <th className="px-3 py-2 text-left">Status</th>
               {canEdit && <th className="px-3 py-2 text-right">Action</th>}
@@ -228,6 +262,38 @@ export const ManagedListsPanel: React.FC = () => {
                       </select>
                     ) : (
                       <span className="font-mono">{r.grade_level ?? "Any"}</span>
+                    )}
+                  </td>
+                )}
+                {isDesignations && (
+                  <td className="px-3 py-2" data-testid={`roles-${r.value}`}>
+                    {canEdit && r.id ? (
+                      <div className="flex flex-wrap gap-x-3 gap-y-1">
+                        {EMPLOYEE_ROLES.map((role) => {
+                          const current = r.roles ?? [];
+                          return (
+                            <label key={role} className="inline-flex items-center gap-1 whitespace-nowrap">
+                              <input
+                                type="checkbox"
+                                aria-label={`${roleName(role)} for ${r.value}`}
+                                checked={current.includes(role)}
+                                disabled={busyId === r.id}
+                                onChange={(e) =>
+                                  void setRoles(
+                                    r,
+                                    EMPLOYEE_ROLES.filter((x) =>
+                                      x === role ? e.target.checked : current.includes(x),
+                                    ),
+                                  )
+                                }
+                              />
+                              {roleName(role)}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <span>{r.roles?.length ? r.roles.map(roleName).join(", ") : "Every role"}</span>
                     )}
                   </td>
                 )}
