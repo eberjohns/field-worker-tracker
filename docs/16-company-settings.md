@@ -37,8 +37,8 @@ When resolving a setting for a worker, worksite, or process:
 | `provision_uniform` | decimal | `30.00` | currency/mo | Global | GIVEN_BY_CLIENT | Monthly uniform, safety gear, and PPE allocation provision per employee. |
 | `provision_accommodation` | decimal | `550.00` | currency/mo | Global | GIVEN_BY_CLIENT | Monthly base camp housing and camp facility provision per accommodated employee. |
 | `provision_medical` | decimal | `65.00` | currency/mo | Global | GIVEN_BY_CLIENT | Monthly mandatory health insurance and medical services provision per employee. |
-| `gratuity_days_per_year` | integer | `30` | days | Global | GIVEN_BY_CLIENT | Statutory end-of-service gratuity entitlement days credited per completed year of service. |
-| `leave_salary_divisor` | integer | `12` | months | Global | GIVEN_BY_CLIENT | Annual leave salary provision divisor across payroll months. |
+| `gratuity_days_per_year` | integer | `30` | days | Global, per country | GIVEN_BY_CLIENT | Statutory end-of-service gratuity entitlement days credited per completed year of service. Gratuity = basic / 365 × this. Read by payroll, the salary list, salary revisions and the job budget (before v1.107.0 they used a fixed 30). |
+| `leave_salary_divisor` | integer | `12` | months | Global, per country | GIVEN_BY_CLIENT | Annual leave salary provision divisor across payroll months. Leave salary = basic / this (before v1.107.0 a fixed 12). |
 | `default_salary_revision_code` | string | `(none)` | code | Country | PROPOSED_DEFAULT | Default salary revision code used to look up grade hourly rates for worksites that have not specified an explicit revision code. **Not seeded.** When unset, budgets use the worksite's revision code, else the country's latest active revision. |
 
 ---

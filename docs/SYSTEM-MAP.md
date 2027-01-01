@@ -223,7 +223,8 @@ The life of a working day, from setup to the archive. Each step names its code, 
 - **History:** `org/country_history.py` (`CountryTimeline`) answers "which country was this worker in on that day". Past days keep their country after a move (DEC-86) or a correction (DEC-87).
 - **A worker whose country differs from the worksite's** gets a warning, never a block (DEC-73).
 - **`DEPLOYMENT_COUNTRY`** (setting, default `AE`) is only a default: `/health`, a report filter default, the import default, lockout's home country, and the scheduled jobs view.
-- **To be reviewed in release 2:** Settings › Countries, and checking no payroll rule is hard-coded per country (PROJECT-STATUS §3).
+- **Payroll rules per country:** every payroll money rule is a company setting read with the run's (or the worker's) country: overtime divisor and multipliers, HR overhead, provisions, gratuity days (`gratuity_days_per_year`), leave salary divisor (`leave_salary_divisor`), shortfall rules, paid leave types, currency. Checked 3 Jan 2027: gratuity, leave salary and the salary list's HR overhead were fixed numbers until v1.107.0.
+- **To be done in release 2:** Settings › Countries (add, edit, deactivate a country; PROJECT-STATUS §3).
 
 ## 4. Where to change what
 | To change… | Start in |

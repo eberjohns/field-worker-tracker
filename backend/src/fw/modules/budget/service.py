@@ -64,6 +64,8 @@ _PAYROLL_PROVISION_KEYS = (
 _SETTING_KEYS = [
     "hr_overhead_rate",
     "standard_ot_divisor_hours",
+    "gratuity_days_per_year",
+    "leave_salary_divisor",
     "budget_only_staff_types",
     "default_salary_revision_code",
     *_PAYROLL_PROVISION_KEYS,
@@ -302,15 +304,23 @@ def _plan_site(
     money_ok = with_money
 
     # Rate settings per month (and check they exist).
-    month_settings: dict[date, tuple[Decimal, Decimal] | None] = {}
+    month_settings: dict[date, tuple[Decimal, Decimal, Decimal, Decimal] | None] = {}
     if with_money:
         for m_from, _m_to in months:
             oh = ctx.decimal_setting("hr_overhead_rate", site.country, m_from)
             div = ctx.decimal_setting("standard_ot_divisor_hours", site.country, m_from)
+            grat = ctx.decimal_setting("gratuity_days_per_year", site.country, m_from)
+            ldiv = ctx.decimal_setting("leave_salary_divisor", site.country, m_from)
             missing = (
                 "hr_overhead_rate"
                 if oh is None
-                else ("standard_ot_divisor_hours" if div is None or div <= 0 else None)
+                else "standard_ot_divisor_hours"
+                if div is None or div <= 0
+                else "gratuity_days_per_year"
+                if grat is None
+                else "leave_salary_divisor"
+                if ldiv is None or ldiv <= 0
+                else None
             )
             if missing:
                 if strict:
@@ -328,8 +338,9 @@ def _plan_site(
                         )
                     )
             else:
-                assert oh is not None and div is not None
-                month_settings[m_from] = (oh, div)
+                assert oh is not None and div is not None and grat is not None
+                assert ldiv is not None
+                month_settings[m_from] = (oh, div, grat, ldiv)
 
     rate_cache: dict[tuple[str, date], Decimal] = {}
 
@@ -339,7 +350,7 @@ def _plan_site(
             return None
         key = (grade, m_from)
         if key not in rate_cache:
-            rate_cache[key] = grade_hourly_rate(_grade_line(lines[grade]), st[0], st[1])
+            rate_cache[key] = grade_hourly_rate(_grade_line(lines[grade]), *st)
         return rate_cache[key]
 
     results: list[_ItemResult] = []

@@ -21,6 +21,10 @@ DEFAULT_OT_DIVISOR = Decimal("208")
 DEFAULT_OT1_MULTIPLIER = Decimal("1.25")
 DEFAULT_OT2_MULTIPLIER = Decimal("1.50")
 DEFAULT_HR_OH_RATE = Decimal("0.05")
+# The seeded values of the settings ``gratuity_days_per_year`` and ``leave_salary_divisor``
+# (per country). Payroll, the salary list and the budget pass the country's settings.
+DEFAULT_GRATUITY_DAYS_PER_YEAR = Decimal("30")
+DEFAULT_LEAVE_SALARY_DIVISOR = Decimal("12")
 
 
 def round_money(val: Decimal | int | float | str) -> Decimal:
@@ -44,18 +48,26 @@ def calculate_hourly_ot_rate(
     return round_money(rate)
 
 
-def calculate_gratuity(basic_salary: Decimal | int | float | str) -> Decimal:
-    """Calculate monthly gratuity provision: basic / 365 * 30."""
+def calculate_gratuity(
+    basic_salary: Decimal | int | float | str,
+    days_per_year: Decimal | int | str = DEFAULT_GRATUITY_DAYS_PER_YEAR,
+) -> Decimal:
+    """Monthly gratuity provision: basic / 365 * ``gratuity_days_per_year`` (30 by default)."""
     b = Decimal(str(basic_salary))
-    val = (b / Decimal("365")) * Decimal("30")
+    val = (b / Decimal("365")) * Decimal(str(days_per_year))
     return round_money(val)
 
 
-def calculate_leave_salary(basic_salary: Decimal | int | float | str) -> Decimal:
-    """Calculate monthly leave salary provision: basic / 12."""
+def calculate_leave_salary(
+    basic_salary: Decimal | int | float | str,
+    divisor: Decimal | int | str = DEFAULT_LEAVE_SALARY_DIVISOR,
+) -> Decimal:
+    """Monthly leave salary provision: basic / ``leave_salary_divisor`` (12 by default)."""
     b = Decimal(str(basic_salary))
-    val = b / Decimal("12")
-    return round_money(val)
+    d = Decimal(str(divisor))
+    if d <= 0:
+        raise ValueError("leave_salary_divisor must be greater than 0.")
+    return round_money(b / d)
 
 
 def calculate_provisions(
