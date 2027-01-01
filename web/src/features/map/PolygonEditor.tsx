@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { judgeDevicePosition } from "./myLocation";
+import { useOutsideLocationsAllowed } from "./testingLocations";
 import {
   TerraDraw,
   TerraDrawPolygonMode,
@@ -50,6 +51,7 @@ export const PolygonEditor: React.FC<PolygonEditorProps> = ({
   const [showPasteModal, setShowPasteModal] = useState<boolean>(false);
   const [pasteInput, setPasteInput] = useState<string>("");
   const [locating, setLocating] = useState<boolean>(false);
+  const testingLocations = useOutsideLocationsAllowed();
 
   const handleLocateMe = () => {
     if (!navigator.geolocation) {
@@ -63,7 +65,7 @@ export const PolygonEditor: React.FC<PolygonEditorProps> = ({
         const { longitude, latitude, accuracy } = pos.coords;
         // A computer without GPS reports a guess from its internet connection (owner, 7 Dec
         // 2026: "London"): only move to a precise place inside a country we cover.
-        const verdict = judgeDevicePosition(longitude, latitude, accuracy);
+        const verdict = judgeDevicePosition(longitude, latitude, accuracy, testingLocations);
         if (!verdict.ok) {
           toast.warning("Location not used", verdict.reason);
           return;
@@ -363,7 +365,18 @@ export const PolygonEditor: React.FC<PolygonEditorProps> = ({
   };
 
   return (
-    <div className={`space-y-2.5 ${className}`}>
+    <div className={`space-y-2.5 ${className}`} data-testid="polygon-editor">
+      {testingLocations && (
+        <div
+          className="px-3.5 py-2 rounded-lg text-xs border bg-amber-50 border-amber-200 text-amber-900"
+          data-testid="testing-locations-banner"
+          role="status"
+        >
+          <span className="font-semibold">Testing mode:</span> places outside the operating countries are allowed (Settings
+          › Company Settings, <span className="font-mono">allow_outside_locations_for_testing</span>). Turn it off before
+          drawing real boundaries.
+        </div>
+      )}
       {/* Visual Step-by-Step Helper Banner */}
       <div
         className={`px-3.5 py-2 rounded-lg text-xs flex items-center justify-between border transition ${

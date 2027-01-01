@@ -17,6 +17,8 @@ DEFAULT_COMPANY_SETTINGS: list[tuple[str, str | None, Any, str | None]] = [
     # copies every setting from a chosen country instead (DEC-96).
     *[("currency", c.code, c.currency, None) for c in SEED_COUNTRIES],
     *[("default_weekly_off_day", c.code, c.default_weekly_off_day, None) for c in SEED_COUNTRIES],
+    # Testing outside the countries (client feedback 22 Dec 2026, owner 3 Jan 2027): off.
+    ("allow_outside_locations_for_testing", None, False, None),
     ("standard_ot_divisor_hours", None, 208, "h"),
     ("ot1_multiplier", None, 1.25, "x"),
     ("ot2_multiplier", None, 1.5, "x"),
