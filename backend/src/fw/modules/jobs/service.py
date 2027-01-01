@@ -53,7 +53,7 @@ from fw.modules.jobs.schemas import (
 )
 from fw.modules.lookups import LookupService
 from fw.modules.org import Accommodation, Employee, Group, Zone
-from fw.modules.settings import SettingsService, TimeRule
+from fw.modules.settings import SettingsService, TimeRule, outside_locations_allowed
 from fw.rules.geo_bounds import (
     OUTSIDE_MESSAGE,
     SWAPPED_MESSAGE,
@@ -1394,6 +1394,7 @@ class JobsService:
         actor_role: str | None = None,
     ) -> BoundaryImportResponse:
         """Bulk import boundaries with graceful row-level error reporting."""
+        allow_outside = await outside_locations_allowed(session)
         updated_count = 0
         skipped_count = 0
         errors: list[BoundaryImportError] = []
@@ -1452,7 +1453,10 @@ class JobsService:
                         actor_role=actor_role,
                     )
                     updated_count += 1
-                    if boundary_country_issue(geojson_dict, ws.country) == "OUTSIDE_COUNTRY":
+                    if (
+                        not allow_outside
+                        and boundary_country_issue(geojson_dict, ws.country) == "OUTSIDE_COUNTRY"
+                    ):
                         warnings.append(
                             BoundaryImportError(
                                 row=idx,
@@ -1497,7 +1501,7 @@ class JobsService:
                     )
                     updated_count += 1
                     issue = boundary_issue_any_country(geojson_dict)
-                    if issue == "OUTSIDE_COUNTRY":
+                    if issue == "OUTSIDE_COUNTRY" and not allow_outside:
                         warnings.append(
                             BoundaryImportError(
                                 row=idx,

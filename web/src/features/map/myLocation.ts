@@ -12,11 +12,20 @@ export type LocationVerdict = { ok: true } | { ok: false; reason: string };
 
 const inside = (lng: number, lat: number, b: readonly number[]) => lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3];
 
-export function judgeDevicePosition(lng: number, lat: number, accuracyM: number | null | undefined): LocationVerdict {
+/**
+ * `allowOutside`: the company setting `allow_outside_locations_for_testing` is on (client
+ * feedback 22 Dec 2026): any place is fine, only a rough position is still refused.
+ */
+export function judgeDevicePosition(
+  lng: number,
+  lat: number,
+  accuracyM: number | null | undefined,
+  allowOutside = false,
+): LocationVerdict {
   const countries = activeCountries();
   const covered = countries.map((c) => c.shortName).join(" or ");
   const boxed = countries.filter((c) => c.mapBounds);
-  if (boxed.length && !boxed.some((c) => c.mapBounds && inside(lng, lat, c.mapBounds))) {
+  if (!allowOutside && boxed.length && !boxed.some((c) => c.mapBounds && inside(lng, lat, c.mapBounds))) {
     return {
       ok: false,
       reason: `Your device reported a place outside ${covered}. On a computer without GPS that is usually a guess from the internet connection. Search for the place instead.`,

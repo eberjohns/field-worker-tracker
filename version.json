@@ -1,9 +1,9 @@
 {
-  "version": "1.109.0",
+  "version": "1.110.0",
   "major": 1,
-  "minor": 109,
+  "minor": 110,
   "patch": 0,
-  "last_branch": "feat/countries-settings-page",
-  "last_commit": "6bc7cc7",
-  "updated_at": "2027-01-01T18:23:21.773558+00:00"
+  "last_branch": "feat/testing-locations",
+  "last_commit": "61283e3",
+  "updated_at": "2027-01-01T18:53:53.517694+00:00"
 }

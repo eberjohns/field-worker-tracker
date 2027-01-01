@@ -152,6 +152,20 @@ def require_complete_default_rule(rule: Any) -> None:
         )
 
 
+TESTING_LOCATIONS_KEY = "allow_outside_locations_for_testing"
+"""Company setting (global, off by default; client feedback 22 Dec 2026, owner 3 Jan 2027):
+a place outside every country's map area is fine, for testing from elsewhere. My Location on
+the boundary editor works anywhere and boundaries outside the country get no warning. Swapped
+longitude and latitude are still refused."""
+
+
+async def outside_locations_allowed(session: AsyncSession) -> bool:
+    value = await SettingsService.get_setting(session, TESTING_LOCATIONS_KEY, None, None, False)
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("true", "1", "yes")
+
+
 class SettingsService:
     @staticmethod
     async def get_setting(

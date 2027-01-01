@@ -70,7 +70,13 @@ from fw.modules.payroll.schemas import EmployeeSalaryCreate
 from fw.modules.scheduling import LeaveRequest
 from fw.modules.scheduling.events import LeaveApprovedEvent
 from fw.modules.scheduling.materialise import RosterMaterialiser
-from fw.modules.settings import CompanySettingValue, PublicHoliday, SettingsService, TimeRule
+from fw.modules.settings import (
+    CompanySettingValue,
+    PublicHoliday,
+    SettingsService,
+    TimeRule,
+    outside_locations_allowed,
+)
 from fw.rules.accommodation import (
     ACCOMMODATION_CHOICE_REQUIRED,
     SELF_ACCOMMODATION,
@@ -396,8 +402,10 @@ def _flag_boundary_country(
     row_codes: list[str],
     row_messages: list[dict[str, Any]],
     row_status: str,
+    allow_outside: bool = False,
 ) -> str:
-    """Swapped longitude/latitude is an error; points outside the country are a warning.
+    """Swapped longitude/latitude is an error; points outside the country are a warning, or
+    nothing while ``allow_outside_locations_for_testing`` is on.
 
     ``country`` None (accommodations, which have no country): any covered country will do.
     """
@@ -406,7 +414,7 @@ def _flag_boundary_country(
     issue = (
         boundary_country_issue(polygon, country) if country else boundary_issue_any_country(polygon)
     )
-    if issue is None:
+    if issue is None or (issue == "OUTSIDE_COUNTRY" and allow_outside):
         return row_status
     message = (SWAPPED_MESSAGE if issue == "SWAPPED_AXES" else OUTSIDE_MESSAGE).format(
         country=country or any_country_label()
@@ -546,6 +554,7 @@ class ImportService:
         """
         file_hash = hashlib.sha256(file_bytes).hexdigest()
         wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
+        allow_outside = await outside_locations_allowed(session)
 
         selected_set: set[str] | None = set(selected_sheets) if selected_sheets else None
         if selected_set is not None:
@@ -1119,7 +1128,12 @@ class ImportService:
                             normalized_dict["boundary_polygon"]["value"] = parsed_poly
                             # Accommodations have no country (one server for every country).
                             row_status = _flag_boundary_country(
-                                parsed_poly, None, row_codes, row_messages, row_status
+                                parsed_poly,
+                                None,
+                                row_codes,
+                                row_messages,
+                                row_status,
+                                allow_outside,
                             )
 
                     if acc_code in existing_accommodations:
@@ -1845,6 +1859,7 @@ class ImportService:
                                 row_codes,
                                 row_messages,
                                 row_status,
+                                allow_outside,
                             )
 
                     if job_num and job_num in existing_worksites:

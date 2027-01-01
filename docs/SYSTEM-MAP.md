@@ -120,7 +120,7 @@ The life of a working day, from setup to the archive. Each step names its code, 
   2. enriches the events against the planned worksites' and camps' boundaries (`events/enrichment.py`, PostGIS);
   3. **recalculates the day** (2.5);
   4. closes pending visits that a late upload confirmed.
-- **Rules:** `rules/attendance/verdicts.py` handles clock tampering (DEC-14), and `rules/geo_bounds.py` the country map areas.
+- **Rules:** `rules/attendance/verdicts.py` handles clock tampering (DEC-14), and `rules/geo_bounds.py` the country map areas. The setting `allow_outside_locations_for_testing` (DEC-97, off) silences the outside-country warning: `settings.outside_locations_allowed`, read by `jobs.import_boundaries` and the master import's `_flag_boundary_country`; on the web, `features/map/testingLocations.ts` for My Location and the *Testing mode* banner.
 
 ### 2.5 Attendance calculation
 - **Code:** `AttendanceService.recalculate_day` (`attendance/service.py`). The **engine** is `rules/attendance/engine.py`, with:

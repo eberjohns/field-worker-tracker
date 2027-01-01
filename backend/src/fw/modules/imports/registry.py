@@ -1329,6 +1329,15 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "description": "Break longer or shorter than planned by more than this: explanation needed (owner, 2 Jan 2027)",
             },
             {
+                "setting_key": "allow_outside_locations_for_testing",
+                "value": "false",
+                "unit": None,
+                "country": None,
+                "effective_from": "2026-01-01",
+                "status": "GIVEN_BY_CLIENT",
+                "description": "Testing only: true lets My Location and boundaries be outside the UAE and Saudi Arabia without a warning (client feedback 22 Dec 2026). Keep false in normal use",
+            },
+            {
                 "setting_key": "shortfall_grace_applies",
                 "value": "true",
                 "unit": None,

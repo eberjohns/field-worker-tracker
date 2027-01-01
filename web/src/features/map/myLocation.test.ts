@@ -18,3 +18,10 @@ test("a rough position inside the country is refused too", () => {
   assert.equal(r.ok, false);
   assert.match(!r.ok ? r.reason : "", /15 km/);
 });
+
+test("the testing setting lets a precise place outside the countries through", () => {
+  assert.deepEqual(judgeDevicePosition(76.27, 9.93, 30, true), { ok: true });
+  const rough = judgeDevicePosition(76.27, 9.93, 25000, true);
+  assert.equal(rough.ok, false);
+  assert.match(!rough.ok ? rough.reason : "", /25 km/);
+});

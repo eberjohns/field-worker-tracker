@@ -40,14 +40,18 @@ from fw.modules.settings.schemas import (
     WinningFieldSourceRead,
 )
 from fw.modules.settings.service import (
+    TESTING_LOCATIONS_KEY,
     SettingsService,
     country_time_rules,
     load_default_times,
+    outside_locations_allowed,
     resolve_worker_day,
     time_rule_definitions,
 )
 
 __all__ = [
+    "TESTING_LOCATIONS_KEY",
+    "outside_locations_allowed",
     "CountriesService",
     "Country",
     "CountryChange",

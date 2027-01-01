@@ -1,6 +1,19 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.110.0] - 2027-01-03
+
+### Added
+- **A testing option for locations outside the UAE and Saudi Arabia** (release 2; client feedback 22 Dec 2026; owner 3 Jan 2027, DEC-97). New global company setting `allow_outside_locations_for_testing`, **off** by default (migration 0046). Turned on in Settings › Company Settings:
+  - **My Location** on the boundary editor works anywhere (a position rougher than 2 km is still refused);
+  - a boundary outside the country gets **no `OUTSIDE_COUNTRY` warning** in the boundary import and the master import;
+  - the boundary editor shows an amber **Testing mode** banner so nobody draws real boundaries by mistake.
+  - Swapped longitude/latitude is still refused. The phones aren't changed.
+
+### Tests
+- `test_testing_locations.py`: the setting is seeded off; an outside boundary warns when off and not when on.
+- Playwright `testing-locations.spec.ts` (shot 74): the banner appears while the setting is on. Web unit tests for My Location and the setting.
+
 ## [1.109.0] - 2027-01-03
 
 ### Added
