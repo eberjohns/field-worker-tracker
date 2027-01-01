@@ -1,6 +1,17 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.107.0] - 2027-01-03
+
+### Fixed
+- **Payroll rules per country** (release 2, Settings › Countries step 1; the owner's brief: "First check no payroll rule is hard-coded per country; make any that are into settings").
+  - Gratuity (basic / 365 × 30) and leave salary (basic / 12) used fixed numbers, although the settings `gratuity_days_per_year` and `leave_salary_divisor` exist. Payroll drafts, the salary list, salary revision lines and the job budget now read the country's values. A missing one stops the calculation with `SETTING_MISSING`, like the other money settings (DEC-58).
+  - The salary list's HR overhead used a fixed 5%; it now reads `hr_overhead_rate` for the worker's country.
+  - With the seeded values (30, 12, 5%) every amount is the same as before.
+
+### Added
+- Tests: `test_provision_bases.py`.
+
 ## [1.106.2] - 2027-01-03
 
 ### Added

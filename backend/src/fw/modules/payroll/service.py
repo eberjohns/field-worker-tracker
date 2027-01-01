@@ -937,6 +937,22 @@ class PayrollSalaryService:
 
         items: list[SalaryStructureListItem] = []
         prov_cache: dict[str, Decimal] = {}
+        bases_cache: dict[str, tuple[Decimal, Decimal, Decimal]] = {}
+
+        async def get_bases(cntry: str, as_of_d: date) -> tuple[Decimal, Decimal, Decimal]:
+            """The country's gratuity days, leave salary divisor and HR overhead rate (they
+            were fixed at 30, 12 and 5% on this list)."""
+            if cntry not in bases_cache:
+                bases_cache[cntry] = (
+                    await _required_decimal_setting(
+                        session, "gratuity_days_per_year", cntry, as_of_d
+                    ),
+                    await _required_decimal_setting(
+                        session, "leave_salary_divisor", cntry, as_of_d
+                    ),
+                    await _required_decimal_setting(session, "hr_overhead_rate", cntry, as_of_d),
+                )
+            return bases_cache[cntry]
 
         async def get_prov_sum(cntry: str, as_of_d: date) -> Decimal:
             if cntry in prov_cache:
@@ -981,12 +997,13 @@ class PayrollSalaryService:
                     telephone_allowance=salary.telephone_allowance,
                     housing_transport_allowance=salary.housing_transport_allowance,
                 )
-                grat = calculate_gratuity(salary.basic_salary)
-                leave_sal = calculate_leave_salary(salary.basic_salary)
+                grat_days, leave_div, oh_rate = await get_bases(emp.country, today)
+                grat = calculate_gratuity(salary.basic_salary, grat_days)
+                leave_sal = calculate_leave_salary(salary.basic_salary, leave_div)
                 prov_sum = await get_prov_sum(emp.country, today)
                 per_month_prov = calculate_per_month_provision(prov_sum, grat, leave_sal)
                 staff_cost = calculate_total_staff_cost(portion, per_month_prov)
-                hr_oh_val = calculate_hr_overhead(staff_cost)
+                hr_oh_val = calculate_hr_overhead(staff_cost, oh_rate)
                 final_val = calculate_final_total_staff_cost(staff_cost, hr_oh_val)
 
                 items.append(
@@ -1435,6 +1452,13 @@ class PayrollService:
         hr_oh_rate = await _required_decimal_setting(
             session, "hr_overhead_rate", payload.country, payload.period_end
         )
+        # Gratuity and leave salary bases, per country (they were fixed at 30 and 12).
+        gratuity_days = await _required_decimal_setting(
+            session, "gratuity_days_per_year", payload.country, payload.period_end
+        )
+        leave_divisor = await _required_decimal_setting(
+            session, "leave_salary_divisor", payload.country, payload.period_end
+        )
 
         # Seeded keys (migration 0003, Company_Settings); no hard-coded fallback.
         visa_prov = await _required_decimal_setting(
@@ -1810,8 +1834,12 @@ class PayrollService:
             # zero costs, gets no job cost allocation and stays out of the run's totals until a
             # salary exists and the draft is recalculated.
             # Prorated like the fixed pay for a joiner or leaver (DEC-90).
-            gratuity = prorated(calculate_gratuity(basic_sal), days_employed, days_in_month)
-            leave_salary = prorated(calculate_leave_salary(basic_sal), days_employed, days_in_month)
+            gratuity = prorated(
+                calculate_gratuity(basic_sal, gratuity_days), days_employed, days_in_month
+            )
+            leave_salary = prorated(
+                calculate_leave_salary(basic_sal, leave_divisor), days_employed, days_in_month
+            )
             record_provisions = (
                 prorated(company_provisions, days_employed, days_in_month)
                 if salary
@@ -2752,6 +2780,12 @@ class PayrollService:
         divisor = await _required_decimal_setting(
             session, "standard_ot_divisor_hours", rev.country, as_of
         )
+        grat_days = await _required_decimal_setting(
+            session, "gratuity_days_per_year", rev.country, as_of
+        )
+        leave_div = await _required_decimal_setting(
+            session, "leave_salary_divisor", rev.country, as_of
+        )
         lines_read: list[SalaryRevisionLineRead] = []
         for line in rev.lines:
             g_line = GradeLine(
@@ -2768,9 +2802,9 @@ class PayrollService:
                 accommodation_provision=line.accommodation_provision,
                 transportation_provision=line.transportation_provision or Decimal("0.00"),
             )
-            salary_portion = grade_monthly_cost(g_line, hr_oh).salary_portion
+            salary_portion = grade_monthly_cost(g_line, hr_oh, grat_days, leave_div).salary_portion
             provisions_sum = g_line.provisions_total
-            hourly_cost = grade_hourly_rate(g_line, hr_oh, divisor)
+            hourly_cost = grade_hourly_rate(g_line, hr_oh, divisor, grat_days, leave_div)
 
             lines_read.append(
                 SalaryRevisionLineRead(

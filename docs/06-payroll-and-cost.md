@@ -19,8 +19,8 @@ salary_portion = basic + special_allowance + fixed_ot + bonus + telephone_allowa
 
 ## 3. Monthly formulas (per worker, per month)
 ```
-gratuity        = basic / 365 * 30                             # client confirmed formula (basic / 365 * 30)
-leave_salary    = basic / 12                                   # client confirmed formula (basic / 12)
+gratuity        = basic / 365 * gratuity_days_per_year         # client confirmed formula (basic / 365 * 30); setting per country, 30
+leave_salary    = basic / leave_salary_divisor                 # client confirmed formula (basic / 12); setting per country, 12
 provisions      = visa + air_ticket + uniform + accommodation + medical        # company settings
 per_month_provision = provisions + gratuity + leave_salary
 hourly_rate_ot1 = basic / 208 * 1.25          # divisor and multipliers from settings
@@ -80,7 +80,7 @@ Each approved `payroll_record` stores everything used: salary version, standard 
 **Budget** (per contract, for display): from the **salary revision file** and the job items:
 ```
 monthly_cost(grade)      = revision line: salary portion + the line's six provisions
-                           + gratuity (basic / 365 * 30) + leave salary (basic / 12)
+                           + gratuity (basic / 365 * `gratuity_days_per_year`) + leave salary (basic / `leave_salary_divisor`)
 planned_hourly_cost(grade) = monthly_cost * (1 + HR OH) / standard_ot_divisor_hours (208)     # DEC-59
 item_cost(period)        = man-hours of the item in the period * planned_hourly_cost(item.planned_grade)
 contract_budget          = sum over contract years, pro-rated by day   # manual override on the worksite wins

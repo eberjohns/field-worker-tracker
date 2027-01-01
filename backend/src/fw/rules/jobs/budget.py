@@ -18,6 +18,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from fw.rules.jobs.frequency import calculate_expected_activities_per_year
 from fw.rules.payroll.formulas import (
+    DEFAULT_GRATUITY_DAYS_PER_YEAR,
+    DEFAULT_LEAVE_SALARY_DIVISOR,
     calculate_final_total_staff_cost,
     calculate_gratuity,
     calculate_hr_overhead,
@@ -79,7 +81,12 @@ class GradeMonthlyCost:
     final_cost: Decimal
 
 
-def grade_monthly_cost(line: GradeLine, hr_overhead_rate: Decimal) -> GradeMonthlyCost:
+def grade_monthly_cost(
+    line: GradeLine,
+    hr_overhead_rate: Decimal,
+    gratuity_days_per_year: Decimal = DEFAULT_GRATUITY_DAYS_PER_YEAR,
+    leave_salary_divisor: Decimal = DEFAULT_LEAVE_SALARY_DIVISOR,
+) -> GradeMonthlyCost:
     """Monthly cost of one person of this grade, built exactly like payroll's final_cost
     (no overtime, no shortfall), but with the revision line's own provisions."""
     portion = calculate_salary_portion(
@@ -90,8 +97,8 @@ def grade_monthly_cost(line: GradeLine, hr_overhead_rate: Decimal) -> GradeMonth
         telephone_allowance=line.telephone_allowance,
         housing_transport_allowance=line.housing_transport_allowance,
     )
-    gratuity = calculate_gratuity(line.basic_salary)
-    leave_salary = calculate_leave_salary(line.basic_salary)
+    gratuity = calculate_gratuity(line.basic_salary, gratuity_days_per_year)
+    leave_salary = calculate_leave_salary(line.basic_salary, leave_salary_divisor)
     per_month_prov = calculate_per_month_provision(line.provisions_total, gratuity, leave_salary)
     staff_cost = calculate_total_staff_cost(portion, per_month_prov)
     hr_oh = calculate_hr_overhead(staff_cost, _d(hr_overhead_rate))
@@ -107,13 +114,19 @@ def grade_monthly_cost(line: GradeLine, hr_overhead_rate: Decimal) -> GradeMonth
 
 
 def grade_hourly_rate(
-    line: GradeLine, hr_overhead_rate: Decimal, divisor_hours: Decimal
+    line: GradeLine,
+    hr_overhead_rate: Decimal,
+    divisor_hours: Decimal,
+    gratuity_days_per_year: Decimal = DEFAULT_GRATUITY_DAYS_PER_YEAR,
+    leave_salary_divisor: Decimal = DEFAULT_LEAVE_SALARY_DIVISOR,
 ) -> Decimal:
     """Hourly rate = monthly final cost / standard_ot_divisor_hours (4 decimals)."""
     div = _d(divisor_hours)
     if div <= 0:
         raise ValueError("standard_ot_divisor_hours must be greater than 0.")
-    final = grade_monthly_cost(line, hr_overhead_rate).final_cost
+    final = grade_monthly_cost(
+        line, hr_overhead_rate, gratuity_days_per_year, leave_salary_divisor
+    ).final_cost
     return (final / div).quantize(_RATE_Q, rounding=ROUND_HALF_UP)
 
 
