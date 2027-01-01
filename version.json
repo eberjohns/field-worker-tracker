@@ -1,9 +1,9 @@
 {
-  "version": "1.114.0",
+  "version": "1.114.1",
   "major": 1,
   "minor": 114,
-  "patch": 0,
+  "patch": 1,
   "last_branch": "fix/web-token-refresh",
-  "last_commit": "db6b23b",
-  "updated_at": "2027-01-01T20:16:42.381034+00:00"
+  "last_commit": "44f02b4",
+  "updated_at": "2027-01-01T20:29:41.048680+00:00"
 }

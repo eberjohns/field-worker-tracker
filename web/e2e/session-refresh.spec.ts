@@ -20,6 +20,7 @@ async function signIn(page: Page): Promise<void> {
 test("session: an expired access token is renewed and the page keeps working", async ({ page }) => {
   await page.goto("/login");
   await signIn(page);
+  await settle(page); // the landing page's calls are done before the token is swapped
 
   // The token the server now refuses, as after an hour; the refresh cookie is still valid.
   await page.evaluate(() => localStorage.setItem("fwt_token", "expired.token.value"));
@@ -51,4 +52,22 @@ test("session: when it can't be renewed, signing in returns to the page", async 
   await shot(page, "76-session-ended-login");
   await signIn(page);
   await expect(page).toHaveURL(/\/employees\?status=active$/);
+});
+
+test("session: a renewal cut off by leaving the page doesn't sign the user out", async ({ page }) => {
+  await page.goto("/login");
+  await signIn(page);
+  await settle(page);
+
+  // A call meets the refused token and starts a renewal; the user leaves the page at once.
+  await page.evaluate(() => {
+    localStorage.setItem("fwt_token", "expired.token.value");
+    void fetch("/api/v1/alerts", { headers: { Authorization: "Bearer expired.token.value" } });
+  });
+  await page.waitForRequest((req) => req.url().includes("/api/v1/auth/refresh"));
+  await page.goto("/employees");
+  await settle(page);
+
+  await expect(page).toHaveURL(/\/employees$/);
+  await expect(page.getByPlaceholder("Search by name or Tally ID...")).toBeVisible();
 });

@@ -4,7 +4,7 @@ All notable changes. Format: Keep a Changelog. Mobile-contract changes are also 
 ## [1.114.0] - 2027-01-02
 
 ### Fixed
-- **The web no longer signs people out about every hour (FE-4):** it renews the 60-minute access token through the httpOnly refresh cookie 2 minutes before it expires, and when a call is answered 401, then sends that call once more, so the page and unsaved forms stay. One renewal at a time, across tabs (Web Locks), because the server rotates the refresh token. When the session can't be renewed, the sign-in page gets `?next=` and signing in returns to the page. New `web/src/api/sessionRefresh.ts` with unit tests; Playwright `session-refresh.spec.ts` (shots 75, 76).
+- **The web no longer signs people out about every hour (FE-4):** it renews the 60-minute access token through the httpOnly refresh cookie 2 minutes before it expires, and when a call is answered 401, then sends that call once more, so the page and unsaved forms stay. One renewal at a time, across tabs (Web Locks), because the server rotates the refresh token; the renewal is a `keepalive` request, so leaving the page can't cancel it after the server rotated the cookie (that signed the user out, seen in CI). When the session can't be renewed, the sign-in page gets `?next=` and signing in returns to the page. New `web/src/api/sessionRefresh.ts` with unit tests; Playwright `session-refresh.spec.ts` (shots 75, 76).
 
 ## [1.113.0] - 2027-01-02
 

@@ -87,6 +87,8 @@ describe("FE-4: keeping the web session alive", () => {
       calls += 1;
       assert.equal(String(url), "/api/v1/auth/refresh");
       assert.equal(init?.credentials, "include");
+      assert.equal(init?.keepalive, true); // survives a navigation
+
       await new Promise((r) => setTimeout(r, 5));
       return new Response(JSON.stringify({ access_token: fresh, user: { id: "u1" } }));
     };

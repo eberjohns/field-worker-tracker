@@ -86,7 +86,14 @@ export function refreshAccessToken(
     if (current && current !== staleToken && (tokenExpiresAt(current) ?? 0) > Date.now()) {
       return current;
     }
-    const res = await fetchImpl(REFRESH_URL, { method: "POST", credentials: "include" });
+    // keepalive: a navigation (a click on a link) must not cancel a refresh in flight. The
+    // server rotates the cookie as soon as it answers; a cancelled request would leave the
+    // browser with the old, now refused cookie, and the user signed out (seen in CI).
+    const res = await fetchImpl(REFRESH_URL, {
+      method: "POST",
+      credentials: "include",
+      keepalive: true,
+    });
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.access_token) return null;
