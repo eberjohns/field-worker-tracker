@@ -191,3 +191,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.108.0** | 2027-01-01 | `feat/countries-page` | `c7bd3f0` | New branch 'feat/countries-page' |
 | **v1.109.0** | 2027-01-01 | `feat/countries-settings-page` | `6bc7cc7` | New branch 'feat/countries-settings-page' |
 | **v1.110.0** | 2027-01-01 | `feat/testing-locations` | `61283e3` | New branch 'feat/testing-locations' |
+| **v1.111.0** | 2027-01-01 | `docs/release-2-notes` | `9fddae8` | New branch 'docs/release-2-notes' |

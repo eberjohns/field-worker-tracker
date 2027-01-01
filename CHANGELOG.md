@@ -1,6 +1,11 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.111.0] - 2027-01-02
+
+### Added
+- **Client release notes `docs/releases/v1.111.0.md`** (releases 1 and 2, everything since v1.90.0: PRs #110–#129, migrations 0042–0046), and its row in `docs/releases/README.md`. v1.90.0's row now says released (30 Dec).
+
 ## [1.110.0] - 2027-01-03
 
 ### Added
