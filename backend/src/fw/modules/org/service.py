@@ -73,6 +73,13 @@ from fw.rules.hierarchy import (
 from fw.rules.imports import normalize_text
 from fw.rules.lookups import GRADE_CODE, STAFF_GRADE_DESCRIPTION, close_names, value_key
 from fw.rules.payroll.salary import compute_next_payroll_month_start
+from fw.rules.role_fit import (
+    DESIGNATION_NOT_FOR_ROLE,
+    DRIVER_NOT_FOR_ROLE,
+    can_be_driver,
+    designation_fits,
+    role_label,
+)
 
 
 class ScopeService:
@@ -395,6 +402,9 @@ class OrgService:
                 ),
                 status_code=422,
             )
+        await OrgService._check_role_fit(
+            session, data.role, data.staff_grade_description, data.is_driver
+        )
         if data.self_accommodation and data.accommodation_id is not None:
             raise AppError(
                 code="VALIDATION_ERROR",
@@ -513,6 +523,16 @@ class OrgService:
             if old_val != value:
                 diff[field] = {"old": str(old_val), "new": str(value)}
                 setattr(employee, field, value)
+
+        if {"role", "staff_grade_description", "is_driver"} & diff.keys():
+            await OrgService._check_role_fit(
+                session,
+                employee.role,
+                employee.staff_grade_description,
+                employee.is_driver,
+                check_designation=bool({"role", "staff_grade_description"} & diff.keys()),
+                check_driver=bool({"role", "is_driver"} & diff.keys()),
+            )
 
         # The last working day can't be before the join date (DEC-90): payroll would have no
         # day employed to pay.
@@ -673,7 +693,47 @@ class OrgService:
                 values["STAFF_GRADE_DESCRIPTION"] = new_sgd
         if request.is_driver is not None and request.is_driver != employee.is_driver:
             values["IS_DRIVER"] = "true" if request.is_driver else "false"
+        await OrgService._check_role_fit(
+            session,
+            employee.role,
+            values.get("STAFF_GRADE_DESCRIPTION"),
+            values.get("IS_DRIVER") == "true",
+        )
         return values
+
+    @staticmethod
+    async def _check_role_fit(
+        session: AsyncSession,
+        role: str | None,
+        designation: str | None,
+        is_driver: bool,
+        *,
+        check_designation: bool = True,
+        check_driver: bool = True,
+    ) -> None:
+        """Refuse a driver flag or a designation the role doesn't fit (owner, 2 Jan 2027).
+
+        Drivers: Workers, Supervisors, Superintendents. Designations: the roles set in Managed
+        Lists (none set: every role). Only the parts that changed are checked, so an older record
+        that doesn't fit can still be edited otherwise.
+        """
+        if check_driver and is_driver and not can_be_driver(role):
+            raise AppError(
+                code=DRIVER_NOT_FOR_ROLE,
+                message=f"A {role_label(role)} can't be a designated driver.",
+                status_code=422,
+            )
+        if check_designation and designation:
+            roles = await LookupService.designation_roles(session, designation)
+            if not designation_fits(role, roles):
+                raise AppError(
+                    code=DESIGNATION_NOT_FOR_ROLE,
+                    message=(
+                        f"{designation} is not a designation for a {role_label(role)} "
+                        f"(it is for: {', '.join(r.title() for r in roles)})."
+                    ),
+                    status_code=422,
+                )
 
     @staticmethod
     def _check_sgd_unlocked(employee: Employee) -> None:
@@ -1035,6 +1095,7 @@ class OrgService:
             )
             if value in (None, employee.staff_grade_description):
                 return {}
+            await OrgService._check_role_fit(session, employee.role, value, False)
             return {"STAFF_GRADE_DESCRIPTION": value}
         if change.attribute_name == COUNTRY_ATTRIBUTE:
             target = get_country(change.new_value)
@@ -1046,7 +1107,10 @@ class OrgService:
                 )
             return {} if target.code == employee.country else {COUNTRY_ATTRIBUTE: target.code}
         new_drv = change.new_value == "true"
-        return {} if new_drv == employee.is_driver else {"IS_DRIVER": change.new_value}
+        if new_drv == employee.is_driver:
+            return {}
+        await OrgService._check_role_fit(session, employee.role, None, new_drv)
+        return {"IS_DRIVER": change.new_value}
 
     # --- Country moves (DEC-86) ---
     @staticmethod

@@ -30,6 +30,7 @@ import {
   Truck,
 } from "lucide-react";
 import { LookupSelect } from "../components/lookups/LookupSelect";
+import { canBeDriver } from "../features/lookups/lookupUtils";
 import { ApiError, Button, DatePicker, EmptyState, ensureOk, Modal, problemFromBody, Skeleton, SkeletonTable, SkeletonText, Tooltip, useDialogs, useToast, dates } from "../ui";
 import { TimeRulesSection } from "../features/timeRules/TimeRulesSection";
 import { countryLabel } from "../features/countries";
@@ -2406,6 +2407,7 @@ export const EmployeeDetail: React.FC = () => {
               ) : (
                 <LookupSelect
                   listKey="staff_grade_description"
+                  role={employee.role}
                   value={detailDesig}
                   onChange={setDetailDesig}
                   placeholder="None / Unassigned"
@@ -2433,13 +2435,20 @@ export const EmployeeDetail: React.FC = () => {
                 Authorized Company Driver
               </label>
               <select
+                data-testid="detail-is-driver"
                 value={detailDriver ? "true" : "false"}
                 onChange={(e) => setDetailDriver(e.target.value === "true")}
                 className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="false">No (Non-Driver)</option>
-                <option value="true">Yes (Authorized Driver)</option>
+                {/* Engineers can't be drivers (owner, 2 Jan 2027); a current Yes stays visible. */}
+                <option value="true" disabled={!canBeDriver(employee.role) && !employee.is_driver}>
+                  Yes (Authorized Driver)
+                </option>
               </select>
+              {!canBeDriver(employee.role) && (
+                <p className="mt-1 text-[11px] text-slate-500">An Engineer can't be a designated driver.</p>
+              )}
             </div>
 
             <div>

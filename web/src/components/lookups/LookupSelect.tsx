@@ -17,6 +17,8 @@ interface Props {
    * level offers that level and the adjacent ones (client feedback, 22 Dec 2026).
    */
   designation?: string | null;
+  /** Designations only: list only the ones that fit this role (owner, 2 Jan 2027). */
+  role?: string | null;
 }
 
 /**
@@ -35,9 +37,10 @@ export const LookupSelect: React.FC<Props> = ({
   inputClassName = "w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none",
   id,
   designation,
+  role,
 }) => {
   const { token } = useAuth();
-  const all = useLookup(listKey, token);
+  const all = useLookup(listKey, token, listKey === "staff_grade_description" ? role : undefined);
   const byDesignation = listKey === "grade_code" && designation !== undefined;
   // The hook always runs (rules of hooks); its result is used only for a grade with a designation.
   const mapped = useDesignationGrades(byDesignation ? designation : null, token);

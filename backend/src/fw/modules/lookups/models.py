@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,6 +32,11 @@ class LookupValue(ModelBase):
             "AND grade_level ~ '^G[0-9]{1,2}$')",
             name="ck_lookup_values_grade_level",
         ),
+        CheckConstraint(
+            "roles IS NULL OR (list_key = 'staff_grade_description' AND roles <@ "
+            "ARRAY['WORKER', 'SUPERVISOR', 'SUPERINTENDENT', 'ENGINEER']::varchar[])",
+            name="ck_lookup_values_roles",
+        ),
     )
 
     list_key: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -47,3 +53,6 @@ class LookupValue(ModelBase):
     # Designations only: the grade level it maps to (e.g. "G3"), so its grade dropdowns offer
     # that level and the adjacent ones (client feedback, 22 Dec 2026). None: every grade.
     grade_level: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # Designations only: the roles it fits (owner, 2 Jan 2027); the new-employee dropdown lists
+    # it only for them. None or empty: every role.
+    roles: Mapped[list[str] | None] = mapped_column(ARRAY(String(20)), nullable=True)

@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from "react";
-import { addOutcome, type AddOutcome, type FilterOption, type ListKey, type LookupValue } from "./lookupUtils";
+import { addOutcome, designationFits, type AddOutcome, type FilterOption, type ListKey, type LookupValue } from "./lookupUtils";
 
 // One shared copy of each list for the whole app, so a staff type added in Settings shows up in
 // every open form at once (DEC-60).
@@ -36,8 +36,16 @@ export function lookupLoaded(listKey: ListKey): boolean {
   return cache.has(listKey);
 }
 
-/** Active values of a managed list, for dropdowns. */
-export function useLookup(listKey: ListKey, token: string | null | undefined): string[] {
+/** The loaded rows of a list (active and not), or [] before it loads. */
+export function lookupRows(listKey: ListKey): LookupValue[] {
+  return cache.get(listKey) ?? [];
+}
+
+/**
+ * Active values of a managed list, for dropdowns. With ``role``, designations are limited to the
+ * ones that fit it (owner, 2 Jan 2027).
+ */
+export function useLookup(listKey: ListKey, token: string | null | undefined, role?: string | null): string[] {
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   useEffect(() => {
     let set = listeners.get(listKey);
@@ -51,7 +59,9 @@ export function useLookup(listKey: ListKey, token: string | null | undefined): s
       set?.delete(rerender);
     };
   }, [listKey, token]);
-  return (cache.get(listKey) ?? []).filter((v) => v.is_active).map((v) => v.value);
+  return (cache.get(listKey) ?? [])
+    .filter((v) => v.is_active && (role == null || designationFits(role, v.roles)))
+    .map((v) => v.value);
 }
 
 /** POST a new staff type (Admin, Settings); on success every open dropdown reloads. */

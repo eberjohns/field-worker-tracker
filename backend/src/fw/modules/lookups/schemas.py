@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class LookupValueRead(BaseModel):
@@ -17,6 +17,13 @@ class LookupValueRead(BaseModel):
     created_at: datetime | None = None
     # Designations only: the grade level it maps to, e.g. "G3" (client feedback, 22 Dec 2026).
     grade_level: str | None = None
+    # Designations only: the roles it fits (owner, 2 Jan 2027); empty: every role.
+    roles: list[str] = Field(default_factory=list)
+
+    @field_validator("roles", mode="before")
+    @classmethod
+    def _none_is_every_role(cls, v: object) -> object:
+        return v or []
 
 
 class LookupValueCreate(BaseModel):
@@ -35,6 +42,13 @@ class GradeLevelUpdate(BaseModel):
     """Map a designation to a grade level (e.g. ``G3``), or clear it with null."""
 
     grade_level: str | None = Field(None, max_length=10)
+    version: int
+
+
+class DesignationRolesUpdate(BaseModel):
+    """The roles a designation fits (WORKER, SUPERVISOR, SUPERINTENDENT, ENGINEER); empty: all."""
+
+    roles: list[str] = Field(default_factory=list, max_length=4)
     version: int
 
 

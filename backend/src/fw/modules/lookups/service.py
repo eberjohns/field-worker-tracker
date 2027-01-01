@@ -43,6 +43,7 @@ from fw.rules.lookups import (
     sort_values,
     value_key,
 )
+from fw.rules.role_fit import INVALID_ROLE, ROLES, SEED_DESIGNATION_ROLES, clean_roles
 
 _LABEL = {STAFF_GRADE_DESCRIPTION: "Staff Grade Description", GRADE_CODE: "Grade code"}
 
@@ -320,6 +321,62 @@ class LookupService:
         return row
 
     @staticmethod
+    async def set_roles(
+        session: AsyncSession,
+        value_id: UUID,
+        roles: list[str],
+        version: int,
+        actor_user_id: UUID | None,
+        actor_role: str | None,
+    ) -> LookupValue:
+        """Set the roles a designation fits; empty means every role (owner, 2 Jan 2027)."""
+        row = await LookupRepository.get(session, STAFF_GRADE_DESCRIPTION, value_id)
+        if row is None:
+            raise AppError(code="NOT_FOUND", message="Value not found.", status_code=404)
+        if row.version != version:
+            raise AppError(
+                code="VERSION_CONFLICT",
+                message="The value was changed by someone else. Reload and try again.",
+                status_code=409,
+            )
+        try:
+            cleaned = clean_roles(roles)
+        except ValueError as exc:
+            raise AppError(
+                code=INVALID_ROLE,
+                message=f"Unknown role: {exc}. Use {', '.join(ROLES)}.",
+                status_code=422,
+            ) from exc
+        new = cleaned or None
+        if (row.roles or None) == new:
+            return row
+        old = row.roles
+        row.roles = new
+        row.version += 1
+        await session.flush()
+        await AuditService.log_action(
+            session=session,
+            action="LOOKUP_VALUE_ROLES",
+            entity_type="lookup_value",
+            entity_id=str(row.id),
+            diff={"value": row.value, "roles": {"old": old, "new": new}},
+            actor_user_id=actor_user_id,
+            actor_role=actor_role,
+        )
+        return row
+
+    @staticmethod
+    async def designation_roles(session: AsyncSession, designation: str | None) -> list[str]:
+        """The roles a designation fits; [] when it lists none (every role) or isn't listed."""
+        if not designation:
+            return []
+        key = value_key(designation)
+        rows = await LookupRepository.list_values(
+            session, STAFF_GRADE_DESCRIPTION, include_inactive=True
+        )
+        return next((list(r.roles or []) for r in rows if r.value_key == key), [])
+
+    @staticmethod
     async def grades_for_designation(
         session: AsyncSession, designation: str | None
     ) -> tuple[str | None, list[str]]:
@@ -408,6 +465,7 @@ class LookupService:
                     value_key=value_key(value),
                     source=SOURCE_SEED,
                     grade_level=SEED_GRADE_LEVELS.get(value),
+                    roles=list(SEED_DESIGNATION_ROLES.get(value, ())) or None,
                 )
             )
         await session.flush()

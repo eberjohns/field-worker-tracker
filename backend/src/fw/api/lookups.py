@@ -18,6 +18,7 @@ from fw.modules.identity import User, get_current_user, require_role
 from fw.modules.jobs import JobsService
 from fw.modules.lookups import (
     DesignationGrades,
+    DesignationRolesUpdate,
     GradeLevelUpdate,
     LookupFilterOption,
     LookupService,
@@ -84,6 +85,27 @@ async def set_designation_grade_level(
         session,
         value_id,
         payload.grade_level,
+        payload.version,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+    )
+    return LookupValueRead.model_validate(row)
+
+
+@router.put("/lookups/staff_grade_description/{value_id}/roles", response_model=LookupValueRead)
+async def set_designation_roles(
+    value_id: UUID,
+    payload: DesignationRolesUpdate,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db, scope="function"),
+) -> LookupValueRead:
+    """Set the roles a designation fits, or [] for every role (Admin, Settings > Managed Lists;
+    owner, 2 Jan 2027). The new-employee form lists a designation only for its roles, and the API
+    and the import refuse other pairs. 422 ``INVALID_ROLE`` for an unknown role."""
+    row = await LookupService.set_roles(
+        session,
+        value_id,
+        payload.roles,
         payload.version,
         actor_user_id=current_user.id,
         actor_role=current_user.role,

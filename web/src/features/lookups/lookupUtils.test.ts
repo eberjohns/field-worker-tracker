@@ -2,6 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   addOutcome,
+  canBeDriver,
+  designationFits,
   canManageLists,
   deactivateLines,
   filterOptionLabel,
@@ -129,4 +131,20 @@ describe("designation grade levels (client feedback 22 Dec 2026)", () => {
     assert.equal(gradeLevelRange(["G16A"]), "G16");
     assert.equal(gradeLevelRange([]), "");
   });
+});
+
+// Owner, 2 Jan 2027 (client feedback 22 Dec): drivers and designations by role.
+it("canBeDriver: workers, supervisors and superintendents, never an engineer", () => {
+  assert.equal(canBeDriver("WORKER"), true);
+  assert.equal(canBeDriver("SUPERVISOR"), true);
+  assert.equal(canBeDriver("superintendent"), true);
+  assert.equal(canBeDriver("ENGINEER"), false);
+  assert.equal(canBeDriver(null), false);
+});
+
+it("designationFits: the roles it lists, or every role when it lists none", () => {
+  assert.equal(designationFits("WORKER", ["WORKER", "SUPERVISOR"]), true);
+  assert.equal(designationFits("ENGINEER", ["WORKER", "SUPERVISOR"]), false);
+  assert.equal(designationFits("ENGINEER", []), true);
+  assert.equal(designationFits("ENGINEER", undefined), true);
 });

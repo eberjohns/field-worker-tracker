@@ -209,7 +209,10 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "text",
                 False,
                 "Conditional",
-                description="Required for WORKER role. A value from the staff type list (DEC-60).",
+                description=(
+                    "Required for WORKER role. A value from the staff type list (DEC-60) that fits "
+                    "the role (Settings > Managed Lists > Roles)."
+                ),
                 example="Gardener Helper",
             ),
             ColumnDef(
@@ -239,7 +242,12 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 example="SUNDAY",
             ),
             ColumnDef(
-                "is_driver", "bool", False, "Optional", description="Y/N. Blank = N.", example="N"
+                "is_driver",
+                "bool",
+                False,
+                "Optional",
+                description="Y/N. Blank = N. Y only for a WORKER, SUPERVISOR or SUPERINTENDENT.",
+                example="N",
             ),
             ColumnDef(
                 "accommodation_code",
