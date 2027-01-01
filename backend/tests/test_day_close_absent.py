@@ -19,7 +19,10 @@ from fw.modules.attendance import (
     AttendanceService,
 )
 from fw.modules.attendance.day_close import DayCloseService
-from fw.modules.attendance.schemas import AttendanceDecisionRequest
+from fw.modules.attendance.schemas import (
+    AttendanceCommentCreateRequest,
+    AttendanceDecisionRequest,
+)
 from fw.modules.audit.models import AuditLog
 from fw.modules.identity import AuthService, User, hash_password
 from fw.modules.jobs import JobItem, Worksite
@@ -367,6 +370,13 @@ async def test_payroll_deducts_approved_absence_only(db_session: AsyncSession) -
     assert "NO_ATTENDANCE_EVENTS" not in (leave_calc.flags or [])
     approved_rec = await _record(db_session, emp, approved_day)
     assert approved_rec is not None and approved_rec.business_status == "ABSENT"
+    # A whole day short is beyond the limit: explained first (owner, 2 Jan 2027, DEC-95).
+    await AttendanceService.add_comment(
+        db_session,
+        approved_rec.id,
+        admin.id,
+        AttendanceCommentCreateRequest(comment_type="EXPLANATION", comment_text="Sick, no call"),
+    )
     await AttendanceService.record_decision(
         db_session,
         approved_rec.id,

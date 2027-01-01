@@ -86,7 +86,14 @@ async def test_overtime_approved_after_the_draft_blocks_approval_until_rerun(
         draft = (await client.post("/api/v1/payroll/runs", headers=_h(admin), json=MONTH)).json()
         assert Decimal(str(_worker_row(draft, emp_id)["ot1_hours"])) == Decimal("0.00")
 
-        # The overtime is approved after the draft, through the normal decision.
+        # The overtime is approved after the draft, through the normal decision; beyond the
+        # limit, it is explained first (owner, 2 Jan 2027).
+        explained = await client.post(
+            f"/api/v1/attendance/{rec_id}/comments",
+            headers=_h(admin),
+            json={"comment_type": "EXPLANATION", "comment_text": "Urgent irrigation repair"},
+        )
+        assert explained.status_code == 200, explained.text
         decided = await client.post(
             f"/api/v1/attendance/{rec_id}/decisions",
             headers=_h(admin),

@@ -14,6 +14,7 @@ from fw.modules.attendance.decision_window import (
     decision_opens_at,
     decision_wait_message,
 )
+from fw.modules.attendance.explanation import LimitsCache, explanation_given, reasons_for
 from fw.modules.attendance.models import (
     AttendanceApproval,
     AttendanceCalculation,
@@ -49,6 +50,7 @@ from fw.rules.attendance import (
     build_visits_for_day,
     compute_daily_attendance,
 )
+from fw.rules.attendance.explanation import EXPLANATION_REQUIRED
 from fw.rules.countries import time_zone_for
 from fw.rules.time_rules import (
     DefaultTimes,
@@ -779,6 +781,36 @@ class AttendanceService:
                 status_code=409,
                 extra={"decision_opens_at": opens_at.isoformat()},
             )
+
+        # Owner, 2 Jan 2027 (client feedback 22 Dec): a day beyond a permitted limit waits for the
+        # supervisor's (or anyone above's) Explanation comment before it can be approved.
+        if decision == "APPROVED":
+            is_driver = (
+                await session.execute(
+                    select(Employee.is_driver).where(Employee.id == record.employee_id)
+                )
+            ).scalar_one_or_none() or False
+            limits = await LimitsCache().get(session, day_country)
+            reasons = reasons_for(
+                record.work_date, record.current_calculation, is_driver, limits, day_country
+            )
+            if reasons and not await explanation_given(session, attendance_id):
+                raise AppError(
+                    code=EXPLANATION_REQUIRED,
+                    message=(
+                        "Waiting for the supervisor's explanation: "
+                        + "; ".join(r.text for r in reasons)
+                        + ". The supervisor, or anyone above them, adds an Explanation comment; "
+                        "then the day can be approved."
+                    ),
+                    status_code=409,
+                    extra={
+                        "reasons": [
+                            {"kind": r.kind, "minutes": r.minutes, "limit": r.limit}
+                            for r in reasons
+                        ]
+                    },
+                )
 
         approval = AttendanceApproval(
             attendance_id=attendance_id,

@@ -30,6 +30,12 @@ DEFAULT_COMPANY_SETTINGS: list[tuple[str, str | None, Any, str | None]] = [
     ("standard_hours_default", None, 8, "h"),
     ("planned_workday_hours", None, 9, "h"),
     ("grace_period_minutes", None, 10, "min"),
+    # Owner, 2 Jan 2027: beyond these (either way), approval waits for an explanation. Per
+    # country by adding a country's own value (migration 0044).
+    ("explanation_limit_worked_minutes", None, 15, "min"),
+    ("explanation_limit_start_minutes", None, 15, "min"),
+    ("explanation_limit_end_minutes", None, 15, "min"),
+    ("explanation_limit_break_minutes", None, 15, "min"),
     # DEC-75 (pending client confirmation): how much of a day's shortfall payroll deducts.
     ("shortfall_grace_applies", None, True, None),
     ("shortfall_rounding_minutes", None, 15, "min"),

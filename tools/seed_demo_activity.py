@@ -84,6 +84,9 @@ DEMO_WORKER_PASSWORD = "Demo-Worker-2026"
 SHIFT_REASON = "Demo plan (generated)"
 REASSIGN_REASON = "Demo: works his weekly off at Le Pont (generated)"
 REVIEW_COMMENT = "Reviewed (demo data)"
+REVIEW_EXPLANATION = (
+    "Crew held back by the client's site team; confirmed with the supervisor (demo)."
+)
 PAYROLL_NOTES = "Demo payroll draft (generated)"
 ENGINEER_TALLY = "2901"
 PLAN_AHEAD_DAYS = 30
@@ -199,6 +202,7 @@ class Summary:
     pending_visits_detected: int = 0
     pending_visit_follow_ups: Counter[str] = field(default_factory=Counter)
     reviews_approved: int = 0
+    reviews_explained: int = 0
     reviews_refused: int = 0
     payroll_run_id: UUID | None = None
     scenarios: list[Scenario] = field(default_factory=list)
@@ -1453,9 +1457,14 @@ async def approve_reviews(
 ) -> None:
     """Engineer 2901 approves PENDING_REVIEW days older than 7 days, with the DEC-10 check the
     decision route applies."""
+    from fw.core.errors import AppError
     from fw.modules.attendance import AttendanceRecord, AttendanceService
-    from fw.modules.attendance.schemas import AttendanceDecisionRequest
+    from fw.modules.attendance.schemas import (
+        AttendanceCommentCreateRequest,
+        AttendanceDecisionRequest,
+    )
     from fw.modules.scheduling import AccessScope
+    from fw.rules.attendance.explanation import EXPLANATION_REQUIRED
 
     cutoff = opts.date_to - timedelta(days=REVIEW_AFTER_DAYS)
     worker_ids = [ctx.emp(t).id for t in ctx.workers]
@@ -1480,12 +1489,34 @@ async def approve_reviews(
         if not scope.can_decide(rec.employee_id):
             summary.reviews_refused += 1
             continue
-        await AttendanceService.record_decision(
-            session=session,
-            attendance_id=rec.id,
-            reviewer_user_id=ctx.engineer.id,
-            request=AttendanceDecisionRequest(decision="APPROVED", comment=REVIEW_COMMENT),
-        )
+        decision = AttendanceDecisionRequest(decision="APPROVED", comment=REVIEW_COMMENT)
+        try:
+            await AttendanceService.record_decision(
+                session=session,
+                attendance_id=rec.id,
+                reviewer_user_id=ctx.engineer.id,
+                request=decision,
+            )
+        except AppError as exc:
+            if exc.code != EXPLANATION_REQUIRED:
+                raise
+            # Beyond a permitted limit (owner, 2 Jan 2027, DEC-95): the engineer, above the
+            # supervisor, explains the day first.
+            await AttendanceService.add_comment(
+                session,
+                rec.id,
+                ctx.engineer.id,
+                AttendanceCommentCreateRequest(
+                    comment_type="EXPLANATION", comment_text=REVIEW_EXPLANATION
+                ),
+            )
+            await AttendanceService.record_decision(
+                session=session,
+                attendance_id=rec.id,
+                reviewer_user_id=ctx.engineer.id,
+                request=decision,
+            )
+            summary.reviews_explained += 1
         summary.reviews_approved += 1
     await session.commit()
     if summary.reviews_refused:
@@ -1919,7 +1950,7 @@ def print_summary(opts: Options, summary: Summary, names: dict[str, str]) -> Non
     print(
         f"Day close: {summary.day_close_calculations} calculation(s), "
         f"{summary.pending_visits_detected} pending visit(s) detected; reviews approved "
-        f"{summary.reviews_approved}"
+        f"{summary.reviews_approved} ({summary.reviews_explained} explained first)"
     )
     if summary.pending_visit_follow_ups:
         print(

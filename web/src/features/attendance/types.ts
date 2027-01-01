@@ -1,3 +1,5 @@
+import type { ExplanationReason } from "./explanation";
+
 export interface AttendanceCalculationSnapshot {
   id: string;
   version_no: number;
@@ -103,6 +105,9 @@ export interface AttendanceRecord {
   approvals: AttendanceApproval[];
   /** From when the day may be decided: its scheduled end plus grace (409 before). */
   decision_opens_at?: string | null;
+  /** Beyond a permitted limit: approval waits for an Explanation comment (owner, 2 Jan 2027). */
+  explanation_needed?: ExplanationReason[];
+  explanation_given?: boolean;
 }
 
 export interface AttendanceListResponse {

@@ -20392,6 +20392,18 @@
               }
             ],
             "title": "Decision Opens At"
+          },
+          "explanation_needed": {
+            "items": {
+              "$ref": "#/components/schemas/ExplanationReasonRead"
+            },
+            "type": "array",
+            "title": "Explanation Needed"
+          },
+          "explanation_given": {
+            "type": "boolean",
+            "title": "Explanation Given",
+            "default": false
           }
         },
         "type": "object",
@@ -24834,6 +24846,36 @@
           "total_count"
         ],
         "title": "ExpiringDocumentsResponse"
+      },
+      "ExplanationReasonRead": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "WORKED, START, END or BREAK"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes",
+            "description": "Signed: positive = later / more than planned"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "minutes",
+          "limit",
+          "text"
+        ],
+        "title": "ExplanationReasonRead"
       },
       "GenerateOccurrencesRequest": {
         "properties": {
