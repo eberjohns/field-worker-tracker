@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { safeNext } from "../api/sessionRefresh";
 import { Lock, User as UserIcon, ShieldAlert, CheckCircle2, Eye, EyeOff } from "lucide-react";
 
 export const Login: React.FC = () => {
@@ -32,7 +33,7 @@ export const Login: React.FC = () => {
         setCurrentPasswordInput(password);
         return;
       }
-      window.location.href = "/";
+      window.location.href = safeNext(window.location.search); // FE-4: back to the page
     } catch (err: any) {
       setError(err.message || "Failed to log in");
     } finally {
@@ -62,7 +63,7 @@ export const Login: React.FC = () => {
       await changePassword(activeCurrentPwd, newPassword);
       setChangeSuccess(true);
       setTimeout(() => {
-        window.location.href = "/";
+        window.location.href = safeNext(window.location.search);
       }, 1000);
     } catch (err: any) {
       setChangeError(err.message || "Failed to change password");

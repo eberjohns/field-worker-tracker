@@ -1,6 +1,18 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { clearApiCache, isCacheBustingWrite, markAllStale } from "../api/apiCache";
 import { problemFromBody, ApiError } from "../ui";
+import {
+  REFRESH_AHEAD_MS,
+  TOKEN_KEY,
+  TOKEN_REFRESHED_EVENT,
+  USER_KEY,
+  bearerOf,
+  loginUrlWithReturn,
+  mayRefresh,
+  refreshAccessToken,
+  retryInit,
+  tokenExpiresAt,
+} from "../api/sessionRefresh";
 
 export interface UserProfile {
   id: string;
@@ -37,7 +49,20 @@ if (typeof window !== "undefined" && !(window as any).__fwt_fetch_interceptor_in
         args[0] = new Request(`${API_BASE_URL}${args[0].url}`, args[0]);
       }
     }
-    const response = await originalFetch(...args);
+    let response = await originalFetch(...args);
+    if (response.status === 401) {
+      // FE-4: the access token expired. Renew it through the refresh cookie and send the call
+      // again once, so the page and its unsaved form stay as they are.
+      const req = args[0];
+      const url = typeof req === "string" ? req : req instanceof Request ? req.url : String(req);
+      const init = args[1];
+      const sentToken = bearerOf(init?.headers);
+      if (typeof req === "string" && sentToken && mayRefresh(url)) {
+        const fresh = await refreshAccessToken(originalFetch, sentToken);
+        const again = fresh ? retryInit(init, fresh) : null;
+        if (again) response = await originalFetch(req, again);
+      }
+    }
     {
       const req = args[0];
       const url = typeof req === "string" ? req : req instanceof Request ? req.url : String(req);
@@ -58,13 +83,18 @@ if (typeof window !== "undefined" && !(window as any).__fwt_fetch_interceptor_in
     }
     if (response.status === 401) {
       const url = typeof args[0] === "string" ? args[0] : (args[0] as Request).url;
-      if (!url.includes("/auth/login")) {
+      if (!url.includes("/auth/login") && !url.includes("/auth/refresh")) {
+        // The refresh failed too: the session is over (30 days, signed out elsewhere, or
+        // revoked). Back to sign-in, then to this page (FE-4).
         clearApiCache();
-        localStorage.removeItem("fwt_token");
-        localStorage.removeItem("fwt_user");
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
         window.dispatchEvent(new CustomEvent("fwt:unauthorized"));
         if (window.location.pathname !== "/login") {
-          window.location.href = "/login";
+          window.location.href = loginUrlWithReturn(
+            window.location.pathname,
+            window.location.search,
+          );
         }
       }
     }
@@ -87,13 +117,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const handlePasswordChangeRequired = () => {
       setUser((u) => (u && !u.must_change_password ? { ...u, must_change_password: true } : u));
     };
+    const handleRefreshed = (e: Event) => {
+      const detail = (e as CustomEvent<{ token: string; user: UserProfile | null }>).detail;
+      setToken(detail.token);
+      if (detail.user) setUser(detail.user);
+    };
+    // Another tab renewed the session (or signed out): follow it.
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== TOKEN_KEY) return;
+      setToken(e.newValue);
+      if (!e.newValue) setUser(null);
+    };
     window.addEventListener("fwt:unauthorized", handleUnauthorized);
     window.addEventListener("fwt:password-change-required", handlePasswordChangeRequired);
+    window.addEventListener(TOKEN_REFRESHED_EVENT, handleRefreshed);
+    window.addEventListener("storage", handleStorage);
     return () => {
       window.removeEventListener("fwt:unauthorized", handleUnauthorized);
       window.removeEventListener("fwt:password-change-required", handlePasswordChangeRequired);
+      window.removeEventListener(TOKEN_REFRESHED_EVENT, handleRefreshed);
+      window.removeEventListener("storage", handleStorage);
     };
   }, []);
+
+  // FE-4: renew the token shortly before it expires, so calls rarely meet a 401 at all.
+  useEffect(() => {
+    const expiresAt = tokenExpiresAt(token);
+    if (!token || expiresAt === null) return;
+    const wait = Math.max(0, expiresAt - REFRESH_AHEAD_MS - Date.now());
+    const timer = window.setTimeout(() => {
+      void refreshAccessToken(window.fetch.bind(window), token);
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [token]);
 
   useEffect(() => {
     if (user) {
