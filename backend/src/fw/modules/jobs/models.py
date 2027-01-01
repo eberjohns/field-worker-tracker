@@ -23,17 +23,13 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from fw.core.db import Base, ModelBase
-from fw.rules.countries import country_check_sql
 
 
 class Worksite(ModelBase):
     """Worksite / parent job (e.g. 12A14301 Dubai Marina Landscape)."""
 
     __tablename__ = "worksites"
-    __table_args__ = (
-        CheckConstraint(country_check_sql(), name="ck_worksites_country_valid"),
-        Index("ix_worksites_is_active", "is_active"),
-    )
+    __table_args__ = (Index("ix_worksites_is_active", "is_active"),)
 
     job_number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
     job_name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -52,7 +48,12 @@ class Worksite(ModelBase):
     )
     customer_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
     is_outdoor: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    country: Mapped[str] = mapped_column(String(2), nullable=False, index=True)
+    country: Mapped[str] = mapped_column(
+        String(2),
+        ForeignKey("countries.code", ondelete="RESTRICT", name="fk_worksites_country"),
+        nullable=False,
+        index=True,
+    )
     contract_group_ref: Mapped[str | None] = mapped_column(String(50), nullable=True)
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)

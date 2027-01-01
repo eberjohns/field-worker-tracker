@@ -69,7 +69,7 @@ from fw.modules.payroll.schemas import (
 )
 from fw.modules.settings import country_time_rules, load_default_times, time_rule_definitions
 from fw.modules.settings.service import SettingsService
-from fw.rules.countries import COUNTRY_CODES, country_or_default, currency_for
+from fw.rules.countries import country_codes, country_or_default, currency_for
 from fw.rules.grades import (
     InvalidGradeCodeError,
     base_grade_code,
@@ -3405,7 +3405,7 @@ class PayrollService:
         generated_runs: list[PayrollRunRead] = []
 
         if days_since_close >= delay:
-            for country in COUNTRY_CODES:
+            for country in country_codes():
                 existing = await PayrollRepository.get_latest_run_for_period(
                     session, prev_start, prev_end, country
                 )

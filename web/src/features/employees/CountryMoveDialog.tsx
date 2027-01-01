@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Globe2 } from "lucide-react";
 
 import { Button, Modal, NumberField, Select, TextField, ensureOk, useToast } from "../../ui";
-import { COUNTRIES, countryLabel, currencyFor, timeZoneFor } from "../countries";
+import { activeCountries, countryLabel, currencyFor, timeZoneFor } from "../countries";
 import {
   checkCountryMoveDraft,
   countryMoveBody,
@@ -32,7 +32,7 @@ export const CountryMoveDialog: React.FC<{
 
   const today = todayInZone(timeZoneFor(employee.country));
   const dateOptions = useMemo(() => moveDateOptions(today), [today]);
-  const others = COUNTRIES.filter((c) => c.code !== employee.country);
+  const others = activeCountries().filter((c) => c.code !== employee.country);
 
   useEffect(() => {
     if (!open) return;

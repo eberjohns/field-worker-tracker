@@ -34,7 +34,7 @@ import { LookupSelect } from "../components/lookups/LookupSelect";
 import { canBeDriver, designationFits } from "../features/lookups/lookupUtils";
 import { lookupRows } from "../features/lookups/useLookup";
 import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SearchField, SkeletonTable, useToast, dates } from "../ui";
-import { COUNTRIES, DEFAULT_COUNTRY } from "../features/countries";
+import { activeCountries, DEFAULT_COUNTRY } from "../features/countries";
 
 interface Employee {
   id: string;
@@ -1838,7 +1838,7 @@ export const Employees: React.FC = () => {
                     }
                     className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
-                    {COUNTRIES.map((c) => (
+                    {activeCountries().map((c) => (
                       <option key={c.code} value={c.code}>
                         {c.name} ({c.code})
                       </option>

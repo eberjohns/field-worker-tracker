@@ -21,7 +21,42 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from fw.core.db import Base
-from fw.rules.countries import country_check_sql
+
+
+class Country(Base):
+    """A country the system supports (Settings › Countries, DEC-96). The process keeps the list
+    in ``fw.rules.countries`` (loaded by ``fw.modules.settings.countries``)."""
+
+    __tablename__ = "countries"
+    __table_args__ = (
+        CheckConstraint("code ~ '^[A-Z]{2}$'", name="ck_countries_code"),
+        CheckConstraint("currency_code ~ '^[A-Z]{3}$'", name="ck_countries_currency_code"),
+        CheckConstraint(
+            "weekly_off_day IN ('MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', "
+            "'SATURDAY', 'SUNDAY')",
+            name="ck_countries_weekly_off_day",
+        ),
+    )
+
+    code: Mapped[str] = mapped_column(String(2), primary_key=True)  # ISO 3166-1 alpha-2
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    short_name: Mapped[str] = mapped_column(String(50), nullable=False)
+    currency_code: Mapped[str] = mapped_column(String(3), nullable=False)  # ISO 4217
+    currency_symbol: Mapped[str] = mapped_column(String(10), nullable=False)
+    time_zone: Mapped[str] = mapped_column(String(64), nullable=False)  # IANA
+    weekly_off_day: Mapped[str] = mapped_column(String(15), nullable=False)
+    # (min_lng, min_lat, max_lng, max_lat) for the boundary check; null: no check.
+    map_bounds: Mapped[list[float] | None] = mapped_column(JSONB, nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
 
 
 class CompanySettingValue(Base):
@@ -149,14 +184,17 @@ class PublicHoliday(Base):
     __tablename__ = "public_holidays"
     __table_args__ = (
         UniqueConstraint("holiday_date", "country", name="uq_public_holidays_date_country"),
-        CheckConstraint(country_check_sql(), name="ck_public_holidays_country"),
         Index("ix_public_holidays_country_date", "country", "holiday_date"),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
     holiday_date: Mapped[date] = mapped_column(Date, nullable=False)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    country: Mapped[str] = mapped_column(String(2), nullable=False)  # AE, SA
+    country: Mapped[str] = mapped_column(
+        String(2),
+        ForeignKey("countries.code", ondelete="RESTRICT", name="fk_public_holidays_country"),
+        nullable=False,
+    )
     # "Subject to moon sighting": the date may still move (Batch 10 C). Display only.
     is_tentative: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")

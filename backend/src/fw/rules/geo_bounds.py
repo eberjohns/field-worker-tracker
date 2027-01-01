@@ -10,12 +10,18 @@ check alone can't catch it.
 from collections.abc import Iterable, Sequence
 from typing import Literal
 
-from fw.rules.countries import COUNTRIES
+from fw.rules.countries import active_countries, get_country
 
-# (min_lng, min_lat, max_lng, max_lat)
-COUNTRY_BOUNDS: dict[str, tuple[float, float, float, float]] = {
-    c.code: c.map_bounds for c in COUNTRIES
-}
+
+def country_bounds(country: str | None) -> tuple[float, float, float, float] | None:
+    """(min_lng, min_lat, max_lng, max_lat) of the country's map area; None when it has none."""
+    c = get_country(country)
+    return c.map_bounds if c else None
+
+
+def _all_bounds() -> list[tuple[float, float, float, float]]:
+    return [c.map_bounds for c in active_countries() if c.map_bounds]
+
 
 BoundaryIssue = Literal["SWAPPED_AXES", "OUTSIDE_COUNTRY"]
 
@@ -33,7 +39,7 @@ def boundary_country_issue(polygon: dict, country: str | None) -> BoundaryIssue 
     """``SWAPPED_AXES`` when the polygon lies outside the country but would lie inside it with
     each pair swapped; ``OUTSIDE_COUNTRY`` when any point lies outside the country box; else
     None. Unknown country: None."""
-    box = COUNTRY_BOUNDS.get((country or "").upper())
+    box = country_bounds(country)
     pts = _points(polygon)
     if box is None or not pts:
         return None
@@ -50,7 +56,9 @@ def boundary_issue_any_country(polygon: dict) -> BoundaryIssue | None:
     pts = _points(polygon)
     if not pts:
         return None
-    boxes = list(COUNTRY_BOUNDS.values())
+    boxes = _all_bounds()
+    if not boxes:
+        return None
     if any(all(_inside(lng, lat, b) for lng, lat in pts) for b in boxes):
         return None
     if any(all(_inside(lat, lng, b) for lng, lat in pts) for b in boxes):
@@ -58,8 +66,9 @@ def boundary_issue_any_country(polygon: dict) -> BoundaryIssue | None:
     return "OUTSIDE_COUNTRY"
 
 
-# How the any-country check names the area in its messages: "UAE or Saudi Arabia".
-ANY_COUNTRY_LABEL = " or ".join(c.short_name for c in COUNTRIES)
+def any_country_label() -> str:
+    """How the any-country check names the area in its messages: "UAE or Saudi Arabia"."""
+    return " or ".join(c.short_name for c in active_countries())
 
 
 SWAPPED_MESSAGE = (

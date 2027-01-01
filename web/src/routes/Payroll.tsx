@@ -29,7 +29,7 @@ import { DatePicker, Modal, MonthPicker, TextField, dates, useDialogs, useToast 
 import { monthRunState } from "../features/payroll/runMonth";
 import { hasNoScheduledWork, NO_PLAN_EXPLANATION, NO_PLAN_LINE } from "../features/payroll/noPlan";
 import { isProrated, joinersLeaversCount } from "../features/payroll/proration";
-import { COUNTRIES, DEFAULT_COUNTRY } from "../features/countries";
+import { activeCountries, DEFAULT_COUNTRY } from "../features/countries";
 
 // --- Types ---
 
@@ -1582,7 +1582,7 @@ export const Payroll: React.FC = () => {
                 onChange={(e) => setCountryBudgetFilter(e.target.value)}
                 className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg font-bold text-slate-700 focus:outline-none"
               >
-                {COUNTRIES.map((c) => (
+                {activeCountries().map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.name} ({c.code})
                   </option>
@@ -1956,7 +1956,7 @@ export const Payroll: React.FC = () => {
                 onChange={(e) => setGenCountry(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-bold"
               >
-                {COUNTRIES.map((c) => (
+                {activeCountries().map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.name} ({c.code})
                   </option>

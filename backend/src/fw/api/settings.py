@@ -31,6 +31,11 @@ from fw.modules.settings import (
     CompanySettingUpdate,
     ConsentPolicyCreate,
     ConsentPolicyRead,
+    CountriesService,
+    CountryChange,
+    CountryCreate,
+    CountryRead,
+    CountryUpdate,
     MapUsageIncrement,
     MapUsageService,
     MapUsageSummary,
@@ -38,6 +43,8 @@ from fw.modules.settings import (
     PublicHolidayGroupUpdate,
     PublicHolidayRead,
     SettingsService,
+    load_countries,
+    reseed_countries,
 )
 from fw.rules.attendance.day_close import DAY_CLOSE_DELAY_KEY, parse_day_close_delay
 from fw.rules.lookups import STAFF_GRADE_DESCRIPTION
@@ -523,6 +530,7 @@ async def reset_database(
     await reset_to_bootstrap_state(session, admin_credential_hash=current_user.credential_hash)
 
     await session.commit()
+    await load_countries(session)
     return {
         "status": "success",
         "message": (
@@ -619,9 +627,76 @@ async def reset_to_bootstrap_state(
         {"cred_hash": cred_hash, "now": now},
     )
 
+    # Countries back to the seed (Settings › Countries, DEC-96): the default settings below
+    # exist only for the seed countries. The caller reloads the list after committing.
+    await reseed_countries(session)
     # Re-seed the default company settings (migration 0003 values) so payroll works
     # straight after a reset; money settings have no hard-coded fallbacks (DEC-58).
     await SettingsService.seed_default_settings(session)
     # Managed lists (DEC-60): staff types back to the seed; the grade list is empty like the
     # revisions and returns with the next salary revision.
     await LookupService.reseed(session)
+
+
+# --- Settings › Countries (owner brief, release 2; DEC-96) --------------------------------------
+
+
+@router.get("/countries", response_model=list[CountryRead])
+async def list_countries(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db, scope="function"),
+) -> list[CountryRead]:
+    """Every country, active or not, in display order. Any signed-in user: the web's country
+    pickers, time zones, currencies and map areas read it."""
+    return [CountryRead.model_validate(r) for r in await CountriesService.list_countries(session)]
+
+
+async def _finish_country_change(
+    session: AsyncSession, change: CountryChange, user: User
+) -> CountryRead:
+    if change.action:
+        await AuditService.log_action(
+            session=session,
+            action=change.action,
+            entity_type="country",
+            entity_id=change.row.code,
+            diff=change.diff,
+            actor_user_id=user.id,
+            actor_role=user.role,
+        )
+        await session.commit()
+        await load_countries(session)
+    return CountryRead.model_validate(change.row)
+
+
+@router.post("/countries", response_model=CountryRead, status_code=status.HTTP_201_CREATED)
+async def create_country(
+    payload: CountryCreate,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db, scope="function"),
+) -> CountryRead:
+    """Add a country. It starts with every company setting and the company and drivers time
+    rules of ``copy_settings_from``; its own currency and weekly off replace the copied ones."""
+    change = await CountriesService.create_country(
+        session,
+        payload.model_dump(exclude={"copy_settings_from"}),
+        payload.copy_settings_from,
+        actor_user_id=current_user.id,
+    )
+    return await _finish_country_change(session, change, current_user)
+
+
+@router.patch("/countries/{code}", response_model=CountryRead)
+async def update_country(
+    code: str,
+    payload: CountryUpdate,
+    current_user: User = Depends(require_role("ADMIN")),
+    session: AsyncSession = Depends(get_db, scope="function"),
+) -> CountryRead:
+    """Edit or (de)activate a country. 409 ``COUNTRY_IN_USE`` when the currency code or time
+    zone would change for a country in use, or when deactivating one with active employees or
+    worksites (or the default country)."""
+    change = await CountriesService.update_country(
+        session, code, payload.model_dump(exclude_unset=True)
+    )
+    return await _finish_country_change(session, change, current_user)

@@ -14,7 +14,7 @@ from fw.core.clock import site_today
 from fw.core.errors import AppError
 from fw.modules.reports.registry import FUTURE_DATE_REPORT_KEYS
 from fw.modules.reports.schemas import ReportDefinition, ReportFilterParams
-from fw.rules.countries import COUNTRY_CODES
+from fw.rules.countries import country_codes
 
 # The longest range one report run or file covers (about a year).
 MAX_REPORT_DAYS = 366
@@ -58,7 +58,7 @@ def report_today(country: str | None) -> date:
     """Today for a report: the country's date, or the latest one when it covers every country."""
     if country:
         return site_today(country)
-    return max(site_today(c) for c in COUNTRY_CODES)
+    return max(site_today(c) for c in country_codes())
 
 
 def check_report_dates(spec: ReportDefinition, filters: ReportFilterParams) -> None:

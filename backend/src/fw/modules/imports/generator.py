@@ -17,7 +17,7 @@ from fw.modules.imports.registry import (
     SHEET_REGISTRY,
 )
 from fw.modules.settings.defaults import DEFAULT_COMPANY_SETTINGS, DEFAULTS_EFFECTIVE_FROM
-from fw.rules.countries import COUNTRY_CODES
+from fw.rules.countries import country_codes
 from fw.rules.lookups import GRADE_CODE, SEED_STAFF_TYPES, STAFF_GRADE_DESCRIPTION, sort_values
 
 
@@ -229,7 +229,7 @@ def generate_import_template_bytes(
         "applies_to": ["ALL"],
         "scope_type": ["COMPANY", "WORKSITES", "DRIVERS", "EMPLOYEE"],
         "level": ["COMPANY_DEFAULT", "COMPANY_SEASON", "WORKSITES", "DRIVERS", "EMPLOYEE"],
-        "country": list(COUNTRY_CODES),
+        "country": list(country_codes()),
         "customer_type": ["Direct", "Indirect"],
         "frequency_unit": ["WEEK", "MONTH", "QUARTER", "YEAR"],
         "deployment_type": ["PERMANENT", "REMOTE"],
@@ -298,7 +298,8 @@ def generate_import_template_bytes(
     for sheet_name in sheet_names:
         sheet_def = SHEET_REGISTRY[sheet_name]
         for col in sheet_def.columns:
-            allowed = f"list: {col.enum_values}" if col.enum_values else None
+            values = col.allowed_values()
+            allowed = f"list: {values}" if values else None
             ws_dict.cell(row=dict_r, column=1, value=sheet_name).border = thin_border
             ws_dict.cell(row=dict_r, column=2, value=col.name).border = thin_border
             ws_dict.cell(row=dict_r, column=3, value=col.need_label).border = thin_border

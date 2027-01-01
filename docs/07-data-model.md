@@ -250,8 +250,11 @@ _All columns (leave_requests, schema at migration 0029):_ `id`, `employee_id`, `
 
 _All columns (alerts, schema at migration 0029):_ `id`, `alert_type`, `employee_id`, `target_user_id`, `target_role`, `ref_type`, `ref_id`, `title`, `message`, `status`, `details`, `resolved_at`, `resolved_by_user_id`, `created_at`.
 
+### countries
+The countries the system supports (Settings › Countries, DEC-96, migration 0045). `code varchar(2) PK` (ISO 3166-1 alpha-2, check `^[A-Z]{2}$`; never changes), `name`, `short_name`, `currency_code varchar(3)` (ISO 4217, check), `currency_symbol varchar(10)`, `time_zone varchar(64)` (IANA), `weekly_off_day` (MONDAY..SUNDAY, check), `map_bounds jsonb` (west, south, east, north; null: no boundary check), `sort_order int`, `is_active bool`, `created_at`, `updated_at`. `employees.country`, `worksites.country` and `public_holidays.country` reference it (`ON DELETE RESTRICT`); they replaced the `country IN ('AE', 'SA')` checks.
+
 ### public_holidays
-`id uuid PK`, `holiday_date date`, `name text`, `country text (AE/SA)`, `is_tentative bool not null default false` ("subject to moon sighting": the date may still move; display only, migration 0031), `created_by_user_id FK users`, `created_at timestamptz`. Unique (`holiday_date`, `country`). Index (`country`, `holiday_date`). A holiday over several days is one row per date; the web groups consecutive dates with the same name.
+`id uuid PK`, `holiday_date date`, `name text`, `country text (FK countries)`, `is_tentative bool not null default false` ("subject to moon sighting": the date may still move; display only, migration 0031), `created_by_user_id FK users`, `created_at timestamptz`. Unique (`holiday_date`, `country`). Index (`country`, `holiday_date`). A holiday over several days is one row per date; the web groups consecutive dates with the same name.
 
 _All columns (public_holidays, schema at migration 0031):_ `id`, `holiday_date`, `name`, `country`, `is_tentative`, `created_by_user_id`, `created_at`.
 

@@ -1,5 +1,12 @@
 """Public interface for settings module."""
 
+from fw.modules.settings.countries import (
+    CountriesService,
+    CountryChange,
+    country_usage,
+    load_countries,
+    reseed_countries,
+)
 from fw.modules.settings.map_usage import (
     MapUsageIncrement,
     MapUsageService,
@@ -8,6 +15,7 @@ from fw.modules.settings.map_usage import (
 from fw.modules.settings.models import (
     CompanySettingValue,
     ConsentPolicy,
+    Country,
     MapUsageCounter,
     PublicHoliday,
     TimeRule,
@@ -18,6 +26,9 @@ from fw.modules.settings.schemas import (
     CompanySettingUpdate,
     ConsentPolicyCreate,
     ConsentPolicyRead,
+    CountryCreate,
+    CountryRead,
+    CountryUpdate,
     MatchedRuleExplanationRead,
     PublicHolidayCreate,
     PublicHolidayGroupUpdate,
@@ -37,6 +48,15 @@ from fw.modules.settings.service import (
 )
 
 __all__ = [
+    "CountriesService",
+    "Country",
+    "CountryChange",
+    "CountryCreate",
+    "CountryRead",
+    "CountryUpdate",
+    "country_usage",
+    "load_countries",
+    "reseed_countries",
     "country_time_rules",
     "load_default_times",
     "resolve_worker_day",

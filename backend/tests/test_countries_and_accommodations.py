@@ -14,7 +14,7 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import text
 
-from fw.core.clock import SITE_COUNTRIES, get_country_timezone
+from fw.core.clock import get_country_timezone, site_countries
 from fw.core.config import Settings
 from fw.core.db import async_session_factory
 from fw.main import create_app
@@ -26,14 +26,14 @@ from fw.modules.org.models import Employee, Group, Zone
 from fw.modules.payroll.breakdown import default_currency
 from fw.modules.settings.defaults import DEFAULT_COMPANY_SETTINGS
 from fw.rules.countries import (
-    COUNTRIES,
-    COUNTRY_CODES,
+    SEED_COUNTRIES,
+    active_countries,
     countries_differ,
-    country_check_sql,
+    country_codes,
     currency_for,
     validate_country_code,
 )
-from fw.rules.geo_bounds import COUNTRY_BOUNDS
+from fw.rules.geo_bounds import country_bounds
 from fw.rules.scheduling.suggestions import CandidateWorker, TargetJobItem, rank_candidates_for_job
 from tests.test_batch6_features import create_user_with_token, db_required, get_admin_user_and_token
 
@@ -48,12 +48,13 @@ def _h(token: str) -> dict[str, str]:
 
 
 def test_everything_reads_the_one_list() -> None:
-    assert COUNTRY_CODES == ("AE", "SA")
-    assert SITE_COUNTRIES == COUNTRY_CODES
-    for c in COUNTRIES:
+    assert country_codes() == ("AE", "SA")
+    assert site_countries() == country_codes()
+    assert active_countries() == SEED_COUNTRIES
+    for c in active_countries():
         assert str(get_country_timezone(c.code)) == c.time_zone
         assert default_currency(c.code) == c.currency == currency_for(c.code)
-        assert COUNTRY_BOUNDS[c.code] == c.map_bounds
+        assert country_bounds(c.code) == c.map_bounds
         assert ("currency", c.code, c.currency, None) in DEFAULT_COMPANY_SETTINGS
         assert (
             "default_weekly_off_day",
@@ -62,15 +63,14 @@ def test_everything_reads_the_one_list() -> None:
             None,
         ) in DEFAULT_COMPANY_SETTINGS
     assert currency_for("XX") == "AED" and str(get_country_timezone(None)) == "Asia/Dubai"
-    assert country_check_sql() == "country IN ('AE', 'SA')"
     # Every import column with a country list offers exactly the central codes.
     lists = [
-        col.enum_values
+        col.allowed_values()
         for sheet in SHEET_REGISTRY.values()
         for col in sheet.columns
-        if col.name == "country" and col.enum_values
+        if col.name == "country" and col.allowed_values()
     ]
-    assert lists and all(v == list(COUNTRY_CODES) for v in lists)
+    assert lists and all(v == list(country_codes()) for v in lists)
 
 
 def test_unknown_countries_are_refused() -> None:
@@ -200,22 +200,28 @@ async def _person(role: str, country: str) -> Employee:
 
 @db_required
 @pytest.mark.asyncio
-async def test_database_checks_match_the_list() -> None:
+async def test_the_database_links_each_country_to_the_countries_table() -> None:
+    """Migration 0045 replaced the three ``country IN (...)`` checks with foreign keys."""
     async with async_session_factory() as session:
         rows = (
             await session.execute(
                 text(
                     "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conname IN "
-                    "('check_employees_country_valid', 'ck_worksites_country_valid', "
-                    "'ck_public_holidays_country')"
+                    "('fk_employees_country', 'fk_worksites_country', "
+                    "'fk_public_holidays_country', 'check_employees_country_valid', "
+                    "'ck_worksites_country_valid', 'ck_public_holidays_country')"
                 )
             )
         ).all()
-    assert len(rows) == 3
+        codes = (await session.execute(text("SELECT code FROM countries ORDER BY code"))).all()
+    assert sorted(name for name, _ in rows) == [
+        "fk_employees_country",
+        "fk_public_holidays_country",
+        "fk_worksites_country",
+    ]
     for _name, definition in rows:
-        for code in COUNTRY_CODES:
-            assert f"'{code}'" in definition
-        assert definition.count("'") == 2 * len(COUNTRY_CODES)
+        assert "REFERENCES countries(code)" in definition
+    assert {c for (c,) in codes} >= {"AE", "SA"}
 
 
 @db_required
@@ -390,12 +396,12 @@ def test_each_country_gets_its_own_day_jobs() -> None:
     from fw.worker import WorkerScheduler, job_names_by_country
 
     names = job_names_by_country()
-    for code in COUNTRY_CODES:
+    for code in country_codes():
         assert f"day_close_{code}" in names and f"pending_visits_{code}" in names
     # Nothing has run yet: every country's day close and pending visits are due, whatever the
     # server's own country.
     due = WorkerScheduler.due_jobs({}, "AE")
-    for code in COUNTRY_CODES:
+    for code in country_codes():
         assert f"day_close_{code}" in due and f"pending_visits_{code}" in due
 
 

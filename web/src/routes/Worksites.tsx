@@ -29,7 +29,7 @@ import SupervisorProposalsModal from "../components/jobs/SupervisorProposalsModa
 import { AddWorksiteWizard } from "../components/worksites/AddWorksiteWizard";
 import { AccommodationFormDialog } from "../features/accommodations/AccommodationFormDialog";
 import { EmptyState, ensureOk, Modal, SkeletonTable, useDialogs, useToast, dates } from "../ui";
-import { COUNTRIES } from "../features/countries";
+import { activeCountries } from "../features/countries";
 
 interface Worksite {
   id: string;
@@ -497,7 +497,7 @@ export const Worksites: React.FC = () => {
                 className="text-sm border border-slate-300 rounded-md py-1.5 px-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
               >
                 <option value="">All Countries</option>
-                {COUNTRIES.map((c) => (
+                {activeCountries().map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.name} ({c.code})
                   </option>

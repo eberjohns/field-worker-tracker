@@ -18,7 +18,7 @@ import {
   Lock,
 } from "lucide-react";
 import type { components } from "../api/schema";
-import { COUNTRIES, countryShortName, currencyFor, getCountry } from "../features/countries";
+import { activeCountries, countryShortName, currencyFor, getCountry } from "../features/countries";
 
 type HealthResponse = components["schemas"]["HealthResponse"];
 
@@ -277,7 +277,7 @@ export const System: React.FC = () => {
                 {/* One server for every country (DEC-74): each person's times follow their own country. */}
                 <span className="text-slate-500 font-medium">Countries:</span>
                 <p className="text-sm font-bold text-slate-900">
-                  {COUNTRIES.map((c) => `${c.shortName} (${c.timeZone})`).join(", ")}
+                  {activeCountries().map((c) => `${c.shortName} (${c.timeZone})`).join(", ")}
                 </p>
               </div>
               <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1">

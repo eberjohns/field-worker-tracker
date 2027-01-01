@@ -4,12 +4,14 @@ from typing import Annotated
 
 from pydantic import AfterValidator, Field
 
-from fw.rules.countries import COUNTRY_CODES, validate_country_code
+from fw.rules.countries import validate_country_code
 
-_DESCRIPTION = f"Country code, one of: {', '.join(COUNTRY_CODES)} (fw.rules.countries)."
+_DESCRIPTION = "Country code: an active country in Settings › Countries (fw.rules.countries)."
 
 CountryCode = Annotated[str, AfterValidator(validate_country_code), Field(description=_DESCRIPTION)]
-"""A known country code, upper-cased; anything else is a 422 naming the allowed codes."""
+"""A known, active country code, upper-cased; anything else is a 422 naming the allowed codes."""
 
-COUNTRY_PATTERN = f"^({'|'.join(COUNTRY_CODES)})$"
-"""For query parameters."""
+OptionalCountryQuery = Annotated[
+    str | None, AfterValidator(lambda v: None if v is None else validate_country_code(v))
+]
+"""For query parameters: an active country code, or nothing."""

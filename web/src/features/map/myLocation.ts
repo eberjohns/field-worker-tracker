@@ -3,7 +3,7 @@
  * connection, often far away (another country). Move the map only to a position that is precise
  * enough and inside a country we cover; otherwise say why.
  */
-import { COUNTRIES } from "../countries";
+import { activeCountries } from "../countries";
 
 /** Coarser than this (metres) is an internet-based guess, not the device's real place. */
 export const MAX_ACCURACY_M = 2000;
@@ -13,8 +13,10 @@ export type LocationVerdict = { ok: true } | { ok: false; reason: string };
 const inside = (lng: number, lat: number, b: readonly number[]) => lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3];
 
 export function judgeDevicePosition(lng: number, lat: number, accuracyM: number | null | undefined): LocationVerdict {
-  const covered = COUNTRIES.map((c) => c.shortName).join(" or ");
-  if (!COUNTRIES.some((c) => inside(lng, lat, c.mapBounds))) {
+  const countries = activeCountries();
+  const covered = countries.map((c) => c.shortName).join(" or ");
+  const boxed = countries.filter((c) => c.mapBounds);
+  if (boxed.length && !boxed.some((c) => c.mapBounds && inside(lng, lat, c.mapBounds))) {
     return {
       ok: false,
       reason: `Your device reported a place outside ${covered}. On a computer without GPS that is usually a guess from the internet connection. Search for the place instead.`,

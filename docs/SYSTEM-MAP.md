@@ -56,7 +56,7 @@ The details live elsewhere; this page points to them:
 | `identity` | accounts, sign-in, sessions, lockout, the company default password | `users`, `user_sessions`, `company_default_password` |
 | `org` | employees and their history, reporting lines, documents, accommodations (camps), groups, zones, phones, future-dated changes, country moves | `employees`, `employee_reporting_lines`, `employee_attribute_history`, `employee_grade_history`, `employee_documents`, `pending_profile_changes`, `registered_devices`, `accommodations`, `groups`, `zones` |
 | `lookups` | managed lists (staff types, grade codes, designations…); a designation's grade level filters grade dropdowns (`rules/grades.py` `grades_for_level`) | `lookup_values` |
-| `settings` | company settings per country (effective-dated), public holidays, time rules, consent notices, map usage | `company_setting_values`, `public_holidays`, `time_rules`, `time_rule_worksites`, `consent_policies`, `map_usage_counters` |
+| `settings` | countries (DEC-96), company settings per country (effective-dated), public holidays, time rules, consent notices, map usage | `countries`, `company_setting_values`, `public_holidays`, `time_rules`, `time_rule_worksites`, `consent_policies`, `map_usage_counters` |
 | `jobs` | worksites, job items, their occurrences, worksite supervisors | `worksites`, `job_items`, `job_occurrences`, `worksite_supervisors` |
 | `scheduling` | Base Planner templates, standing assignments, scheduled work (the day plan), leave, reassignments, the approvals inbox, access scope | `base_roster_templates`, `base_roster_entries`, `standing_assignments`, `scheduled_work`, `leave_requests`, `reassignment_requests` |
 | `events` | phone location events (immutable), enrichment against boundaries, last position, the live map stream | `mobile_event_logs`, `employee_last_position`, `stream_tickets`, `live_location_access_logs` |
@@ -211,7 +211,11 @@ The life of a working day, from setup to the archive. Each step names its code, 
 - **The Admin dashboard's red banner** comes from `job_health.py`. Settings › System lists the jobs and has *Run due jobs now*.
 
 ## 3. The country model
-- **One server, every country** (DEC-74, DEC-84). The countries are one list in `rules/countries.py` (DEC-73): code, name, time zone, currency, default weekly off and map area. The web gets a generated copy (`tools/export_countries.py`). The database check constraints on `employees`, `worksites` and `public_holidays` are rewritten by a migration when a country is added (doc 16 §5).
+- **One server, every country** (DEC-74, DEC-84). The countries are rows of the **`countries` table** (DEC-96, migration 0045; before v1.108.0 a fixed list in code, DEC-73): code, name, short name, currency code and symbol, time zone, weekly off, map area, active.
+  - **Where the list is read:** `rules/countries.py` holds the copy each process uses (`active_countries()`, `country_codes()`, `get_country()`; never copied into a module constant). `settings/countries.py` `load_countries` refreshes it: the API at startup and after each change, the worker at the start of every pass. Its seed (`SEED_COUNTRIES`, AE and SA) is used until the table is read.
+  - **Database:** `employees`, `worksites` and `public_holidays` have foreign keys to `countries.code` (they replaced the `country IN (...)` checks).
+  - **Web:** the Shell loads `GET /countries` after sign-in, before any page (`features/countries`); `countries.generated.ts` (`tools/export_countries.py`) is the seed it starts from.
+  - **Adding a country** (`POST /countries`, Admin): it copies every company setting and the company and drivers time rules of a chosen country; its own currency and weekly off replace the copied ones. **Editing:** the code never changes; the currency code and time zone only while no employee, worksite or payroll run uses it. **Deactivating:** refused for AE (the default) and while active employees or worksites use it. Settings › Reset database puts the list back to the seed.
 - **Every record carries its country** (DEC-34):
   - `employees.country`;
   - `worksites.country`;
@@ -224,7 +228,7 @@ The life of a working day, from setup to the archive. Each step names its code, 
 - **A worker whose country differs from the worksite's** gets a warning, never a block (DEC-73).
 - **`DEPLOYMENT_COUNTRY`** (setting, default `AE`) is only a default: `/health`, a report filter default, the import default, lockout's home country, and the scheduled jobs view.
 - **Payroll rules per country:** every payroll money rule is a company setting read with the run's (or the worker's) country: overtime divisor and multipliers, HR overhead, provisions, gratuity days (`gratuity_days_per_year`), leave salary divisor (`leave_salary_divisor`), shortfall rules, paid leave types, currency. Checked 3 Jan 2027: gratuity, leave salary and the salary list's HR overhead were fixed numbers until v1.107.0.
-- **To be done in release 2:** Settings › Countries (add, edit, deactivate a country; PROJECT-STATUS §3).
+- **To be done in release 2:** the Settings › Countries page, and the currency symbol wherever money is shown (PROJECT-STATUS §3).
 
 ## 4. Where to change what
 | To change… | Start in |

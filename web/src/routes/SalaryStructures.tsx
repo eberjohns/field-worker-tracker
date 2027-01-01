@@ -14,7 +14,7 @@ import {
   Banknote,
 } from "lucide-react";
 import { DatePicker, EmptyState, ensureOk, Modal, SkeletonTable, useDialogs, useToast, dates } from "../ui";
-import { COUNTRIES } from "../features/countries";
+import { activeCountries } from "../features/countries";
 
 interface SalaryItem {
   employee_id: string;
@@ -352,7 +352,7 @@ export const SalaryStructures: React.FC = () => {
             className="rounded-lg border border-slate-300 py-2 px-3 text-sm focus:border-indigo-500 focus:outline-none"
           >
             <option value="">All Countries</option>
-            {COUNTRIES.map((c) => (
+            {activeCountries().map((c) => (
               <option key={c.code} value={c.code}>
                 {c.name} ({c.currency})
               </option>

@@ -43,12 +43,21 @@ async def password_policy_handler(request: Request, exc: PasswordPolicyViolation
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
     setup_logging(log_level=settings.LOG_LEVEL)
+    # The countries from Settings › Countries (DEC-96); the code's seed list until then.
+    from fw.core.db import async_session_factory
     from fw.modules.attendance import register_attendance_listeners
     from fw.modules.events.live_publisher import live_position_broadcaster
     from fw.modules.jobs import register_jobs_listeners
     from fw.modules.notifications import register_notification_handlers
     from fw.modules.reports import register_reports_listeners
+    from fw.modules.settings import load_countries
     from fw.modules.sync import register_sync_listeners
+
+    try:
+        async with async_session_factory() as session:
+            await load_countries(session)
+    except Exception as exc:  # a database not migrated yet keeps the seed list
+        structlog.get_logger("fw.countries").warning("countries_not_loaded", error=str(exc))
 
     register_sync_listeners()
     register_attendance_listeners()

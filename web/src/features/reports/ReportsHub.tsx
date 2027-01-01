@@ -24,7 +24,7 @@ import {
   usesDateRange,
 } from "./api";
 import { DatePicker, EmptyState, SkeletonText, dates, describeError } from "../../ui";
-import { COUNTRIES, DEFAULT_COUNTRY } from "../countries";
+import { activeCountries, DEFAULT_COUNTRY } from "../countries";
 
 /** The filters a report runs with: a money report always names its one country (its currency). */
 function paramsFor(report: ReportMetadata, filters: ReportFilterParams): ReportFilterParams {
@@ -416,7 +416,7 @@ export const ReportsHub: React.FC = () => {
                         className="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
                         {!selectedReport?.is_cost_report && <option value="">All countries</option>}
-                        {COUNTRIES.map((c) => (
+                        {activeCountries().map((c) => (
                           <option key={c.code} value={c.code}>
                             {c.name} ({c.code})
                           </option>

@@ -9,7 +9,7 @@
 import area from "@turf/area";
 import booleanValid from "@turf/boolean-valid";
 import kinks from "@turf/kinks";
-import { COUNTRIES } from "../countries";
+import { mapBoundsFor } from "../countries";
 
 export type Position = [number, number];
 export type Ring = Position[];
@@ -161,14 +161,16 @@ export function boundsOfAll(polygons: readonly GeoJSON.Polygon[]): BBox | null {
   return out;
 }
 
-/** Rough country boxes for the swapped-axis check (ADR-009: one deployment per country). */
-export const COUNTRY_BOUNDS: Record<string, BBox> = Object.fromEntries(COUNTRIES.map((c) => [c.code, c.mapBounds]));
+/** The country's rough box for the swapped-axis check (Settings › Countries); none: no check. */
+export function countryBounds(country: string): BBox | undefined {
+  return mapBoundsFor(country) ?? undefined;
+}
 
 const inside = (p: number[], b: BBox) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3];
 
 /** True when the polygon lies outside the country but would lie inside it with each pair swapped. */
 export function looksSwapped(poly: GeoJSON.Polygon, country: string): boolean {
-  const b = COUNTRY_BOUNDS[country];
+  const b = countryBounds(country);
   const pts = poly.coordinates.flat();
   if (!b || pts.length === 0) return false;
   return !pts.every((p) => inside(p, b)) && pts.every((p) => inside([p[1], p[0]], b));

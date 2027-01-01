@@ -79,9 +79,9 @@ from fw.rules.accommodation import (
 from fw.rules.attendance.day_close import DAY_CLOSE_DELAY_KEY, parse_day_close_delay
 from fw.rules.countries import countries_differ, country_mismatch_message, currency_for
 from fw.rules.geo_bounds import (
-    ANY_COUNTRY_LABEL,
     OUTSIDE_MESSAGE,
     SWAPPED_MESSAGE,
+    any_country_label,
     boundary_country_issue,
     boundary_issue_any_country,
 )
@@ -409,7 +409,7 @@ def _flag_boundary_country(
     if issue is None:
         return row_status
     message = (SWAPPED_MESSAGE if issue == "SWAPPED_AXES" else OUTSIDE_MESSAGE).format(
-        country=country or ANY_COUNTRY_LABEL
+        country=country or any_country_label()
     )
     row_codes.append(issue)
     row_messages.append({"field": "boundary_polygon", "code": issue, "message": message})
@@ -946,7 +946,7 @@ class ImportService:
                         raw_val=raw_val,
                         col_type=col.col_type,
                         is_required=col.required,
-                        enum_values=col.enum_values,
+                        enum_values=col.allowed_values(),
                     )
 
                     if err_code:
