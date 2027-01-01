@@ -23,6 +23,7 @@ import {
   ListChecks,
   Server,
   CalendarCheck,
+  Globe,
 } from "lucide-react";
 import { ArchiveSettings } from "../features/admin/ArchiveSettings";
 import { MapUsagePanel } from "../features/admin/MapUsagePanel";
@@ -35,6 +36,7 @@ import { addLookupValue, lookupLoaded, useLookup } from "../features/lookups/use
 import { isBudgetOnly, splitBudgetOnly, valueKey } from "../features/lookups/lookupUtils";
 import { ApiError, DatePicker, EmptyState, Modal, problemFromBody, SkeletonText, useDialogs, useToast, dates } from "../ui";
 import { countryCodes } from "../features/countries";
+import { CountriesPanel } from "../features/countries/CountriesPanel";
 
 interface SettingItem {
   id: string;
@@ -109,11 +111,11 @@ interface ResolvedSchedule {
 const SECRET_KEYS = new Set(["default_password"]);
 
 type SettingsTab =
-  | "company" | "timerules" | "checktool" | "holidays" | "budget" | "lists" | "leave"
+  | "company" | "countries" | "timerules" | "checktool" | "holidays" | "budget" | "lists" | "leave"
   | "password" | "consent" | "database" | "archive" | "system";
 
 const SETTINGS_TABS: readonly SettingsTab[] = [
-  "company", "timerules", "checktool", "holidays", "budget", "lists", "leave",
+  "company", "countries", "timerules", "checktool", "holidays", "budget", "lists", "leave",
   "password", "consent", "database", "archive", "system",
 ];
 
@@ -131,6 +133,8 @@ export function settingsMenu(role: string | undefined, resetAllowed: boolean): {
       title: "Company & rules",
       items: [
         { id: "company", label: "Company Settings", icon: Building2 },
+        // Add, edit, deactivate a country (DEC-96): Admin only, like the other country rules.
+        ...(admin ? [{ id: "countries" as const, label: "Countries", icon: Globe }] : []),
         { id: "timerules", label: "Time Rules", icon: Clock },
         { id: "checktool", label: "Resolver Check Tool", icon: Sparkles },
         { id: "holidays", label: "Public Holidays", icon: Calendar },
@@ -956,6 +960,8 @@ export const Settings: React.FC = () => {
 
       {/* Managed lists: staff types and grade codes (DEC-60) */}
       {activeTab === "lists" && <ManagedListsPanel />}
+
+      {activeTab === "countries" && user?.role === "ADMIN" && <CountriesPanel token={token} />}
 
       {/* TAB 5: Budget-Only Roles */}
       {activeTab === "budget" && (

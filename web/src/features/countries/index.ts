@@ -102,6 +102,16 @@ export function currencyFor(code: string | null | undefined): string {
   return orDefault(code).currency;
 }
 
+/**
+ * How an amount in this currency is labelled: the symbol of the country that uses it
+ * (Settings › Countries), else the code itself. "AED" stays "AED" until the Admin sets a symbol.
+ */
+export function symbolForCurrency(currency: string | null | undefined): string {
+  const code = norm(currency);
+  const c = current.find((x) => x.currency === code && x.currencySymbol);
+  return c ? c.currencySymbol : code;
+}
+
 /** The country's currency symbol (the currency code unless the Admin set one). */
 export function currencySymbolFor(code: string | null | undefined): string {
   const c = orDefault(code);

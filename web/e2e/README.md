@@ -10,6 +10,7 @@ Plan item 0.4 (owner, 22 Dec 2026). The web app driven in a real browser (Chromi
 | `employees.spec.ts` | The Admin adds a worker (Add Employee) and finds them by Tally ID |
 | `attendance.spec.ts` | The engineer opens *Needs Review*, picks a day in their own crew chain that is over (scheduled end plus grace), and approves it with a comment, then sees the decision with the approver's name, designation and comment; a day still running shows *Can be decided from …* with Approve and Reject disabled (release 1) |
 | `payroll.spec.ts` | The Admin generates last month's draft (a background job), then approves it (type APPROVE) |
+| `countries.spec.ts` | Admin: Settings › Countries adds a country (copying the UAE's settings), the holiday picker offers it at once, a currency symbol labels salary amounts, and deactivating it (release 2) |
 | `explanation.spec.ts` | Supervisor: a day in review beyond a permitted limit asks for an explanation; posting one clears it (release 2). `attendance.spec.ts` also posts one as the engineer when a day needs it |
 | `role-designation.spec.ts` | Managed Lists shows each designation's roles; new employee: the role limits the designations, an Engineer can't be a designated driver (release 2) |
 | `accommodation-optional.spec.ts` | New employee: Assigned Accommodation is required (with *Self accommodation*) for a Worker and *(optional)* for an Engineer (release 2) |

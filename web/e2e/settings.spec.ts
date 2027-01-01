@@ -13,7 +13,7 @@ test("settings: every section is in the side menu, and Passwords opens from it",
   await shot(page, "54-settings-menu");
 
   const labels = [
-    "Company Settings", "Time Rules", "Resolver Check Tool", "Public Holidays", "Budget-Only Roles",
+    "Company Settings", "Countries", "Time Rules", "Resolver Check Tool", "Public Holidays", "Budget-Only Roles",
     "Managed Lists", "Leave Types", "Passwords", "Consent Notice", "System", "Archive & Retention",
   ];
   const viewport = page.viewportSize()!;

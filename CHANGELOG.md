@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.109.0] - 2027-01-03
+
+### Added
+- **Settings › Countries** (Admin; release 2, Settings › Countries step 3, DEC-96). The list of countries (name and code, currency code and symbol, time zone, weekly off, status), *Add country* with **Copy settings from**, *Edit*, and *Deactivate* / *Reactivate* with a confirmation. The server's reason is shown when it refuses (currency code or time zone of a country in use; a country with active employees or worksites; the UAE). Every country picker reads the new list after a change.
+- **The currency symbol wherever money is shown:** every amount on the web (`formatMoney`) is labelled with its currency's symbol from Settings › Countries. Until a symbol is set it is the currency code (AED, SAR), so nothing changes by itself.
+
+### Tests
+- Playwright `countries.spec.ts` (shots 71–73): add a country, see it in the holiday picker, a symbol on a UAE salary, deactivate. `settings.spec.ts` lists the new menu item.
+- Web unit test: amounts use the symbol once one is set.
+
 ## [1.108.0] - 2027-01-03
 
 ### Added
