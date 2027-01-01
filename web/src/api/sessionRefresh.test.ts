@@ -116,13 +116,31 @@ describe("FE-4: keeping the web session alive", () => {
     assert.equal(calls, 0);
   });
 
+  it("tries once more when a refresh cut off by the previous page is still landing", async () => {
+    const fresh = jwt(Math.floor(Date.now() / 1000) + 3600);
+    const answers = [
+      new Response(JSON.stringify({ code: "TOKEN_EXPIRED" }), { status: 401 }),
+      new Response(JSON.stringify({ access_token: fresh })),
+    ];
+    store.fwt_token = "expired";
+    const token = await refreshAccessToken(async () => answers.shift()!, "expired", 1);
+    assert.equal(token, fresh);
+    assert.equal(answers.length, 0);
+  });
+
   it("gives null when the session can't be renewed", async () => {
     store.fwt_token = "expired";
+    let tries = 0;
     const token = await refreshAccessToken(
-      async () => new Response(JSON.stringify({ code: "TOKEN_EXPIRED" }), { status: 401 }),
+      async () => {
+        tries += 1;
+        return new Response(JSON.stringify({ code: "TOKEN_EXPIRED" }), { status: 401 });
+      },
       "expired",
+      1,
     );
     assert.equal(token, null);
+    assert.equal(tries, 2); // refused, then once more
     const broken = await refreshAccessToken(async () => {
       throw new Error("offline");
     }, "expired");

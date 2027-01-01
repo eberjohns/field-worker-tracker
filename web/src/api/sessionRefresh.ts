@@ -14,6 +14,9 @@ export const TOKEN_REFRESHED_EVENT = "fwt:token-refreshed";
 export const REFRESH_URL = "/api/v1/auth/refresh";
 // Refresh this long before the token expires.
 export const REFRESH_AHEAD_MS = 2 * 60 * 1000;
+// A refused refresh is tried once more after this long (well inside the server's 60 s reuse
+// grace, so the retry never ends the sign-in): see `refreshAccessToken`.
+export const REFRESH_RETRY_MS = 1500;
 
 const LOCK_NAME = "fwt-session-refresh";
 // Calls that must never trigger a refresh: they are the session's own endpoints.
@@ -79,21 +82,33 @@ async function withLock<T>(run: () => Promise<T>): Promise<T> {
 export function refreshAccessToken(
   fetchImpl: FetchLike,
   staleToken: string | null,
+  retryMs: number = REFRESH_RETRY_MS,
 ): Promise<string | null> {
   if (inFlight) return inFlight;
   inFlight = withLock(async () => {
-    const current = readToken();
-    if (current && current !== staleToken && (tokenExpiresAt(current) ?? 0) > Date.now()) {
-      return current;
-    }
+    const renewedElsewhere = () => {
+      const current = readToken();
+      return current && current !== staleToken && (tokenExpiresAt(current) ?? 0) > Date.now()
+        ? current
+        : null;
+    };
+    const already = renewedElsewhere();
+    if (already) return already;
     // keepalive: a navigation (a click on a link) must not cancel a refresh in flight. The
     // server rotates the cookie as soon as it answers; a cancelled request would leave the
-    // browser with the old, now refused cookie, and the user signed out (seen in CI).
-    const res = await fetchImpl(REFRESH_URL, {
-      method: "POST",
-      credentials: "include",
-      keepalive: true,
-    });
+    // browser with the old, now refused cookie.
+    const send = () =>
+      fetchImpl(REFRESH_URL, { method: "POST", credentials: "include", keepalive: true });
+    let res = await send();
+    if (res.status === 401) {
+      // A refresh the previous page started may still be landing: the server has rotated the
+      // cookie, and this request went out with the old one, which it refuses for 60 s without
+      // ending the sign-in (seen in CI). Wait for the new cookie, then try once more.
+      await new Promise((resolve) => setTimeout(resolve, retryMs));
+      const other = renewedElsewhere();
+      if (other) return other;
+      res = await send();
+    }
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.access_token) return null;
