@@ -30,6 +30,7 @@ from fw.rules.lookups import (
     LOOKUP_DUPLICATE,
     LOOKUP_NEAR_MATCH,
     LOOKUP_VALUE_INACTIVE,
+    SEED_GRADE_LEVELS,
     SEED_STAFF_TYPES,
     SOURCE_REVISION,
     SOURCE_SCREEN,
@@ -406,6 +407,7 @@ class LookupService:
                     value=value,
                     value_key=value_key(value),
                     source=SOURCE_SEED,
+                    grade_level=SEED_GRADE_LEVELS.get(value),
                 )
             )
         await session.flush()

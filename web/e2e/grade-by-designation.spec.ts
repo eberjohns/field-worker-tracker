@@ -8,7 +8,7 @@ test.use({ storageState: authFile("admin") });
 const levelOf = (code: string) => /^G(\d{1,2})/.exec(code)?.[1];
 
 test("grade codes are filtered by the designation's grade level", async ({ page }) => {
-  // Settings › Managed Lists: map Team Leader to G3.
+  // Settings › Managed Lists: Team Leader is G3 (the confirmed default); choosing it again is a no-op.
   await page.goto("/settings?tab=lists");
   await settle(page);
   const level = page.getByLabel("Grade level for Team Leader");
@@ -32,9 +32,11 @@ test("grade codes are filtered by the designation's grade level", async ({ page 
   for (const c of codes) expect(["2", "3", "4"]).toContain(levelOf(c));
   await shot(page, "64-employee-grade-filtered");
 
-  // Back to every grade: clear the mapping.
+  // Cleared, it offers every grade; then back to the confirmed G3 (owner, 2 Jan 2027).
   await page.goto("/settings?tab=lists");
   await settle(page);
   await page.getByLabel("Grade level for Team Leader").selectOption("");
   await expect(page.getByText(/Team Leader offers every grade again/)).toBeVisible();
+  await page.getByLabel("Grade level for Team Leader").selectOption("G3");
+  await expect(page.getByText(/Team Leader is now G3/)).toBeVisible();
 });

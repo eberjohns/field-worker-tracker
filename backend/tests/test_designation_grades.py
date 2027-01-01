@@ -134,3 +134,22 @@ async def test_admin_maps_a_designation_and_its_dropdown_is_filtered() -> None:
             url, headers=h, json={"grade_level": None, "version": ok.json()["version"]}
         )
         assert cleared.status_code == 200 and cleared.json()["grade_level"] is None
+
+
+def test_the_confirmed_levels_cover_seed_designations_and_match_the_migration() -> None:
+    """Owner confirmation, 2 Jan 2027: the seed designations' levels, kept in two places."""
+    import importlib.util
+    from pathlib import Path
+
+    from fw.rules.lookups import SEED_GRADE_LEVELS, SEED_STAFF_TYPES
+
+    assert set(SEED_GRADE_LEVELS) <= set(SEED_STAFF_TYPES)
+    assert SEED_GRADE_LEVELS["Team Leader"] == "G3"
+    path = (
+        Path(__file__).resolve().parents[1] / "migrations/versions/0042_designation_grade_level.py"
+    )
+    spec = importlib.util.spec_from_file_location("m0042", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module._LEVELS == SEED_GRADE_LEVELS
