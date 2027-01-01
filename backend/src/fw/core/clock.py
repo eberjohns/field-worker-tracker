@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from fw.rules.countries import COUNTRIES, time_zone_for
+from fw.rules.countries import country_codes, time_zone_for
 
 
 class Clock(Protocol):
@@ -45,8 +45,11 @@ class FrozenClock:
         self._time += timedelta(minutes=minutes, seconds=seconds, hours=hours)
 
 
-SITE_COUNTRIES: tuple[str, ...] = tuple(c.code for c in COUNTRIES)
-"""Countries with their own site day (each runs its daily jobs at its own midnight)."""
+def site_countries() -> tuple[str, ...]:
+    """Countries with their own site day (each runs its daily jobs at its own midnight): the
+    active ones in Settings › Countries."""
+    return country_codes()
+
 
 _default_clock: Clock = SystemClock()
 

@@ -1,19 +1,75 @@
 /**
- * The central country list (DEC-73). The values come from the backend's
- * `fw/rules/countries.py` through `countries.generated.ts` (tools/export_countries.py); every
- * country picker, currency and map area on the web reads from here.
+ * The country list (DEC-73; Settings › Countries, DEC-96). Once signed in, the Shell loads it
+ * from `GET /api/v1/countries` (`loadCountries`) before showing a page; until then, and if that
+ * fails, it is the seed list in `countries.generated.ts` (tools/export_countries.py). Every
+ * country picker, currency and map area on the web reads from here, through the functions
+ * below: read them when rendering, never copy the list into a module constant.
  */
-import { COUNTRIES, DEFAULT_COUNTRY, type CountryInfo } from "./countries.generated";
+import { getJson } from "../../api/apiCache";
+import { DEFAULT_COUNTRY, SEED_COUNTRIES, type CountryInfo } from "./countries.generated";
 
-export { COUNTRIES, DEFAULT_COUNTRY, type CountryInfo };
+export { DEFAULT_COUNTRY, SEED_COUNTRIES, type CountryInfo };
 
-export const COUNTRY_CODES: readonly string[] = COUNTRIES.map((c) => c.code);
+let current: readonly CountryInfo[] = SEED_COUNTRIES;
+
+/** Every known country, active or not (an inactive one still labels its old records). */
+export function allCountries(): readonly CountryInfo[] {
+  return current;
+}
+
+/** The countries in use: what pickers offer. */
+export function activeCountries(): readonly CountryInfo[] {
+  return current.filter((c) => c.active);
+}
+
+export function countryCodes(): string[] {
+  return activeCountries().map((c) => c.code);
+}
+
+export function setCountries(list: readonly CountryInfo[]): void {
+  if (list.length) current = list;
+}
+
+/** One row of `GET /api/v1/countries`. */
+export interface CountryRow {
+  code: string;
+  name: string;
+  short_name: string;
+  currency_code: string;
+  currency_symbol: string;
+  time_zone: string;
+  weekly_off_day: string;
+  map_bounds: number[] | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export function fromRow(r: CountryRow): CountryInfo {
+  const b = r.map_bounds;
+  return {
+    code: r.code,
+    name: r.name,
+    shortName: r.short_name,
+    timeZone: r.time_zone,
+    currency: r.currency_code,
+    defaultWeeklyOffDay: r.weekly_off_day,
+    mapBounds: b && b.length === 4 ? [b[0], b[1], b[2], b[3]] : null,
+    currencySymbol: r.currency_symbol || r.currency_code,
+    active: r.is_active,
+  };
+}
+
+/** Load the list from the server (after sign-in, and after a change in Settings › Countries). */
+export async function loadCountries(): Promise<void> {
+  const rows = await getJson<CountryRow[]>("/api/v1/countries");
+  setCountries(rows.map(fromRow));
+}
 
 const norm = (code: string | null | undefined) => (code ?? "").trim().toUpperCase();
 
 export function getCountry(code: string | null | undefined): CountryInfo | undefined {
   const n = norm(code);
-  return COUNTRIES.find((c) => c.code === n);
+  return current.find((c) => c.code === n);
 }
 
 function orDefault(code: string | null | undefined): CountryInfo {
@@ -33,7 +89,7 @@ export function countryShortName(code: string | null | undefined): string {
 
 /** Picker options: `{ value: "AE", label: "United Arab Emirates (AE)" }`. */
 export function countryOptions(labelStyle: "long" | "code" = "long"): { value: string; label: string }[] {
-  return COUNTRIES.map((c) => ({ value: c.code, label: labelStyle === "code" ? c.code : `${c.name} (${c.code})` }));
+  return activeCountries().map((c) => ({ value: c.code, label: labelStyle === "code" ? c.code : `${c.name} (${c.code})` }));
 }
 
 /** The country's IANA time zone ("Asia/Riyadh"); the default country's when unknown. */
@@ -46,8 +102,14 @@ export function currencyFor(code: string | null | undefined): string {
   return orDefault(code).currency;
 }
 
+/** The country's currency symbol (the currency code unless the Admin set one). */
+export function currencySymbolFor(code: string | null | undefined): string {
+  const c = orDefault(code);
+  return c.currencySymbol || c.currency;
+}
+
 export function mapBoundsFor(code: string | null | undefined): CountryInfo["mapBounds"] | undefined {
-  return getCountry(code)?.mapBounds;
+  return getCountry(code)?.mapBounds ?? undefined;
 }
 
 /** True when both are known and differ (a missing one never warns). */

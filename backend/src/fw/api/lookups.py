@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fw.core.clock import SITE_COUNTRIES, site_today
+from fw.core.clock import site_countries, site_today
 from fw.core.db import get_db
 from fw.core.errors import AppError
 from fw.modules.identity import User, get_current_user, require_role
@@ -181,7 +181,7 @@ async def lookup_value_usage(
     items = await JobsService.item_value_counts(session, list_key, active_only=True)
     budget: list[str] = []
     if list_key == STAFF_GRADE_DESCRIPTION:
-        for country in SITE_COUNTRIES:
+        for country in site_countries():
             raw = await SettingsService.get_setting(
                 session,
                 "budget_only_staff_types",

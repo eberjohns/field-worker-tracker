@@ -217,3 +217,58 @@ class ConsentPolicyCreate(BaseModel):
     language: str
     title: str
     body: str
+
+
+# --- Settings › Countries (DEC-96) --------------------------------------------------------------
+
+
+class CountryRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    name: str
+    short_name: str
+    currency_code: str
+    currency_symbol: str
+    time_zone: str
+    weekly_off_day: str
+    map_bounds: list[float] | None = None
+    sort_order: int
+    is_active: bool
+
+
+class CountryCreate(BaseModel):
+    code: str = Field(..., min_length=2, max_length=2, description="ISO 3166-1 alpha-2, e.g. QA.")
+    name: str = Field(..., min_length=1, max_length=100)
+    short_name: str | None = Field(None, max_length=50, description="Defaults to the name.")
+    currency_code: str = Field(..., min_length=3, max_length=3, description="ISO 4217, e.g. QAR.")
+    currency_symbol: str | None = Field(
+        None, max_length=10, description="Shown next to amounts; defaults to the currency code."
+    )
+    time_zone: str = Field(..., description="IANA time zone, e.g. Asia/Qatar.")
+    weekly_off_day: str = Field(..., description="MONDAY .. SUNDAY.")
+    map_bounds: list[float] | None = Field(
+        None, description="West, south, east, north (longitude, latitude); none: no check."
+    )
+    copy_settings_from: str = Field(
+        ...,
+        min_length=2,
+        max_length=2,
+        description="The country whose company settings and company and drivers time rules the "
+        "new one starts with.",
+    )
+
+
+class CountryUpdate(BaseModel):
+    """Only the fields sent change. The currency code and time zone change only while nothing
+    uses the country; the code never changes."""
+
+    name: str | None = Field(None, min_length=1, max_length=100)
+    short_name: str | None = Field(None, min_length=1, max_length=50)
+    currency_code: str | None = Field(None, min_length=3, max_length=3)
+    currency_symbol: str | None = Field(None, min_length=1, max_length=10)
+    time_zone: str | None = None
+    weekly_off_day: str | None = None
+    map_bounds: list[float] | None = None
+    sort_order: int | None = None
+    is_active: bool | None = None

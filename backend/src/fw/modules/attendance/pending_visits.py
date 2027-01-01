@@ -28,7 +28,7 @@ from fw.modules.notifications import NotificationService
 from fw.modules.org import Employee, EmployeeReportingLine
 from fw.modules.scheduling import AccessScope, LeaveRequest, ScheduledWork
 from fw.modules.settings import SettingsService
-from fw.rules.countries import COUNTRY_CODES
+from fw.rules.countries import country_codes
 
 logger = structlog.get_logger(__name__)
 
@@ -49,7 +49,7 @@ class VisitEscalation:
     @classmethod
     async def load(cls, session: AsyncSession) -> "VisitEscalation":
         days = await PendingVisitsService.escalation_days(session)
-        return cls(days=days, today={c: site_today(c) for c in COUNTRY_CODES})
+        return cls(days=days, today={c: site_today(c) for c in country_codes()})
 
     def age_days(self, due_date: date, country: str | None) -> int:
         today = self.today.get(country or "") or site_today(country)

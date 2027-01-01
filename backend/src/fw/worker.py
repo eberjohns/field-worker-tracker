@@ -23,9 +23,9 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fw.core.clock import (
-    SITE_COUNTRIES,
     get_country_timezone,
     get_system_clock,
+    site_countries,
     site_now,
     site_today,
 )
@@ -44,6 +44,7 @@ from fw.modules.notifications.service import NotificationService
 from fw.modules.org import OrgService
 from fw.modules.org.end_date_shift import shift_deactivation_end_dates
 from fw.modules.scheduling.materialise import RosterMaterialiser
+from fw.modules.settings import load_countries
 from fw.modules.settings.service import SettingsService
 from fw.modules.tasks import ScheduledJobRun
 from fw.rules.attendance.day_close import (
@@ -79,7 +80,7 @@ HEARTBEAT_EVERY = 30.0
 
 def job_names_by_country() -> list[str]:
     """``day_close_AE``, ``pending_visits_AE``, ``day_close_SA``, … for every country."""
-    return [name for c in SITE_COUNTRIES for name in (f"day_close_{c}", f"pending_visits_{c}")]
+    return [name for c in site_countries() for name in (f"day_close_{c}", f"pending_visits_{c}")]
 
 
 def _json_safe(result: Any) -> dict[str, Any]:
@@ -210,7 +211,7 @@ class WorkerScheduler:
             # Each country on its own site date and setting (one server for every country,
             # DEC-74; audit 2026-12-09 H2, L2).
             no_act_count = 0
-            for country in SITE_COUNTRIES:
+            for country in site_countries():
                 no_act_minutes = await SettingsService.get_setting(
                     session,
                     "no_activity_alert_after_minutes",
@@ -353,7 +354,7 @@ class WorkerScheduler:
         # Profile changes first: everything after reads the profile in force today (DEC-68).
         await self.run_profile_changes()
         await self.run_watchdogs()
-        for country in SITE_COUNTRIES:
+        for country in site_countries():
             await self.run_day_close(country)
             await self.run_pending_visits(country)
         await self.run_roster_materialise()
@@ -384,7 +385,7 @@ class WorkerScheduler:
                         default=DEFAULT_DAY_CLOSE_DELAY_MINUTES,
                     )
                 )
-                for c in SITE_COUNTRIES
+                for c in site_countries()
             }
 
     @staticmethod
@@ -465,7 +466,7 @@ class WorkerScheduler:
         "Run due jobs now" sets it.
         """
         due: dict[str, list[date]] = {}
-        if any(cls._daily_due(runs.get("profile_changes"), c) for c in SITE_COUNTRIES):
+        if any(cls._daily_due(runs.get("profile_changes"), c) for c in site_countries()):
             due["profile_changes"] = []
         watchdogs = runs.get("watchdogs")
         if (
@@ -476,7 +477,7 @@ class WorkerScheduler:
             due["watchdogs"] = []
         # One server for every country (owner, 7 Dec 2026): each country's day jobs run after
         # that country's own midnight (was: the deployment country only, audit L3).
-        for site_country in SITE_COUNTRIES:
+        for site_country in site_countries():
             yesterday = site_today(site_country) - timedelta(days=1)
             # Day close waits after midnight so a phone can upload the evening first (owner,
             # 11 Dec 2026): until then the day that just ended stays open.
@@ -529,7 +530,7 @@ class WorkerScheduler:
             "shift_end_dates_dec90": self.run_shift_end_dates,
         }
         day_runners: dict[str, tuple[str, Callable[[str, date], Coroutine[Any, Any, Any]]]] = {}
-        for site_country in SITE_COUNTRIES:
+        for site_country in site_countries():
             day_runners[f"day_close_{site_country}"] = (site_country, self.run_day_close)
             day_runners[f"pending_visits_{site_country}"] = (site_country, self.run_pending_visits)
         # Profile changes first: everything after reads the profile in force today (DEC-68).
@@ -610,7 +611,17 @@ class WorkerScheduler:
         and attendance read the profile in force that day (DEC-68). ``country`` is ignored: the
         deployment country decides the day-based jobs.
         """
+        await self.reload_countries()
         await self.run_due_jobs()
+
+    @staticmethod
+    async def reload_countries() -> None:
+        """Pick up countries added or (de)activated in Settings › Countries (DEC-96)."""
+        try:
+            async with async_session_factory() as session:
+                await load_countries(session)
+        except Exception as exc:
+            logger.warning("worker_countries_not_loaded", error=str(exc))
 
     async def _heartbeat(self) -> None:
         """Touch HEARTBEAT_FILE until the worker stops (never fails the worker)."""

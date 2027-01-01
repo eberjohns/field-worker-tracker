@@ -1450,6 +1450,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Countries
+         * @description Every country, active or not, in display order. Any signed-in user: the web's country
+         *     pickers, time zones, currencies and map areas read it.
+         */
+        get: operations["list_countries_api_v1_countries_get"];
+        put?: never;
+        /**
+         * Create Country
+         * @description Add a country. It starts with every company setting and the company and drivers time
+         *     rules of ``copy_settings_from``; its own currency and weekly off replace the copied ones.
+         */
+        post: operations["create_country_api_v1_countries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/countries/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Country
+         * @description Edit or (de)activate a country. 409 ``COUNTRY_IN_USE`` when the currency code or time
+         *     zone would change for a country in use, or when deactivating one with active employees or
+         *     worksites (or the default country).
+         */
+        patch: operations["update_country_api_v1_countries__code__patch"];
+        trace?: never;
+    };
     "/api/v1/time-rules": {
         parameters: {
             query?: never;
@@ -6177,7 +6225,7 @@ export interface components {
         CountryCorrectionRequest: {
             /**
              * Country
-             * @description Country code, one of: AE, SA (fw.rules.countries).
+             * @description Country code: an active country in Settings › Countries (fw.rules.countries).
              */
             country: string;
             /** Reason */
@@ -6206,6 +6254,51 @@ export interface components {
             /** Drafts To Rerun */
             drafts_to_rerun: components["schemas"]["DraftToRerunRead"][];
         };
+        /** CountryCreate */
+        CountryCreate: {
+            /**
+             * Code
+             * @description ISO 3166-1 alpha-2, e.g. QA.
+             */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Short Name
+             * @description Defaults to the name.
+             */
+            short_name?: string | null;
+            /**
+             * Currency Code
+             * @description ISO 4217, e.g. QAR.
+             */
+            currency_code: string;
+            /**
+             * Currency Symbol
+             * @description Shown next to amounts; defaults to the currency code.
+             */
+            currency_symbol?: string | null;
+            /**
+             * Time Zone
+             * @description IANA time zone, e.g. Asia/Qatar.
+             */
+            time_zone: string;
+            /**
+             * Weekly Off Day
+             * @description MONDAY .. SUNDAY.
+             */
+            weekly_off_day: string;
+            /**
+             * Map Bounds
+             * @description West, south, east, north (longitude, latitude); none: no check.
+             */
+            map_bounds?: number[] | null;
+            /**
+             * Copy Settings From
+             * @description The country whose company settings and company and drivers time rules the new one starts with.
+             */
+            copy_settings_from: string;
+        };
         /**
          * CountryMoveRequest
          * @description Move a worker to another country from the 1st of a month, with their salary there.
@@ -6213,7 +6306,7 @@ export interface components {
         CountryMoveRequest: {
             /**
              * Country
-             * @description Country code, one of: AE, SA (fw.rules.countries).
+             * @description Country code: an active country in Settings › Countries (fw.rules.countries).
              */
             country: string;
             /**
@@ -6288,6 +6381,54 @@ export interface components {
             housing_transport_allowance: number | string;
             /** Break Minutes */
             break_minutes?: number | null;
+        };
+        /** CountryRead */
+        CountryRead: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Short Name */
+            short_name: string;
+            /** Currency Code */
+            currency_code: string;
+            /** Currency Symbol */
+            currency_symbol: string;
+            /** Time Zone */
+            time_zone: string;
+            /** Weekly Off Day */
+            weekly_off_day: string;
+            /** Map Bounds */
+            map_bounds?: number[] | null;
+            /** Sort Order */
+            sort_order: number;
+            /** Is Active */
+            is_active: boolean;
+        };
+        /**
+         * CountryUpdate
+         * @description Only the fields sent change. The currency code and time zone change only while nothing
+         *     uses the country; the code never changes.
+         */
+        CountryUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Short Name */
+            short_name?: string | null;
+            /** Currency Code */
+            currency_code?: string | null;
+            /** Currency Symbol */
+            currency_symbol?: string | null;
+            /** Time Zone */
+            time_zone?: string | null;
+            /** Weekly Off Day */
+            weekly_off_day?: string | null;
+            /** Map Bounds */
+            map_bounds?: number[] | null;
+            /** Sort Order */
+            sort_order?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
         };
         /** DashboardSummaryResponse */
         DashboardSummaryResponse: {
@@ -6536,7 +6677,7 @@ export interface components {
             is_driver: boolean;
             /**
              * Country
-             * @description Country code, one of: AE, SA (fw.rules.countries).
+             * @description Country code: an active country in Settings › Countries (fw.rules.countries).
              * @default AE
              */
             country: string;
@@ -7517,7 +7658,7 @@ export interface components {
         JobItemChecksRequest: {
             /**
              * Country
-             * @description Country code, one of: AE, SA (fw.rules.countries).
+             * @description Country code: an active country in Settings › Countries (fw.rules.countries).
              */
             country: string;
             item: components["schemas"]["JobItemCreate"];
@@ -8543,7 +8684,7 @@ export interface components {
         NewWorksiteBudgetPreview: {
             /**
              * Country
-             * @description Country code, one of: AE, SA (fw.rules.countries).
+             * @description Country code: an active country in Settings › Countries (fw.rules.countries).
              */
             country: string;
             /** Salary Revision Code */
@@ -9044,7 +9185,7 @@ export interface components {
             period_end: string;
             /**
              * Country
-             * @description Country code, one of: AE, SA (fw.rules.countries).
+             * @description Country code: an active country in Settings › Countries (fw.rules.countries).
              * @default AE
              */
             country: string;
@@ -9617,7 +9758,7 @@ export interface components {
             name: string;
             /**
              * Country
-             * @description Country code, one of: AE, SA (fw.rules.countries).
+             * @description Country code: an active country in Settings › Countries (fw.rules.countries).
              */
             country: string;
             /**
@@ -10305,7 +10446,7 @@ export interface components {
             name: string;
             /**
              * Country
-             * @description Country code, one of: AE, SA (fw.rules.countries).
+             * @description Country code: an active country in Settings › Countries (fw.rules.countries).
              * @default AE
              */
             country: string;
@@ -11852,7 +11993,7 @@ export interface components {
             is_outdoor?: boolean | null;
             /**
              * Country
-             * @description Country code, one of: AE, SA (fw.rules.countries).
+             * @description Country code: an active country in Settings › Countries (fw.rules.countries).
              */
             country: string;
             /** Contract Group Ref */
@@ -15280,6 +15421,109 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_countries_api_v1_countries_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_country_api_v1_countries_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_country_api_v1_countries__code__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountryRead"];
                 };
             };
             /** @description Validation Error */

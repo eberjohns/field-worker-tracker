@@ -97,7 +97,7 @@ from fw.modules.settings import (
     TimeRule,
     time_rule_definitions,
 )
-from fw.rules.countries import COUNTRY_CODES, countries_differ, country_mismatch_message
+from fw.rules.countries import countries_differ, country_codes, country_mismatch_message
 from fw.rules.scheduling import (
     INT_TO_WEEKDAY,
     WEEKDAY_TO_INT,
@@ -1551,7 +1551,7 @@ class SchedulingService:
         # Public holidays for AE and SA
         holidays_by_country = {
             code: await self.get_public_holidays(code, week_start, week_end)
-            for code in COUNTRY_CODES
+            for code in country_codes()
         }
 
         # Batch-fetch base standard hours for all employees

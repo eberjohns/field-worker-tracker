@@ -3,6 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useApi } from "../../api/apiCache";
 import { useAuth } from "../../context/AuthContext";
+import { loadCountries } from "../../features/countries";
 import { Login } from "../../routes/Login";
 import { APP_VERSION } from "../../version";
 import { ScrollArea } from "../../ui";
@@ -72,6 +73,21 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     refetchInterval: 30_000,
   });
   const pendingApprovalsCount = countsQuery.data?.total || 0;
+
+  // The countries from Settings › Countries (DEC-96), loaded before any page renders so every
+  // picker, currency and time zone reads them. On failure the seed list stays.
+  const signedIn = isAuthenticated && !user?.must_change_password;
+  const [countriesReady, setCountriesReady] = useState(false);
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    loadCountries()
+      .catch((err) => console.warn("Countries not loaded; using the built-in list", err))
+      .finally(() => live && setCountriesReady(true));
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
 
   // The component gallery (/dev/ui) has no data, so it needs neither sign-in nor the sidebar.
   if (import.meta.env.DEV && currentPath.startsWith("/dev/")) {
@@ -253,7 +269,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             currentPath === "/live" ? "p-0 overflow-hidden" : "p-4 md:p-8 overflow-y-auto fw-scroll"
           }`}
         >
-          {children}
+          {countriesReady ? children : null}
         </main>
       </div>
     </div>

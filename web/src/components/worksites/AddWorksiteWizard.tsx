@@ -27,7 +27,7 @@ import {
 } from "../jobs/jobItemUtils";
 import { fmtHours, fmtMoney } from "../../features/budget/budgetFormat";
 import { DatePicker, EmptyState, Modal, dates } from "../../ui";
-import { COUNTRIES, countriesDiffer, countryMismatchMessage, DEFAULT_COUNTRY } from "../../features/countries";
+import { activeCountries, countriesDiffer, countryMismatchMessage, DEFAULT_COUNTRY } from "../../features/countries";
 
 /**
  * Add Worksite (Batch 5.1 B, Admin only, DEC-61): worksite, job items, review. Nothing is saved
@@ -525,7 +525,7 @@ export const AddWorksiteWizard: React.FC<AddWorksiteWizardProps> = ({
                   Country *
                 </label>
                 <select id="wz-country" value={country} onChange={(e) => setCountry(e.target.value)} className={input}>
-                  {COUNTRIES.map((c) => (
+                  {activeCountries().map((c) => (
                     <option key={c.code} value={c.code}>
                       {c.name} ({c.code})
                     </option>

@@ -27,7 +27,7 @@ import {
   useDialogs,
   useToast,
 } from "../../ui";
-import { COUNTRIES, DEFAULT_COUNTRY, countryShortName } from "../../features/countries";
+import { activeCountries, DEFAULT_COUNTRY, countryShortName } from "../../features/countries";
 
 /** The countries the app is configured for (site time zones and currencies: AE, SA). */
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -155,7 +155,7 @@ export const PublicHolidays: React.FC<{ token: string | null; role?: string | nu
               aria-label="Country"
               value={country}
               onChange={setCountry}
-              options={COUNTRIES.map((c) => ({ value: c.code, label: `${c.shortName} (${c.code})` }))}
+              options={activeCountries().map((c) => ({ value: c.code, label: `${c.shortName} (${c.code})` }))}
             />
           </div>
           <div className="w-28">

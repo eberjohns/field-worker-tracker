@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fw.core.clock import SITE_COUNTRIES, get_country_timezone, site_today
+from fw.core.clock import get_country_timezone, site_countries, site_today
 from fw.core.db import async_session_factory, get_db
 from fw.core.errors import AppError
 from fw.modules.events import (
@@ -41,7 +41,7 @@ logger = structlog.get_logger(__name__)
 def _site_days() -> dict[str, date_type]:
     """Each country's site date now (one server for every country, DEC-74; audit 2026-12-09 L2):
     they differ for an hour a day (UTC+4 and UTC+3)."""
-    return {c: site_today(c) for c in SITE_COUNTRIES}
+    return {c: site_today(c) for c in site_countries()}
 
 
 async def _operations_ids_today(session: AsyncSession, scope: AccessScope) -> set[UUID]:

@@ -1,16 +1,17 @@
-"""The one list of countries the system supports (owner, 7 Dec 2026; DEC-73).
+"""The countries the system supports (owner, 7 Dec 2026; DEC-73; Settings › Countries, DEC-96).
+
+Since v1.108.0 the list lives in the ``countries`` table and the Admin edits it in
+Settings › Countries. This module keeps the list the process is using: the API loads it at
+startup and after every change, the worker at every pass (``fw.modules.settings.countries``).
+Until then it holds ``SEED_COUNTRIES``, the two rows migration 0045 inserts.
 
 Everything that needs a country reads from here: time zones (``fw.core.clock``), currencies
-(payroll, payslips), the default weekly off (seeded company settings), the map areas (boundary
-checks), the import templates' allowed values, the web pickers (exported to
-``web/src/features/countries/countries.generated.ts`` by ``tools/export_countries.py``) and the
-database checks on ``employees``, ``worksites`` and ``public_holidays``.
-
-Adding a country: add a ``Country`` below, run ``tools/export_countries.py``, and add a migration
-that rewrites the three check constraints with ``country_check_sql()`` (doc 16, "Countries").
-Pure: no database or web imports.
+(payroll, payslips), the default weekly off, the map areas (boundary checks), the import
+templates' allowed values and request validation. Read the list through the functions below at
+call time; never copy it into a module constant. Pure: no database or web imports.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 
@@ -22,11 +23,19 @@ class Country:
     time_zone: str  # IANA
     currency: str  # ISO 4217
     default_weekly_off_day: str  # MONDAY .. SUNDAY
-    # (min_lng, min_lat, max_lng, max_lat): the area a boundary must fall inside.
-    map_bounds: tuple[float, float, float, float]
+    # (min_lng, min_lat, max_lng, max_lat): the area a boundary must fall inside. None: no
+    # boundary check for this country.
+    map_bounds: tuple[float, float, float, float] | None
+    # Shown next to amounts (step 3 of Settings › Countries). Seeded as the currency code.
+    currency_symbol: str = ""
+    active: bool = True
+
+    @property
+    def symbol(self) -> str:
+        return self.currency_symbol or self.currency
 
 
-COUNTRIES: tuple[Country, ...] = (
+SEED_COUNTRIES: tuple[Country, ...] = (
     Country(
         code="AE",
         name="United Arab Emirates",
@@ -35,6 +44,7 @@ COUNTRIES: tuple[Country, ...] = (
         currency="AED",
         default_weekly_off_day="SUNDAY",
         map_bounds=(51.0, 22.4, 56.6, 26.4),
+        currency_symbol="AED",
     ),
     Country(
         code="SA",
@@ -44,14 +54,52 @@ COUNTRIES: tuple[Country, ...] = (
         currency="SAR",
         default_weekly_off_day="FRIDAY",
         map_bounds=(34.4, 16.2, 55.8, 32.3),
+        currency_symbol="SAR",
     ),
 )
 
 DEFAULT_COUNTRY = "AE"
-"""Used where a record has no country (old rows, accommodations) and as the form default."""
+"""Used where a record has no country (old rows, accommodations) and as the form default.
+It can't be deactivated."""
 
-COUNTRY_CODES: tuple[str, ...] = tuple(c.code for c in COUNTRIES)
-_BY_CODE: dict[str, Country] = {c.code: c for c in COUNTRIES}
+WEEKDAYS: tuple[str, ...] = (
+    "MONDAY",
+    "TUESDAY",
+    "WEDNESDAY",
+    "THURSDAY",
+    "FRIDAY",
+    "SATURDAY",
+    "SUNDAY",
+)
+
+# Every known country by code, active or not (an inactive one keeps its old records' time zone
+# and currency); and the active ones in display order.
+_BY_CODE: dict[str, Country] = {c.code: c for c in SEED_COUNTRIES}
+_ACTIVE: tuple[Country, ...] = SEED_COUNTRIES
+
+
+def set_countries(countries: Iterable[Country]) -> None:
+    """Replace the list this process uses (from the ``countries`` table)."""
+    global _BY_CODE, _ACTIVE
+    rows = list(countries)
+    if not rows:
+        return
+    _BY_CODE = {c.code: c for c in rows}
+    _ACTIVE = tuple(c for c in rows if c.active)
+
+
+def active_countries() -> tuple[Country, ...]:
+    """The countries in use: pickers, daily jobs, allowed values for new records."""
+    return _ACTIVE
+
+
+def all_countries() -> tuple[Country, ...]:
+    return tuple(_BY_CODE.values())
+
+
+def country_codes() -> tuple[str, ...]:
+    """The active countries' codes."""
+    return tuple(c.code for c in _ACTIVE)
 
 
 def normalize_country(code: str | None) -> str:
@@ -63,7 +111,9 @@ def get_country(code: str | None) -> Country | None:
 
 
 def is_country(code: str | None) -> bool:
-    return normalize_country(code) in _BY_CODE
+    """A known, active country."""
+    c = get_country(code)
+    return bool(c and c.active)
 
 
 def country_or_default(code: str | None) -> Country:
@@ -78,9 +128,8 @@ def currency_for(code: str | None) -> str:
     return country_or_default(code).currency
 
 
-def country_check_sql(column: str = "country") -> str:
-    """The body of the database check constraints, e.g. ``country IN ('AE', 'SA')``."""
-    return f"{column} IN ({', '.join(repr(c) for c in COUNTRY_CODES)})"
+def currency_symbol_for(code: str | None) -> str:
+    return country_or_default(code).symbol
 
 
 def countries_differ(a: str | None, b: str | None) -> bool:
@@ -101,6 +150,6 @@ def country_mismatch_message(employee_country: str | None, site_country: str | N
 def validate_country_code(code: str) -> str:
     """For request schemas: the upper-case code, or ``ValueError`` naming the allowed ones."""
     norm = normalize_country(code)
-    if norm not in _BY_CODE:
-        raise ValueError(f"Unknown country '{code}'. Allowed: {', '.join(COUNTRY_CODES)}.")
+    if not is_country(norm):
+        raise ValueError(f"Unknown country '{code}'. Allowed: {', '.join(country_codes())}.")
     return norm

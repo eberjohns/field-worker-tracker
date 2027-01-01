@@ -137,26 +137,28 @@ Settings can be managed and reviewed via two mechanisms:
 
 ## 5. Countries (DEC-73, owner 7 Dec 2026)
 
-### 5.1 The one list
-Every country the system supports is one entry in **`backend/src/fw/rules/countries.py`**:
+### 5.1 The list (Settings › Countries, DEC-96)
+Since v1.108.0 every country the system supports is a row of the **`countries` table** (migration 0045 created it with the two below). Before, it was a fixed list in `backend/src/fw/rules/countries.py` (DEC-73), which now only holds the seed and the copy each process uses.
 
 | Field | AE | SA | Used for |
 |---|---|---|---|
-| `code` | AE | SA | stored on employees, worksites, public holidays, salary revisions, payroll runs, time rules and country-scoped settings |
+| `code` | AE | SA | stored on employees, worksites, public holidays, salary revisions, payroll runs, time rules and country-scoped settings. Never changes |
 | `name` / `short_name` | United Arab Emirates / UAE | Saudi Arabia | every country picker and label on the web |
+| `currency_code` | AED | SAR | salary, payslips and payroll amounts; the `currency` setting of a new country |
+| `currency_symbol` | AED | SAR | shown next to amounts (the currency code until the Admin sets one) |
 | `time_zone` | Asia/Dubai | Asia/Riyadh | each country's "today", day close at its own midnight, event times |
-| `currency` | AED | SAR | salary, payslips and payroll amounts; seeds the `currency` setting |
-| `default_weekly_off_day` | SUNDAY | FRIDAY | seeds the `default_weekly_off_day` setting (used for anyone without their own weekly off) |
-| `map_bounds` | 51.0–56.6 E, 22.4–26.4 N | 34.4–55.8 E, 16.2–32.3 N | the boundary checks (`SWAPPED_AXES`, `OUTSIDE_COUNTRY`) on the server and in the web editor |
+| `weekly_off_day` | SUNDAY | FRIDAY | anyone without their own weekly off; the `default_weekly_off_day` setting of a new country |
+| `map_bounds` | 51.0–56.6 E, 22.4–26.4 N | 34.4–55.8 E, 16.2–32.3 N | the boundary checks (`SWAPPED_AXES`, `OUTSIDE_COUNTRY`) on the server and in the web editor; empty: no check |
+| `is_active` | yes | yes | an inactive country leaves every picker, the daily jobs and the allowed values; its records keep it |
 
-Everything reads from it:
-- the server: time zones, currencies, map areas, the seeded settings, the planners' holiday lists, the payroll auto-run loop, `DEPLOYMENT_COUNTRY` (refused at start-up if it isn't in the list);
-- **request checks:** an unknown country code is refused with `422` naming the allowed ones. This covers employees, worksites, time rules, public holidays, settings, salary revisions, payroll runs and the budget and job-item checks;
+Everything reads the active list:
+- the server: time zones, currencies, map areas, the planners' holiday lists, the daily jobs per country, the payroll auto-run loop, `DEPLOYMENT_COUNTRY`;
+- **request checks:** an unknown or inactive country code is refused with `422` naming the allowed ones. This covers employees, worksites, time rules, public holidays, settings, salary revisions, payroll runs and the budget and job-item checks;
 - the **import template**: the allowed values of every `country` column;
-- the **database**: the check constraints on `employees`, `worksites` and `public_holidays` are written from it (`country_check_sql()`), and a test checks that the live database matches;
-- the **web**: `web/src/features/countries/countries.generated.ts`, written by `tools/export_countries.py`. A backend test fails when that file is stale.
+- the **database**: `employees`, `worksites` and `public_holidays` have foreign keys to `countries`;
+- the **web**: loaded from `GET /api/v1/countries` after sign-in.
 
-The settings `currency` and `default_weekly_off_day` can still be changed per country in Settings (an effective-dated value wins over the seeded one). The list only gives their starting values.
+The API reloads the list after every change; the worker at the start of every pass (at most a minute later).
 
 ### 5.2 Which country applies
 - **The employee's country** decides their time zone and "today", public holidays (OT2), time rules (their country's plus the *All countries* rules), default weekly off, currency and payroll run. An employee on a site in another country still follows their own country.
@@ -169,12 +171,13 @@ The settings `currency` and `default_weekly_off_day` can still be changed per co
   - **the master import:** a `Worksite_Supervisors` row gets a `COUNTRY_MISMATCH` warning;
   - **the planner assignments import:** a row warning.
 
-### 5.3 Adding a country later
-1. Add a `Country(...)` to `COUNTRIES` in `backend/src/fw/rules/countries.py`.
-2. Run `uv run --directory backend python ../tools/export_countries.py` (the web copy).
-3. Add a migration that drops and re-creates `check_employees_country_valid`, `ck_worksites_country_valid` and `ck_public_holidays_country` with `country_check_sql()`. Write the SQL text out in the migration; don't import the list, because a migration must not change when the list changes later.
-4. Add the country's public holidays (Settings → Public holidays or the import). Add its company-settings values if they differ from the global ones.
-5. Run the tests: `test_countries_and_accommodations.py` checks the list, the web copy and the database constraints.
+### 5.3 Adding, editing and deactivating a country (Admin)
+`POST /api/v1/countries` and `PATCH /api/v1/countries/{code}` (the Settings › Countries page comes in the next step).
+- **Add:** code (two letters), name, short name, currency code and symbol, time zone (IANA), weekly off, map area (optional), and **the country to copy from**. The new country starts with **every company setting** of that country (same values and dates) and its **company and drivers time rules**; its own currency and weekly off replace the copied ones. Worksite and employee time rules, public holidays and salary revisions aren't copied: they belong to the other country's sites, people and calendar.
+- **Edit:** name, short name, currency symbol, weekly off, map area and order any time. The **currency code and time zone** only while no employee, worksite or payroll run uses the country (`409 COUNTRY_IN_USE`): changing them would change past pay and past days. The code never changes.
+- **Deactivate:** refused for AE (the default country) and while active employees or worksites use it (`409 COUNTRY_IN_USE` with the counts). Reactivating is always allowed.
+- Every change is audited (`COUNTRY_ADDED`, `COUNTRY_UPDATED`, `COUNTRY_DEACTIVATED`, `COUNTRY_REACTIVATED`).
+- **Settings › Reset database** puts the list back to AE and SA.
 
 ### 5.4 One server for every country (owner, 7 Dec 2026, DEC-74)
 There is one server for all countries (DEC-54's separate Saudi server is dropped). What used to follow the server's own country (`DEPLOYMENT_COUNTRY`, audit **L3**) now follows each country:

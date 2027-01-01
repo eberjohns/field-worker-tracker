@@ -21,7 +21,6 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from fw.core.db import Base, ModelBase
-from fw.rules.countries import country_check_sql
 
 
 class Group(ModelBase):
@@ -76,7 +75,6 @@ class Employee(ModelBase):
             "role IN ('WORKER', 'SUPERVISOR', 'SUPERINTENDENT', 'ENGINEER')",
             name="check_employees_role_valid",
         ),
-        CheckConstraint(country_check_sql(), name="check_employees_country_valid"),
         CheckConstraint(
             "weekly_off_day IS NULL OR weekly_off_day IN ('MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY')",
             name="check_employees_weekly_off_day_valid",
@@ -101,7 +99,12 @@ class Employee(ModelBase):
     )
     weekly_off_day: Mapped[str | None] = mapped_column(String(15), nullable=True)
     is_driver: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    country: Mapped[str] = mapped_column(String(2), default="AE", nullable=False)
+    country: Mapped[str] = mapped_column(
+        String(2),
+        ForeignKey("countries.code", ondelete="RESTRICT", name="fk_employees_country"),
+        default="AE",
+        nullable=False,
+    )
     break_override_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     join_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     employment_end_date: Mapped[date | None] = mapped_column(Date, nullable=True)

@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fw.core.countries import CountryCode
-from fw.rules.countries import COUNTRIES, currency_for
+from fw.rules.countries import currency_for
 
 
 class EmployeeSalaryRead(BaseModel):
@@ -261,9 +261,6 @@ class PayrollRecordRead(BaseModel):
     final_total_staff_cost: Decimal
     snapshot: dict = Field(default_factory=dict)
     created_at: datetime
-
-
-COUNTRY_CURRENCY = {c.code: c.currency for c in COUNTRIES}  # fw.rules.countries (DEC-73)
 
 
 class PayrollTotalsSnapshot(BaseModel):

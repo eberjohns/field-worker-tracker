@@ -55,9 +55,9 @@ from fw.modules.lookups import LookupService
 from fw.modules.org import Accommodation, Employee, Group, Zone
 from fw.modules.settings import SettingsService, TimeRule
 from fw.rules.geo_bounds import (
-    ANY_COUNTRY_LABEL,
     OUTSIDE_MESSAGE,
     SWAPPED_MESSAGE,
+    any_country_label,
     boundary_country_issue,
     boundary_issue_any_country,
 )
@@ -1158,7 +1158,7 @@ class JobsService:
         if boundary_issue_any_country(polygon_geom) == "SWAPPED_AXES":
             raise AppError(
                 "SWAPPED_AXES",
-                SWAPPED_MESSAGE.format(country=ANY_COUNTRY_LABEL),
+                SWAPPED_MESSAGE.format(country=any_country_label()),
                 status_code=422,
             )
         json_str = json.dumps(polygon_geom)
@@ -1503,7 +1503,7 @@ class JobsService:
                                 row=idx,
                                 code=code,
                                 entity_type="ACCOMMODATION",
-                                reason=OUTSIDE_MESSAGE.format(country=ANY_COUNTRY_LABEL),
+                                reason=OUTSIDE_MESSAGE.format(country=any_country_label()),
                             )
                         )
                 except Exception as e:

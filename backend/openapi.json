@@ -2022,7 +2022,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Country code, one of: AE, SA (fw.rules.countries)."
+                  "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
                 },
                 {
                   "type": "null"
@@ -5820,6 +5820,187 @@
                     "type": "string"
                   },
                   "title": "Response Reset Database Api V1 Settings Reset Database Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/countries": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "List Countries",
+        "description": "Every country, active or not, in display order. Any signed-in user: the web's country\npickers, time zones, currencies and map areas read it.",
+        "operationId": "list_countries_api_v1_countries_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CountryRead"
+                  },
+                  "title": "Response List Countries Api V1 Countries Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Create Country",
+        "description": "Add a country. It starts with every company setting and the company and drivers time\nrules of ``copy_settings_from``; its own currency and weekly off replace the copied ones.",
+        "operationId": "create_country_api_v1_countries_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountryCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/countries/{code}": {
+      "patch": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Update Country",
+        "description": "Edit or (de)activate a country. 409 ``COUNTRY_IN_USE`` when the currency code or time\nzone would change for a country in use, or when deactivating one with active employees or\nworksites (or the default country).",
+        "operationId": "update_country_api_v1_countries__code__patch",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountryUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountryRead"
                 }
               }
             }
@@ -9994,8 +10175,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "pattern": "^(AE|SA)$"
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -22133,7 +22313,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Country code, one of: AE, SA (fw.rules.countries)."
+                "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
               },
               {
                 "type": "null"
@@ -22326,7 +22506,7 @@
           "country": {
             "type": "string",
             "title": "Country",
-            "description": "Country code, one of: AE, SA (fw.rules.countries)."
+            "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
           },
           "reason": {
             "type": "string",
@@ -22390,12 +22570,104 @@
         ],
         "title": "CountryCorrectionResponse"
       },
+      "CountryCreate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Code",
+            "description": "ISO 3166-1 alpha-2, e.g. QA."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "short_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Name",
+            "description": "Defaults to the name."
+          },
+          "currency_code": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "title": "Currency Code",
+            "description": "ISO 4217, e.g. QAR."
+          },
+          "currency_symbol": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency Symbol",
+            "description": "Shown next to amounts; defaults to the currency code."
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "description": "IANA time zone, e.g. Asia/Qatar."
+          },
+          "weekly_off_day": {
+            "type": "string",
+            "title": "Weekly Off Day",
+            "description": "MONDAY .. SUNDAY."
+          },
+          "map_bounds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Bounds",
+            "description": "West, south, east, north (longitude, latitude); none: no check."
+          },
+          "copy_settings_from": {
+            "type": "string",
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Copy Settings From",
+            "description": "The country whose company settings and company and drivers time rules the new one starts with."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "currency_code",
+          "time_zone",
+          "weekly_off_day",
+          "copy_settings_from"
+        ],
+        "title": "CountryCreate"
+      },
       "CountryMoveRequest": {
         "properties": {
           "country": {
             "type": "string",
             "title": "Country",
-            "description": "Country code, one of: AE, SA (fw.rules.countries)."
+            "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
           },
           "effective_from": {
             "type": "string",
@@ -22584,6 +22856,190 @@
         ],
         "title": "CountryMoveSalary",
         "description": "The salary in the new country's currency, from the move date (the Salary tab's fields)."
+      },
+      "CountryRead": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "short_name": {
+            "type": "string",
+            "title": "Short Name"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          },
+          "currency_symbol": {
+            "type": "string",
+            "title": "Currency Symbol"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone"
+          },
+          "weekly_off_day": {
+            "type": "string",
+            "title": "Weekly Off Day"
+          },
+          "map_bounds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Bounds"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "short_name",
+          "currency_code",
+          "currency_symbol",
+          "time_zone",
+          "weekly_off_day",
+          "sort_order",
+          "is_active"
+        ],
+        "title": "CountryRead"
+      },
+      "CountryUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "short_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Name"
+          },
+          "currency_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency Code"
+          },
+          "currency_symbol": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency Symbol"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Zone"
+          },
+          "weekly_off_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Off Day"
+          },
+          "map_bounds": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Bounds"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "title": "CountryUpdate",
+        "description": "Only the fields sent change. The currency code and time zone change only while nothing\nuses the country; the code never changes."
       },
       "DashboardSummaryResponse": {
         "properties": {
@@ -23254,7 +23710,7 @@
           "country": {
             "type": "string",
             "title": "Country",
-            "description": "Country code, one of: AE, SA (fw.rules.countries).",
+            "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries).",
             "default": "AE"
           },
           "break_override_minutes": {
@@ -24476,7 +24932,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Country code, one of: AE, SA (fw.rules.countries)."
+                "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
               },
               {
                 "type": "null"
@@ -25800,7 +26256,7 @@
           "country": {
             "type": "string",
             "title": "Country",
-            "description": "Country code, one of: AE, SA (fw.rules.countries)."
+            "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
           },
           "item": {
             "$ref": "#/components/schemas/JobItemCreate"
@@ -28508,7 +28964,7 @@
           "country": {
             "type": "string",
             "title": "Country",
-            "description": "Country code, one of: AE, SA (fw.rules.countries)."
+            "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
           },
           "salary_revision_code": {
             "anyOf": [
@@ -29790,7 +30246,7 @@
           "country": {
             "type": "string",
             "title": "Country",
-            "description": "Country code, one of: AE, SA (fw.rules.countries).",
+            "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries).",
             "default": "AE"
           },
           "notes": {
@@ -31051,7 +31507,7 @@
           "country": {
             "type": "string",
             "title": "Country",
-            "description": "Country code, one of: AE, SA (fw.rules.countries)."
+            "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
           },
           "is_tentative": {
             "type": "boolean",
@@ -32657,7 +33113,7 @@
           "country": {
             "type": "string",
             "title": "Country",
-            "description": "Country code, one of: AE, SA (fw.rules.countries).",
+            "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries).",
             "default": "AE"
           },
           "effective_from": {
@@ -34886,7 +35342,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Country code, one of: AE, SA (fw.rules.countries)."
+                "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
               },
               {
                 "type": "null"
@@ -35471,7 +35927,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Country code, one of: AE, SA (fw.rules.countries)."
+                "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
               },
               {
                 "type": "null"
@@ -36644,7 +37100,7 @@
           "country": {
             "type": "string",
             "title": "Country",
-            "description": "Country code, one of: AE, SA (fw.rules.countries)."
+            "description": "Country code: an active country in Settings \u203a Countries (fw.rules.countries)."
           },
           "contract_group_ref": {
             "anyOf": [

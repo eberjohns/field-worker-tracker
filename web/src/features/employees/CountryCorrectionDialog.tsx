@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Wrench } from "lucide-react";
 
 import { AlertBanner, Button, Modal, Select, TextField, ensureOk, useToast } from "../../ui";
-import { COUNTRIES, countryLabel, currencyFor } from "../countries";
+import { activeCountries, countryLabel, currencyFor } from "../countries";
 import {
   checkCountryCorrectionDraft,
   countryCorrectionBody,
@@ -59,7 +59,7 @@ export const CountryCorrectionDialog: React.FC<{
   const [saving, setSaving] = useState(false);
   const [check, setCheck] = useState<CountryCorrectionCheck | null>(null);
 
-  const others = COUNTRIES.filter((c) => c.code !== employee.country);
+  const others = activeCountries().filter((c) => c.code !== employee.country);
 
   useEffect(() => {
     if (!open) return;

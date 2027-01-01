@@ -1,6 +1,27 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.108.0] - 2027-01-03
+
+### Added
+- **Countries in the database** (release 2, Settings › Countries step 2; DEC-96). The owner's brief: "Admin can add/edit/deactivate a country (name, code, currency code and symbol, time zone, weekly off). A new country copies all settings from a chosen existing one."
+  - New `countries` table (migration 0045) with AE and SA as they were; the currency symbol starts as the currency code, so nothing shown changes.
+  - `GET /api/v1/countries` (any signed-in user), `POST /api/v1/countries` and `PATCH /api/v1/countries/{code}` (Admin).
+  - **A new country** copies every company setting and the company and drivers time rules of the chosen country; its own currency and weekly off replace the copied ones.
+  - **Editing:** the code never changes; the currency code and time zone change only while no employee, worksite or payroll run uses the country (`409 COUNTRY_IN_USE`).
+  - **Deactivating** is refused for AE and while active employees or worksites use the country. An inactive country leaves the pickers, the daily jobs and the allowed values; its records keep it.
+  - Every change is audited.
+
+### Changed
+- The country list is read from the table: the API loads it at startup and after every change, the worker at the start of every pass, the web after sign-in (before any page shows). `fw.rules.countries` keeps that copy; the old constants `COUNTRIES` and `COUNTRY_CODES` are gone, so nothing holds a stale copy. Import templates read the allowed country values when used.
+- `employees`, `worksites` and `public_holidays` have foreign keys to `countries` instead of the `country IN ('AE', 'SA')` checks.
+- Settings › Reset database also puts the country list back to AE and SA.
+- `tools/export_countries.py` writes the seed list the web starts from (`SEED_COUNTRIES`, now with the symbol and the active flag).
+
+### Tests
+- New `test_settings_countries.py`: anyone signed in reads the list; adding a country (Admin only) copies the settings and time rules and the country is used at once (validation, time zone, daily jobs, symbol, map area); the currency and time zone lock once used; deactivation waits for active employees; AE can't be deactivated; bad fields and sources are refused.
+- `test_countries_and_accommodations.py`: checks the foreign keys instead of the old check constraints.
+
 ## [1.107.0] - 2027-01-03
 
 ### Fixed
