@@ -4,6 +4,9 @@ import { currencyForCountry } from "../features/format/money";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "../context/AuthContext";
 import { createdOutcome } from "../features/admin/defaultPassword";
+
+/** The form's value for "Self accommodation": sent as self_accommodation, stored as no camp. */
+const SELF_ACCOMMODATION = "SELF";
 import {
   Filter,
   Layers,
@@ -446,7 +449,11 @@ export const Employees: React.FC = () => {
         is_driver: createFormData.is_driver,
         phone: createFormData.phone.trim() || null,
         email: createFormData.email.trim() || null,
-        accommodation_id: createFormData.accommodation_id || null,
+        accommodation_id:
+          createFormData.accommodation_id && createFormData.accommodation_id !== SELF_ACCOMMODATION
+            ? createFormData.accommodation_id
+            : null,
+        self_accommodation: createFormData.accommodation_id === SELF_ACCOMMODATION,
         break_override_minutes:
           createFormData.break_override_minutes !== ""
             ? Number(createFormData.break_override_minutes)
@@ -1875,17 +1882,29 @@ export const Employees: React.FC = () => {
                 </div>
   
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {/* A new Worker needs an answer, a camp or Self; other roles may leave it
+                      (owner, 2 Jan 2027; client feedback 22 Dec 2026). */}
+                  <label htmlFor="create-accommodation" className="block text-xs font-medium text-slate-700 mb-1">
                     Assigned Accommodation
+                    {createFormData.role === "WORKER" ? (
+                      <span className="text-rose-600"> *</span>
+                    ) : (
+                      <span className="font-normal text-slate-500"> (optional)</span>
+                    )}
                   </label>
                   <select
+                    id="create-accommodation"
+                    required={createFormData.role === "WORKER"}
                     value={createFormData.accommodation_id}
                     onChange={(e) =>
                       setCreateFormData({ ...createFormData, accommodation_id: e.target.value })
                     }
                     className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
-                    <option value="">None / Self Accommodation</option>
+                    <option value="">
+                      {createFormData.role === "WORKER" ? "Choose a camp or Self accommodation" : "None"}
+                    </option>
+                    <option value={SELF_ACCOMMODATION}>Self accommodation</option>
                     {accommodations.map((acc) => (
                       <option key={acc.id} value={acc.id}>
                         {acc.name} ({acc.code})

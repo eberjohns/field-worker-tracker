@@ -6511,6 +6511,11 @@ export interface components {
             /** Employment End Date */
             employment_end_date?: string | null;
             /**
+             * Self Accommodation
+             * @default false
+             */
+            self_accommodation: boolean;
+            /**
              * Confirm Reuse
              * @default false
              */

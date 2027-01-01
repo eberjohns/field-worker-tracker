@@ -36,6 +36,7 @@ async def test_the_api_needs_a_join_date_and_wont_clear_it() -> None:
         "name": "Join Date Worker",
         "role": "WORKER",
         "country": "AE",
+        "self_accommodation": True,
     }
     async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://t") as c:
         missing = await c.post("/api/v1/employees", headers=_h(admin), json=body)
@@ -81,7 +82,12 @@ async def test_the_import_needs_a_join_date_for_a_new_employee_only() -> None:
         session.add(known)
         await session.commit()
         known_tally = known.tally_id
-    base = {"role": "WORKER", "country": "AE", "staff_grade_description": "Gardener Helper"}
+    base = {
+        "role": "WORKER",
+        "country": "AE",
+        "staff_grade_description": "Gardener Helper",
+        "accommodation_code": "SELF",
+    }
     new_tally = f"JN{uuid4().hex[:6].upper()}"
     dated_tally = f"JY{uuid4().hex[:6].upper()}"
     content = _workbook(

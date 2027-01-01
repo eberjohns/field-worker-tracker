@@ -23181,6 +23181,11 @@
             ],
             "title": "Employment End Date"
           },
+          "self_accommodation": {
+            "type": "boolean",
+            "title": "Self Accommodation",
+            "default": false
+          },
           "confirm_reuse": {
             "type": "boolean",
             "title": "Confirm Reuse",

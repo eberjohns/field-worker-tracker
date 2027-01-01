@@ -71,6 +71,11 @@ from fw.modules.scheduling import LeaveRequest
 from fw.modules.scheduling.events import LeaveApprovedEvent
 from fw.modules.scheduling.materialise import RosterMaterialiser
 from fw.modules.settings import CompanySettingValue, PublicHoliday, SettingsService, TimeRule
+from fw.rules.accommodation import (
+    ACCOMMODATION_CHOICE_REQUIRED,
+    SELF_ACCOMMODATION,
+    accommodation_answer_required,
+)
 from fw.rules.attendance.day_close import DAY_CLOSE_DELAY_KEY, parse_day_close_delay
 from fw.rules.countries import countries_differ, country_mismatch_message, currency_for
 from fw.rules.geo_bounds import (
@@ -1230,7 +1235,63 @@ class ImportService:
                     # Accommodation reference check (applies to both new and existing employees)
                     acc_code_act = normalized_dict["accommodation_code"]["action"]
                     acc_code_v = normalized_dict["accommodation_code"]["value"]
-                    if acc_code_act == "SET" and acc_code_v:
+                    # "SELF" (or "_") is the explicit answer "no company accommodation" (owner,
+                    # 2 Jan 2027). Stored as SELF so the commit can tell it from a blank cell.
+                    if (
+                        acc_code_act == "CLEAR"
+                        or str(acc_code_v or "").strip().upper() == SELF_ACCOMMODATION
+                    ):
+                        normalized_dict["accommodation_code"] = {
+                            **normalized_dict["accommodation_code"],
+                            "action": "SET",
+                            "value": SELF_ACCOMMODATION,
+                        }
+                        acc_code_act, acc_code_v = "SET", SELF_ACCOMMODATION
+                    row_role = normalized_dict["role"]["value"] or (
+                        existing_employees[tally_id].role
+                        if tally_id in existing_employees
+                        else None
+                    )
+                    if (
+                        tally_id not in existing_employees
+                        and accommodation_answer_required(row_role)
+                        and not (acc_code_act == "SET" and acc_code_v)
+                    ):
+                        row_codes.append(ACCOMMODATION_CHOICE_REQUIRED)
+                        row_messages.append(
+                            {
+                                "field": "accommodation_code",
+                                "code": ACCOMMODATION_CHOICE_REQUIRED,
+                                "message": (
+                                    "A new worker needs an accommodation: an accommodation code, "
+                                    "or SELF for self accommodation."
+                                ),
+                            }
+                        )
+                        row_status = "ERROR"
+                    if tally_id in existing_employees and acc_code_act == "SET" and acc_code_v:
+                        # A camp change (or SELF) on an existing employee is a change: before, it
+                        # was left out unless another column changed too.
+                        emp_now = existing_employees[tally_id]
+                        target = existing_accommodations.get(acc_code_v)
+                        new_acc_id = (
+                            None
+                            if acc_code_v == SELF_ACCOMMODATION
+                            else (target.id if target else acc_code_v)
+                        )
+                        if new_acc_id != emp_now.accommodation_id:
+                            if row_action == "UNCHANGED":
+                                row_action = "UPDATED"
+                            old_code = next(
+                                (
+                                    a.accommodation_code
+                                    for a in existing_accommodations.values()
+                                    if a.id == emp_now.accommodation_id
+                                ),
+                                None,
+                            )
+                            row_diff["accommodation_code"] = {"old": old_code, "new": acc_code_v}
+                    if acc_code_act == "SET" and acc_code_v and acc_code_v != SELF_ACCOMMODATION:
                         if (
                             acc_code_v not in existing_accommodations
                             and acc_code_v not in file_accommodations
@@ -2264,7 +2325,8 @@ class ImportService:
                 emp = (await session.execute(stmt)).scalar_one_or_none()
 
                 acc_code = r.normalized.get("accommodation_code")
-                acc_id = acc_map.get(acc_code) if acc_code else None
+                acc_self = acc_code == SELF_ACCOMMODATION
+                acc_id = acc_map.get(acc_code) if acc_code and not acc_self else None
 
                 if emp:
                     # Not "country": an existing worker moves only on their Profile (DEC-86);
@@ -2287,6 +2349,8 @@ class ImportService:
                         emp.employment_end_date = to_date_obj(r.normalized["employment_end_date"])
                     if acc_id is not None:
                         emp.accommodation_id = acc_id
+                    elif acc_self:
+                        emp.accommodation_id = None  # moved out of company accommodation
                     emp.is_active = True
                     new_country = r.normalized.get("country")
                     if COUNTRY_CORRECTED in (r.codes or []) and new_country != emp.country:

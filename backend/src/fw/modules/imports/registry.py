@@ -245,8 +245,11 @@ SHEET_REGISTRY: dict[str, SheetDef] = {
                 "accommodation_code",
                 "text",
                 False,
-                "Optional",
-                description="Must exist in Accommodations.",
+                "Conditional",
+                description=(
+                    "Must exist in Accommodations, or SELF for self accommodation. Required for a "
+                    "new WORKER; optional for other roles. Blank keeps an existing one's."
+                ),
                 example="ACC-01",
             ),
             ColumnDef(
