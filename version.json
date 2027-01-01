@@ -1,9 +1,9 @@
 {
-  "version": "1.112.0",
+  "version": "1.113.0",
   "major": 1,
-  "minor": 112,
+  "minor": 113,
   "patch": 0,
-  "last_branch": "fix/yearly-purge",
-  "last_commit": "350f894",
-  "updated_at": "2027-01-01T19:30:09.709750+00:00"
+  "last_branch": "perf/archive-streaming",
+  "last_commit": "37abacb",
+  "updated_at": "2027-01-01T19:51:46.721794+00:00"
 }

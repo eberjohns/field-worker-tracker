@@ -19,7 +19,7 @@ Per **DEC-38**, raw location data (events in `mobile_event_logs`, `site_visits` 
 3. Click **Create Archive**. The server:
    - reads every column of that year's events (by UTC time), site visits and tracking gaps (by local work date);
    - compresses and encrypts them with **AES-256-GCM**, computes the **SHA-256** checksum and test-decrypts the file;
-   - saves `fwt_archive_{year}_{timestamp}.enc` under `ARCHIVE_STORAGE_PATH` and lists it in **Archived Year Packages**.
+   - saves `fwt_archive_{year}_{timestamp}_{random}.enc` under `ARCHIVE_STORAGE_PATH` and lists it in **Archived Year Packages**.
 
 ### Step 2.2: Download and store an off-server copy
 1. In **Archived Year Packages**, click **Download** on the new archive.

@@ -1,11 +1,12 @@
 """Repository for archive records and retention data pruning."""
 
+from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Date, Select, and_, cast, delete, func, inspect, not_, or_, select, text
+from sqlalchemy import Date, Select, and_, cast, delete, func, not_, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -35,14 +36,23 @@ def _json_value(value: Any) -> Any:
     return str(value)
 
 
-def _row_to_dict(row: Any, skip: frozenset[str] = frozenset()) -> dict[str, Any]:
-    """Every mapped column of a row, JSON-safe, so the archive loses no field (DOC-1)."""
-    mapper = inspect(row).mapper
-    return {
-        attr.columns[0].name: _json_value(getattr(row, attr.key))
-        for attr in mapper.column_attrs
-        if attr.columns[0].name not in skip
-    }
+# Rows fetched per round trip by the yearly archive (PERF-2): a few MB of JSON at a time.
+ARCHIVE_CHUNK_ROWS = 5000
+
+
+def json_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rows made JSON-safe, every column kept, so the archive loses no field (DOC-1)."""
+    return [{key: _json_value(value) for key, value in row.items()} for row in rows]
+
+
+async def _stream_rows(
+    session: AsyncSession, stmt: Select[Any], chunk: int
+) -> AsyncIterator[list[dict[str, Any]]]:
+    """A query's rows in chunks through a server-side cursor: plain column values, no ORM
+    objects, so nothing builds up in the session (PERF-2)."""
+    result = await session.stream(stmt.execution_options(yield_per=chunk))
+    async for part in result.mappings().partitions(chunk):
+        yield [dict(row) for row in part]
 
 
 def _year_work_date_filter(column: Any, year: int) -> tuple[Any, ...]:
@@ -134,41 +144,44 @@ class ArchiveRepository:
         return list(res.scalars().all())
 
     @staticmethod
-    async def query_year_events(
-        session: AsyncSession, year: int, limit: int | None = None
-    ) -> list[dict[str, Any]]:
-        """Every column of the year's events (see `_year_event_ids`), the rows the purge deletes."""
+    def stream_year_events(
+        session: AsyncSession, year: int, chunk: int = ARCHIVE_CHUNK_ROWS
+    ) -> AsyncIterator[list[dict[str, Any]]]:
+        """The year's events (see `_year_event_ids`), every column but `geom`, in chunks (PERF-2).
+
+        The rows the purge deletes, oldest first.
+        """
+        columns = [c for c in MobileEventLog.__table__.c if c.name not in _DERIVED_EVENT_COLUMNS]
         stmt = (
-            select(MobileEventLog)
+            select(*columns)
             .where(MobileEventLog.event_id.in_(_year_event_ids(year)))
-            .order_by(MobileEventLog.event_timestamp_utc.asc())
+            .order_by(MobileEventLog.event_timestamp_utc.asc(), MobileEventLog.event_id.asc())
         )
-        if limit:
-            stmt = stmt.limit(limit)
-        res = await session.execute(stmt)
-        return [_row_to_dict(ev, skip=_DERIVED_EVENT_COLUMNS) for ev in res.scalars().all()]
+        return _stream_rows(session, stmt, chunk)
 
     @staticmethod
-    async def query_year_visits(
-        session: AsyncSession, year: int, limit: int | None = None
-    ) -> list[dict[str, Any]]:
-        """Every column of the year's site visits (local work date), as the purge deletes them."""
-        stmt = select(SiteVisit).where(*_year_work_date_filter(SiteVisit.work_date, year))
-        if limit:
-            stmt = stmt.limit(limit)
-        res = await session.execute(stmt)
-        return [_row_to_dict(v) for v in res.scalars().all()]
+    def stream_year_visits(
+        session: AsyncSession, year: int, chunk: int = ARCHIVE_CHUNK_ROWS
+    ) -> AsyncIterator[list[dict[str, Any]]]:
+        """Every column of the year's site visits (local work date), in chunks, as purged."""
+        stmt = (
+            select(*SiteVisit.__table__.c)
+            .where(*_year_work_date_filter(SiteVisit.work_date, year))
+            .order_by(SiteVisit.work_date.asc(), SiteVisit.id.asc())
+        )
+        return _stream_rows(session, stmt, chunk)
 
     @staticmethod
-    async def query_year_gaps(
-        session: AsyncSession, year: int, limit: int | None = None
-    ) -> list[dict[str, Any]]:
-        """Every column of the year's tracking gaps (local work date), as the purge deletes them."""
-        stmt = select(TrackingGap).where(*_year_work_date_filter(TrackingGap.work_date, year))
-        if limit:
-            stmt = stmt.limit(limit)
-        res = await session.execute(stmt)
-        return [_row_to_dict(g) for g in res.scalars().all()]
+    def stream_year_gaps(
+        session: AsyncSession, year: int, chunk: int = ARCHIVE_CHUNK_ROWS
+    ) -> AsyncIterator[list[dict[str, Any]]]:
+        """Every column of the year's tracking gaps (local work date), in chunks, as purged."""
+        stmt = (
+            select(*TrackingGap.__table__.c)
+            .where(*_year_work_date_filter(TrackingGap.work_date, year))
+            .order_by(TrackingGap.work_date.asc(), TrackingGap.id.asc())
+        )
+        return _stream_rows(session, stmt, chunk)
 
     @staticmethod
     async def purge_year_records(session: AsyncSession, year: int) -> dict[str, int]:
