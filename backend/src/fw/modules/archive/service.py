@@ -197,7 +197,7 @@ class ArchiveService:
                     ),
                     status_code=409,
                 ) from err
-            if purged_counts != archived:
+            if {key: purged_counts.get(key) for key in archived} != archived:
                 await session.rollback()
                 await asyncio.to_thread(_remove_archive_file, file_path_str)
                 raise AppError(

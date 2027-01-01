@@ -100,6 +100,8 @@ class EmployeeLastPosition(Base):
     """Last known verified position per employee (used for live monitoring)."""
 
     __tablename__ = "employee_last_position"
+    # PERF-1: checked by every event the yearly purge deletes.
+    __table_args__ = (Index("ix_employee_last_position_last_event_id", "last_event_id"),)
 
     employee_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),

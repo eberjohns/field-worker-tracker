@@ -248,6 +248,7 @@ async def test_archive_holds_everything_the_purge_deletes():
             "events_purged": len(payload["events"]),
             "visits_purged": len(payload["visits"]),
             "gaps_purged": len(payload["tracking_gaps"]),
+            "last_positions_cleared": 0,
         }
         assert await _still_live(session, ids) == {"event": False, "visit": False, "gap": False}
 

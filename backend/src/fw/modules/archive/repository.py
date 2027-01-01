@@ -1,18 +1,20 @@
 """Repository for archive records and retention data pruning."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, func, inspect, select, text
+from sqlalchemy import Date, Select, and_, cast, delete, func, inspect, not_, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from fw.modules.archive.models import ArchiveRecord
 from fw.modules.attendance import SiteVisit, TrackingGap
-from fw.modules.events import MobileEventLog, StreamTicket
+from fw.modules.events import EmployeeLastPosition, MobileEventLog, StreamTicket
 from fw.modules.notifications import Alert
 from fw.modules.org import Employee, EmployeeDocument
+from fw.modules.settings import Country
 from fw.modules.sync import SyncChange
 
 # The geometry is derived from latitude and longitude, which the archive keeps.
@@ -43,17 +45,54 @@ def _row_to_dict(row: Any, skip: frozenset[str] = frozenset()) -> dict[str, Any]
     }
 
 
-def _year_events_filter(year: int) -> tuple[Any, ...]:
-    start_dt = datetime(year, 1, 1, tzinfo=UTC)
-    end_dt = datetime(year + 1, 1, 1, tzinfo=UTC)
-    return (
-        MobileEventLog.event_timestamp_utc >= start_dt,
-        MobileEventLog.event_timestamp_utc < end_dt,
-    )
-
-
 def _year_work_date_filter(column: Any, year: int) -> tuple[Any, ...]:
     return (column >= date(year, 1, 1), column <= date(year, 12, 31))
+
+
+def _year_event_ids(year: int) -> Select[Any]:
+    """The ids of the year's events: the rows the archive holds and the purge deletes (PRIV-5).
+
+    An event belongs to the year of its date in the worker's country, the rule visits and gaps
+    use (``work_date``), not the UTC year: an event at 01:00 on 1 January in Dubai is 21:00 on
+    31 December in UTC. An event that a visit or gap of another year still points at stays, so
+    the purge never breaks a kept row (an overnight visit whose work date is the next year).
+    """
+    ev = aliased(MobileEventLog)
+    local_date = cast(func.timezone(Country.time_zone, ev.event_timestamp_utc), Date)
+    outside_year = not_(and_(*_year_work_date_filter(SiteVisit.work_date, year)))
+    kept_visit = (
+        select(SiteVisit.id)
+        .where(
+            or_(SiteVisit.entry_event_id == ev.event_id, SiteVisit.exit_event_id == ev.event_id),
+            outside_year,
+        )
+        .exists()
+    )
+    kept_gap = (
+        select(TrackingGap.id)
+        .where(
+            or_(
+                TrackingGap.disabled_event_id == ev.event_id,
+                TrackingGap.enabled_event_id == ev.event_id,
+            ),
+            not_(and_(*_year_work_date_filter(TrackingGap.work_date, year))),
+        )
+        .exists()
+    )
+    return (
+        select(ev.event_id)
+        .join(Employee, Employee.id == ev.employee_id)
+        .join(Country, Country.code == Employee.country)
+        .where(
+            # a day either side of the UTC year covers every country's offset
+            ev.event_timestamp_utc >= datetime(year, 1, 1, tzinfo=UTC) - timedelta(days=1),
+            ev.event_timestamp_utc < datetime(year + 1, 1, 1, tzinfo=UTC) + timedelta(days=1),
+            local_date >= date(year, 1, 1),
+            local_date <= date(year, 12, 31),
+            not_(kept_visit),
+            not_(kept_gap),
+        )
+    )
 
 
 class ArchiveRepository:
@@ -98,10 +137,10 @@ class ArchiveRepository:
     async def query_year_events(
         session: AsyncSession, year: int, limit: int | None = None
     ) -> list[dict[str, Any]]:
-        """Every column of the year's events (UTC year), the same rows the purge deletes."""
+        """Every column of the year's events (see `_year_event_ids`), the rows the purge deletes."""
         stmt = (
             select(MobileEventLog)
-            .where(*_year_events_filter(year))
+            .where(MobileEventLog.event_id.in_(_year_event_ids(year)))
             .order_by(MobileEventLog.event_timestamp_utc.asc())
         )
         if limit:
@@ -133,7 +172,12 @@ class ArchiveRepository:
 
     @staticmethod
     async def purge_year_records(session: AsyncSession, year: int) -> dict[str, int]:
-        """Purge the year's tracking gaps, site visits and events: the rows the archive holds."""
+        """Purge the year's tracking gaps, site visits and events: the rows the archive holds.
+
+        A worker's last known position pointing at a purged event is deleted with it (PRIV-5):
+        it is a copy of that event, the live map then shows no position, and a new event from
+        the phone writes a new one. Its foreign key used to abort the whole purge.
+        """
         # Set administrative bypass for append-only trigger on mobile_event_logs
         await session.execute(text("SET LOCAL fwt.bypass_immutability = 'on'"))
 
@@ -149,8 +193,18 @@ class ArchiveRepository:
         )
         visits_count = int(getattr(del_visits, "rowcount", 0) or 0)
 
-        # 3. Purge mobile_event_logs for the year
-        del_events = await session.execute(delete(MobileEventLog).where(*_year_events_filter(year)))
+        # 3. Last known positions copied from the year's events
+        del_positions = await session.execute(
+            delete(EmployeeLastPosition).where(
+                EmployeeLastPosition.last_event_id.in_(_year_event_ids(year))
+            )
+        )
+        positions_count = int(getattr(del_positions, "rowcount", 0) or 0)
+
+        # 4. Purge mobile_event_logs for the year
+        del_events = await session.execute(
+            delete(MobileEventLog).where(MobileEventLog.event_id.in_(_year_event_ids(year)))
+        )
         events_count = int(getattr(del_events, "rowcount", 0) or 0)
 
         await session.flush()
@@ -158,6 +212,7 @@ class ArchiveRepository:
             "events_purged": events_count,
             "visits_purged": visits_count,
             "gaps_purged": gaps_count,
+            "last_positions_cleared": positions_count,
         }
 
     @staticmethod

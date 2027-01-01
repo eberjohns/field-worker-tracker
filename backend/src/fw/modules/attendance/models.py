@@ -31,6 +31,9 @@ class SiteVisit(Base):
     __table_args__ = (
         Index("ix_site_visits_employee_date", "employee_id", "work_date"),
         Index("ix_site_visits_worksite_date", "worksite_id", "work_date"),
+        # PERF-1: the yearly purge deletes events, and each delete checks these foreign keys.
+        Index("ix_site_visits_entry_event_id", "entry_event_id"),
+        Index("ix_site_visits_exit_event_id", "exit_event_id"),
     )
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -79,7 +82,12 @@ class TrackingGap(Base):
     """Derived tracking gap records between LOCATION_DISABLED and LOCATION_ENABLED."""
 
     __tablename__ = "tracking_gaps"
-    __table_args__ = (Index("ix_tracking_gaps_employee_date", "employee_id", "work_date"),)
+    __table_args__ = (
+        Index("ix_tracking_gaps_employee_date", "employee_id", "work_date"),
+        # PERF-1: checked by every event the yearly purge deletes.
+        Index("ix_tracking_gaps_disabled_event_id", "disabled_event_id"),
+        Index("ix_tracking_gaps_enabled_event_id", "enabled_event_id"),
+    )
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
     employee_id: Mapped[UUID] = mapped_column(
