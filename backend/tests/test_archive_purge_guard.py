@@ -255,10 +255,14 @@ async def test_archive_holds_everything_the_purge_deletes():
 
 @pytest.mark.asyncio
 async def test_purge_that_would_delete_unarchived_rows_deletes_nothing(monkeypatch):
-    async def archive_misses_the_gaps(session: Any, year: int, limit: int | None = None):
-        return []
+    async def _no_rows() -> Any:
+        return
+        yield
 
-    monkeypatch.setattr(ArchiveRepository, "query_year_gaps", archive_misses_the_gaps)
+    def archive_misses_the_gaps(session: Any, year: int, chunk: int = 0) -> Any:
+        return _no_rows()
+
+    monkeypatch.setattr(ArchiveRepository, "stream_year_gaps", archive_misses_the_gaps)
     async with async_session_factory() as session:
         ids = await _seed_year(session, GAP_YEAR)
         before = await _archive_count(session, GAP_YEAR)

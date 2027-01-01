@@ -8,13 +8,13 @@ Usage:
 """
 
 import argparse
-import gzip
-import json
 import os
 import sys
+import zlib
 
 from fw.core.config import get_settings
-from fw.modules.archive.crypto import compute_sha256, decrypt_with_any
+from fw.modules.archive.crypto import decrypt_file_chunks, sha256_file
+from fw.modules.archive.package import read_package
 
 
 def main():
@@ -36,44 +36,49 @@ def main():
     settings = get_settings()
     keys = [args.key] if args.key else [settings.ARCHIVE_ENCRYPTION_KEY, *settings.ARCHIVE_ENCRYPTION_PREVIOUS_KEYS]
 
-    with open(args.archive_file, "rb") as f:
-        encrypted_bytes = f.read()
-
-    checksum = compute_sha256(encrypted_bytes)
+    checksum = sha256_file(args.archive_file)
     print(f"Archive file:     {args.archive_file}")
-    print(f"File size:        {len(encrypted_bytes):,} bytes")
+    print(f"File size:        {os.path.getsize(args.archive_file):,} bytes")
     print(f"SHA-256 Checksum: {checksum}")
 
+    # Read in chunks (PERF-2): a year at pilot size is several GB of JSON.
     print("Decrypting payload using AES-256-GCM...")
-    try:
-        decrypted_bytes = decrypt_with_any(encrypted_bytes, keys)
-        if decrypted_bytes[:2] == b"\x1f\x8b":  # archives are gzip-compressed JSON
-            decrypted_bytes = gzip.decompress(decrypted_bytes)
-    except Exception as e:
-        print(f"Decryption failed: {e}")
+    key, summary, last_error = None, None, None
+    for candidate in keys:
+        if not candidate:
+            continue
+        try:
+            summary = read_package(args.archive_file, candidate)
+            key = candidate
+            break
+        except ValueError as e:
+            last_error = e
+    if summary is None or key is None:
+        print(f"Decryption failed: {last_error or 'no key configured'}")
         print("Please verify that you provided the correct ARCHIVE_ENCRYPTION_KEY.")
         sys.exit(1)
 
-    try:
-        data = json.loads(decrypted_bytes.decode("utf-8"))
-    except Exception as e:
-        print(f"Failed to parse decrypted JSON: {e}")
-        sys.exit(1)
-
-    print("\n" + "=" * 60)
+    print()
+    print("=" * 60)
     print("ARCHIVE PACKAGE CONTENTS")
     print("=" * 60)
-    meta = data.get("metadata", {})
-    print(f"Archived Year:        {meta.get('year', data.get('year'))}")
-    print(f"Generated At (UTC):   {meta.get('generated_at', data.get('archived_at_utc'))}")
-    print(f"  - Raw Mobile Events: {meta.get('event_count', len(data.get('events', []))):,}")
-    print(f"  - Site Visits:       {meta.get('visit_count', len(data.get('visits', []))):,}")
+    meta = summary.metadata
+    print(f"Archived Year:        {meta.get('year')}")
+    print(f"Generated At (UTC):   {meta.get('generated_at')}")
+    print(f"  - Raw Mobile Events: {meta.get('event_count', 0):,}")
+    print(f"  - Site Visits:       {meta.get('visit_count', 0):,}")
+    print(f"  - Tracking Gaps:     {meta.get('gap_count', 0):,}")
+    print(f"  - JSON size:         {summary.json_bytes:,} bytes")
     print("=" * 60)
 
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-        print(f"Decrypted contents written to: {args.output}")
+        # The whole file was authenticated above, so its chunks can be written as they come.
+        inflate = zlib.decompressobj(31)
+        with open(args.output, "wb") as f:
+            for block in decrypt_file_chunks(args.archive_file, key):
+                f.write(inflate.decompress(block))
+            f.write(inflate.flush())
+        print(f"Decrypted JSON written to: {args.output}")
     else:
         print("To save the full decrypted JSON, specify --output <path.json>")
 

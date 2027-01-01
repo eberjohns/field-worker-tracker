@@ -1,13 +1,11 @@
 """Service layer for yearly archiving, verification, retention cleanup, and anonymisation."""
 
 import asyncio
-import gzip
 import json
 import os
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import structlog
 from sqlalchemy import select
@@ -17,13 +15,9 @@ from fw.core.clock import site_today
 from fw.core.config import get_settings
 from fw.core.db import allow_long_statements
 from fw.core.errors import AppError
-from fw.modules.archive.crypto import (
-    compute_sha256,
-    decrypt_payload,
-    decrypt_with_any,
-    encrypt_payload,
-)
+from fw.modules.archive.crypto import sha256_file
 from fw.modules.archive.models import ArchiveRecord
+from fw.modules.archive.package import PackageWriter, read_package, read_package_any
 from fw.modules.archive.repository import ArchiveRepository
 from fw.modules.archive.schemas import (
     AnonymisationResult,
@@ -35,22 +29,6 @@ from fw.modules.org import Employee
 from fw.modules.sync import SyncService
 
 logger = structlog.get_logger(__name__)
-
-
-def _write_archive_file(storage_dir_str: str, file_name: str, data: bytes) -> tuple[str, int]:
-    storage_dir = Path(storage_dir_str)
-    storage_dir.mkdir(parents=True, exist_ok=True)
-    target = storage_dir / file_name
-    with open(target, "wb") as f:
-        f.write(data)
-    return str(target), len(data)
-
-
-def _read_archive_file(file_path_str: str) -> bytes:
-    if not os.path.exists(file_path_str):
-        raise FileNotFoundError(file_path_str)
-    with open(file_path_str, "rb") as f:
-        return f.read()
 
 
 def _remove_archive_file(file_path_str: str) -> None:
@@ -126,45 +104,60 @@ class ArchiveService:
         logger.info("Starting yearly archive", year=year, purge_live=purge_live_events)
         await allow_long_statements(session)  # a year of events: past the 30 s timeout (M7)
 
-        # 1. Query records: the same filters the purge uses
-        events = await ArchiveRepository.query_year_events(session, year)
-        visits = await ArchiveRepository.query_year_visits(session, year)
-        gaps = await ArchiveRepository.query_year_gaps(session, year)
-
-        payload_obj: dict[str, Any] = {
-            "metadata": {
-                "year": year,
-                "event_count": len(events),
-                "visit_count": len(visits),
-                "gap_count": len(gaps),
-                "generated_at": datetime.now(UTC).isoformat(),
-            },
-            "events": events,
-            "visits": visits,
-            "tracking_gaps": gaps,
-        }
-        json_bytes = json.dumps(payload_obj, ensure_ascii=False).encode("utf-8")
-        compressed_bytes = gzip.compress(json_bytes)
-
-        # 2. Encrypt package with AES-256-GCM
-        encrypted_package, checksum = encrypt_payload(
-            compressed_bytes, settings.ARCHIVE_ENCRYPTION_KEY
-        )
-
-        # 3. Save to disk storage
+        # 1-3. Stream the year's rows into an encrypted package file (PERF-2): the same rows
+        # the purge deletes, one chunk at a time, compressed and encrypted off the event loop.
         ts_str = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-        file_name = f"fwt_archive_{year}_{ts_str}.enc"
-        file_path_str, file_size = await asyncio.to_thread(
-            _write_archive_file, settings.ARCHIVE_STORAGE_PATH, file_name, encrypted_package
+        # the suffix keeps two archives of one year in the same second apart (never overwritten)
+        file_name = f"fwt_archive_{year}_{ts_str}_{uuid4().hex[:8]}.enc"
+        writer = await asyncio.to_thread(
+            PackageWriter,
+            settings.ARCHIVE_STORAGE_PATH,
+            file_name,
+            settings.ARCHIVE_ENCRYPTION_KEY,
         )
-        file_path = Path(file_path_str)
-
-        # 4. Immediate restore verification drill on the package
+        file_path_str = writer.path
         try:
-            sample_decrypted = decrypt_payload(encrypted_package, settings.ARCHIVE_ENCRYPTION_KEY)
-            sample_json = json.loads(gzip.decompress(sample_decrypted).decode("utf-8"))
-            if sample_json.get("metadata", {}).get("year") != year:
-                raise ValueError("Restored payload metadata mismatch.")
+            sections = (
+                ("events", ArchiveRepository.stream_year_events(session, year)),
+                ("visits", ArchiveRepository.stream_year_visits(session, year)),
+                ("tracking_gaps", ArchiveRepository.stream_year_gaps(session, year)),
+            )
+            counts: dict[str, int] = {}
+            opening = "{"
+            for name, chunks in sections:
+                await asyncio.to_thread(writer.write_text, f'{opening}"{name}": [')
+                counts[name] = 0
+                async for rows in chunks:
+                    await asyncio.to_thread(writer.write_rows, rows, counts[name] == 0)
+                    counts[name] += len(rows)
+                opening = "], "
+            metadata = {
+                "year": year,
+                "event_count": counts["events"],
+                "visit_count": counts["visits"],
+                "gap_count": counts["tracking_gaps"],
+                "generated_at": datetime.now(UTC).isoformat(),
+            }
+            await asyncio.to_thread(
+                writer.write_text, f'], "metadata": {json.dumps(metadata, ensure_ascii=False)}}}'
+            )
+            file_size, checksum, json_sha256 = await asyncio.to_thread(writer.close)
+        except BaseException:
+            await asyncio.to_thread(writer.abort)
+            raise
+        file_path = Path(file_path_str)
+        event_count = counts["events"]
+        visit_count = counts["visits"]
+        gap_count = counts["tracking_gaps"]
+
+        # 4. Immediate restore verification drill: decrypt and decompress the whole file, in
+        # chunks, and check it is byte for byte the JSON written
+        try:
+            restored = await asyncio.to_thread(
+                read_package, file_path_str, settings.ARCHIVE_ENCRYPTION_KEY
+            )
+            if restored.json_sha256 != json_sha256 or restored.metadata.get("year") != year:
+                raise ValueError("Restored payload mismatch.")
         except Exception as err:
             logger.error("Archive self-verification failed", year=year, error=str(err))
             await asyncio.to_thread(_remove_archive_file, file_path_str)
@@ -179,9 +172,9 @@ class ArchiveService:
         purged_at: datetime | None = None
         if purge_live_events:
             archived = {
-                "events_purged": len(events),
-                "visits_purged": len(visits),
-                "gaps_purged": len(gaps),
+                "events_purged": event_count,
+                "visits_purged": visit_count,
+                "gaps_purged": gap_count,
             }
             try:
                 purged_counts = await ArchiveRepository.purge_year_records(session, year)
@@ -220,16 +213,16 @@ class ArchiveService:
             file_size_bytes=file_size,
             sha256_checksum=checksum,
             encryption_algo="AES-256-GCM",
-            record_count=len(events),
+            record_count=event_count,
             status="COMPLETED",
             archived_at=now,
             verified_at=now,
             purged_at=purged_at,
             purged_record_count=purged_counts.get("events_purged", 0),
             details={
-                "event_count": len(events),
-                "visit_count": len(visits),
-                "gap_count": len(gaps),
+                "event_count": event_count,
+                "visit_count": visit_count,
+                "gap_count": gap_count,
                 "purged_details": purged_counts,
             },
         )
@@ -246,7 +239,7 @@ class ArchiveService:
                     "year": year,
                     "file_name": file_name,
                     "sha256": checksum,
-                    "records_archived": len(events),
+                    "records_archived": event_count,
                     "purged": purge_live_events,
                 },
                 actor_user_id=actor_id,
@@ -271,7 +264,7 @@ class ArchiveService:
             )
 
         try:
-            encrypted_data = await asyncio.to_thread(_read_archive_file, record.file_path)
+            actual_checksum = await asyncio.to_thread(sha256_file, record.file_path)
         except FileNotFoundError as err:
             raise AppError(
                 code="ARCHIVE_FILE_MISSING",
@@ -280,7 +273,6 @@ class ArchiveService:
             ) from err
 
         # Checksum check
-        actual_checksum = compute_sha256(encrypted_data)
         if actual_checksum != record.sha256_checksum:
             raise AppError(
                 code="CHECKSUM_MISMATCH",
@@ -288,14 +280,14 @@ class ArchiveService:
                 status_code=409,
             )
 
-        # Decrypt check
+        # Decrypt check: the whole file, in chunks, off the event loop (PERF-2)
         try:
-            decrypted = decrypt_with_any(
-                encrypted_data,
+            restored = await asyncio.to_thread(
+                read_package_any,
+                record.file_path,
                 [settings.ARCHIVE_ENCRYPTION_KEY, *settings.ARCHIVE_ENCRYPTION_PREVIOUS_KEYS],
             )
-            payload = json.loads(gzip.decompress(decrypted).decode("utf-8"))
-            event_count = payload.get("metadata", {}).get("event_count", 0)
+            event_count = restored.metadata.get("event_count", 0)
         except Exception as err:
             raise AppError(
                 code="DECRYPTION_FAILED",

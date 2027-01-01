@@ -1,6 +1,11 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Mobile-contract changes are also logged in `docs/mobile/sync-contract.md` §14 and `docs/mobile/README.md`.
 
+## [1.113.0] - 2027-01-02
+
+### Fixed
+- **The yearly archive no longer builds the year in memory (PERF-2):** rows are streamed from the database in chunks of 5,000 and encoded, gzipped and encrypted into the file in a thread, off the event loop (`modules/archive/package.py`, `crypto.StreamEncryptor`, `decrypt_file_chunks`). Peak memory stays about 115 MB above the baseline at 200 k and 600 k events; the whole-year build took 1.2 GB more at 200 k. The self-check, *Verify* and `tools/decrypt_archive.py` read in chunks. The package format is unchanged (`metadata` is now the last key), so older archives still verify. File names get a random suffix, so two archives in the same second no longer overwrite each other. New `test_archive_streaming.py`.
+
 ## [1.112.0] - 2027-01-02
 
 ### Fixed

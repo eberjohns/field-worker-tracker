@@ -16,6 +16,8 @@ When an administrator runs a yearly archive (e.g. for calendar year `2024`), or 
 
 The archive alone **deletes nothing**. Deleting a year from the live database is a separate, confirmed Admin choice in the archive dialog (runbook 05 §2.4): it needs the typed text `PURGE <year>`, is refused until 13 months after the year ends (DEC-38: for 2025, from 1 Feb 2027), and deletes exactly the rows of a new archive made in the same transaction, plus each worker's last known position copied from a purged event (the live map then shows no position until the phone sends a new one). If the counts differ or the delete fails, nothing is deleted.
 
+**How the package is built (PERF-2, v1.113.0):** the rows are read from the database in chunks of 5,000 and each chunk is turned into JSON, compressed and encrypted as it arrives, in a thread beside the event loop, so the server's memory stays at one chunk (measured: about 115 MB more whatever the size of the year; the whole-year build needed 1.2 GB more for 200 k events). The file is the same format as before: `[12-byte nonce][ciphertext][16-byte tag]` around gzip JSON. Since v1.113.0 `metadata` is the JSON object's last key instead of its first (the counts are known only at the end); the tools read it by key, so older packages still open and verify.
+
 ### What Remains Live in the Database (7-Year Statutory Retention)
 The yearly archive **never deletes aggregate attendance, payroll, or audit trails**:
 - **`attendance_records`**: Daily total hours, regular hours, overtime hours (OT1/OT2), variances, and approval statuses remain live in the primary database for 7 years.
@@ -53,7 +55,7 @@ Archives are protected with industry-standard authenticated encryption so they c
 2. Locate the archive package in the **Archive Records & Yearly Packages** table.
 3. Click **"Verify Checksum & Integrity"**:
    - The server verifies that the SHA-256 checksum of the file on disk matches the database record.
-   - The server decrypts a sample of the payload to confirm that the decryption key is valid and the contents are intact.
+   - The server decrypts and decompresses the whole package, in chunks, to confirm that the key is valid and every byte is intact (the AES-GCM tag covers the whole file), then reads the counts from its `metadata`.
 4. Click **"Download Encrypted Package"** to retrieve the `.enc` file.
 
 #### Method B: Standalone CLI Decryption Tool (Air-Gapped / Audit Mode)
@@ -62,7 +64,7 @@ If an external auditor or legal counsel needs to open an `.enc` file without run
 # Inspect contents and verify integrity
 uv run --project backend python tools/decrypt_archive.py archives/archive_2024_xxx.enc
 
-# Decrypt to a readable JSON file
+# Decrypt to a JSON file (written in chunks; a year at pilot size is several GB)
 uv run --project backend python tools/decrypt_archive.py archives/archive_2024_xxx.enc --output decrypted_2024.json --key "$ARCHIVE_ENCRYPTION_KEY"
 ```
 
