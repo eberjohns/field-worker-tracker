@@ -186,3 +186,4 @@ Field Worker Tracker follows semantic versioning `v<MAJOR>.<MINOR>.<PATCH>`:
 | **v1.105.0** | 2027-01-01 | `feat/role-designation-rules` | `25c9c2c` | New branch 'feat/role-designation-rules' |
 | **v1.106.0** | 2027-01-01 | `feat/supervisor-comment-limits` | `ec1cdc4` | New branch 'feat/supervisor-comment-limits' |
 | **v1.106.1** | 2027-01-01 | `feat/supervisor-comment-limits` | `c774f7c` | Commit on 'feat/supervisor-comment-limits' |
+| **v1.106.2** | 2027-01-01 | `feat/supervisor-comment-limits` | `247d057` | Commit on 'feat/supervisor-comment-limits' |
